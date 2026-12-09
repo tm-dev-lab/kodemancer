@@ -72,7 +72,9 @@ Not a "describe your app and we build it" tool for non-developers.
    It proposes: a short spec, the skills the project needs, and the test command.
 2. **Spec.** Intent, acceptance criteria (verifiable), tasks with `depends_on`, file scope,
    tier (`simple` / `normal` / `complex`) and the skills each task loads.
-3. **Approval.** The user approves the spec. This is one of only two mandatory human gates.
+3. **Approval.** Depends on the autonomy mode (section 4.1): in Guided (the default) and
+   Supervised the user approves the plan; in Autonomous the plan proceeds unless the planner has
+   an open question or the plan exceeds the size or cost threshold the user set.
 4. **Execution**, task by task in dependency order:
    1. create a worktree for the task;
    2. the executor works on the task's tier model, with the task's skills;
@@ -83,10 +85,49 @@ Not a "describe your app and we build it" tool for non-developers.
    7. third rejection, or the same failure twice: the task is **BLOCKED** and waits for the user;
    8. approved: squash into the base branch, write the receipt, DONE comes from the commit.
 5. **Report.** A final report lists receipts, total cost and pending items.
-6. **Acceptance.** The user accepts the result (second human gate).
+6. **Acceptance.** Optional review of the delivered feature. Delivery to the base branch never
+   waits for a human click except in Supervised mode: the code gates are the proof.
 
 Model switches happen only between tasks, never inside one: prompt caches and signed reasoning
 do not transfer between models.
+
+### 4.1 Autonomy and escalation
+
+Humans act on exceptions, not on routine transitions. The gates in code (tests run by the app,
+independent review, approved SHA equals delivered SHA) are what make delivery safe.
+
+| Mode | The user approves | Set per |
+| --- | --- | --- |
+| Supervised | the plan and every delivery to the base branch | project, overridable per feature |
+| **Guided** (default) | the plan only | project, overridable per feature |
+| Autonomous | nothing, unless the planner has an open question or the plan exceeds the user's size or cost threshold | project, overridable per feature |
+
+**Escalations** stop the flow and land in "Needs you" in every mode:
+- a task rejected three times, or failing twice for the same reason (BLOCKED);
+- the budget cap of the task or feature would be exceeded;
+- a change outside the task's allowed scope;
+- a change to the test command or to the checks themselves;
+- a blocking question from the planner;
+- a command outside the allowed list (see below), or one classified as dangerous.
+
+**Command permissions** (what agents run on the machine), per project:
+- Ask: every command beyond reading files asks first.
+- **Allowlist** (default): commands on the project's list run alone; others ask. Triage proposes
+  the list (build, test, package managers, read-only git).
+- Full auto: everything runs inside the Job Object limits; only dangerous commands escalate.
+
+### UI vocabulary
+
+The screen speaks project language; files and code keep the engine's terms.
+
+| On screen | Engine term | Meaning shown to the user |
+| --- | --- | --- |
+| Feature | spec | Something you want delivered, with clear "done when" conditions. |
+| Task | task | One piece of work an AI agent builds. |
+| Proof | receipt | Tests run by the app, a second AI's approval and the commit, kept for every task. |
+| Done when | acceptance criteria | The conditions that make the feature or task finished. |
+
+Board columns: **Ideas, Planning, Ready, Building, Testing, Reviewing, Delivered.**
 
 ### Task states
 
