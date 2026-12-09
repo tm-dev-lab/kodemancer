@@ -23,7 +23,7 @@ Order is the dispatch order; `deps` must be done first.
   opaque provider items that must round-trip), tool definitions with JSON schema, usage and cost,
   stop reasons, the closed provider error vocabulary, effort levels. Immutable records, no I/O.
   Tier normal. Deps M1-00. Rules: PRV-001..PRV-012, PRV-020s (error vocabulary), LTP stop reasons.
-- [ ] **M1-02** Transport foundation. HttpClient pipeline without redirects, idle timeout, body cap,
+- [x] **M1-02** Transport foundation. HttpClient pipeline without redirects, idle timeout, body cap,
   secret redaction in logs and errors, SSE reader (works without Content-Type, diagnoses cut
   streams), retry/backoff with Retry-After caps, rate-limit pacing, billing/quota pauses that do
   not retry. Fully tested with a fake HttpMessageHandler. Tier complex. Deps M1-01. Rules: PRV common layer and failures.
@@ -61,15 +61,19 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09: plan written. Repository scaffolded (solution, scripts, gates, agents, CI).
 - 2026-12-09: M1-00 done (test packages, VSTEST artifacts inside the run temp dir).
 - 2026-12-09: M1-01 done after one review round (F-01: Result could not hold interface types; fixed with non-generic Result.Ok/Fail factories, executor moved up to complex tier).
+- 2026-12-09: M1-02 done after one review round (F-01: pacer clamp let bursts exceed the ceiling).
 
 ## Decision Log
 
 - 2026-12-09: the eval set runs on the fake provider in CI; real providers only on the user's
   request (repository rule). The two-provider exit criterion is checked by the user.
+- 2026-12-09 (M1-02): HTTP 429 follows the throttle schedule, not the transient one; 529 is transient.
+- 2026-12-09 (M1-02, F-01): the pacer's request ceiling always wins. Queue waits may exceed the 60 s wait cap; they stay cancellable and announce a wait notice refreshed every 15 s. The cap only bounds waits derived from quota headers.
+- 2026-12-09 (M1-02): the pacer exists but adapters must wire it (reserve, mark sent, complete, observe headers and throttles).
 
 ## Surprises
 
-(none yet)
+- PRV-017's listed throttle waits sum to 230 s while its scenario says 285 s. Implementation follows the list; rulebook to be corrected when the chapter is next revised.
 
 ## Outcomes
 
