@@ -40,6 +40,7 @@ public class ChatCompletionsBackendTests
         {
             Time = time,
             Pacers = new PacerRegistry(TransportOptions.Default, time),
+            Relax = new Kodemancer.Core.Providers.Relax.RelaxMemory(),
         });
 
         var result = await Harness.Drive(time, backend.CompleteAsync(Simple("llama3"), CancellationToken.None));

@@ -54,5 +54,8 @@ public sealed record ModelResponse(ChatMessage Message, StopReason StopReason, U
     /// <summary>True when effort was dropped by the relax ladder.</summary>
     public bool FallbackUsed { get; init; }
 
+    /// <summary>PRV-025: true when the requested web search was dropped by the relax ladder (to none).</summary>
+    public bool WebSearchRejected { get; init; }
+
     public int WebSearchCalls { get; init; }
 }

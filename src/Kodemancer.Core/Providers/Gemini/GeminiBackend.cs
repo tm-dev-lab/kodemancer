@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using Kodemancer.Core.Models;
+using Kodemancer.Core.Providers.Relax;
 using Kodemancer.Core.Providers.Transport;
 using Attempt = Kodemancer.Core.Models.Result<
     Kodemancer.Core.Models.Result<Kodemancer.Core.Models.ModelResponse, Kodemancer.Core.Models.ProviderError>,
@@ -16,6 +17,9 @@ public sealed record GeminiBackendOptions
 
     /// <summary>PRV-020: the process-wide registry by default.</summary>
     public PacerRegistry Pacers { get; init; } = PacerRegistry.Shared;
+
+    /// <summary>PRV-049: refusals learned per (connection, model); the process-wide registry by default.</summary>
+    public RelaxMemory Relax { get; init; } = RelaxMemory.Shared;
 
     /// <summary>Retry, throttle and pace notices (PRV-016, PRV-018, PRV-020); may be null.</summary>
     public Action<TransportNotice>? OnNotice { get; init; }
@@ -35,7 +39,7 @@ public sealed record GeminiBackendOptions
 /// 503 <c>UNAVAILABLE</c> is transient; 429 <c>RESOURCE_EXHAUSTED</c> follows the throttle schedule, its wait
 /// from Retry-After or the body's <c>retryDelay</c>, PRV-024; a daily quota pauses, PRV-023), exactly as the
 /// other adapters (M1-08..M1-10). Context overflow becomes <c>context_length_exceeded</c> and surfaces at
-/// once (PRV-027). The 400 relax ladder (PRV-049) is M1-12's, as for the other adapters.
+/// once (PRV-027). A 400 naming an optional field walks the PRV-049 relax ladder (<see cref="GeminiRelax"/>).
 /// </summary>
 public sealed partial class GeminiBackend : IModelBackend
 {
@@ -64,8 +68,9 @@ public sealed partial class GeminiBackend : IModelBackend
             return invalid;
         }
         var call = NewCall(request, stream: false);
-        var outcome = await _retry.RunAsync((_, ct) => AttemptAsync(call, ct), _options.OnNotice, cancellationToken).ConfigureAwait(false);
-        return AdapterAttempts.Unwrap(outcome);
+        var result = await AdapterAttempts.RunRelaxingAsync(_retry, _options.OnNotice, call.Ladder, (_, ct) => AttemptAsync(call, ct), cancellationToken)
+            .ConfigureAwait(false);
+        return result.IsSuccess ? GeminiRelax.Mark(call.Ladder, request, result.Value) : result;
     }
 
     /// <summary>A static config error found before anything is sent (PRV-057, PRV-058).</summary>
@@ -76,7 +81,8 @@ public sealed partial class GeminiBackend : IModelBackend
     }
 
     private CallContext NewCall(ModelRequest request, bool stream) =>
-        new(request, stream, _options.Pacers.For(_connection.ConnectionId, request.Model), PaceCostEstimator.Estimate(request, _options.Transport));
+        new(request, stream, _options.Pacers.For(_connection.ConnectionId, request.Model), PaceCostEstimator.Estimate(request, _options.Transport),
+            new RelaxLadder(_options.Relax.For(_connection.ConnectionId, request.Model), _options.OnNotice));
 
     private async Task<Attempt> AttemptAsync(CallContext call, CancellationToken ct)
     {
@@ -117,6 +123,10 @@ public sealed partial class GeminiBackend : IModelBackend
         {
             limit = cap;
         }
+        if (call.Ladder.MaxTokens is { } relaxed && relaxed < limit)
+        {
+            limit = relaxed; // PRV-049 step 4 / PRV-038: this call's reduction or the pair's learned limit.
+        }
         var resolved = call.Pacer.OutputCeiling.Resolve(limit);
         return resolved == long.MaxValue ? null : (int)Math.Max(1, Math.Min(int.MaxValue, resolved));
     }
@@ -124,7 +134,12 @@ public sealed partial class GeminiBackend : IModelBackend
     private Result<PreparedRequest, ProviderError> NewRequest(CallContext call)
     {
         var maxOutputTokens = MaxOutputTokens(call);
-        var body = GeminiRequestWriter.Write(call.Request, new GeminiRequestWriter.Settings(maxOutputTokens, call.Stream));
+        var settings = new GeminiRequestWriter.Settings(maxOutputTokens, call.Stream)
+        {
+            ThinkingLevel = !call.Ladder.Has(RelaxSteps.Thinking),
+            ThinkingSummaries = !call.Ladder.Has(RelaxSteps.Thinking) && !call.Ladder.Has(RelaxSteps.ThinkingSummary),
+        };
+        var body = GeminiRequestWriter.Write(GeminiRelax.Apply(call.Ladder, call.Request), settings);
         if (!body.TryGetValue(out var bytes))
         {
             return body.Error;
@@ -157,10 +172,14 @@ public sealed partial class GeminiBackend : IModelBackend
         {
             call.Pacer.OutputCeiling.TryReduceFrom429(ErrorFields.FromBody(body)?.Message, maxOutputTokens ?? GeminiConnection.AssumedOutputLimit);
         }
+        if (status == 400 && !failure.IsSuccess && GeminiRelax.TryRelax(call.Ladder, RelaxText.From(body), call.Request, maxOutputTokens))
+        {
+            return AdapterAttempts.Relaxed(failure);
+        }
         return failure;
     }
 
     private sealed record PreparedRequest(HttpRequestMessage Http, int? MaxOutputTokens);
 
-    private sealed record CallContext(ModelRequest Request, bool Stream, RateLimitPacer Pacer, long Estimate);
+    private sealed record CallContext(ModelRequest Request, bool Stream, RateLimitPacer Pacer, long Estimate, RelaxLadder Ladder);
 }

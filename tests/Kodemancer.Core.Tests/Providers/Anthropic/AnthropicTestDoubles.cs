@@ -26,6 +26,7 @@ internal sealed class AnthropicHarness
             Transport = Harness.Transport,
             Time = Clock,
             Pacers = Pacers,
+            Relax = Relax,
             OnNotice = Notices.Add,
             OnCut = Cuts.Add,
         });
@@ -40,6 +41,8 @@ internal sealed class AnthropicHarness
     public AnthropicConnection Connection { get; }
 
     public PacerRegistry Pacers { get; }
+
+    public Kodemancer.Core.Providers.Relax.RelaxMemory Relax { get; } = new();
 
     public AnthropicBackend Backend { get; }
 

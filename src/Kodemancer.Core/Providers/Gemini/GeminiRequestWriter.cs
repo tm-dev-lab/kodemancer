@@ -19,7 +19,14 @@ public static class GeminiRequestWriter
     public const string ThinkingSummaries = "auto";
 
     /// <summary>The per-request settings: the resolved output cap (null when unknown) and streaming.</summary>
-    public sealed record Settings(int? MaxOutputTokens, bool Stream);
+    public sealed record Settings(int? MaxOutputTokens, bool Stream)
+    {
+        /// <summary>PRV-049 step 5: false drops <c>thinking_level</c> (and the summaries with it).</summary>
+        public bool ThinkingLevel { get; init; } = true;
+
+        /// <summary>PRV-049 step 2: false drops <c>thinking_summaries</c>.</summary>
+        public bool ThinkingSummaries { get; init; } = true;
+    }
 
     public static Result<byte[], ProviderError> Write(ModelRequest request, Settings settings)
     {
@@ -52,7 +59,7 @@ public static class GeminiRequestWriter
                 json.WriteString("mime_type", "application/json");
                 json.WriteEndObject();
             }
-            WriteGenerationConfig(json, request.Effort, settings.MaxOutputTokens);
+            WriteGenerationConfig(json, settings.ThinkingLevel ? request.Effort : null, settings.ThinkingSummaries, settings.MaxOutputTokens);
             if (settings.Stream)
             {
                 json.WriteBoolean("stream", true);
@@ -105,7 +112,7 @@ public static class GeminiRequestWriter
 
     // PRV-003/PRV-047: thinking_level plus thinking_summaries with an effort (no thinking_budget in Interactions);
     // PRV-022: max_output_tokens only when known. Without either there is no generation_config.
-    private static void WriteGenerationConfig(Utf8JsonWriter json, Effort? effort, int? maxOutputTokens)
+    private static void WriteGenerationConfig(Utf8JsonWriter json, Effort? effort, bool summaries, int? maxOutputTokens)
     {
         if (effort is null && maxOutputTokens is null)
         {
@@ -115,7 +122,10 @@ public static class GeminiRequestWriter
         if (effort is { } level)
         {
             json.WriteString("thinking_level", ChatRequestWriter.EffortText(level));
-            json.WriteString("thinking_summaries", ThinkingSummaries);
+            if (summaries)
+            {
+                json.WriteString("thinking_summaries", ThinkingSummaries);
+            }
         }
         if (maxOutputTokens is { } max)
         {

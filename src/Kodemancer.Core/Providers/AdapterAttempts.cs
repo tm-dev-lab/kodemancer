@@ -90,6 +90,34 @@ internal static class AdapterAttempts
     public static Attempt Terminal(ProviderError error) =>
         Result.Ok<Result<ModelResponse, ProviderError>, AttemptFailure>(Result.Fail<ModelResponse, ProviderError>(error));
 
+    /// <summary>
+    /// PRV-025: runs the call under the retry executor; when an attempt ended on a 400 the ladder relaxed,
+    /// the call resends at once with the relaxed body (no backoff). Bounded: each step applies once per call.
+    /// Only a success teaches the pair the steps applied (<see cref="Relax.RelaxLadder.Learn"/>).
+    /// </summary>
+    public static async Task<Result<ModelResponse, ProviderError>> RunRelaxingAsync(
+        RetryExecutor retry, Action<TransportNotice>? onNotice, Relax.RelaxLadder ladder,
+        Func<int, CancellationToken, Task<Attempt>> attempt, CancellationToken ct)
+    {
+        while (true)
+        {
+            var outcome = await retry.RunAsync(attempt, onNotice, ct).ConfigureAwait(false);
+            var result = Unwrap(outcome);
+            if (result.IsSuccess)
+            {
+                ladder.Learn();
+                return result;
+            }
+            if (!ladder.TakePending())
+            {
+                return result;
+            }
+        }
+    }
+
+    /// <summary>A 400 the ladder relaxed: the attempt ends without retry so the call resends relaxed.</summary>
+    public static Attempt Relaxed(Attempt failure) => failure.IsSuccess ? failure : Terminal(failure.Error.Error);
+
     public static Result<ModelResponse, ProviderError> Unwrap(Result<Result<ModelResponse, ProviderError>, ProviderError> outcome) =>
         outcome.TryGetValue(out var inner) ? inner : outcome.Error;
 

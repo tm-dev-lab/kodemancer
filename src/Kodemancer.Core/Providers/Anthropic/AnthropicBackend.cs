@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using Kodemancer.Core.Models;
+using Kodemancer.Core.Providers.Relax;
 using Kodemancer.Core.Providers.Transport;
 using Attempt = Kodemancer.Core.Models.Result<
     Kodemancer.Core.Models.Result<Kodemancer.Core.Models.ModelResponse, Kodemancer.Core.Models.ProviderError>,
@@ -16,6 +17,9 @@ public sealed record AnthropicBackendOptions
 
     /// <summary>PRV-020: the process-wide registry by default.</summary>
     public PacerRegistry Pacers { get; init; } = PacerRegistry.Shared;
+
+    /// <summary>PRV-025/PRV-038/PRV-042: refusals learned per (connection, model); the process-wide registry by default.</summary>
+    public RelaxMemory Relax { get; init; } = RelaxMemory.Shared;
 
     /// <summary>Retry, throttle and pace notices (PRV-016, PRV-018, PRV-020); may be null.</summary>
     public Action<TransportNotice>? OnNotice { get; init; }
@@ -35,7 +39,7 @@ public sealed record AnthropicBackendOptions
 /// (PRV-013..PRV-017: 529 is transient, 429 follows the throttle schedule with Retry-After), exactly as
 /// the other adapters (M1-08, M1-09). Context overflow ("prompt is too long", ...) becomes
 /// <c>context_length_exceeded</c> and surfaces at once (PRV-027). <c>pause_turn</c> continues (PRV-043).
-/// The 400 relax ladder (PRV-025, PRV-038 learned limits, PRV-039, PRV-042) is M1-12's.
+/// A 400 naming an optional field walks the relax ladder (PRV-025, PRV-038, PRV-039, PRV-042; <see cref="AnthropicRelax"/>).
 /// </summary>
 public sealed partial class AnthropicBackend : IModelBackend
 {
@@ -67,21 +71,33 @@ public sealed partial class AnthropicBackend : IModelBackend
             return invalid;
         }
         var session = new PauseTurnSession(request);
+        var ladder = NewLadder(request);
         while (true)
         {
-            var call = NewCall(session.Request, stream: false);
-            var outcome = await _retry.RunAsync((_, ct) => AttemptAsync(call, ct), _options.OnNotice, cancellationToken).ConfigureAwait(false);
-            var result = AdapterAttempts.Unwrap(outcome);
+            var call = NewCall(session.Request, stream: false, ladder);
+            var result = await AdapterAttempts.RunRelaxingAsync(_retry, _options.OnNotice, ladder, (_, ct) => AttemptAsync(call, ct), cancellationToken)
+                .ConfigureAwait(false);
             if (!result.IsSuccess || call.Turn is not { } turn)
             {
                 return result;
             }
             if (!session.Continue(turn))
             {
-                return session.Finish(turn);
+                return Mark(call, request, session.Finish(turn));
             }
+            ladder.Close(); // PRV-043: a 400 on a continuation surfaces as an error, with no loop.
         }
     }
+
+    /// <summary>
+    /// One ladder per call. Only the first request relaxes; once it is accepted the ladder closes, and the
+    /// <c>pause_turn</c> continuations are built with the state already in force but never relax (PRV-043).
+    /// </summary>
+    private RelaxLadder NewLadder(ModelRequest request) =>
+        new(_options.Relax.For(_connection.ConnectionId, request.Model), _options.OnNotice);
+
+    private Result<ModelResponse, ProviderError> Mark(CallContext call, ModelRequest original, Result<ModelResponse, ProviderError> result) =>
+        result.IsSuccess ? AnthropicRelax.Mark(call.Ladder, original, _connection.Thinking, MaxTokens(call), result.Value) : result;
 
     /// <summary>A static config error found before anything is sent (PRV-057, PRV-058).</summary>
     private ProviderError? Validate(ModelRequest request)
@@ -90,8 +106,8 @@ public sealed partial class AnthropicBackend : IModelBackend
         return body.IsSuccess ? null : body.Error;
     }
 
-    private CallContext NewCall(ModelRequest request, bool stream) =>
-        new(request, stream, _options.Pacers.For(_connection.ConnectionId, request.Model), PaceCostEstimator.Estimate(request, _options.Transport));
+    private CallContext NewCall(ModelRequest request, bool stream, RelaxLadder ladder) =>
+        new(request, stream, _options.Pacers.For(_connection.ConnectionId, request.Model), PaceCostEstimator.Estimate(request, _options.Transport), ladder);
 
     private async Task<Attempt> AttemptAsync(CallContext call, CancellationToken ct)
     {
@@ -132,6 +148,10 @@ public sealed partial class AnthropicBackend : IModelBackend
         {
             limit = cap;
         }
+        if (call.Ladder.MaxTokens is { } relaxed && relaxed < limit)
+        {
+            limit = relaxed; // PRV-038: this call's reduction or the pair's learned limit.
+        }
         return (int)Math.Max(1, Math.Min(int.MaxValue, call.Pacer.OutputCeiling.Resolve(limit)));
     }
 
@@ -141,7 +161,14 @@ public sealed partial class AnthropicBackend : IModelBackend
     private Result<PreparedRequest, ProviderError> NewRequest(CallContext call)
     {
         var maxTokens = MaxTokens(call);
-        var body = AnthropicRequestWriter.Write(call.Request, Settings(maxTokens, call.Stream));
+        var style = AnthropicRelax.Style(call.Ladder, _connection.Thinking);
+        var settings = new AnthropicRequestWriter.Settings(maxTokens, style, call.Stream)
+        {
+            Display = !call.Ladder.Has(RelaxSteps.ThinkingDisplay),
+            OutputConfig = !call.Ladder.Has(RelaxSteps.Effort),
+            SearchType = AnthropicRelax.SearchType(call.Ladder, call.Request),
+        };
+        var body = AnthropicRequestWriter.Write(call.Request, settings);
         if (!body.TryGetValue(out var bytes))
         {
             return body.Error;
@@ -159,7 +186,7 @@ public sealed partial class AnthropicBackend : IModelBackend
             http.Dispose();
             return auth.Error;
         }
-        if (_connection.Thinking == AnthropicThinkingStyle.Budget && call.Request.Effort is not null)
+        if (style == AnthropicThinkingStyle.Budget && call.Request.Effort is not null)
         {
             http.Headers.TryAddWithoutValidation("anthropic-beta", InterleavedThinkingBeta);
         }
@@ -178,6 +205,11 @@ public sealed partial class AnthropicBackend : IModelBackend
         {
             call.Pacer.OutputCeiling.TryReduceFrom429(ErrorFields.FromBody(body)?.Message, maxTokens);
         }
+        if (status == 400 && !failure.IsSuccess
+            && AnthropicRelax.TryRelax(call.Ladder, RelaxText.From(body), call.Request, _connection.Thinking, maxTokens))
+        {
+            return AdapterAttempts.Relaxed(failure);
+        }
         return failure;
     }
 
@@ -191,8 +223,10 @@ public sealed partial class AnthropicBackend : IModelBackend
 
     private sealed record PreparedRequest(HttpRequestMessage Http, int MaxTokens);
 
-    private sealed class CallContext(ModelRequest request, bool stream, RateLimitPacer pacer, long estimate)
+    private sealed class CallContext(ModelRequest request, bool stream, RateLimitPacer pacer, long estimate, RelaxLadder ladder)
     {
+        public RelaxLadder Ladder { get; } = ladder;
+
         public ModelRequest Request { get; } = request;
 
         public bool Stream { get; } = stream;

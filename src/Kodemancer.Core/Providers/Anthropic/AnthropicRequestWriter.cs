@@ -27,7 +27,17 @@ public static class AnthropicRequestWriter
     public const string HistoryToolDescription = "tool used earlier in this conversation; do not call now";
 
     /// <summary>The thinking and output settings of one request (PRV-003, PRV-038, PRV-039).</summary>
-    public sealed record Settings(int MaxTokens, AnthropicThinkingStyle Thinking, bool Stream);
+    public sealed record Settings(int MaxTokens, AnthropicThinkingStyle Thinking, bool Stream)
+    {
+        /// <summary>PRV-039 step 3: false drops <c>display</c> from adaptive thinking.</summary>
+        public bool Display { get; init; } = true;
+
+        /// <summary>PRV-039 step 7: false drops <c>output_config</c>.</summary>
+        public bool OutputConfig { get; init; } = true;
+
+        /// <summary>PRV-042: the web search tool type (the ladder steps it down to basic, then null for none).</summary>
+        public string? SearchType { get; init; } = WebSearchType;
+    }
 
     public static Result<byte[], ProviderError> Write(ModelRequest request, Settings settings)
     {
@@ -52,7 +62,7 @@ public static class AnthropicRequestWriter
                 json.WriteRawValue(AnthropicMessagesWriter.Json(message));
             }
             json.WriteEndArray();
-            WriteTools(json, request, wire.UsedTools);
+            WriteTools(json, request, wire.UsedTools, settings.SearchType);
             if (request.Effort is { } effort)
             {
                 WriteThinking(json, effort, settings, wire.ThinkingOff);
@@ -87,16 +97,19 @@ public static class AnthropicRequestWriter
     private static void WriteThinking(Utf8JsonWriter json, Effort effort, Settings settings, bool thinkingOff)
     {
         // The API's 400 for a tool-pending assistant turn without a thinking block names this way out.
-        if (thinkingOff)
+        if (thinkingOff || settings.Thinking == AnthropicThinkingStyle.Off)
         {
-            WriteEffort(json, effort);
+            WriteEffort(json, effort, settings);
             return;
         }
         if (settings.Thinking == AnthropicThinkingStyle.Adaptive)
         {
             json.WriteStartObject("thinking");
             json.WriteString("type", "adaptive");
-            json.WriteString("display", "summarized");
+            if (settings.Display)
+            {
+                json.WriteString("display", "summarized");
+            }
             json.WriteEndObject();
         }
         else if (Budget(effort, settings.MaxTokens) is { } budget)
@@ -106,11 +119,15 @@ public static class AnthropicRequestWriter
             json.WriteNumber("budget_tokens", budget);
             json.WriteEndObject();
         }
-        WriteEffort(json, effort);
+        WriteEffort(json, effort, settings);
     }
 
-    private static void WriteEffort(Utf8JsonWriter json, Effort effort)
+    private static void WriteEffort(Utf8JsonWriter json, Effort effort, Settings settings)
     {
+        if (!settings.OutputConfig)
+        {
+            return;
+        }
         json.WriteStartObject("output_config");
         json.WriteString("effort", ChatRequestWriter.EffortText(effort));
         json.WriteEndObject();
@@ -135,15 +152,15 @@ public static class AnthropicRequestWriter
 
     // PRV-036 tools {name, description, input_schema}; PRV-042 web search at tools[0]; PRV-037 history-only
     // tools when none is declared; PRV-063 anchor 2 on the last tool.
-    private static void WriteTools(Utf8JsonWriter json, ModelRequest request, IReadOnlyList<string> usedTools)
+    private static void WriteTools(Utf8JsonWriter json, ModelRequest request, IReadOnlyList<string> usedTools, string? searchType)
     {
         var tools = new List<string>();
         var maxUses = request.WebSearchMaxUses;
-        if (request.WebSearch && maxUses is not 0)
+        if (request.WebSearch && maxUses is not 0 && searchType is not null)
         {
             tools.Add(AnthropicReplay.Json(w =>
             {
-                w.WriteString("type", WebSearchType);
+                w.WriteString("type", searchType);
                 w.WriteString("name", "web_search");
                 if (maxUses is { } uses)
                 {

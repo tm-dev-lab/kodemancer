@@ -21,6 +21,7 @@ internal sealed class GeminiHarness
             Transport = Harness.Transport,
             Time = Clock,
             Pacers = Pacers,
+            Relax = Relax,
             OnNotice = Notices.Add,
             OnCut = Cuts.Add,
         });
@@ -35,6 +36,8 @@ internal sealed class GeminiHarness
     public GeminiConnection Connection { get; }
 
     public PacerRegistry Pacers { get; }
+
+    public Kodemancer.Core.Providers.Relax.RelaxMemory Relax { get; } = new();
 
     public GeminiBackend Backend { get; }
 

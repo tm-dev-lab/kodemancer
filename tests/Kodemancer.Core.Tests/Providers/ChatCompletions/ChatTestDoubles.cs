@@ -70,6 +70,7 @@ internal sealed class Harness
             Transport = Transport,
             Time = Time,
             Pacers = Pacers,
+            Relax = Relax,
             OnNotice = Notices.Add,
             OnCut = Cuts.Add,
         });
@@ -82,9 +83,14 @@ internal sealed class Harness
 
     public ScriptedServer Server { get; } = new();
 
+    public static ChatCompletionsConnection NewConnection() =>
+        ChatCompletionsConnection.Create("conn-1", "https://api.example.test/v1", new SecretValue("sk-" + "test")).Value;
+
     public ChatCompletionsConnection Connection { get; }
 
     public PacerRegistry Pacers { get; }
+
+    public Kodemancer.Core.Providers.Relax.RelaxMemory Relax { get; } = new();
 
     public ChatCompletionsBackend Backend { get; }
 

@@ -15,17 +15,16 @@ public sealed partial class ResponsesBackend
     public async IAsyncEnumerable<StreamEvent> StreamAsync(ModelRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var body = ResponsesRequestWriter.Write(request, stream: true);
-        if (!body.TryGetValue(out var bytes))
+        var call = NewCall(request, stream: true);
+        if (Body(call) is { IsSuccess: false } invalid)
         {
-            yield return new StreamEvent.Failed(body.Error);
+            yield return new StreamEvent.Failed(invalid.Error);
             yield break;
         }
-        var call = NewCall(request, bytes);
-        await foreach (var item in StreamPump.RunAsync(_retry, _options.OnNotice, (emit, ct) => StreamAttemptAsync(call, emit, ct), cancellationToken)
+        await foreach (var item in StreamPump.RunAsync(_retry, _options.OnNotice, (emit, ct) => StreamAttemptAsync(call, emit, ct), cancellationToken, call.Ladder)
             .ConfigureAwait(false))
         {
-            yield return item;
+            yield return item is StreamEvent.Completed done ? new StreamEvent.Completed(ResponsesRelax.Mark(call.Ladder, request, done.Response)) : item;
         }
     }
 
@@ -33,7 +32,7 @@ public sealed partial class ResponsesBackend
         CallContext call, Action<StreamEvent> emit, CancellationToken ct)
     {
         using var ticket = await ReserveAsync(call, ct).ConfigureAwait(false);
-        var message = NewRequest(call.Body, stream: true);
+        var message = NewRequest(Body(call), stream: call.Streaming);
         if (!message.TryGetValue(out var http))
         {
             return AdapterAttempts.Terminal(message.Error);
@@ -49,7 +48,7 @@ public sealed partial class ResponsesBackend
             using (reply)
             {
                 AdapterAttempts.Observe(call.Pacer, reply.Headers, _options.Time);
-                if (!reply.IsSuccess || !await SseReader.DetectAsync(reply.Body, reply.ContentType, requestedStream: true, ct).ConfigureAwait(false))
+                if (!reply.IsSuccess || !await SseReader.DetectAsync(reply.Body, reply.ContentType, requestedStream: call.Streaming, ct).ConfigureAwait(false))
                 {
                     return await PlainReplyAsync(call, ticket, reply, ct).ConfigureAwait(false);
                 }
@@ -69,7 +68,7 @@ public sealed partial class ResponsesBackend
         }
         if (!reply.IsSuccess)
         {
-            return HttpFailure(call.Pacer, reply.StatusCode, reply.Headers, bytes);
+            return HttpFailure(call, reply.StatusCode, reply.Headers, bytes);
         }
         return AdapterAttempts.Settle(call.Pacer, ticket, ResponsesResponseReader.Parse(bytes), deliveredOutput: false);
     }

@@ -12,7 +12,11 @@ namespace Kodemancer.Core.Providers.ChatCompletions;
 /// </summary>
 public static class ChatRequestWriter
 {
-    public static Result<byte[], ProviderError> Write(ModelRequest request, MaxTokensField maxTokensField, bool stream)
+    public static Result<byte[], ProviderError> Write(ModelRequest request, MaxTokensField maxTokensField, bool stream) =>
+        Write(request, maxTokensField, stream, streamUsage: true);
+
+    /// <param name="streamUsage">False drops <c>stream_options</c> (PRV-026 <c>stream_usage</c> step).</param>
+    public static Result<byte[], ProviderError> Write(ModelRequest request, MaxTokensField maxTokensField, bool stream, bool streamUsage)
     {
         ArgumentNullException.ThrowIfNull(request);
         var buffer = new ArrayBufferWriter<byte>();
@@ -49,9 +53,12 @@ public static class ChatRequestWriter
             {
                 // PRV-030: usage arrives in a final chunk only when asked for.
                 json.WriteBoolean("stream", true);
-                json.WriteStartObject("stream_options");
-                json.WriteBoolean("include_usage", true);
-                json.WriteEndObject();
+                if (streamUsage)
+                {
+                    json.WriteStartObject("stream_options");
+                    json.WriteBoolean("include_usage", true);
+                    json.WriteEndObject();
+                }
             }
             json.WriteEndObject();
         }

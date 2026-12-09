@@ -19,7 +19,12 @@ public static class ResponsesRequestWriter
     /// <summary>What <c>include</c> asks for, so reasoning can be resent with <c>store:false</c> (PRV-033).</summary>
     public const string EncryptedReasoning = "reasoning.encrypted_content";
 
-    public static Result<byte[], ProviderError> Write(ModelRequest request, bool stream)
+    public static Result<byte[], ProviderError> Write(ModelRequest request, bool stream) =>
+        Write(request, stream, summary: true, include: true);
+
+    /// <param name="summary">False drops <c>reasoning.summary</c> (PRV-026 <c>reasoning_summary</c> step).</param>
+    /// <param name="include">False drops the encrypted-reasoning <c>include</c> (<c>reasoning_include</c> step).</param>
+    public static Result<byte[], ProviderError> Write(ModelRequest request, bool stream, bool summary, bool include)
     {
         ArgumentNullException.ThrowIfNull(request);
         var buffer = new ArrayBufferWriter<byte>();
@@ -46,7 +51,7 @@ public static class ResponsesRequestWriter
                 // PRV-003, PRV-031: streaming with effort also asks for the reasoning summary.
                 json.WriteStartObject("reasoning");
                 json.WriteString("effort", ChatRequestWriter.EffortText(effort));
-                if (stream)
+                if (stream && summary)
                 {
                     json.WriteString("summary", "auto");
                 }
@@ -69,7 +74,7 @@ public static class ResponsesRequestWriter
                 json.WriteString("prompt_cache_key", request.CacheKey); // PRV-064: omitted when empty.
             }
             json.WriteBoolean("store", false);
-            if (request.Effort is not null)
+            if (request.Effort is not null && include)
             {
                 // Stateless reasoning resend needs the encrypted content (M1-09 Decision Log).
                 json.WriteStartArray("include");

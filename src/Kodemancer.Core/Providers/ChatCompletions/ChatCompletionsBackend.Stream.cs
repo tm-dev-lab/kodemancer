@@ -15,18 +15,16 @@ public sealed partial class ChatCompletionsBackend
     public async IAsyncEnumerable<StreamEvent> StreamAsync(ModelRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var body = ChatRequestWriter.Write(request, _connection.MaxTokensField, stream: true);
-        if (!body.TryGetValue(out var bytes))
+        var call = NewCall(request, stream: true);
+        if (Body(call) is { IsSuccess: false } invalid)
         {
-            yield return new StreamEvent.Failed(body.Error);
+            yield return new StreamEvent.Failed(invalid.Error);
             yield break;
         }
-        var call = new CallContext(request, bytes, _options.Pacers.For(_connection.ConnectionId, request.Model),
-            PaceCostEstimator.Estimate(request, _options.Transport));
-        await foreach (var item in StreamPump.RunAsync(_retry, _options.OnNotice, (emit, ct) => StreamAttemptAsync(call, emit, ct), cancellationToken)
+        await foreach (var item in StreamPump.RunAsync(_retry, _options.OnNotice, (emit, ct) => StreamAttemptAsync(call, emit, ct), cancellationToken, call.Ladder)
             .ConfigureAwait(false))
         {
-            yield return item;
+            yield return item is StreamEvent.Completed done ? new StreamEvent.Completed(ChatRelax.Mark(call.Ladder, request, done.Response)) : item;
         }
     }
 
@@ -34,7 +32,7 @@ public sealed partial class ChatCompletionsBackend
         CallContext call, Action<StreamEvent> emit, CancellationToken ct)
     {
         using var ticket = await ReserveAsync(call, ct).ConfigureAwait(false);
-        var message = NewRequest(call.Body, stream: true);
+        var message = NewRequest(Body(call), stream: call.Streaming);
         if (!message.TryGetValue(out var http))
         {
             return AdapterAttempts.Terminal(message.Error);
@@ -50,7 +48,7 @@ public sealed partial class ChatCompletionsBackend
             using (reply)
             {
                 AdapterAttempts.Observe(call.Pacer, reply.Headers, _options.Time);
-                if (!reply.IsSuccess || !await SseReader.DetectAsync(reply.Body, reply.ContentType, requestedStream: true, ct).ConfigureAwait(false))
+                if (!reply.IsSuccess || !await SseReader.DetectAsync(reply.Body, reply.ContentType, requestedStream: call.Streaming, ct).ConfigureAwait(false))
                 {
                     return await PlainReplyAsync(call, ticket, reply, ct).ConfigureAwait(false);
                 }
@@ -70,7 +68,7 @@ public sealed partial class ChatCompletionsBackend
         }
         if (!reply.IsSuccess)
         {
-            return HttpFailure(call.Pacer, reply.StatusCode, reply.Headers, bytes);
+            return HttpFailure(call, reply.StatusCode, reply.Headers, bytes);
         }
         return AdapterAttempts.Settle(call.Pacer, ticket, ChatResponseReader.Parse(bytes), deliveredOutput: false);
     }
@@ -109,7 +107,9 @@ public sealed partial class ChatCompletionsBackend
                     break;
                 case SseItem.Ended ended:
                     tracker.OnBytes(ended.TotalBytes);
-                    if (ended.End != BodyEnd.Completed)
+                    // PRV-030: a finish_reason already arrived, so an idle timeout or a drop before [DONE]
+                    // (servers that never send it, or close late) ends a complete response, not a cut.
+                    if (ended.End != BodyEnd.Completed && !(accumulator.Finished && ended.End is BodyEnd.IdleTimeout or BodyEnd.TransportDropped))
                     {
                         return Cut(call.Pacer, tracker, new BodyEndBox(ended.End).ToError(tracker.DeliveredOutput));
                     }

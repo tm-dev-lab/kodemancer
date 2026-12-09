@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Catalog\models-snapshot.json" LogicalName="Kodemancer.Core.Catalog.models-snapshot.json" />
+  </ItemGroup>
+
 </Project>

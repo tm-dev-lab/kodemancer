@@ -24,10 +24,10 @@ public sealed partial class GeminiBackend
             yield break;
         }
         var call = NewCall(request, stream: true);
-        await foreach (var item in StreamPump.RunAsync(_retry, _options.OnNotice, (emit, ct) => StreamAttemptAsync(call, emit, ct), cancellationToken)
+        await foreach (var item in StreamPump.RunAsync(_retry, _options.OnNotice, (emit, ct) => StreamAttemptAsync(call, emit, ct), cancellationToken, call.Ladder)
             .ConfigureAwait(false))
         {
-            yield return item;
+            yield return item is StreamEvent.Completed done ? new StreamEvent.Completed(GeminiRelax.Mark(call.Ladder, request, done.Response)) : item;
         }
     }
 

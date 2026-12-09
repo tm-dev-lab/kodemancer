@@ -15,6 +15,9 @@ public enum AnthropicThinkingStyle
     /// M1-12 relax ladder moves to after a 400 that refuses <c>adaptive</c>.
     /// </summary>
     Budget,
+
+    /// <summary>No <c>thinking</c> field (the effort still goes to <c>output_config</c>): where the PRV-039 ladder ends.</summary>
+    Off,
 }
 
 /// <summary>

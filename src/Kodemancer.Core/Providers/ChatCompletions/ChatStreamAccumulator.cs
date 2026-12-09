@@ -7,7 +7,9 @@ namespace Kodemancer.Core.Providers.ChatCompletions;
 /// <summary>
 /// Accumulates one Chat Completions SSE stream (PRV-030). Each <c>data:</c> payload goes to
 /// <see cref="Feed"/>, which returns the deltas to emit and, for an <c>error</c> chunk, the error.
-/// Tool calls are assembled by <c>index</c>. Not thread-safe; one per attempt.
+/// Tool calls are assembled by <c>index</c>; chunks without one (one complete call per chunk) are keyed by
+/// <c>id</c>, and a <c>function.name</c> resent whole in every chunk (older Ollama/vLLM) is kept once.
+/// Not thread-safe; one per attempt.
 /// </summary>
 public sealed class ChatStreamAccumulator
 {
@@ -20,6 +22,9 @@ public sealed class ChatStreamAccumulator
 
     /// <summary>PRV-030: complete with <c>[DONE]</c> or a <c>finish_reason</c>; otherwise the stream is <c>no_final</c>.</summary>
     public bool Complete => Done || _finish is not null;
+
+    /// <summary>True once a choice carried a <c>finish_reason</c>.</summary>
+    public bool Finished => _finish is not null;
 
     public Usage? Usage { get; private set; }
 
@@ -109,13 +114,13 @@ public sealed class ChatStreamAccumulator
         {
             return;
         }
-        var index = call.TryGetProperty("index", out var i) && i.TryGetInt32(out var parsed) ? parsed : position;
+        var id = ChatResponseReader.Text(call, "id");
+        var index = call.TryGetProperty("index", out var i) && i.TryGetInt32(out var parsed) ? parsed : IndexWithout(id, position);
         if (!_calls.TryGetValue(index, out var builder))
         {
             builder = new ToolCallBuilder();
             _calls[index] = builder;
         }
-        var id = ChatResponseReader.Text(call, "id");
         if (!string.IsNullOrEmpty(id))
         {
             builder.Id = id;
@@ -125,6 +130,10 @@ public sealed class ChatStreamAccumulator
         if (call.TryGetProperty("function", out var function) && function.ValueKind == JsonValueKind.Object)
         {
             name = ChatResponseReader.Text(function, "name");
+            if (!string.IsNullOrEmpty(name) && builder.Name.Length > 0 && builder.Name.Equals(name))
+            {
+                name = null; // the whole name again, not a fragment
+            }
             builder.Name.Append(name);
             if (function.TryGetProperty("arguments", out var args))
             {
@@ -133,6 +142,24 @@ public sealed class ChatStreamAccumulator
             }
         }
         deltas.Add(new StreamEvent.ToolCallDelta(index, string.IsNullOrEmpty(id) ? null : id, string.IsNullOrEmpty(name) ? null : name, fragment));
+    }
+
+    // No index: a known id continues its call, a new id opens the next slot, no id continues the last call
+    // (or takes the chunk position when there is none yet).
+    private int IndexWithout(string? id, int position)
+    {
+        if (!string.IsNullOrEmpty(id))
+        {
+            foreach (var (key, existing) in _calls)
+            {
+                if (existing.Id == id)
+                {
+                    return key;
+                }
+            }
+            return _calls.Count == 0 ? position : _calls.Keys.Max() + 1 + position;
+        }
+        return _calls.Count == 0 ? position : _calls.Keys.Max();
     }
 
     private sealed class ToolCallBuilder

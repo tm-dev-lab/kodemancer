@@ -21,11 +21,12 @@ internal static class StreamPump
         RetryExecutor retry,
         Action<TransportNotice>? onNotice,
         Func<Action<StreamEvent>, CancellationToken, Task<Attempt>> attempt,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken,
+        Relax.RelaxLadder? ladder = null)
     {
         var channel = Channel.CreateUnbounded<StreamEvent>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var run = ProduceAsync(retry, onNotice, attempt, channel.Writer, stop.Token);
+        var run = ProduceAsync(retry, onNotice, attempt, ladder, channel.Writer, stop.Token);
         try
         {
             await foreach (var item in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
@@ -51,25 +52,40 @@ internal static class StreamPump
         RetryExecutor retry,
         Action<TransportNotice>? onNotice,
         Func<Action<StreamEvent>, CancellationToken, Task<Attempt>> attempt,
+        Relax.RelaxLadder? ladder,
         ChannelWriter<StreamEvent> writer,
         CancellationToken ct)
     {
         try
         {
             var emitted = false;
-            var outcome = await retry.RunAsync(
-                async (n, token) =>
-                {
-                    if (n > 1 && emitted)
+            Result<ModelResponse, ProviderError> result;
+            while (true)
+            {
+                var outcome = await retry.RunAsync(
+                    async (n, token) =>
                     {
-                        writer.TryWrite(new StreamEvent.Retrying(n));
-                        emitted = false;
-                    }
-                    return await attempt(e => emitted |= Emit(writer, e), token).ConfigureAwait(false);
-                },
-                onNotice,
-                ct).ConfigureAwait(false);
-            var result = AdapterAttempts.Unwrap(outcome);
+                        if (emitted)
+                        {
+                            writer.TryWrite(new StreamEvent.Retrying(n));
+                            emitted = false;
+                        }
+                        return await attempt(e => emitted |= Emit(writer, e), token).ConfigureAwait(false);
+                    },
+                    onNotice,
+                    ct).ConfigureAwait(false);
+                result = AdapterAttempts.Unwrap(outcome);
+                // PRV-025/PRV-026: a relaxed 400 resends at once with the relaxed body; only a success is learned.
+                if (result.IsSuccess)
+                {
+                    ladder?.Learn();
+                    break;
+                }
+                if (ladder is null || !ladder.TakePending())
+                {
+                    break;
+                }
+            }
             writer.TryWrite(result.IsSuccess ? new StreamEvent.Completed(result.Value) : new StreamEvent.Failed(result.Error));
             writer.TryComplete();
         }

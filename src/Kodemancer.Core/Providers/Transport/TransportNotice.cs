@@ -22,4 +22,12 @@ public abstract record TransportNotice
 
     /// <summary>PRV-020: the pacer holds this request; shown only for waits over the notice threshold.</summary>
     public sealed record PaceWait(int Seconds) : TransportNotice;
+
+    /// <summary>
+    /// PRV-025: a 400 named an optional field and the request is resent without it. <paramref name="Step"/>
+    /// is a stable step name (<c>cache_key</c>, <c>web_search</c>, <c>reasoning_summary</c>, <c>stream_usage</c>,
+    /// <c>stream</c>, <c>effort</c>, <c>thinking</c>, <c>thinking_display</c>, <c>thinking_summary</c>,
+    /// <c>max_tokens</c>, or <c>reasoning_include</c>).
+    /// </summary>
+    public sealed record Relaxed(string Step) : TransportNotice;
 }

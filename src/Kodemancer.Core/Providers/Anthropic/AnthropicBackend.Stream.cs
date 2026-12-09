@@ -28,12 +28,13 @@ public sealed partial class AnthropicBackend
         }
         var session = new PauseTurnSession(request);
         var earlier = new List<StreamEvent>(); // Deltas of the finished continuations (PRV-043).
+        var ladder = NewLadder(request);
         while (true)
         {
-            var call = NewCall(session.Request, stream: true);
+            var call = NewCall(session.Request, stream: true, ladder);
             var current = new List<StreamEvent>();
             StreamEvent? terminal = null;
-            await foreach (var item in StreamPump.RunAsync(_retry, _options.OnNotice, (emit, ct) => StreamAttemptAsync(call, emit, ct), cancellationToken)
+            await foreach (var item in StreamPump.RunAsync(_retry, _options.OnNotice, (emit, ct) => StreamAttemptAsync(call, emit, ct), cancellationToken, ladder)
                 .ConfigureAwait(false))
             {
                 if (item is StreamEvent.Completed or StreamEvent.Failed)
@@ -64,10 +65,11 @@ public sealed partial class AnthropicBackend
             earlier.AddRange(current);
             if (!session.Continue(turn))
             {
-                var final = session.Finish(turn);
+                var final = Mark(call, request, session.Finish(turn));
                 yield return final.IsSuccess ? new StreamEvent.Completed(final.Value) : new StreamEvent.Failed(final.Error);
                 yield break;
             }
+            ladder.Close(); // PRV-043: a 400 on a continuation surfaces as an error, with no loop.
         }
     }
 
