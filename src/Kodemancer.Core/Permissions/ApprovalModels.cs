@@ -10,7 +10,14 @@ public enum ApprovalDecision
 }
 
 /// <summary>Who asks: project, run, role, task and the execution a Stop applies to (LTP-076, LTP-078).</summary>
-public sealed record ApprovalContext(string ProjectId, string RunId, AgentRole Role, string? TaskId = null, string? ExecutionId = null);
+public sealed record ApprovalContext(string ProjectId, string RunId, AgentRole Role, string? TaskId = null, string? ExecutionId = null)
+{
+    /// <summary>
+    /// The proof commands of the task being run (BLUEPRINT principle 9, LTP-074 a), set once per run by the caller.
+    /// Each runs without a prompt for the Developer and Reviewer roles, matched by exact grant key (LTP-073).
+    /// </summary>
+    public IReadOnlyList<string> ProofCommands { get; init; } = [];
+}
 
 /// <summary>A command waiting for the human. <see cref="CommandText"/> is the text the model wrote.</summary>
 public sealed record ApprovalRequest(ApprovalContext Context, string CommandText, bool Windows);

@@ -4,8 +4,14 @@ using System.Text.Json.Nodes;
 
 namespace Kodemancer.Core.Permissions;
 
-/// <summary>The current policy and, when the settings were unreadable, a warning (LTP-080).</summary>
-public sealed record PolicyLoad(CommandPolicy Policy, string? Warning = null);
+/// <summary>
+/// The current policy and, when the settings were unreadable, a warning (LTP-080). <see cref="Notice"/> is a
+/// non-fatal warning about settings that loaded fine but carry an ignored field; it never changes the policy.
+/// </summary>
+public sealed record PolicyLoad(CommandPolicy Policy, string? Warning = null)
+{
+    public string? Notice { get; init; }
+}
 
 /// <summary>
 /// Project command settings, written only by the human or by an "always" decision, never by an
@@ -47,7 +53,8 @@ public sealed class InMemoryPolicyStore(CommandPolicy policy) : IPolicyStore
 }
 
 /// <summary>
-/// JSON settings file: <c>{"mode":"allowlist","allowed_commands":[],"denied_commands":[],"test_command":null}</c>.
+/// JSON settings file: <c>{"mode":"allowlist","allowed_commands":[],"denied_commands":[]}</c>.
+/// A legacy <c>test_command</c> field is ignored with a notice (BLUEPRINT principle 9: proof commands belong to the run).
 /// Writes follow LTP-079: one process-wide lock, no-link regular file under a size limit,
 /// idempotent, temp file created new (0600 on Unix), flushed to disk, original mode restored,
 /// then renamed over the target; the temp file is removed on failure. Unknown fields are kept.
@@ -91,11 +98,12 @@ public sealed class FilePolicyStore : IPolicyStore
             {
                 return new(CommandPolicy.Empty with { Mode = PermissionMode.Ask }, $"command settings have an unknown mode `{modeText}`; Full auto is off");
             }
-            return new(new CommandPolicy(Strings(read, "allowed_commands"), Strings(read, "denied_commands"))
+            return new(new CommandPolicy(Strings(read, "allowed_commands"), Strings(read, "denied_commands")) { Mode = mode.Value })
             {
-                Mode = mode.Value,
-                TestCommand = read["test_command"]?.GetValue<string>(),
-            });
+                Notice = read.ContainsKey("test_command")
+                    ? "command settings have a `test_command` field, which is ignored: proof commands now belong to each run (e.g. `kodemancer run --proof`)"
+                    : null,
+            };
         }
         catch (Exception ex) when (ex is FormatException or InvalidOperationException or JsonException)
         {

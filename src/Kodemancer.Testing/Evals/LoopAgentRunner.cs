@@ -67,10 +67,10 @@ public sealed class LoopAgentRunner : IAgentRunner
         var run = Interlocked.Increment(ref _runs).ToString(CultureInfo.InvariantCulture);
         var context = ToolContext.ForWorkspace(workspace);
         var gate = new PolicyCommandGate(
-            new InMemoryPolicyStore(CommandPolicy.Empty with { TestCommand = proof.Count > 0 ? proof[0] : null }),
+            new InMemoryPolicyStore(CommandPolicy.Empty),
             new DenyingApprovalBroker(),
             new RecordingEventSink(),
-            () => new ApprovalContext("eval", run, AgentRole.Developer));
+            () => new ApprovalContext("eval", run, AgentRole.Developer) { ProofCommands = proof });
         var tools = FileTools.All().Append(new RunCommandTool(CommandRunners.ForCurrentOs(), gate,
             new RunCommandOptions { DefaultTimeout = TimeSpan.FromSeconds(120), MaxTimeout = TimeSpan.FromSeconds(120) }));
         var sessionId = "developer:eval:" + run;

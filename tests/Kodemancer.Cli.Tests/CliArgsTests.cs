@@ -23,6 +23,17 @@ public class CliArgsTests
     }
 
     [Fact]
+    public void Parse_RunProof_IsRepeatableAndOnlyForRun()
+    {
+        var a = CliArgsParser.Parse(["run", "t", "--repo", ".", "--proof", "dotnet test", "--proof=npm test"]).Value;
+
+        Assert.Equal(["dotnet test", "npm test"], a.Proof);
+        Assert.Empty(CliArgsParser.Parse(["run", "t", "--repo", "."]).Value.Proof);
+        Assert.False(CliArgsParser.Parse(["run", "t", "--repo", ".", "--proof", " "]).IsSuccess);
+        Assert.False(CliArgsParser.Parse(["eval", "--proof", "x"]).IsSuccess);
+    }
+
+    [Fact]
     public void Parse_RunDefaults_StandardTierAndNoModeOverride()
     {
         var a = CliArgsParser.Parse(["run", "t", "--repo", "."]).Value;

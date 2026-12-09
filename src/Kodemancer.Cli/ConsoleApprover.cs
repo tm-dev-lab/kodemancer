@@ -34,11 +34,32 @@ public sealed class ConsoleApprover(CliHost host, RunObserver observer) : IPermi
             broker.Resolve(request.ProjectId, request.RequestId, ApprovalDecision.Deny);
             return;
         }
+        Task previous;
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_gate)
         {
             // One prompt at a time: each waits for the previous one.
-            _pending = _pending.ContinueWith(_ => AskAsync(broker, request), CancellationToken.None,
-                TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+            previous = _pending;
+            _pending = done.Task;
+        }
+        _ = AskAfterAsync(previous, broker, request, done);
+    }
+
+    /// <summary>
+    /// Shows the prompt as soon as the previous one is answered: inline when none is pending. It used to be queued
+    /// on the thread pool, so on a busy machine the broker's timeout (LTP-076, already running) could expire
+    /// before the prompt was ever shown, denying a command the human never saw.
+    /// </summary>
+    private async Task AskAfterAsync(Task previous, IApprovalBroker broker, PendingApproval request, TaskCompletionSource done)
+    {
+        try
+        {
+            await previous.ConfigureAwait(false);
+            await AskAsync(broker, request).ConfigureAwait(false);
+        }
+        finally
+        {
+            done.SetResult();
         }
     }
 

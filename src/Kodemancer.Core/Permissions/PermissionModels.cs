@@ -59,8 +59,8 @@ public sealed record DangerAssessment(DangerKind Kind, string? Reason = null)
 
 /// <summary>
 /// A project's command policy: <c>allowed_commands</c> and <c>denied_commands</c> globs (LTP-071),
-/// the mode, and the project test command that never prompts (LTP-074 a). Built-in denies are
-/// always added by the evaluator and cannot be removed here.
+/// and the mode. There is no project test command (BLUEPRINT principle 9): proof commands belong to the run
+/// (<see cref="ApprovalContext.ProofCommands"/>, LTP-074 a). Built-in denies are always added by the evaluator.
 /// </summary>
 public sealed record CommandPolicy
 {
@@ -76,13 +76,10 @@ public sealed record CommandPolicy
 
     public PermissionMode Mode { get; init; } = PermissionMode.Allowlist;
 
-    /// <summary>Exact test command (compared by grant key, LTP-073); runs without a prompt for Developer and Reviewer.</summary>
-    public string? TestCommand { get; init; }
-
     public static CommandPolicy Empty { get; } = new();
 
     public CommandPolicy WithAllowed(string pattern) =>
-        new(Allowed.Append(pattern), Denied) { Mode = Mode, TestCommand = TestCommand };
+        new(Allowed.Append(pattern), Denied) { Mode = Mode };
 
     // LTP-071: patterns are whitespace-normalized when loaded; empty ones are dropped.
     private static List<string> Normalize(IEnumerable<string>? patterns) =>

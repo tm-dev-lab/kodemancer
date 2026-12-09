@@ -23,7 +23,7 @@ scripts/test.sh
 
 ```text
 kodemancer run "<task>" --repo <path> [--tier deep|standard|fast] [--mode ask|allowlist|full-auto]
-                        [--max-usd N] [--max-steps N] [--config <file>]
+                        [--max-usd N] [--max-steps N] [--config <file>] [--proof "<command>"]...
 kodemancer eval [--tier ...] [--scenario <id>] [--scenarios-dir <dir>] [--max-steps N] [--config <file>]
 kodemancer models [--provider <id>]
 kodemancer config check [--config <file>]
@@ -36,7 +36,9 @@ kodemancer config check [--config <file>]
   anything typed or pasted earlier (or after an earlier prompt timed out) is discarded, never read as an allow.
   Without a terminal (stdin redirected) they are denied with a message. Ctrl+C stops the run. `--mode`
   overrides the project's command mode for this run, unless the project's command settings are invalid
-  (then Ask stays in force).
+  (then Ask stays in force). `--proof "<command>"` (repeatable) names the run's proof commands: each exact
+  command runs without a prompt and the agent is told to prove the change with them. There is no fixed
+  test command per project; an old `test_command` field in the command settings is ignored with a warning.
 - `eval` runs `evals/scenarios` with the real loop against the configured model and prints PASS/FAIL/SKIP per
   scenario and a summary `P passed, F failed, S skipped` (the M1 exit criterion: run it once per provider).
   The scenario scripts are ignored; the configured model works and the checks decide. Each scenario

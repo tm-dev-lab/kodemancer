@@ -117,11 +117,6 @@ public static class ScenarioLoader
         {
             problems.Add("proof commands must not be blank");
         }
-        if (dto.Proof is { Count: > 1 })
-        {
-            // CommandPolicy grants one test command; the grant moves to the run in M1-15.
-            problems.Add("at most one proof command is supported for now");
-        }
         if (problems.Count > 0)
         {
             return new ScenarioLoadError(path, problems);

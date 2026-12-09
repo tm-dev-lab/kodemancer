@@ -37,7 +37,7 @@ public sealed class PolicyCommandGateTests
     }
 
     private static CommandPolicy Policy(PermissionMode mode) =>
-        new(allowed: ["dotnet test*", "git status"], denied: ["curl *"]) { Mode = mode, TestCommand = "npm  test" };
+        new(allowed: ["dotnet test*", "git status"], denied: ["curl *"]) { Mode = mode };
 
     [Theory]
     // Allowlist (default): allowed runs, rest asks (times out to deny here), denied refused.
@@ -71,12 +71,26 @@ public sealed class PolicyCommandGateTests
     }
 
     [Fact]
-    public async Task CheckAsync_TestCommand_RunsWithoutPromptForDeveloperOnly_LTP074()
+    public async Task CheckAsync_ProofCommands_RunWithoutPromptForDeveloperOnly_LTP074()
+    {
+        // BLUEPRINT principle 9: proof commands come from the run context, exact grant key only.
+        var (gate, _, _) = Build(Policy(PermissionMode.Ask));
+        _ctx = _ctx with { ProofCommands = ["npm  test", "python3 -m pytest"] };
+        Assert.True((await gate.CheckAsync(Req("npm test"), CancellationToken.None)).Allowed);
+        Assert.True((await gate.CheckAsync(Req("python3 -m pytest"), CancellationToken.None)).Allowed);
+        Assert.False((await gate.CheckAsync(Req("npm test --watch"), CancellationToken.None)).Allowed);
+        Assert.False((await gate.CheckAsync(Req("python3 -m pytest x"), CancellationToken.None)).Allowed);
+        // LTP-039 runs first: the Reviewer has no run_command, so a proof grant never widens it.
+        _ctx = _ctx with { Role = AgentRole.Reviewer };
+        Assert.False((await gate.CheckAsync(Req("npm test"), CancellationToken.None)).Allowed);
+        _ctx = _ctx with { Role = AgentRole.Architect };
+        Assert.False((await gate.CheckAsync(Req("npm test"), CancellationToken.None)).Allowed);
+    }
+
+    [Fact]
+    public async Task CheckAsync_NoProofCommands_NothingSkipsThePrompt_LTP074()
     {
         var (gate, _, _) = Build(Policy(PermissionMode.Ask));
-        Assert.True((await gate.CheckAsync(Req("npm test"), CancellationToken.None)).Allowed);
-        Assert.False((await gate.CheckAsync(Req("npm test --watch"), CancellationToken.None)).Allowed);
-        _ctx = _ctx with { Role = AgentRole.Architect };
         Assert.False((await gate.CheckAsync(Req("npm test"), CancellationToken.None)).Allowed);
     }
 
@@ -172,6 +186,36 @@ public sealed class PolicyCommandGateTests
         {
             File.Delete(path);
         }
+    }
+
+    private sealed class SequenceStore(params PolicyLoad[] loads) : IPolicyStore
+    {
+        private int _next;
+
+        public PolicyLoad Load() => loads[Math.Min(_next++, loads.Length - 1)];
+
+        public bool TryAddAllowed(string pattern) => false;
+    }
+
+    [Fact]
+    public async Task CheckAsync_NoticeThenInvalidSettings_PublishesBothOncePerRun_LTP080()
+    {
+        // A leftover test_command notice must not use up the run's invalid-settings warning slot.
+        var valid = Policy(PermissionMode.Allowlist);
+        var store = new SequenceStore(
+            new PolicyLoad(valid) { Notice = "test_command is ignored" },
+            new PolicyLoad(valid) { Notice = "test_command is ignored" },
+            new PolicyLoad(new CommandPolicy(allowed: [], denied: []) { Mode = PermissionMode.Ask }, "settings invalid"));
+        var broker = new ApprovalBroker(_ => store, _events) { Timeout = TimeSpan.FromMilliseconds(20) };
+        var gate = new PolicyCommandGate(store, broker, _events, () => _ctx) { Windows = false };
+        for (var i = 0; i < 4; i++)
+        {
+            await gate.CheckAsync(Req("git status"), CancellationToken.None);
+        }
+        var published = _events.Events.OfType<PermissionSettingsWarning>().ToList();
+        Assert.Equal(2, published.Count);
+        Assert.Single(published, w => w.Message == "test_command is ignored");
+        Assert.Single(published, w => w.Message == "settings invalid");
     }
 
     [Theory]

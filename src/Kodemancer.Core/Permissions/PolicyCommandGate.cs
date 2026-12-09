@@ -15,7 +15,10 @@ public sealed class PolicyCommandGate : ICommandGate
     private readonly IPermissionEventSink _events;
     private readonly Func<ApprovalContext> _context;
     private readonly ICommandJudge? _judge;
+    // LTP-080: the invalid-settings warning and the legacy-field notice each have their own once-per-run
+    // slot, so an earlier notice never suppresses a later fallback-to-Ask warning in the same run.
     private readonly HashSet<string> _warnedRuns = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _noticedRuns = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
 
     /// <param name="store">Project settings, re-read on every command (LTP-074 c).</param>
@@ -47,7 +50,11 @@ public sealed class PolicyCommandGate : ICommandGate
         var load = _store.Load();
         if (load.Warning is { } warning)
         {
-            WarnOnce(ctx, warning);
+            PublishOnce(_warnedRuns, ctx, warning);
+        }
+        if (load.Notice is { } notice)
+        {
+            PublishOnce(_noticedRuns, ctx, notice);
         }
         var policy = load.Policy;
         var cmd = request.Command;
@@ -64,8 +71,10 @@ public sealed class PolicyCommandGate : ICommandGate
             return CommandGateDecision.Allow;
         }
         var key = AlwaysCriteria.GrantKey(text);
-        // LTP-074 a: the project test command never prompts (never for the Architect).
-        if (ctx.Role == AgentRole.Developer && policy.TestCommand is { } test && AlwaysCriteria.GrantKey(test) == key)
+        // LTP-074 a, BLUEPRINT principle 9: the run's proof commands never prompt, by exact grant key only
+        // (no glob, no interpreter widening), for the Developer and the Reviewer, never the Architect.
+        if (ctx.Role is AgentRole.Developer or AgentRole.Reviewer
+            && ctx.ProofCommands.Any(p => !string.IsNullOrWhiteSpace(p) && AlwaysCriteria.GrantKey(p) == key))
         {
             return CommandGateDecision.Allow;
         }
@@ -134,12 +143,12 @@ public sealed class PolicyCommandGate : ICommandGate
         return !real.TryGetValue(out var realPath) || PathRules.IsUnder(root, realPath, ignoreCase);
     }
 
-    private void WarnOnce(ApprovalContext ctx, string warning)
+    private void PublishOnce(HashSet<string> published, ApprovalContext ctx, string warning)
     {
         bool first;
         lock (_gate)
         {
-            first = _warnedRuns.Add(ctx.ProjectId + "\n" + ctx.RunId);
+            first = published.Add(ctx.ProjectId + "\n" + ctx.RunId);
         }
         if (first)
         {

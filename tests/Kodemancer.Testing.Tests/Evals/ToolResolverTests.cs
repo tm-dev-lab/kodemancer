@@ -129,7 +129,7 @@ public sealed class ToolResolverTests : IDisposable
     }
 
     [Fact]
-    public void LoadFile_ProofWithPlaceholder_IsResolved_AndAtMostOneIsAccepted()
+    public void LoadFile_ProofWithPlaceholder_IsResolved_AndManyAreAccepted()
     {
         var tools = new ToolResolver((exe, _) => exe == "lang3" ? (0, "Lang 3.1") : null, "linux");
 
@@ -139,7 +139,7 @@ public sealed class ToolResolverTests : IDisposable
 
         Assert.Equal(["lang3 -m t"], one.Proof);
         Assert.Equal("p lang3", one.Prompt);
-        Assert.False(two.IsSuccess);
+        Assert.Equal(["a", "b"], two.Value.Proof);
         Assert.Empty(none.Proof);
     }
 
@@ -176,5 +176,24 @@ public sealed class ToolResolverTests : IDisposable
         string Result(int request) => backend.Requests[request].Messages[^1].Parts.OfType<ToolResultPart>().Single().Content;
         Assert.False(Result(1).StartsWith("error: command not permitted", StringComparison.Ordinal), Result(1));
         Assert.StartsWith("error: command not permitted", Result(2), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RunAsync_TwoProofCommands_BothRunWithoutAPrompt_AThirdIsDenied_LTP074()
+    {
+        // BLUEPRINT principle 9: any number of proof commands per run, each by exact grant key.
+        var workspace = Directory.CreateDirectory(Path.Combine(_dir, "ws2")).FullName;
+        var backend = FakeScript.Create()
+            .ToolCall("run_command", new { command = "dotnet --version" })
+            .ToolCall("run_command", new { command = "dotnet --list-sdks" })
+            .ToolCall("run_command", new { command = "dotnet --info" })
+            .Text("done").Build();
+
+        await new LoopAgentRunner().RunAsync("t", workspace, backend, ["dotnet --version", "dotnet --list-sdks"], CancellationToken.None);
+
+        string Result(int request) => backend.Requests[request].Messages[^1].Parts.OfType<ToolResultPart>().Single().Content;
+        Assert.False(Result(1).StartsWith("error: command not permitted", StringComparison.Ordinal), Result(1));
+        Assert.False(Result(2).StartsWith("error: command not permitted", StringComparison.Ordinal), Result(2));
+        Assert.StartsWith("error: command not permitted", Result(3), StringComparison.Ordinal);
     }
 }

@@ -20,4 +20,10 @@ public static class DeveloperPrompt
 
         When the task is done, reply without tool calls: say what you changed (files), which tests you ran and their result, and anything you could not verify.
         """;
+
+    /// <summary>The prompt of a run; it names the run's proof commands (BLUEPRINT principle 9), which run without approval.</summary>
+    public static string For(IReadOnlyList<string> proof) => proof is not { Count: > 0 }
+        ? Text
+        : Text.TrimEnd() + "\n\nProve the change with: " + string.Join(", ", proof.Select(p => $"`{p}`"))
+            + ". These commands run without approval; run them on your final code.\n";
 }

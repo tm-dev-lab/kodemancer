@@ -64,7 +64,7 @@ public static class RunCommand
         var broker = new ApprovalBroker(_ => store, approver) { Timeout = host.ApprovalTimeout };
         approver.Broker = broker;
         const string projectId = "cli";
-        var gate = new PolicyCommandGate(store, broker, approver, () => new ApprovalContext(projectId, runId, AgentRole.Developer));
+        var gate = new PolicyCommandGate(store, broker, approver, () => new ApprovalContext(projectId, runId, AgentRole.Developer) { ProofCommands = cli.Proof });
         var tools = FileTools.All()
             .Append(new RunCommandTool(CommandRunners.ForCurrentOs(), gate))
             .Select(t => (ITool)new ObservedTool(t, observer));
@@ -76,7 +76,7 @@ public static class RunCommand
         AgentLoopResult result;
         try
         {
-            result = await loop.RunAsync([ChatMessage.System(DeveloperPrompt.Text), ChatMessage.User(cli.Task!)], ct).ConfigureAwait(false);
+            result = await loop.RunAsync([ChatMessage.System(DeveloperPrompt.For(cli.Proof)), ChatMessage.User(cli.Task!)], ct).ConfigureAwait(false);
         }
         finally
         {

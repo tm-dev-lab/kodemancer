@@ -19,14 +19,27 @@ public sealed class FilePolicyStoreTests : IDisposable
     }
 
     [Fact]
-    public void Load_ValidFile_ReadsListsModeAndTestCommand_LTP071()
+    public void Load_ValidFile_ReadsListsAndMode_LTP071()
     {
-        File.WriteAllText(SettingsPath, """{"mode":"full_auto","allowed_commands":["cargo  test*"],"denied_commands":["rm *"],"test_command":"dotnet test"}""");
-        var policy = new FilePolicyStore(SettingsPath).Load().Policy;
+        File.WriteAllText(SettingsPath, """{"mode":"full_auto","allowed_commands":["cargo  test*"],"denied_commands":["rm *"]}""");
+        var load = new FilePolicyStore(SettingsPath).Load();
+        var policy = load.Policy;
+        Assert.Null(load.Warning);
+        Assert.Null(load.Notice);
         Assert.Equal(PermissionMode.FullAuto, policy.Mode);
         Assert.Equal(["cargo test*"], policy.Allowed);
         Assert.Equal(["rm *"], policy.Denied);
-        Assert.Equal("dotnet test", policy.TestCommand);
+    }
+
+    [Fact]
+    public void Load_LegacyTestCommand_IsIgnoredWithANotice_BlueprintPrinciple9()
+    {
+        File.WriteAllText(SettingsPath, """{"mode":"full_auto","allowed_commands":["git status"],"test_command":"dotnet test"}""");
+        var load = new FilePolicyStore(SettingsPath).Load();
+        Assert.Null(load.Warning);
+        Assert.Contains("test_command", load.Notice, StringComparison.Ordinal);
+        Assert.Equal(PermissionMode.FullAuto, load.Policy.Mode);
+        Assert.Equal(["git status"], load.Policy.Allowed);
     }
 
     [Theory]

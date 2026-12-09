@@ -63,7 +63,7 @@ Order is the dispatch order; `deps` must be done first.
   them generically and skips with the scenario's own message when a tool is missing. Product code
   (Core, CLI `run`) keeps no language-specific behavior beyond the command-safety lists (which
   recognize commands, never require them). Tier normal. Deps M1-13.
-- [ ] **M1-15** Proof commands per task, not per project (BLUEPRINT principle 9). Remove
+- [x] **M1-15** Proof commands per task, not per project (BLUEPRINT principle 9). Remove
   `TestCommand` from `CommandPolicy` and the project settings file (`test_command`); the command
   gate takes the current task's proof commands from the run (LTP-074 a, exact grant key, executor
   and reviewer only), set by the caller: the eval scenario's `proof`, later the task file (M2).
@@ -109,6 +109,7 @@ Order is the dispatch order; `deps` must be done first.
 
 - 2026-12-09: M1-13 done after one review round, fixed one tier up (complex): F-01 HIGH stale stdin lines could answer a later approval prompt; F-02 eval exited 0 when every scenario was skipped, and the harness hard-coded `python3` (Windows skipped everything); F-03 missing tests. Windows CI green. The user then set principle 8 (no technology coupling); the eval's Python launcher becomes data in M1-14.
 - 2026-12-09: M1-14 done, approved on first review. The eval harness and `kodemancer eval` name no language: scenarios declare tools (`tools`: id, `expect`, probes per OS) and `proof` commands as data, `{tool:<id>}` placeholders. Windows CI: `RunCommandTests.Run_InteractiveAllowOnce_RunsTheCommand` failed once (no prompt read) and passed on re-run with no change; flaky, investigate in M1-15.
+- 2026-12-09: M1-15 done after one review round, fixed one tier up (complex): F-01 the legacy `test_command` notice shared LTP-080's once-per-run warning slot, so a file that later became invalid dropped the run to Ask silently. Flaky `Run_InteractiveAllowOnce_RunsTheCommand` root cause: `ConsoleApprover.Publish` queued each prompt on the thread pool, so on a busy machine the prompt could start after the broker's approval timeout and deny unseen; prompts now chain asynchronously and start at once. Windows CI green. Open for M2: LTP-039 keeps the Reviewer from running commands, so the proof grant for the Reviewer is unused (the app runs the proof anyway, BLUEPRINT §4).
 
 ## Decision Log
 

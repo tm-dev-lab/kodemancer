@@ -90,6 +90,31 @@ public class RunCommandTests
     }
 
     [Fact]
+    public async Task Run_ProofCommands_RunWithoutAPromptAndAreNamedInThePrompt_LTP074()
+    {
+        // BLUEPRINT principle 9: --proof is repeatable; each exact command runs without approval.
+        using var box = Box();
+        var fake = new FakeModelBackend([
+            ScriptedTurn.FromToolCalls([Call("run_command", new { command = "dotnet --version" })]),
+            ScriptedTurn.FromToolCalls([Call("run_command", new { command = "dotnet --list-sdks" })]),
+            ScriptedTurn.FromToolCalls([Call("run_command", new { command = "dotnet --info" })]),
+            ScriptedTurn.FromText("done"),
+        ]);
+        var input = new ScriptedInput(true);
+
+        var code = await CliApp.RunAsync(Run(box, "check dotnet", "--proof", "dotnet --version", "--proof", "dotnet --list-sdks"),
+            box.Host(input, () => fake), CancellationToken.None);
+
+        Assert.Equal(0, code);
+        Assert.Equal(1, input.Reads); // only the third command asked (and got no answer: deny)
+        Assert.Contains("Prove the change with: `dotnet --version`, `dotnet --list-sdks`", fake.Requests[0].Messages[0].Parts.OfType<TextPart>().Single().Text, StringComparison.Ordinal);
+        string Result(int r) => fake.Requests[r].Messages[^1].Parts.OfType<ToolResultPart>().Single().Content;
+        Assert.DoesNotContain("denied", Result(1), StringComparison.Ordinal);
+        Assert.DoesNotContain("denied", Result(2), StringComparison.Ordinal);
+        Assert.Contains("denied", Result(3), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Run_InteractiveNoAnswer_IsDeny()
     {
         using var box = Box();

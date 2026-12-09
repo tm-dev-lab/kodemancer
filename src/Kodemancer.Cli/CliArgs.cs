@@ -38,6 +38,9 @@ public sealed record CliArgs(CliCommand Command)
     public string? ScenariosDir { get; init; }
 
     public string? Provider { get; init; }
+
+    /// <summary><c>run --proof</c>, repeatable: the run's proof commands (BLUEPRINT principle 9, LTP-074 a).</summary>
+    public IReadOnlyList<string> Proof { get; init; } = [];
 }
 
 /// <summary>A small hand-written parser (no dependency): <c>--name value</c> or <c>--name=value</c>.</summary>
@@ -45,7 +48,7 @@ public static class CliArgsParser
 {
     private static readonly Dictionary<CliCommand, string[]> Allowed = new()
     {
-        [CliCommand.Run] = ["--repo", "--tier", "--mode", "--max-usd", "--max-steps", "--config"],
+        [CliCommand.Run] = ["--repo", "--proof", "--tier", "--mode", "--max-usd", "--max-steps", "--config"],
         [CliCommand.Eval] = ["--tier", "--scenario", "--scenarios-dir", "--max-steps", "--config"],
         [CliCommand.Models] = ["--provider"],
         [CliCommand.ConfigCheck] = ["--config"],
@@ -88,6 +91,7 @@ public static class CliArgsParser
         }
         var options = new Dictionary<string, string>(StringComparer.Ordinal);
         var positional = new List<string>();
+        var proof = new List<string>();
         for (var i = 0; i < rest.Count; i++)
         {
             var token = rest[i];
@@ -117,15 +121,24 @@ public static class CliArgsParser
             {
                 return Fail($"option `{name}` needs a value");
             }
+            if (name == "--proof")
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return Fail("--proof needs a command");
+                }
+                proof.Add(value.Trim());
+                continue;
+            }
             if (!options.TryAdd(name, value))
             {
                 return Fail($"option `{name}` given twice");
             }
         }
-        return Build(command, options, positional);
+        return Build(command, options, positional, proof);
     }
 
-    private static Result<CliArgs, string> Build(CliCommand command, Dictionary<string, string> o, List<string> positional)
+    private static Result<CliArgs, string> Build(CliCommand command, Dictionary<string, string> o, List<string> positional, List<string> proof)
     {
         var parsed = new CliArgs(command)
         {
@@ -134,6 +147,7 @@ public static class CliArgsParser
             Scenario = o.GetValueOrDefault("--scenario"),
             ScenariosDir = o.GetValueOrDefault("--scenarios-dir"),
             Provider = o.GetValueOrDefault("--provider"),
+            Proof = proof.Distinct(StringComparer.Ordinal).ToArray(),
         };
         if (command == CliCommand.Run)
         {

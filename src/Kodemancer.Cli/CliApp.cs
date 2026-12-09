@@ -11,7 +11,7 @@ public static class CliApp
         """
         Usage:
           kodemancer run "<task>" --repo <path> [--tier deep|standard|fast] [--mode ask|allowlist|full-auto]
-                                  [--max-usd N] [--max-steps N] [--config <file>]
+                                  [--max-usd N] [--max-steps N] [--config <file>] [--proof "<command>"]...
           kodemancer eval [--tier ...] [--scenario <id>] [--scenarios-dir <dir>] [--max-steps N] [--config <file>]
           kodemancer models [--provider <id>]
           kodemancer config check [--config <file>]
@@ -22,6 +22,7 @@ public static class CliApp
         target repository is refused. Keys are never in the file: keyRef is env:NAME or credman:NAME (Windows
         Credential Manager, generic credential).
         Session logs (JSONL, secrets redacted): %LOCALAPPDATA%\Kodemancer\sessions or ~/.local/share/kodemancer/sessions.
+        run --proof "<command>" (repeatable): the run's proof commands; each exact command runs without a prompt.
         Progress goes to stderr; the final answer goes to stdout. Ctrl+C stops the run.
         eval: scenarios declare the tools they need and how to find them; a scenario whose tool is not found is
         skipped, naming the tool and the probes tried. The summary is "P passed, F failed, S skipped"; a run where no scenario passed exits 9.
