@@ -43,6 +43,12 @@ public abstract record StreamEvent
     /// <summary>Usage reported mid-stream; recorded even if the stream is later cut (PRV-066).</summary>
     public sealed record UsageReported(Usage Usage) : StreamEvent;
 
+    /// <summary>
+    /// PRV-016, PRV-055: attempt <paramref name="Attempt"/> (2 or more) starts after an earlier attempt
+    /// already emitted deltas; discard everything shown so far. Never counts as delivered output.
+    /// </summary>
+    public sealed record Retrying(int Attempt) : StreamEvent;
+
     public sealed record Completed(ModelResponse Response) : StreamEvent;
 
     public sealed record Failed(ProviderError Error) : StreamEvent;

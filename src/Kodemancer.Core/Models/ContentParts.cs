@@ -34,7 +34,7 @@ public sealed record ImagePart : ContentPart
     }
 
     /// <summary>Copy of the image bytes; null when the image is a URL.</summary>
-    public ReadOnlyMemory<byte>? Data => _data is null ? null : _data;
+    public ReadOnlyMemory<byte>? Data => _data is null ? (ReadOnlyMemory<byte>?)null : _data;
 
     public Uri? Url { get; }
 
