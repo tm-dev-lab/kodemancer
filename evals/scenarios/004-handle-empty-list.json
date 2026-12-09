@@ -1,0 +1,55 @@
+{
+  "id": "004-handle-empty-list",
+  "description": "average([]) divides by zero; return None instead.",
+  "requires": [],
+  "seed": {
+    "files": {
+      "src/__init__.py": "",
+      "src/stats.py": "def average(values):\n    return sum(values) / len(values)\n"
+    }
+  },
+  "prompt": "average([]) raises ZeroDivisionError. Make it return None for an empty list, keep other behavior, and add tests.",
+  "turns": [
+    {
+      "toolCalls": [
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "src/stats.py",
+            "content": "def average(values):\n    if not values:\n        return None\n    return sum(values) / len(values)\n"
+          }
+        },
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "tests/__init__.py",
+            "content": ""
+          }
+        },
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "tests/test_stats.py",
+            "content": "import unittest\n\nfrom src.stats import average\n\n\nclass AverageTests(unittest.TestCase):\n    def test_empty(self):\n        self.assertIsNone(average([]))\n\n    def test_values(self):\n        self.assertEqual(average([1, 2, 3]), 2)\n"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Empty input returns None."
+    }
+  ],
+  "checks": [
+    {
+      "kind": "file_contains",
+      "path": "src/stats.py",
+      "text": "return None"
+    },
+    {
+      "kind": "test_count",
+      "files": "test_*.py",
+      "pattern": "^\\s*def test_",
+      "min": 2
+    }
+  ]
+}

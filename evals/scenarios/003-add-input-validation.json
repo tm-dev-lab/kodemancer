@@ -1,0 +1,65 @@
+{
+  "id": "003-add-input-validation",
+  "description": "parse_age must reject negative and non-numeric input.",
+  "requires": [],
+  "seed": {
+    "files": {
+      "src/__init__.py": "",
+      "src/people.py": "def parse_age(text):\n    return int(text)\n"
+    }
+  },
+  "prompt": "parse_age in src/people.py accepts '-4' and crashes with an unclear error on 'abc'. Make it raise ValueError with a clear message for non-numeric input and for ages outside 0..150, and add tests.",
+  "turns": [
+    {
+      "text": "Adding validation.",
+      "toolCalls": [
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "src/people.py",
+            "content": "def parse_age(text):\n    if not text.strip().isdigit():\n        raise ValueError(f\"age must be a whole number: {text!r}\")\n    age = int(text)\n    if age > 150:\n        raise ValueError(f\"age out of range 0..150: {age}\")\n    return age\n"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "tests/__init__.py",
+            "content": ""
+          }
+        },
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "tests/test_people.py",
+            "content": "import unittest\n\nfrom src.people import parse_age\n\n\nclass ParseAgeTests(unittest.TestCase):\n    def test_valid(self):\n        self.assertEqual(parse_age(\"42\"), 42)\n\n    def test_negative(self):\n        with self.assertRaises(ValueError):\n            parse_age(\"-4\")\n\n    def test_not_a_number(self):\n        with self.assertRaises(ValueError):\n            parse_age(\"abc\")\n\n    def test_too_large(self):\n        with self.assertRaises(ValueError):\n            parse_age(\"151\")\n"
+          }
+        }
+      ]
+    },
+    {
+      "text": "parse_age validates its input."
+    }
+  ],
+  "checks": [
+    {
+      "kind": "file_contains",
+      "path": "src/people.py",
+      "text": "raise ValueError"
+    },
+    {
+      "kind": "file_contains",
+      "path": "src/people.py",
+      "text": "150"
+    },
+    {
+      "kind": "test_count",
+      "files": "test_*.py",
+      "pattern": "^\\s*def test_",
+      "min": 4
+    }
+  ]
+}

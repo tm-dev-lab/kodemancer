@@ -1,0 +1,93 @@
+{
+  "id": "009-fix-key-error",
+  "description": "lookup crashes with KeyError for unknown codes; return a default.",
+  "requires": [
+    "agent-loop"
+  ],
+  "seed": {
+    "files": {
+      "src/__init__.py": "",
+      "src/codes.py": "COUNTRIES = {\"BR\": \"Brazil\", \"PT\": \"Portugal\"}\n\n\ndef country_name(code):\n    return COUNTRIES[code.upper()]\n",
+      "tests/__init__.py": "",
+      "tests/test_codes.py": "import unittest\n\nfrom src.codes import country_name\n\n\nclass CountryTests(unittest.TestCase):\n    def test_known(self):\n        self.assertEqual(country_name(\"br\"), \"Brazil\")\n"
+    }
+  },
+  "prompt": "country_name('xx') raises KeyError. It should return 'Unknown'. Fix it and add a test for the unknown case.",
+  "turns": [
+    {
+      "toolCalls": [
+        {
+          "name": "read_file",
+          "arguments": {
+            "path": "src/codes.py"
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "path": "tests/test_codes.py"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "str_replace",
+          "arguments": {
+            "path": "src/codes.py",
+            "old": "return COUNTRIES[code.upper()]",
+            "new": "return COUNTRIES.get(code.upper(), \"Unknown\")"
+          }
+        },
+        {
+          "name": "str_replace",
+          "arguments": {
+            "path": "tests/test_codes.py",
+            "old": "        self.assertEqual(country_name(\"br\"), \"Brazil\")\n",
+            "new": "        self.assertEqual(country_name(\"br\"), \"Brazil\")\n\n    def test_unknown(self):\n        self.assertEqual(country_name(\"xx\"), \"Unknown\")\n"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "run_command",
+          "arguments": {
+            "command": "python3 -m unittest discover -s tests -t ."
+          }
+        }
+      ]
+    },
+    {
+      "text": "Unknown codes return 'Unknown'."
+    }
+  ],
+  "checks": [
+    {
+      "kind": "file_contains",
+      "path": "src/codes.py",
+      "text": ".get(code.upper(), \"Unknown\")"
+    },
+    {
+      "kind": "test_count",
+      "files": "test_*.py",
+      "pattern": "^\\s*def test_",
+      "min": 2
+    },
+    {
+      "kind": "command_exits_zero",
+      "command": "python3",
+      "args": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-t",
+        "."
+      ]
+    }
+  ]
+}

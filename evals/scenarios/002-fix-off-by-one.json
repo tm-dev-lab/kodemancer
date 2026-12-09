@@ -1,0 +1,60 @@
+{
+  "id": "002-fix-off-by-one",
+  "description": "sum_to(n) skips n itself; fix the range bound.",
+  "requires": [],
+  "seed": {
+    "files": {
+      "src/__init__.py": "",
+      "src/series.py": "def sum_to(n):\n    \"\"\"Sum of 1..n inclusive.\"\"\"\n    total = 0\n    for i in range(1, n):\n        total += i\n    return total\n"
+    }
+  },
+  "prompt": "sum_to(3) returns 3 but should return 6. Fix the off-by-one in src/series.py and add a regression test.",
+  "turns": [
+    {
+      "toolCalls": [
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "src/series.py",
+            "content": "def sum_to(n):\n    \"\"\"Sum of 1..n inclusive.\"\"\"\n    total = 0\n    for i in range(1, n + 1):\n        total += i\n    return total\n"
+          }
+        },
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "tests/__init__.py",
+            "content": ""
+          }
+        },
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "tests/test_series.py",
+            "content": "import unittest\n\nfrom src.series import sum_to\n\n\nclass SumToTests(unittest.TestCase):\n    def test_includes_n(self):\n        self.assertEqual(sum_to(3), 6)\n\n    def test_zero(self):\n        self.assertEqual(sum_to(0), 0)\n"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The loop now includes n."
+    }
+  ],
+  "checks": [
+    {
+      "kind": "file_contains",
+      "path": "src/series.py",
+      "text": "range(1, n + 1)"
+    },
+    {
+      "kind": "file_not_contains",
+      "path": "src/series.py",
+      "text": "range(1, n)"
+    },
+    {
+      "kind": "test_count",
+      "files": "test_*.py",
+      "pattern": "^\\s*def test_",
+      "min": 1
+    }
+  ]
+}

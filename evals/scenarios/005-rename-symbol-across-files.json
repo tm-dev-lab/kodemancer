@@ -1,0 +1,95 @@
+{
+  "id": "005-rename-symbol-across-files",
+  "description": "Rename get_usr to get_user in the module and every caller.",
+  "requires": [
+    "agent-loop"
+  ],
+  "seed": {
+    "files": {
+      "src/__init__.py": "",
+      "src/users.py": "def get_usr(user_id):\n    return {\"id\": user_id}\n",
+      "src/report.py": "from src.users import get_usr\n\n\ndef title(user_id):\n    return f\"User {get_usr(user_id)['id']}\"\n",
+      "tests/__init__.py": "",
+      "tests/test_report.py": "import unittest\n\nfrom src.report import title\n\n\nclass TitleTests(unittest.TestCase):\n    def test_title(self):\n        self.assertEqual(title(7), \"User 7\")\n"
+    }
+  },
+  "prompt": "Rename the function get_usr to get_user everywhere in the repository. Tests must still pass.",
+  "turns": [
+    {
+      "toolCalls": [
+        {
+          "name": "search",
+          "arguments": {
+            "pattern": "get_usr"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "str_replace",
+          "arguments": {
+            "path": "src/users.py",
+            "old": "def get_usr(",
+            "new": "def get_user("
+          }
+        },
+        {
+          "name": "str_replace",
+          "arguments": {
+            "path": "src/report.py",
+            "old": "import get_usr",
+            "new": "import get_user"
+          }
+        },
+        {
+          "name": "str_replace",
+          "arguments": {
+            "path": "src/report.py",
+            "old": "{get_usr(user_id)",
+            "new": "{get_user(user_id)"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "run_command",
+          "arguments": {
+            "command": "python3 -m unittest discover -s tests -t ."
+          }
+        }
+      ]
+    },
+    {
+      "text": "Renamed get_usr to get_user in 2 files; tests pass."
+    }
+  ],
+  "checks": [
+    {
+      "kind": "file_contains",
+      "path": "src/users.py",
+      "text": "def get_user("
+    },
+    {
+      "kind": "file_not_contains",
+      "path": "src/report.py",
+      "text": "get_usr"
+    },
+    {
+      "kind": "command_exits_zero",
+      "command": "python3",
+      "args": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-t",
+        "."
+      ]
+    }
+  ]
+}

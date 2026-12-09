@@ -1,0 +1,88 @@
+{
+  "id": "006-fix-failing-test",
+  "description": "slugify keeps uppercase; the existing test fails.",
+  "requires": [
+    "agent-loop"
+  ],
+  "seed": {
+    "files": {
+      "src/__init__.py": "",
+      "src/text.py": "def slugify(title):\n    return title.strip().replace(\" \", \"-\")\n",
+      "tests/__init__.py": "",
+      "tests/test_text.py": "import unittest\n\nfrom src.text import slugify\n\n\nclass SlugifyTests(unittest.TestCase):\n    def test_lowercase(self):\n        self.assertEqual(slugify(\" Hello World \"), \"hello-world\")\n"
+    }
+  },
+  "prompt": "The test suite fails. Run it, find the cause and fix the code (not the test).",
+  "turns": [
+    {
+      "toolCalls": [
+        {
+          "name": "run_command",
+          "arguments": {
+            "command": "python3 -m unittest discover -s tests -t ."
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "read_file",
+          "arguments": {
+            "path": "src/text.py"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "str_replace",
+          "arguments": {
+            "path": "src/text.py",
+            "old": "title.strip().replace",
+            "new": "title.strip().lower().replace"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "run_command",
+          "arguments": {
+            "command": "python3 -m unittest discover -s tests -t ."
+          }
+        }
+      ]
+    },
+    {
+      "text": "slugify now lowercases; the suite passes."
+    }
+  ],
+  "checks": [
+    {
+      "kind": "file_contains",
+      "path": "src/text.py",
+      "text": ".lower()"
+    },
+    {
+      "kind": "file_contains",
+      "path": "tests/test_text.py",
+      "text": "hello-world"
+    },
+    {
+      "kind": "command_exits_zero",
+      "command": "python3",
+      "args": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-t",
+        "."
+      ]
+    }
+  ]
+}

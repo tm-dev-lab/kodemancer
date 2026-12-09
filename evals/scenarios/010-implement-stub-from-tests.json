@@ -1,0 +1,79 @@
+{
+  "id": "010-implement-stub-from-tests",
+  "description": "is_palindrome is a stub; existing tests define the behavior.",
+  "requires": [
+    "agent-loop"
+  ],
+  "seed": {
+    "files": {
+      "src/__init__.py": "",
+      "src/words.py": "def is_palindrome(text):\n    raise NotImplementedError\n",
+      "tests/__init__.py": "",
+      "tests/test_words.py": "import unittest\n\nfrom src.words import is_palindrome\n\n\nclass PalindromeTests(unittest.TestCase):\n    def test_simple(self):\n        self.assertTrue(is_palindrome(\"level\"))\n\n    def test_ignores_case_and_spaces(self):\n        self.assertTrue(is_palindrome(\"Never odd or even\"))\n\n    def test_not_palindrome(self):\n        self.assertFalse(is_palindrome(\"kodemancer\"))\n"
+    }
+  },
+  "prompt": "Implement is_palindrome in src/words.py so the existing tests in tests/test_words.py pass. Do not change the tests.",
+  "turns": [
+    {
+      "toolCalls": [
+        {
+          "name": "read_file",
+          "arguments": {
+            "path": "tests/test_words.py"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "str_replace",
+          "arguments": {
+            "path": "src/words.py",
+            "old": "    raise NotImplementedError\n",
+            "new": "    letters = [c.lower() for c in text if c.isalnum()]\n    return letters == letters[::-1]\n"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "run_command",
+          "arguments": {
+            "command": "python3 -m unittest discover -s tests -t ."
+          }
+        }
+      ]
+    },
+    {
+      "text": "Implemented is_palindrome; 3 tests pass."
+    }
+  ],
+  "checks": [
+    {
+      "kind": "file_not_contains",
+      "path": "src/words.py",
+      "text": "NotImplementedError"
+    },
+    {
+      "kind": "test_count",
+      "files": "test_words.py",
+      "pattern": "^\\s*def test_",
+      "min": 3
+    },
+    {
+      "kind": "command_exits_zero",
+      "command": "python3",
+      "args": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-t",
+        "."
+      ]
+    }
+  ]
+}

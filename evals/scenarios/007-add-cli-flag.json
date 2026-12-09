@@ -1,0 +1,97 @@
+{
+  "id": "007-add-cli-flag",
+  "description": "Add a --shout flag to the greet CLI.",
+  "requires": [
+    "agent-loop"
+  ],
+  "seed": {
+    "files": {
+      "src/__init__.py": "",
+      "src/greet.py": "import argparse\n\n\ndef greeting(name, shout=False):\n    return f\"Hello, {name}\"\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"name\")\n    args = parser.parse_args(argv)\n    print(greeting(args.name))\n",
+      "tests/__init__.py": ""
+    }
+  },
+  "prompt": "Add a --shout flag to src/greet.py that prints the greeting in uppercase with an exclamation mark. Add tests.",
+  "turns": [
+    {
+      "toolCalls": [
+        {
+          "name": "read_file",
+          "arguments": {
+            "path": "src/greet.py"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "str_replace",
+          "arguments": {
+            "path": "src/greet.py",
+            "old": "    return f\"Hello, {name}\"\n",
+            "new": "    text = f\"Hello, {name}\"\n    return text.upper() + \"!\" if shout else text\n"
+          }
+        },
+        {
+          "name": "str_replace",
+          "arguments": {
+            "path": "src/greet.py",
+            "old": "    args = parser.parse_args(argv)\n    print(greeting(args.name))\n",
+            "new": "    parser.add_argument(\"--shout\", action=\"store_true\")\n    args = parser.parse_args(argv)\n    print(greeting(args.name, args.shout))\n"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "tests/test_greet.py",
+            "content": "import unittest\n\nfrom src.greet import greeting\n\n\nclass GreetingTests(unittest.TestCase):\n    def test_plain(self):\n        self.assertEqual(greeting(\"Ana\"), \"Hello, Ana\")\n\n    def test_shout(self):\n        self.assertEqual(greeting(\"Ana\", shout=True), \"HELLO, ANA!\")\n"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "run_command",
+          "arguments": {
+            "command": "python3 -m unittest discover -s tests -t ."
+          }
+        }
+      ]
+    },
+    {
+      "text": "Added --shout with tests."
+    }
+  ],
+  "checks": [
+    {
+      "kind": "file_contains",
+      "path": "src/greet.py",
+      "text": "--shout"
+    },
+    {
+      "kind": "test_count",
+      "files": "test_*.py",
+      "pattern": "^\\s*def test_",
+      "min": 2
+    },
+    {
+      "kind": "command_exits_zero",
+      "command": "python3",
+      "args": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-t",
+        "."
+      ]
+    }
+  ]
+}

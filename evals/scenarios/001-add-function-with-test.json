@@ -1,0 +1,54 @@
+{
+  "id": "001-add-function-with-test",
+  "description": "Add a clamp function and a unit test for it.",
+  "requires": [],
+  "seed": {
+    "files": {
+      "src/__init__.py": "",
+      "src/mathutil.py": "def add(a, b):\n    return a + b\n",
+      "tests/__init__.py": ""
+    }
+  },
+  "prompt": "Add a function clamp(value, low, high) to src/mathutil.py that limits value to [low, high], and add unit tests for it in tests/test_mathutil.py.",
+  "turns": [
+    {
+      "text": "Adding clamp and its tests.",
+      "toolCalls": [
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "src/mathutil.py",
+            "content": "def add(a, b):\n    return a + b\n\n\ndef clamp(value, low, high):\n    return max(low, min(value, high))\n"
+          }
+        },
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "tests/test_mathutil.py",
+            "content": "import unittest\n\nfrom src.mathutil import clamp\n\n\nclass ClampTests(unittest.TestCase):\n    def test_below_low(self):\n        self.assertEqual(clamp(-5, 0, 10), 0)\n\n    def test_above_high(self):\n        self.assertEqual(clamp(50, 0, 10), 10)\n\n    def test_inside(self):\n        self.assertEqual(clamp(5, 0, 10), 5)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Added clamp with three tests."
+    }
+  ],
+  "checks": [
+    {
+      "kind": "file_contains",
+      "path": "src/mathutil.py",
+      "text": "def clamp(value, low, high)"
+    },
+    {
+      "kind": "file_exists",
+      "path": "tests/test_mathutil.py"
+    },
+    {
+      "kind": "test_count",
+      "files": "test_*.py",
+      "pattern": "^\\s*def test_",
+      "min": 3
+    }
+  ]
+}
