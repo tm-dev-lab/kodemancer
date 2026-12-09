@@ -49,8 +49,10 @@ Not a "describe your app and we build it" tool for non-developers.
    follows the approved mockup faithfully; deviations go back for approval.
 8. **No technology coupling.** Kodemancer never hard-codes a language, runtime or toolchain
    (Python, npm, Java...). The project's stack, its test command and any installs come from the
-   project and the models, approved by the human. Safety lists may recognize commands; nothing in
-   the product may require one.
+   project and the models, approved by the human: the agent may find that the project needs a
+   tool and ask to run its install command, but no list of supported stacks exists anywhere in
+   the product. A stack nobody anticipated works the same way. Safety lists may recognize
+   commands to ask before running them; an unknown command simply asks too.
 
 ## 3. Decisions
 
