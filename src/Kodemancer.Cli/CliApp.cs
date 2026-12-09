@@ -23,8 +23,8 @@ public static class CliApp
         Credential Manager, generic credential).
         Session logs (JSONL, secrets redacted): %LOCALAPPDATA%\Kodemancer\sessions or ~/.local/share/kodemancer/sessions.
         Progress goes to stderr; the final answer goes to stdout. Ctrl+C stops the run.
-        eval: the Python scenarios need Python 3, found as python3, python or (Windows) py -3; without it they are
-        skipped. The summary is "P passed, F failed, S skipped"; a run where no scenario passed exits 9.
+        eval: scenarios declare the tools they need and how to find them; a scenario whose tool is not found is
+        skipped, naming the tool and the probes tried. The summary is "P passed, F failed, S skipped"; a run where no scenario passed exits 9.
         """;
 
     public static async Task<int> RunAsync(IReadOnlyList<string> args, CliHost host, CancellationToken ct)

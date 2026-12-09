@@ -111,7 +111,7 @@ internal sealed class CliSandbox : IDisposable
         """;
 
     public CliHost Host(IConsoleInput? input = null, Func<IModelBackend>? backend = null, bool windows = false,
-        TimeSpan? approvalTimeout = null, Func<PythonLauncher?>? python = null) => new()
+        TimeSpan? approvalTimeout = null, ToolResolver? tools = null) => new()
     {
         Out = Out,
         Err = Err,
@@ -121,7 +121,7 @@ internal sealed class CliSandbox : IDisposable
         BackendOverride = backend is null ? null : _ => backend(),
         CurrentDirectory = Root,
         ApprovalTimeout = approvalTimeout ?? TimeSpan.FromSeconds(5),
-        FindPython = python ?? (() => PythonLauncher.Detected),
+        Tools = tools is null ? () => ToolResolver.System : () => tools,
     };
 
     public void Dispose()

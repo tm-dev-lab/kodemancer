@@ -55,7 +55,7 @@ Order is the dispatch order; `deps` must be done first.
 - [x] **M1-13** Headless CLI. `kodemancer run "<task>" --repo <path>`: config file for
   connections and tiers (keys from environment or Windows Credential Manager, never files in the
   repo), JSONL session log, exit codes by stop reason. Tier normal. Deps M1-07, M1-12.
-- [ ] **M1-14** No technology coupling in the harness (BLUEPRINT principle 8). The eval harness and
+- [x] **M1-14** No technology coupling in the harness (BLUEPRINT principle 8). The eval harness and
   `kodemancer eval` must not name any language or toolchain: remove `PythonLauncher`, the
   `{python}` substitution, the `python3` capability and the Python test command from code. Each
   scenario declares, as data, the tools it needs (id, probe commands in order, expected output
@@ -88,6 +88,7 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09: M1-12 done after two review rounds; round 1 fixed one tier up (complex). Round 1: F-01 relax on pause_turn continuations (PRV-043), F-02 learned relax steps before proof ("upstream" matched `stream`), F-03 cross-lab review failed open on unknown labs. Round 2: F-04 same failure via lab aliases; root cause analyzed and strategy changed with the user (lab from catalog or explicit, never guessed). Catalog snapshot is hand-written and unverified (models.dev blocked by the network). Follow-ups for M1-13: make `LoadSnapshot_EveryModel_CarriesItsCanonicalLab` non-vacuous (assert every model has a lab); `lab_invalid` should name the connection instead of echoing the raw value; CLI warns when the catalog source is unverified.
 
 - 2026-12-09: M1-13 done after one review round, fixed one tier up (complex): F-01 HIGH stale stdin lines could answer a later approval prompt; F-02 eval exited 0 when every scenario was skipped, and the harness hard-coded `python3` (Windows skipped everything); F-03 missing tests. Windows CI green. The user then set principle 8 (no technology coupling); the eval's Python launcher becomes data in M1-14.
+- 2026-12-09: M1-14 done, approved on first review. The eval harness and `kodemancer eval` name no language: scenarios declare tools (`tools`: id, `expect`, probes per OS) and `proof` commands as data, `{tool:<id>}` placeholders. Windows CI: `RunCommandTests.Run_InteractiveAllowOnce_RunsTheCommand` failed once (no prompt read) and passed on re-run with no change; flaky, investigate in M1-15.
 
 ## Decision Log
 
@@ -181,6 +182,8 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09 (principle 8, user): Kodemancer never hard-codes a language, runtime or toolchain (Python, npm, Java...). The project's stack, its test command and any installs come from the project and the models (BLUEPRINT flow: the model proposes the test command, the human approves it). The command-safety lists (LTP-070 interpreters, LTP-081 publishers) stay: they recognize commands to ask before running them, they never require a tool. M1-14 removes the Python coupling from the eval harness.
 
 - 2026-12-09 (principle 9, user): no fixed test command per project (it was a pain point in Nants). The models choose each task's proof commands and document them in the task file (and in the project's docs when they become a convention); the app runs exactly those and records them; the reviewer judges whether the proof covers the criteria. Overrides rulebook LTP-074 (a)'s "project test command": the grant is the task's proof commands. Triage no longer proposes a test command; the escalation "change to the test command" becomes "removing or weakening existing tests or checks". M1-15 changes the code.
+- 2026-12-09 (M1-14): tool resolution is data: a scenario lists probes (`run` + `check` args, optional `os`); the first that exits 0 with output matching `expect` wins; cached per spec per process. A missing tool skips the scenario naming tool and probes. `proof` holds at most one command until M1-15 (CommandPolicy grants a single test command).
+- 2026-12-09 (user, models): Fable is available as a consultant only, for very complex decisions, at medium effort; never as executor or reviewer.
 
 ## Surprises
 

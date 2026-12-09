@@ -15,4 +15,8 @@ public interface IAgentRunner
     IReadOnlySet<string> Capabilities { get; }
 
     Task<AgentRunResult> RunAsync(string task, string workspace, IModelBackend backend, CancellationToken cancellationToken);
+
+    /// <summary>Runs with the scenario's proof commands, which run without a prompt; runners without commands ignore them.</summary>
+    Task<AgentRunResult> RunAsync(string task, string workspace, IModelBackend backend, IReadOnlyList<string> proof, CancellationToken cancellationToken) =>
+        RunAsync(task, workspace, backend, cancellationToken);
 }

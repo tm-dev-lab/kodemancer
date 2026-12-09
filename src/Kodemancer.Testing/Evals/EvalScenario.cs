@@ -27,6 +27,15 @@ public sealed record EvalScenario
 
     public IReadOnlyList<EvalCheck> Checks { get; init; } = [];
 
+    /// <summary>The tools the scenario declared, as resolved on this machine; a missing one skips the scenario.</summary>
+    public IReadOnlyList<ToolResolution> Tools { get; init; } = [];
+
+    /// <summary>The declared tools not found on this machine.</summary>
+    public IReadOnlyList<ToolResolution> MissingTools => Tools.Where(t => !t.Found).ToArray();
+
+    /// <summary>The proof commands of the scenario; each runs without a prompt (granted like LTP-074 a).</summary>
+    public IReadOnlyList<string> Proof { get; init; } = [];
+
     /// <summary>A fresh backend for one run.</summary>
     public FakeModelBackend CreateBackend() =>
         Responder is not null ? new FakeModelBackend(Responder)

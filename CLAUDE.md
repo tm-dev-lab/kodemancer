@@ -43,6 +43,8 @@ SHA differs from the branch HEAD. Never bypass it.
 - UI/UX first as a mockup: before any task that touches visuals or UX, publish a high-fidelity
   sketch as a claude.ai artifact, get the user's approval, then delegate with the approved
   mockup as the spec. No UI implementation without an approved mockup.
+- Very complex decisions (architecture, hard trade-offs): you may consult Fable (`model: fable`,
+  effort medium) for direction only, read-only. Never as executor or reviewer.
 - Decisions that belong to the user: ask with the AskUserQuestion tool, always with options and
   one marked "(Recommended)".
 - Keep the plan honest: update Progress, Decision Log and Surprises as you go.

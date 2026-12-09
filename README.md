@@ -39,11 +39,12 @@ kodemancer config check [--config <file>]
   (then Ask stays in force).
 - `eval` runs `evals/scenarios` with the real loop against the configured model and prints PASS/FAIL/SKIP per
   scenario and a summary `P passed, F failed, S skipped` (the M1 exit criterion: run it once per provider).
-  The scenario scripts are ignored; the configured model works and the checks decide. Six scenarios
-  (005-010) need Python 3: `eval` looks for `python3`, then `python`, then (Windows) `py -3`, keeps the first
-  whose `--version` reports Python 3 (the Microsoft Store alias is rejected) and uses it for the scenario
-  checks and as the test command the agent may run without a prompt
-  (`<python> -m unittest discover -s tests -t .`). Without Python 3 those scenarios are skipped, and a run
+  The scenario scripts are ignored; the configured model works and the checks decide. Each scenario
+  declares, as data, the tools it needs (`tools`: an id, probe commands in order, optionally per OS, and the
+  pattern the probe output must match) and its proof commands (`proof`), written with `{tool:<id>}`. `eval`
+  resolves each tool with the first probe that exits 0 and matches, substitutes the launcher, and lets the
+  agent run the proof commands without a prompt. A scenario whose tool is not found is skipped, naming the
+  tool and the probes tried; a run
   where no scenario passed exits 9.
 - `models` lists the catalog (limits, prices in USD per million tokens, lab) and warns when the snapshot
   is unverified.
@@ -86,11 +87,10 @@ keys resolved for the run) under `%LOCALAPPDATA%\Kodemancer\sessions\` or `~/.lo
    for and point the tiers at them.
 4. `kodemancer config check` until it says `config OK`.
 5. `kodemancer run "Add a --verbose flag to the CLI" --repo C:\src\myproject --max-usd 2`
-6. Install Python 3 for the Python scenarios (python.org installer with the `py` launcher, or
-   `winget install Python.Python.3.12`). Check with `py -3 --version` or `python --version`; if `python`
-   opens the Microsoft Store, that is the store alias: `eval` skips it and uses `py -3`.
+6. Install the tools the scenarios declare (their `tools` blocks; scenarios 005-010 probe for Python 3).
+   `eval` names each tool it found or the probes it tried.
 7. `kodemancer eval --tier standard` (from the repository root, or pass `--scenarios-dir`), then again with
-   the standard tier pointed at a second provider. The stderr header names the Python it uses; `0 skipped` in the
+   the standard tier pointed at a second provider. The stderr header names the tools it resolved; `0 skipped` in the
    summary confirms every scenario ran.
 
 Copyright TM Dev Lab. License to be decided; all rights reserved until then.

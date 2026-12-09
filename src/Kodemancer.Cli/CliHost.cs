@@ -32,8 +32,8 @@ public sealed class CliHost
 
     public string CurrentDirectory { get; init; } = Environment.CurrentDirectory;
 
-    /// <summary>Finds the Python 3 launcher for <c>eval</c> (tests: a fixed answer, or none).</summary>
-    public Func<PythonLauncher?> FindPython { get; init; } = () => PythonLauncher.Detected;
+    /// <summary>Resolves the tools eval scenarios declare (tests: a fake probe runner).</summary>
+    public Func<ToolResolver> Tools { get; init; } = () => ToolResolver.System;
 
     public static CliHost System() => new()
     {

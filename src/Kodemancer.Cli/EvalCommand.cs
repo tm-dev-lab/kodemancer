@@ -7,8 +7,8 @@ namespace Kodemancer.Cli;
 /// <summary>
 /// <c>kodemancer eval</c>: the eval set with the real loop and tools against the configured real model (the M1 exit
 /// criterion is checked by running it on two providers). Scenario scripts are ignored; their checks decide.
-/// The Python scenarios use the Python 3 launcher found on this machine (<see cref="PythonLauncher"/>); without one
-/// they are skipped. A run where no scenario passed (all skipped, or all failed) is not evidence: exit 9.
+/// Scenarios declare the tools they need as data (<see cref="ToolResolver"/>); a scenario whose tool is missing is
+/// skipped, naming the tool and the probes tried. A run where no scenario passed (all skipped, or all failed) is not evidence: exit 9.
 /// </summary>
 public static class EvalCommand
 {
@@ -28,8 +28,7 @@ public static class EvalCommand
             host.Err.WriteLine("error: " + CliApp.Describe(loaded.Error));
             return ExitCodes.Usage;
         }
-        var python = host.FindPython();
-        var scenarios = ScenarioLoader.LoadDirectory(dir, python);
+        var scenarios = ScenarioLoader.LoadDirectory(dir, host.Tools());
         if (!scenarios.TryGetValue(out var all))
         {
             host.Err.WriteLine("error: bad scenarios: " + string.Join("; ", scenarios.Error.Problems));
@@ -51,23 +50,27 @@ public static class EvalCommand
             return ExitCodes.Usage;
         }
         IModelBackend backend = new ObservedBackend(host.BackendOverride?.Invoke(model) ?? model.Backend, observer);
-        var runner = new LoopAgentRunner(python, cli.MaxSteps ?? 30, backend,
+        var runner = new LoopAgentRunner(cli.MaxSteps ?? 30, backend,
             o => ModelBinder.Options(model, o, null).TryGetValue(out var applied) ? applied : o with { Model = model.Model });
         host.Err.WriteLine($"kodemancer eval: {selected.Count} scenario(s) on {model.ConnectionId}/{model.Model} ({cli.Tier})");
-        host.Err.WriteLine(python is { } p
-            ? $"  python: `{p.Display}` (Python {p.Version})"
-            : $"  python: no Python 3 found (tried {PythonLauncher.CandidatesText(host.IsWindows)}); scenarios that need {LoopAgentRunner.PythonCapability} are skipped");
+        foreach (var tool in selected.SelectMany(s => s.Tools).DistinctBy(t => (t.Id, t.Display, t.TriedText)))
+        {
+            host.Err.WriteLine(tool.Found
+                ? $"  tool {tool.Id}: `{tool.Display}`"
+                : $"  tool {tool.Id}: not found (tried {tool.TriedText})");
+        }
         var evals = new EvalRunner(runner);
         var failed = 0;
         var passed = 0;
         var missing = new SortedSet<string>(StringComparer.Ordinal);
+        var missingTools = new SortedDictionary<string, (string Tried, List<string> Scenarios)>(StringComparer.Ordinal);
         foreach (var scenario in selected)
         {
             ct.ThrowIfCancellationRequested();
             var r = await evals.RunAsync(scenario, ct).ConfigureAwait(false);
             var line = r.Status switch
             {
-                EvalStatus.Skipped => $"SKIP {r.Id} (needs {string.Join(", ", scenario.Requires)})",
+                EvalStatus.Skipped => $"SKIP {r.Id} ({SkipReason(scenario, runner)})",
                 EvalStatus.Passed => string.Create(CultureInfo.InvariantCulture, $"PASS {r.Id} ({r.Steps} steps, {r.Usage.PromptTokens}+{r.Usage.CompletionTokens} tokens, {r.DurationMs / 1000.0:0.0}s)"),
                 _ => $"FAIL {r.Id}" + (r.RunError is { } e ? $" [stop: {e}]" : string.Empty)
                     + string.Concat(r.Checks.Where(c => !c.Passed).Select(c => $"\n     check {c.Kind} {c.Target}: {c.Detail}")),
@@ -82,27 +85,39 @@ public static class EvalCommand
                     break;
                 default:
                     missing.UnionWith(scenario.Requires.Where(c => !runner.Capabilities.Contains(c)));
+                    foreach (var tool in scenario.MissingTools)
+                    {
+                        missing.Add("tool " + tool.Id);
+                        if (!missingTools.TryGetValue(tool.Id, out var entry))
+                        {
+                            missingTools[tool.Id] = entry = (tool.TriedText, []);
+                        }
+                        entry.Scenarios.Add(scenario.Id);
+                    }
                     break;
             }
             host.Out.WriteLine(line);
         }
         var skipped = selected.Count - passed - failed;
         host.Out.WriteLine($"{passed} passed, {failed} failed, {skipped} skipped");
+        foreach (var (id, (tried, ids)) in missingTools)
+        {
+            host.Err.WriteLine($"  missing tool {id}: skipped {string.Join(", ", ids)}; tried {tried}");
+        }
         if (passed == 0)
         {
             // Nothing evaluated is not a pass: the exit criterion needs scenarios that actually ran.
             host.Err.WriteLine(failed > 0
                 ? "error: no scenario passed"
-                : $"error: no scenario was evaluated: {skipped} skipped for missing capabilities: {Describe(missing, host)}");
+                : $"error: no scenario was evaluated: {skipped} skipped for missing capabilities: {string.Join(", ", missing)}");
             return ExitCodes.EvalFailed;
         }
         return failed == 0 ? ExitCodes.Done : ExitCodes.EvalFailed;
     }
 
-    private static string Describe(IEnumerable<string> capabilities, CliHost host) => string.Join(", ", capabilities.Select(c =>
-        c == LoopAgentRunner.PythonCapability
-            ? $"{c} (no Python 3 launcher found; tried {PythonLauncher.CandidatesText(host.IsWindows)})"
-            : c));
+    private static string SkipReason(EvalScenario scenario, LoopAgentRunner runner) => string.Join("; ",
+        scenario.Requires.Where(c => !runner.Capabilities.Contains(c)).Select(c => "needs " + c)
+            .Concat(scenario.MissingTools.Select(t => $"missing tool {t.Id}; tried {t.TriedText}")));
 
     private static string? FindScenarios(string start)
     {

@@ -11,9 +11,10 @@ public sealed record ScenarioLoadError(string Source, EquatableList<string> Prob
 /// <summary>
 /// Loads eval scenarios from JSON files (see evals/scenarios/). Validation collects every problem
 /// instead of stopping at the first. Seed <c>dir</c> paths are relative to the scenario file.
-/// <c>{python}</c> anywhere in a scenario (prompt, turns, checks) becomes the Python 3 launcher of this machine
-/// (<see cref="PythonLauncher"/>; <c>python3</c> when none was found, and those scenarios are skipped anyway). A
-/// <c>command_exits_zero</c> command may carry fixed leading arguments after a space (<c>py -3</c>): the first word
+/// A scenario declares the tools it needs in <c>tools</c> (<see cref="ToolSpec"/>); <c>{tool:&lt;id&gt;}</c> anywhere
+/// in it (prompt, turns, checks, <c>proof</c>) becomes the launcher resolved on this machine
+/// (<see cref="ToolResolver"/>). An unknown id is a load error; a tool not found skips the scenario. A
+/// <c>command_exits_zero</c> command may carry fixed leading arguments after a space (a launcher such as <c>tool -3</c>): the first word
 /// is the program, the rest go before <c>args</c>.
 /// </summary>
 public static class ScenarioLoader
@@ -25,17 +26,17 @@ public static class ScenarioLoader
         AllowTrailingCommas = true,
     };
 
-    /// <summary>Loads every scenario with the detected Python launcher (<see cref="PythonLauncher.Detected"/>).</summary>
+    /// <summary>Loads every scenario, resolving tools on this machine (<see cref="ToolResolver.System"/>).</summary>
     public static Result<IReadOnlyList<EvalScenario>, ScenarioLoadError> LoadDirectory(string directory) =>
-        LoadDirectory(directory, PythonLauncher.Detected);
+        LoadDirectory(directory, ToolResolver.System);
 
-    public static Result<IReadOnlyList<EvalScenario>, ScenarioLoadError> LoadDirectory(string directory, PythonLauncher? python)
+    public static Result<IReadOnlyList<EvalScenario>, ScenarioLoadError> LoadDirectory(string directory, ToolResolver tools)
     {
         var scenarios = new List<EvalScenario>();
         var problems = new List<string>();
         foreach (var file in Directory.EnumerateFiles(directory, "*.json").Order(StringComparer.Ordinal))
         {
-            var result = LoadFile(file, python);
+            var result = LoadFile(file, tools);
             if (result.IsSuccess)
             {
                 scenarios.Add(result.Value);
@@ -51,18 +52,34 @@ public static class ScenarioLoader
             : new ScenarioLoadError(directory, problems);
     }
 
-    /// <summary>Loads one scenario with the detected Python launcher (<see cref="PythonLauncher.Detected"/>).</summary>
-    public static Result<EvalScenario, ScenarioLoadError> LoadFile(string path) => LoadFile(path, PythonLauncher.Detected);
+    /// <summary>Loads one scenario, resolving tools on this machine (<see cref="ToolResolver.System"/>).</summary>
+    public static Result<EvalScenario, ScenarioLoadError> LoadFile(string path) => LoadFile(path, ToolResolver.System);
 
-    public static Result<EvalScenario, ScenarioLoadError> LoadFile(string path, PythonLauncher? python)
+    public static Result<EvalScenario, ScenarioLoadError> LoadFile(string path, ToolResolver tools)
     {
+        ArgumentNullException.ThrowIfNull(tools);
         ScenarioDto? dto;
+        IReadOnlyList<ToolResolution> resolved;
         try
         {
-            // The launcher text is a program name and plain flags (no JSON-special characters), so a text
-            // substitution keeps the document valid.
-            var json = File.ReadAllText(path).Replace(PythonLauncher.Placeholder, python?.Display ?? "python3", StringComparison.Ordinal);
-            dto = JsonSerializer.Deserialize<ScenarioDto>(json, JsonOptions);
+            var raw = File.ReadAllText(path);
+            var declared = JsonSerializer.Deserialize<ToolsOnlyDto>(raw, JsonOptions)?.Tools ?? [];
+            var toolProblems = new List<string>();
+            var specs = ToolSpecs.Validate(declared, toolProblems);
+            if (toolProblems.Count == 0)
+            {
+                resolved = specs.Select(tools.Resolve).ToArray();
+                raw = ToolSpecs.Substitute(raw, resolved, tools, specs, toolProblems);
+            }
+            else
+            {
+                resolved = [];
+            }
+            if (toolProblems.Count > 0)
+            {
+                return new ScenarioLoadError(path, toolProblems);
+            }
+            dto = JsonSerializer.Deserialize<ScenarioDto>(raw, JsonOptions);
         }
         catch (JsonException e)
         {
@@ -96,6 +113,15 @@ public static class ScenarioLoader
         {
             problems.Add("checks must not be empty");
         }
+        if (dto.Proof is { } proof && proof.Any(string.IsNullOrWhiteSpace))
+        {
+            problems.Add("proof commands must not be blank");
+        }
+        if (dto.Proof is { Count: > 1 })
+        {
+            // CommandPolicy grants one test command; the grant moves to the run in M1-15.
+            problems.Add("at most one proof command is supported for now");
+        }
         if (problems.Count > 0)
         {
             return new ScenarioLoadError(path, problems);
@@ -109,6 +135,8 @@ public static class ScenarioLoader
             Prompt = dto.Prompt!,
             Script = script,
             Checks = checks,
+            Tools = resolved,
+            Proof = (dto.Proof ?? []).Select(p => p!).ToArray(),
         };
     }
 
@@ -255,7 +283,10 @@ public static class ScenarioLoader
 
     private sealed record ScenarioDto(
         string? Id, string? Description, List<string>? Requires, SeedDto? Seed, string? Prompt,
-        List<TurnDto>? Turns, List<CheckDto>? Checks);
+        List<TurnDto>? Turns, List<CheckDto>? Checks,
+        List<string?>? Proof);
+
+    private sealed record ToolsOnlyDto(List<ToolDto?>? Tools);
 
     private sealed record SeedDto(string? Dir, Dictionary<string, string>? Files);
 

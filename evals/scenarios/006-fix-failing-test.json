@@ -2,8 +2,44 @@
   "id": "006-fix-failing-test",
   "description": "slugify keeps uppercase; the existing test fails.",
   "requires": [
-    "agent-loop",
-    "python3"
+    "agent-loop"
+  ],
+  "tools": [
+    {
+      "id": "python",
+      "expect": "^Python 3\\.",
+      "probes": [
+        {
+          "run": [
+            "python3"
+          ],
+          "check": [
+            "--version"
+          ]
+        },
+        {
+          "run": [
+            "python"
+          ],
+          "check": [
+            "--version"
+          ]
+        },
+        {
+          "run": [
+            "py",
+            "-3"
+          ],
+          "check": [
+            "--version"
+          ],
+          "os": "windows"
+        }
+      ]
+    }
+  ],
+  "proof": [
+    "{tool:python} -m unittest discover -s tests -t ."
   ],
   "seed": {
     "files": {
@@ -20,7 +56,7 @@
         {
           "name": "run_command",
           "arguments": {
-            "command": "{python} -m unittest discover -s tests -t ."
+            "command": "{tool:python} -m unittest discover -s tests -t ."
           }
         }
       ]
@@ -52,7 +88,7 @@
         {
           "name": "run_command",
           "arguments": {
-            "command": "{python} -m unittest discover -s tests -t ."
+            "command": "{tool:python} -m unittest discover -s tests -t ."
           }
         }
       ]
@@ -74,7 +110,7 @@
     },
     {
       "kind": "command_exits_zero",
-      "command": "{python}",
+      "command": "{tool:python}",
       "args": [
         "-m",
         "unittest",

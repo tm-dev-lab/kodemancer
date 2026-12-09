@@ -55,12 +55,16 @@ public sealed class ScenarioLoaderTests : IDisposable
     }
 
     [Fact]
-    public void LoadFile_PythonPlaceholder_BecomesTheLauncherInTurnsAndChecks()
+    public void LoadFile_ToolPlaceholder_BecomesTheLauncherInTurnsChecksAndProof()
     {
         var path = Path.Combine(RepoScenariosDir(), "005-rename-symbol-across-files.json");
+        // Windows where only `py -3` answers (python3/python are Store aliases: non-zero, no output).
+        var tools = new ToolResolver((exe, args) => exe == "py" ? (0, "Python 3.13.0") : (9009, ""), "windows");
 
-        var scenario = ScenarioLoader.LoadFile(path, new PythonLauncher("py", ["-3"], "3.13.0")).Value;
+        var scenario = ScenarioLoader.LoadFile(path, tools).Value;
 
+        Assert.Equal(["py -3 -m unittest discover -s tests -t ."], scenario.Proof);
+        Assert.Empty(scenario.MissingTools);
         var check = Assert.Single(scenario.Checks.OfType<EvalCheck.CommandExitsZero>());
         Assert.Equal("py", check.Command);
         Assert.Equal(["-3", "-m", "unittest", "discover", "-s", "tests", "-t", "."], check.Args);
@@ -78,6 +82,7 @@ public sealed class ScenarioLoaderTests : IDisposable
             var text = File.ReadAllText(file);
             Assert.DoesNotContain("\"python3 -m", text, StringComparison.Ordinal);
             Assert.DoesNotContain("\"command\": \"python3\"", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("{python}", text, StringComparison.Ordinal);
         }
     }
 

@@ -24,17 +24,23 @@ public class EvalCommandTests
         }
         """;
 
-    private const string PythonScenario =
+    /// <summary>Declares the tool "lang" as data; the harness knows no tool by name.</summary>
+    private const string ToolScenario =
         """
         {
-          "id": "002-python",
-          "requires": ["agent-loop", "python3"],
+          "id": "002-tool",
+          "requires": ["agent-loop"],
+          "tools": [ { "id": "lang", "expect": "^Lang 3\\.", "probes": [
+            { "run": ["lang3"], "check": ["--version"] },
+            { "run": ["lng", "-3"], "check": ["--version"], "os": "windows" } ] } ],
+          "proof": ["{tool:lang} -m test"],
           "prompt": "Run the tests",
           "turns": [ { "text": "done" } ],
-          "checks": [ { "kind": "command_exits_zero", "command": "{python}", "args": ["-m", "unittest"] } ]
+          "checks": [ { "kind": "command_exits_zero", "command": "{tool:lang}", "args": ["-m", "unittest"] } ]
         }
         """;
 
+    private static ToolResolver NoTools() => new((_, _) => null, "linux");
     private static CliSandbox Box(params (string Name, string Json)[] scenarios)
     {
         var box = new CliSandbox();
@@ -96,42 +102,43 @@ public class EvalCommandTests
     }
 
     [Fact]
-    public async Task Eval_AllSkippedForMissingPython_ExitsNineAndNamesTheCapability()
+    public async Task Eval_AllSkippedForMissingTool_ExitsNineAndNamesToolScenariosAndProbes()
     {
-        using var box = Box(("002.json", PythonScenario));
+        using var box = Box(("002.json", ToolScenario));
 
-        var code = await CliApp.RunAsync(Eval(box), box.Host(backend: () => Writes("x"), python: () => null), CancellationToken.None);
+        var code = await CliApp.RunAsync(Eval(box), box.Host(backend: () => Writes("x"), tools: NoTools()), CancellationToken.None);
 
         Assert.Equal(ExitCodes.EvalFailed, code);
-        Assert.Contains("SKIP 002-python", box.Out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("SKIP 002-tool (missing tool lang; tried lang3 --version)", box.Out.ToString(), StringComparison.Ordinal);
         Assert.Contains("0 passed, 0 failed, 1 skipped", box.Out.ToString(), StringComparison.Ordinal);
         var err = box.Err.ToString();
-        Assert.Contains("no scenario was evaluated", err, StringComparison.Ordinal);
-        Assert.Contains("python3 (no Python 3 launcher found; tried python3, python)", err, StringComparison.Ordinal);
+        Assert.Contains("tool lang: not found (tried lang3 --version)", err, StringComparison.Ordinal);
+        Assert.Contains("missing tool lang: skipped 002-tool; tried lang3 --version", err, StringComparison.Ordinal);
+        Assert.Contains("no scenario was evaluated: 1 skipped for missing capabilities: tool lang", err, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task Eval_SomePassedSomeSkipped_ExitsZeroAndCountsTheSkips()
     {
-        using var box = Box(("001.json", WriteScenario), ("002.json", PythonScenario));
+        using var box = Box(("001.json", WriteScenario), ("002.json", ToolScenario));
 
-        var code = await CliApp.RunAsync(Eval(box), box.Host(backend: () => Writes("from-model"), python: () => null), CancellationToken.None);
+        var code = await CliApp.RunAsync(Eval(box), box.Host(backend: () => Writes("from-model"), tools: NoTools()), CancellationToken.None);
 
         Assert.Equal(ExitCodes.Done, code);
         Assert.Contains("1 passed, 0 failed, 1 skipped", box.Out.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Eval_ResolvedLauncher_IsUsedByTheChecks()
+    public async Task Eval_ResolvedTool_IsUsedByTheChecks()
     {
-        using var box = Box(("002.json", PythonScenario));
-        // A stand-in "launcher" whose `-m unittest` fails: proves the check runs the resolved program, not python3.
-        var launcher = new PythonLauncher("dotnet", ["--no-such-flag-km"], "3.99");
+        using var box = Box(("002.json", ToolScenario.Replace("\"lang3\"", "\"dotnet\", \"--no-such-flag-km\"", StringComparison.Ordinal)));
+        // The probe answers for "dotnet"; the check then runs `dotnet --no-such-flag-km -m unittest`, which fails.
+        var resolver = new ToolResolver((exe, args) => exe == "dotnet" ? (0, "Lang 3.9") : null, "linux");
 
-        var code = await CliApp.RunAsync(Eval(box), box.Host(backend: () => new FakeModelBackend([ScriptedTurn.FromText("done")]), python: () => launcher), CancellationToken.None);
+        var code = await CliApp.RunAsync(Eval(box), box.Host(backend: () => new FakeModelBackend([ScriptedTurn.FromText("done")]), tools: resolver), CancellationToken.None);
 
         Assert.Equal(ExitCodes.EvalFailed, code);
         Assert.Contains("check command_exits_zero dotnet --no-such-flag-km -m unittest", box.Out.ToString(), StringComparison.Ordinal);
-        Assert.Contains("python: `dotnet --no-such-flag-km` (Python 3.99)", box.Err.ToString(), StringComparison.Ordinal);
+        Assert.Contains("tool lang: `dotnet --no-such-flag-km`", box.Err.ToString(), StringComparison.Ordinal);
     }
 }

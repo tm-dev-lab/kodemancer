@@ -31,10 +31,8 @@ public sealed class LoopAgentRunnerTests : IDisposable
 
         Assert.Equal(0, report.Failed);
         Assert.True(report.Passed >= 4, report.ToJson());
-        // Only the Python scenarios may be skipped, and only where no working python3 exists.
-        var expectedSkips = runner.Capabilities.Contains(LoopAgentRunner.PythonCapability)
-            ? 0
-            : scenarios.Count(s => s.Requires.Contains(LoopAgentRunner.PythonCapability));
+        // Only scenarios whose declared tool is missing on this machine may be skipped.
+        var expectedSkips = scenarios.Count(s => s.MissingTools.Count > 0);
         Assert.Equal(expectedSkips, report.Skipped);
         Assert.All(report.Results.Where(r => r.Status == EvalStatus.Passed), r => Assert.True(r.Steps >= 2));
         Assert.Empty(Directory.EnumerateFileSystemEntries(_root));

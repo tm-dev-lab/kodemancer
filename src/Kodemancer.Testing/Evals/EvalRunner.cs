@@ -79,7 +79,7 @@ public sealed class EvalRunner(IAgentRunner agent, string? tempRoot = null, Time
     {
         ArgumentNullException.ThrowIfNull(scenario);
         ArgumentNullException.ThrowIfNull(agent);
-        if (scenario.Requires.Any(r => !agent.Capabilities.Contains(r)))
+        if (scenario.Requires.Any(r => !agent.Capabilities.Contains(r)) || scenario.MissingTools.Count > 0)
         {
             return new EvalResult(scenario.Id, EvalStatus.Skipped, [], 0, Usage.Zero, 0, null);
         }
@@ -108,7 +108,7 @@ public sealed class EvalRunner(IAgentRunner agent, string? tempRoot = null, Time
         EvalScenario scenario, string workspace, Stopwatch clock, CancellationToken cancellationToken)
     {
         Seed(workspace, scenario.SeedFiles);
-        var run = await agent.RunAsync(scenario.Prompt, workspace, scenario.CreateBackend(), cancellationToken)
+        var run = await agent.RunAsync(scenario.Prompt, workspace, scenario.CreateBackend(), scenario.Proof, cancellationToken)
             .ConfigureAwait(false);
         var checks = new List<CheckResult>();
         foreach (var check in scenario.Checks)
