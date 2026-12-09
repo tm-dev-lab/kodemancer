@@ -3,7 +3,9 @@ namespace Kodemancer.Core.Tools.Commands;
 /// <summary>What the permission layer sees: the prepared command and where it runs.</summary>
 /// <param name="Command">Tokens, resolved program, arguments and host.</param>
 /// <param name="WorkingDirectory">Working directory relative to the workspace root (<c>.</c> for the root).</param>
-public sealed record CommandGateRequest(PreparedCommand Command, string WorkingDirectory);
+/// <param name="CommandText">The command exactly as the model wrote it; grant keys and "always" use it (LTP-072, LTP-073).</param>
+/// <param name="Root">Canonical workspace root; null when unknown (the gate then fails closed on path facts).</param>
+public sealed record CommandGateRequest(PreparedCommand Command, string WorkingDirectory, string? CommandText = null, string? Root = null);
 
 /// <summary>Allow, or deny with a model-facing reason.</summary>
 public sealed record CommandGateDecision(bool Allowed, string? Reason)

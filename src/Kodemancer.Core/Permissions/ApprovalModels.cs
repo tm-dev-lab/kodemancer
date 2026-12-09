@@ -1,0 +1,108 @@
+namespace Kodemancer.Core.Permissions;
+
+/// <summary>A human decision, and the scope actually applied (LTP-078).</summary>
+public enum ApprovalDecision
+{
+    Once,
+    Run,
+    Always,
+    Deny,
+}
+
+/// <summary>Who asks: project, run, role, task and the execution a Stop applies to (LTP-076, LTP-078).</summary>
+public sealed record ApprovalContext(string ProjectId, string RunId, AgentRole Role, string? TaskId = null, string? ExecutionId = null);
+
+/// <summary>A command waiting for the human. <see cref="CommandText"/> is the text the model wrote.</summary>
+public sealed record ApprovalRequest(ApprovalContext Context, string CommandText, bool Windows);
+
+/// <summary>What the requester gets back. Once, Run and Always all execute (LTP-074).</summary>
+public sealed record ApprovalOutcome(bool Approved, ApprovalDecision Applied, bool Persisted = false, string? Reason = null)
+{
+    /// <summary>LTP-074: the denial text the model sees.</summary>
+    public const string DeniedMessage = "Command execution denied by user policy. Proceed without this command or use an alternative.";
+
+    public static ApprovalOutcome Denied(string reason) => new(false, ApprovalDecision.Deny, false, reason);
+}
+
+public enum ResolveStatus
+{
+    Resolved,
+
+    /// <summary>LTP-075: not 32 lowercase hex characters (422 <c>request_id_invalid</c>).</summary>
+    InvalidId,
+
+    /// <summary>LTP-075: unknown, other project's, already resolved or abandoned (404 <c>permission_not_found</c>).</summary>
+    NotFound,
+}
+
+public sealed record ResolveResult(ResolveStatus Status, ApprovalDecision? Applied = null, bool Persisted = false);
+
+/// <summary>A pending request as shown to the UI; the command is redacted and truncated (LTP-077).</summary>
+public sealed record PendingApproval(string RequestId, string ProjectId, AgentRole Role, string? TaskId, string Command, bool AlwaysAllowed, string? AlwaysDeniedReason);
+
+/// <summary>Permission events for the UI and the session log. Command text is always redacted (LTP-077, LTP-085).</summary>
+public abstract record PermissionEvent(string ProjectId);
+
+/// <summary>LTP-077 <c>permission_requested</c>.</summary>
+public sealed record PermissionRequested(PendingApproval Request) : PermissionEvent(Request.ProjectId);
+
+/// <summary>LTP-075/LTP-076 <c>permission_resolved</c> with the scope applied.</summary>
+public sealed record PermissionResolved(string ProjectId, string RequestId, ApprovalDecision Applied, bool Persisted, string? Reason) : PermissionEvent(ProjectId);
+
+/// <summary>LTP-085: every Full auto approval is announced with the stable code.</summary>
+public sealed record CommandAutoApproved(string ProjectId, AgentRole Role, string? TaskId, string Command, string? JudgeReason) : PermissionEvent(ProjectId)
+{
+    public const string StableCode = "run.auto_approved";
+
+    public string Code { get; } = StableCode;
+}
+
+/// <summary>LTP-084 judge refusals are announced too.</summary>
+public sealed record CommandJudgeRefused(string ProjectId, AgentRole Role, string? TaskId, string Command, string Reason) : PermissionEvent(ProjectId);
+
+/// <summary>LTP-080: settings could not be read; emitted once per run.</summary>
+public sealed record PermissionSettingsWarning(string ProjectId, string RunId, string Message) : PermissionEvent(ProjectId);
+
+public interface IPermissionEventSink
+{
+    /// <summary>Must not throw.</summary>
+    void Publish(PermissionEvent permissionEvent);
+}
+
+/// <summary>Collects events in memory (tests, CLI log).</summary>
+public sealed class RecordingEventSink : IPermissionEventSink
+{
+    private readonly Lock _gate = new();
+    private readonly List<PermissionEvent> _events = [];
+
+    public IReadOnlyList<PermissionEvent> Events
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _events.ToList();
+            }
+        }
+    }
+
+    public void Publish(PermissionEvent permissionEvent)
+    {
+        lock (_gate)
+        {
+            _events.Add(permissionEvent);
+        }
+    }
+}
+
+/// <summary>Verdict of the LTP-084 judge.</summary>
+public sealed record JudgeVerdict(bool Safe, string Reason);
+
+/// <summary>
+/// LTP-084 seam: the LLM judge for LTP-083 doubts. Not implemented in M1; without a judge every
+/// doubt goes to the human. A null verdict (error, timeout, invalid reply) also means the human.
+/// </summary>
+public interface ICommandJudge
+{
+    Task<JudgeVerdict?> JudgeAsync(string redactedCommand, string doubt, CancellationToken ct);
+}

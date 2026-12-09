@@ -1,0 +1,291 @@
+using System.Security.Cryptography;
+
+namespace Kodemancer.Core.Permissions;
+
+/// <summary>Human approval of commands (LTP-074..LTP-079). The UI resolves; the gate requests.</summary>
+public interface IApprovalBroker
+{
+    /// <summary>Waits for the human. Timeout, cancellation and Stop resolve to Deny (LTP-076).</summary>
+    Task<ApprovalOutcome> RequestAsync(ApprovalRequest request, CancellationToken ct);
+
+    /// <summary>LTP-075: resolves one pending request of <paramref name="projectId"/>.</summary>
+    ResolveResult Resolve(string projectId, string requestId, ApprovalDecision decision);
+
+    /// <summary>LTP-076: denies every pending request of the execution at once; returns how many.</summary>
+    int StopExecution(string projectId, string executionId);
+
+    /// <summary>LTP-078: a "run" grant for this exact grant key (LTP-073) in this project and run.</summary>
+    bool HasRunGrant(string projectId, string runId, string grantKey);
+
+    /// <summary>LTP-078: ending a run clears its grants; later "run" decisions apply as once.</summary>
+    void EndRun(string projectId, string runId);
+
+    IReadOnlyList<PendingApproval> Pending(string projectId);
+}
+
+/// <summary>
+/// In-process broker. Ids are 128-bit CSPRNG values as 32 lowercase hex characters (LTP-075).
+/// At most <see cref="MaxPendingPerProject"/> requests wait per project (LTP-077). No I/O and no
+/// event publication happen while the registry lock is held (LTP-076, LTP-079).
+/// </summary>
+public sealed class ApprovalBroker : IApprovalBroker
+{
+    public const int MaxPendingPerProject = 64;
+
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, Entry> _pending = new(StringComparer.Ordinal);
+    private readonly HashSet<(string Project, string Run, string Key)> _grants = [];
+    private readonly HashSet<(string Project, string Run)> _endedRuns = [];
+    private readonly Queue<(string Project, string Run)> _endedOrder = new();
+    private readonly Func<string, IPolicyStore?> _storeFor;
+    private readonly IPermissionEventSink _events;
+
+    /// <param name="storeFor">The settings store of a project, for "always" (LTP-079); null means none.</param>
+    /// <param name="events">Event sink for the UI and log.</param>
+    public ApprovalBroker(Func<string, IPolicyStore?> storeFor, IPermissionEventSink events)
+    {
+        ArgumentNullException.ThrowIfNull(storeFor);
+        ArgumentNullException.ThrowIfNull(events);
+        _storeFor = storeFor;
+        _events = events;
+    }
+
+    /// <summary>LTP-076: 300 s.</summary>
+    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(300);
+
+    /// <summary>LTP-076: how long an abandoned waiter honors a resolution already in progress before denying.</summary>
+    public TimeSpan ResolveGrace { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Ended runs remembered so late "run" decisions apply as once (LTP-078); oldest forgotten first.</summary>
+    public const int MaxEndedRuns = 4096;
+
+    /// <summary>Id source; replaceable to test the id-failure path (LTP-077).</summary>
+    public Func<string?> NewId { get; init; } = () => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+
+    public static bool IsValidId(string? id) =>
+        id is { Length: 32 } && id.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
+
+    public async Task<ApprovalOutcome> RequestAsync(ApprovalRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var ctx = request.Context;
+        var key = AlwaysCriteria.GrantKey(request.CommandText);
+        var always = AlwaysCriteria.Check(request.CommandText, ctx.Role, request.Windows);
+        var id = NewId();
+        var entry = new Entry(request, key, always, id ?? string.Empty);
+        lock (_gate)
+        {
+            if (_grants.Contains((ctx.ProjectId, ctx.RunId, key)))
+            {
+                return new(true, ApprovalDecision.Run);
+            }
+            // LTP-077: above the cap, or without an id, deny at once with no entry and no event.
+            if (!IsValidId(id) || _pending.ContainsKey(id!) || _pending.Values.Count(e => e.Request.Context.ProjectId == ctx.ProjectId) >= MaxPendingPerProject)
+            {
+                return ApprovalOutcome.Denied("too many pending approvals");
+            }
+            _pending.Add(entry.Id, entry);
+        }
+        _events.Publish(new PermissionRequested(entry.View()));
+        try
+        {
+            return await entry.Done.Task.WaitAsync(Timeout, ct).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return await AbandonAsync(entry, "approval timed out").ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return await AbandonAsync(entry, "approval cancelled").ConfigureAwait(false);
+        }
+        finally
+        {
+            // Drop guard (LTP-076): the entry never outlives its waiter.
+            lock (_gate)
+            {
+                _pending.Remove(entry.Id);
+            }
+        }
+    }
+
+    public ResolveResult Resolve(string projectId, string requestId, ApprovalDecision decision)
+    {
+        if (!IsValidId(requestId))
+        {
+            return new(ResolveStatus.InvalidId);
+        }
+        Entry? entry;
+        lock (_gate)
+        {
+            if (!_pending.TryGetValue(requestId, out entry) || entry.Request.Context.ProjectId != projectId || entry.Done.Task.IsCompleted)
+            {
+                return new(ResolveStatus.NotFound);
+            }
+            _pending.Remove(requestId);
+        }
+        var ctx = entry.Request.Context;
+        var persisted = false;
+        var applied = decision;
+        var siblings = new List<Entry>();
+        ApprovalOutcome? outcome = null;
+        try
+        {
+            if (decision == ApprovalDecision.Always)
+            {
+                // LTP-079: re-check the criteria, persist outside the lock, fall back as in LTP-078.
+                persisted = entry.Always == AlwaysDeniedReason.None && TryPersist(ctx, entry.Request.CommandText);
+                applied = persisted ? ApprovalDecision.Always : ApprovalDecision.Run;
+            }
+            if (applied == ApprovalDecision.Run)
+            {
+                lock (_gate)
+                {
+                    if (_endedRuns.Contains((projectId, ctx.RunId)) || entry.Always == AlwaysDeniedReason.Secret)
+                    {
+                        applied = ApprovalDecision.Once;
+                    }
+                    else
+                    {
+                        _grants.Add((projectId, ctx.RunId, entry.Key));
+                        // LTP-078: identical requests pending in the same run get the same decision.
+                        siblings = _pending.Values
+                            .Where(e => e.Request.Context.ProjectId == projectId && e.Request.Context.RunId == ctx.RunId && e.Key == entry.Key)
+                            .ToList();
+                        siblings.ForEach(e => _pending.Remove(e.Id));
+                    }
+                }
+            }
+            outcome = applied == ApprovalDecision.Deny
+                ? ApprovalOutcome.Denied(ApprovalOutcome.DeniedMessage)
+                : new ApprovalOutcome(true, applied, persisted);
+            return new(ResolveStatus.Resolved, applied, persisted);
+        }
+        finally
+        {
+            // LTP-076: the entry taken from the registry is always completed, so its waiter never hangs.
+            Complete(entry, outcome ?? ApprovalOutcome.Denied("the approval could not be applied"));
+            foreach (var sibling in siblings)
+            {
+                Complete(sibling, new ApprovalOutcome(true, ApprovalDecision.Run));
+            }
+        }
+    }
+
+    /// <summary>LTP-079: any failure of the store (including an exception) means <c>persisted: false</c>, reported once as a warning.</summary>
+    private bool TryPersist(ApprovalContext ctx, string commandText)
+    {
+        try
+        {
+            return _storeFor(ctx.ProjectId) is { } store && store.TryAddAllowed(GlobPattern.NormalizeWhitespace(commandText));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _events.Publish(new PermissionSettingsWarning(ctx.ProjectId, ctx.RunId, $"the command could not be saved as always ({ex.GetType().Name}: {ex.Message})"));
+            return false;
+        }
+    }
+
+    public int StopExecution(string projectId, string executionId)
+    {
+        List<Entry> stopped;
+        lock (_gate)
+        {
+            stopped = _pending.Values
+                .Where(e => e.Request.Context.ProjectId == projectId && e.Request.Context.ExecutionId == executionId)
+                .ToList();
+            stopped.ForEach(e => _pending.Remove(e.Id));
+        }
+        foreach (var e in stopped)
+        {
+            Complete(e, ApprovalOutcome.Denied("execution stopped"));
+        }
+        return stopped.Count;
+    }
+
+    public bool HasRunGrant(string projectId, string runId, string grantKey)
+    {
+        lock (_gate)
+        {
+            return _grants.Contains((projectId, runId, grantKey));
+        }
+    }
+
+    public void EndRun(string projectId, string runId)
+    {
+        lock (_gate)
+        {
+            _grants.RemoveWhere(g => g.Project == projectId && g.Run == runId);
+            if (_endedRuns.Add((projectId, runId)))
+            {
+                _endedOrder.Enqueue((projectId, runId));
+                while (_endedOrder.Count > MaxEndedRuns)
+                {
+                    _endedRuns.Remove(_endedOrder.Dequeue());
+                }
+            }
+        }
+    }
+
+    public IReadOnlyList<PendingApproval> Pending(string projectId)
+    {
+        lock (_gate)
+        {
+            return _pending.Values
+                .Where(e => e.Request.Context.ProjectId == projectId && !e.Done.Task.IsCompleted)
+                .Select(e => e.View())
+                .ToList();
+        }
+    }
+
+    private async Task<ApprovalOutcome> AbandonAsync(Entry entry, string reason)
+    {
+        bool mine;
+        lock (_gate)
+        {
+            mine = _pending.Remove(entry.Id);
+        }
+        var outcome = ApprovalOutcome.Denied(reason);
+        if (mine)
+        {
+            Complete(entry, outcome);
+            return outcome;
+        }
+        // A resolution (or Stop) already took the entry and completes it in a finally; honor it, but
+        // never wait unbounded (LTP-076): past the grace period the request is denied.
+        try
+        {
+            return await entry.Done.Task.WaitAsync(ResolveGrace).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            Complete(entry, outcome);
+            return await entry.Done.Task.ConfigureAwait(false);
+        }
+    }
+
+    private void Complete(Entry entry, ApprovalOutcome outcome)
+    {
+        if (entry.Done.TrySetResult(outcome))
+        {
+            _events.Publish(new PermissionResolved(entry.Request.Context.ProjectId, entry.Id, outcome.Applied, outcome.Persisted, outcome.Reason));
+        }
+    }
+
+    private sealed class Entry(ApprovalRequest request, string key, AlwaysDeniedReason always, string id)
+    {
+        public ApprovalRequest Request { get; } = request;
+
+        public string Key { get; } = key;
+
+        public AlwaysDeniedReason Always { get; } = always;
+
+        public string Id { get; } = id;
+
+        public TaskCompletionSource<ApprovalOutcome> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public PendingApproval View() => new(
+            Id, Request.Context.ProjectId, Request.Context.Role, SecretRedactor.ForEvent(Request.Context.TaskId),
+            SecretRedactor.ForEvent(Request.CommandText), Always == AlwaysDeniedReason.None, AlwaysCriteria.Code(Always));
+    }
+}

@@ -1,0 +1,214 @@
+namespace Kodemancer.Core.Permissions;
+
+/// <summary>Where a command runs, for the LTP-082 path facts.</summary>
+/// <param name="Root">Canonical workspace root; null when unknown (every absolute path is then a doubt).</param>
+/// <param name="WorkingDirectory">Working directory relative to the root (<c>.</c> for the root).</param>
+/// <param name="Windows">Apply Windows path rules (case-insensitive, drive letters, 8.3 names, <c>/flag</c> options).</param>
+public sealed record CommandLocation(string? Root, string WorkingDirectory, bool Windows)
+{
+    /// <summary>Nothing known: the command runs at an unknown root.</summary>
+    public static CommandLocation Unknown { get; } = new(null, ".", false);
+}
+
+/// <summary>What a path candidate means for Full auto (LTP-082).</summary>
+public enum PathFact
+{
+    None,
+
+    /// <summary>Inside <c>.git</c> or <c>.kodemancer</c>, or a Windows 8.3 alias that may name one: human.</summary>
+    Protected,
+
+    /// <summary>The root itself or one of its ancestors (so an ancestor of a protected folder): judge.</summary>
+    CoversRoot,
+
+    /// <summary>An absolute path that cannot be placed inside the root: judge.</summary>
+    Unresolved,
+}
+
+/// <summary>
+/// LTP-082 lexical path facts. Arguments were already resolved inside the root with links followed
+/// (LTP-054, <c>ArgumentRules</c>), so what is left is placement: relative candidates are joined to
+/// the working directory, absolute ones are compared against the root, and both are checked for
+/// protected components (LTP-041) and root cover.
+/// </summary>
+public static class PathFacts
+{
+    /// <summary>Protected folders: repository metadata and the app's own settings (LTP-082, LTP-041).</summary>
+    public static readonly IReadOnlySet<string> ProtectedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".git", ".kodemancer" };
+
+    /// <summary>LTP-082: a working directory inside a protected folder sends every command to the human.</summary>
+    public static bool IsProtectedWorkingDirectory(CommandLocation where)
+    {
+        ArgumentNullException.ThrowIfNull(where);
+        return Segments(where.WorkingDirectory).Any(s => IsProtectedName(s, where.Windows));
+    }
+
+    /// <summary>LTP-082 candidates: the whole token, the value of <c>--opt=</c>/<c>VAR=</c>, a short option's attached value.</summary>
+    public static IEnumerable<string> Candidates(string token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        yield return token;
+        var eq = token.IndexOf('=', StringComparison.Ordinal);
+        if (eq >= 0)
+        {
+            yield return token[(eq + 1)..];
+        }
+        if (token.Length > 2 && token[0] == '-' && token[1] != '-')
+        {
+            yield return token[2..];
+        }
+    }
+
+    /// <summary>The fact for one candidate; <paramref name="argument"/> is false for the program token (protected check only).</summary>
+    public static PathFact Of(string value, CommandLocation where, bool argument = true)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(where);
+        if (value.Length == 0 || value is "/dev/null")
+        {
+            return PathFact.None;
+        }
+        if (Segments(value).Any(s => IsProtectedName(s, where.Windows)))
+        {
+            return PathFact.Protected;
+        }
+        if (!argument || value.StartsWith('-') || (where.Windows && value.Equals("NUL", StringComparison.OrdinalIgnoreCase)))
+        {
+            return PathFact.None;
+        }
+        if (where.Windows && value.StartsWith('/') && !value.StartsWith("//", StringComparison.Ordinal))
+        {
+            // Windows option syntax `/flag` or `/flag:value` (LTP-054 Windows note); the value is a candidate.
+            var colon = value.IndexOf(':', StringComparison.Ordinal);
+            var name = colon < 0 ? value : value[..colon];
+            if (name.Length > 1 && name.Skip(1).All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '?'))
+            {
+                return colon < 0 ? PathFact.None : Of(value[(colon + 1)..], where);
+            }
+            return PathFact.Unresolved;
+        }
+        if (IsAbsolute(value))
+        {
+            return Absolute(value, where);
+        }
+        if (!value.StartsWith('.') && !value.Contains('/', StringComparison.Ordinal) && !value.Contains('\\', StringComparison.Ordinal))
+        {
+            // A bare word names an entry of the working directory: never the root or above.
+            return PathFact.None;
+        }
+        var resolved = new List<string>();
+        foreach (var s in Segments(where.WorkingDirectory).Concat(Segments(value)))
+        {
+            if (s == "..")
+            {
+                if (resolved.Count == 0)
+                {
+                    return PathFact.CoversRoot;
+                }
+                resolved.RemoveAt(resolved.Count - 1);
+                continue;
+            }
+            resolved.Add(s);
+        }
+        if (resolved.Any(s => IsProtectedName(s, where.Windows)))
+        {
+            return PathFact.Protected;
+        }
+        return resolved.Count == 0 ? PathFact.CoversRoot : PathFact.None;
+    }
+
+    /// <summary>
+    /// LTP-041 Windows note: <c>.git</c>/<c>.kodemancer</c> in any case, and on Windows the 8.3
+    /// aliases that may name them (<c>GIT~1</c>, <c>KODEMA~1</c>, or the hashed form <c>GI1A2B~1</c>).
+    /// Other <c>~</c> words (<c>HEAD~1</c>) are not aliases of a protected folder.
+    /// </summary>
+    public static bool IsProtectedName(string segment, bool windows)
+    {
+        ArgumentNullException.ThrowIfNull(segment);
+        return ProtectedFolders.Contains(segment) || (windows && IsProtectedShortAlias(segment));
+    }
+
+    private static bool IsProtectedShortAlias(string segment)
+    {
+        var tilde = segment.IndexOf('~', StringComparison.Ordinal);
+        if (tilde is < 1 or > 6)
+        {
+            return false;
+        }
+        var tail = segment[(tilde + 1)..];
+        var dot = tail.IndexOf('.', StringComparison.Ordinal);
+        var digits = dot < 0 ? tail : tail[..dot];
+        if (digits.Length == 0 || !digits.All(char.IsAsciiDigit) || (dot >= 0 && tail.Length - dot - 1 > 3))
+        {
+            return false;
+        }
+        var stem = segment[..tilde].ToUpperInvariant();
+        if (stem.Length >= 2 && ("GIT".StartsWith(stem, StringComparison.Ordinal) || "KODEMA".StartsWith(stem, StringComparison.Ordinal)))
+        {
+            return true;
+        }
+        return stem.Length == 6 && (stem.StartsWith("GI", StringComparison.Ordinal) || stem.StartsWith("KO", StringComparison.Ordinal))
+            && stem[2..].All(char.IsAsciiHexDigit);
+    }
+
+    private static PathFact Absolute(string value, CommandLocation where)
+    {
+        if (where.Root is null)
+        {
+            return PathFact.Unresolved;
+        }
+        var root = Lexical(where.Root, where.Windows);
+        var path = Lexical(value, where.Windows);
+        if (root is null || path is null)
+        {
+            return PathFact.Unresolved;
+        }
+        var cmp = where.Windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var common = 0;
+        while (common < root.Count && common < path.Count && cmp.Equals(root[common], path[common]))
+        {
+            common++;
+        }
+        if (common == path.Count)
+        {
+            // The root itself or one of its ancestors.
+            return PathFact.CoversRoot;
+        }
+        if (common < root.Count)
+        {
+            return PathFact.Unresolved;
+        }
+        return path.Skip(common).Any(s => IsProtectedName(s, where.Windows)) ? PathFact.Protected : PathFact.None;
+    }
+
+    private static bool IsAbsolute(string value) =>
+        value.StartsWith('/') || value.StartsWith('\\') || (value.Length >= 2 && char.IsAsciiLetter(value[0]) && value[1] == ':');
+
+    /// <summary>Segments of an absolute path with <c>.</c> and <c>..</c> applied; null when it climbs above its start.</summary>
+    private static List<string>? Lexical(string path, bool windows)
+    {
+        var result = new List<string>();
+        if (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':')
+        {
+            result.Add(windows ? path[..2].ToUpperInvariant() : path[..2]);
+            path = path[2..];
+        }
+        foreach (var s in Segments(path))
+        {
+            if (s == "..")
+            {
+                if (result.Count == 0 || (result.Count == 1 && result[0].EndsWith(':')))
+                {
+                    return null;
+                }
+                result.RemoveAt(result.Count - 1);
+                continue;
+            }
+            result.Add(s);
+        }
+        return result;
+    }
+
+    private static IEnumerable<string> Segments(string path) =>
+        path.Split('/', '\\').Where(s => s.Length > 0 && s != ".");
+}

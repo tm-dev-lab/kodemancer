@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Kodemancer.Core.Models;
+using Kodemancer.Core.Permissions;
 
 namespace Kodemancer.Core.Tools;
 
@@ -13,16 +14,18 @@ public sealed class ToolRegistry
 {
     private readonly Dictionary<string, ITool> _tools;
     private readonly bool _readOnly;
+    private readonly IReadOnlySet<string>? _permitted;
 
     public ToolRegistry(IEnumerable<ITool> tools)
         : this(tools.ToDictionary(t => t.Name, StringComparer.Ordinal), readOnly: false)
     {
     }
 
-    private ToolRegistry(Dictionary<string, ITool> tools, bool readOnly)
+    private ToolRegistry(Dictionary<string, ITool> tools, bool readOnly, IReadOnlySet<string>? permitted = null)
     {
         _tools = tools;
         _readOnly = readOnly;
+        _permitted = permitted;
     }
 
     /// <summary>Per-result cap before the loop's spill (LTP-031). The loop may replace this cut with a spill.</summary>
@@ -34,7 +37,17 @@ public sealed class ToolRegistry
 
     /// <summary>A view for read-only roles: write tools are hidden and refused with "not permitted" (LTP-039).</summary>
     public ToolRegistry ReadOnlyView() =>
-        new(_tools, readOnly: true) { PerResultCapBytes = PerResultCapBytes, OnUnexpectedError = OnUnexpectedError };
+        new(_tools, readOnly: true, _permitted) { PerResultCapBytes = PerResultCapBytes, OnUnexpectedError = OnUnexpectedError };
+
+    /// <summary>
+    /// LTP-039: a view limited to the role's tool list; the Reviewer view is also read-only. Tools
+    /// outside the list are hidden from the model and refused with "not permitted" at execution.
+    /// </summary>
+    public ToolRegistry ForRole(AgentRole role) =>
+        new(_tools, readOnly: _readOnly || role == AgentRole.Reviewer, RoleToolMatrix.ToolsFor(role))
+        {
+            PerResultCapBytes = PerResultCapBytes, OnUnexpectedError = OnUnexpectedError,
+        };
 
     /// <summary>Called once per unexpected tool exception before it becomes an error result (LTP-008).</summary>
     public Action<string, Exception> OnUnexpectedError { get; init; } =
@@ -99,5 +112,5 @@ public sealed class ToolRegistry
         }
     }
 
-    private bool Allowed(ITool tool) => !_readOnly || tool.IsReadOnly;
+    private bool Allowed(ITool tool) => (!_readOnly || tool.IsReadOnly) && (_permitted is null || _permitted.Contains(tool.Name));
 }

@@ -37,6 +37,26 @@ public sealed class ToolRegistryTests
         Assert.False(File.Exists(ws.PathOf("a.txt")));
     }
 
+    [Theory]
+    [InlineData(Kodemancer.Core.Permissions.AgentRole.Architect, new[] { "list_dir", "read_file", "search" })]
+    [InlineData(Kodemancer.Core.Permissions.AgentRole.Developer, new[] { "apply_patch", "list_dir", "read_file", "search", "str_replace", "write_file" })]
+    [InlineData(Kodemancer.Core.Permissions.AgentRole.Reviewer, new[] { "list_dir", "read_file", "search" })]
+    public void ForRole_OffersOnlyTheRoleMatrix_LTP039(Kodemancer.Core.Permissions.AgentRole role, string[] expected)
+    {
+        var view = new ToolRegistry(FileTools.All()).ForRole(role);
+        Assert.Equal(expected, view.Definitions.Select(d => d.Name).Order().ToArray());
+    }
+
+    [Fact]
+    public async Task ForRole_ArchitectWrite_IsNotPermitted_LTP039()
+    {
+        using var ws = new TempWorkspace();
+        var r = await ws.Registry.ForRole(Kodemancer.Core.Permissions.AgentRole.Architect)
+            .ExecuteAsync("write_file", "{\"path\":\"a.txt\",\"content\":\"x\"}", ws.Context, CancellationToken.None);
+        Assert.Equal("error: tool `write_file` is not permitted", r.Content);
+        Assert.False(File.Exists(ws.PathOf("a.txt")));
+    }
+
     [Fact]
     public void Definitions_HaveStableNamesAndObjectSchemas_LTP039()
     {

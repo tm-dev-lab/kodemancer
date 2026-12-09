@@ -104,7 +104,7 @@ public sealed class RunCommandTool : ITool
         {
             return ToolOutput.Error(prepared.Error);
         }
-        var decision = await _gate.CheckAsync(new CommandGateRequest(cmd, cwdPath.Relative), ct).ConfigureAwait(false);
+        var decision = await _gate.CheckAsync(new CommandGateRequest(cmd, cwdPath.Relative, command, ctx.Sandbox.Root), ct).ConfigureAwait(false);
         if (!decision.Allowed)
         {
             return ToolOutput.Error("command not permitted: " + (decision.Reason ?? "denied"));

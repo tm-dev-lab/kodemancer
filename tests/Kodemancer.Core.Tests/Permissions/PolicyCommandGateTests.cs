@@ -1,0 +1,200 @@
+using Kodemancer.Core.Permissions;
+using Kodemancer.Core.Tools.Commands;
+
+namespace Kodemancer.Core.Tests.Permissions;
+
+public sealed class PolicyCommandGateTests
+{
+    private readonly RecordingEventSink _events = new();
+    private ApprovalContext _ctx = new("p1", "run1", AgentRole.Developer, "T01", "exec1");
+
+    private sealed class FakeJudge(JudgeVerdict? verdict) : ICommandJudge
+    {
+        public int Calls { get; private set; }
+
+        public Task<JudgeVerdict?> JudgeAsync(string redactedCommand, string doubt, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult(verdict);
+        }
+    }
+
+    private (PolicyCommandGate Gate, ApprovalBroker Broker, InMemoryPolicyStore Store) Build(CommandPolicy policy, ICommandJudge? judge = null)
+    {
+        var store = new InMemoryPolicyStore(policy);
+        var broker = new ApprovalBroker(_ => store, _events) { Timeout = TimeSpan.FromMilliseconds(100) };
+        var gate = new PolicyCommandGate(store, broker, _events, () => _ctx, judge) { Windows = false };
+        return (gate, broker, store);
+    }
+
+    private const string Root = "/abs/workspace";
+
+    private static CommandGateRequest Req(string command, bool shellWrapper = false, string? program = null, string cwd = ".")
+    {
+        var tokens = CommandTokenizer.Tokenize(command).Value;
+        program ??= tokens[0].StartsWith('/') ? tokens[0] : "/usr/bin/" + tokens[0];
+        return new(new PreparedCommand(tokens, program, tokens.Skip(1).ToList(), shellWrapper, CommandHost.Direct), cwd, command, Root);
+    }
+
+    private static CommandPolicy Policy(PermissionMode mode) =>
+        new(allowed: ["dotnet test*", "git status"], denied: ["curl *"]) { Mode = mode, TestCommand = "npm  test" };
+
+    [Theory]
+    // Allowlist (default): allowed runs, rest asks (times out to deny here), denied refused.
+    [InlineData(PermissionMode.Allowlist, "dotnet test", true, 0)]
+    [InlineData(PermissionMode.Allowlist, "make", false, 1)]
+    [InlineData(PermissionMode.Allowlist, "curl x", false, 0)]
+    // Ask: even allowlisted commands ask.
+    [InlineData(PermissionMode.Ask, "dotnet test", false, 1)]
+    [InlineData(PermissionMode.Ask, "curl x", false, 0)]
+    // Full auto: anything not denied and not dangerous runs without a prompt.
+    [InlineData(PermissionMode.FullAuto, "npm run build", true, 0)]
+    [InlineData(PermissionMode.FullAuto, "curl x", false, 0)]
+    [InlineData(PermissionMode.FullAuto, "git push", false, 0)] // LTP-056 deny comes first.
+    [InlineData(PermissionMode.FullAuto, "npm publish", false, 1)] // LTP-081 exclusion: human.
+    [InlineData(PermissionMode.FullAuto, "sh -c make", false, 1)] // LTP-083 doubt, no judge: human.
+    [InlineData(PermissionMode.FullAuto, "sudo make", false, 0)] // LTP-058: refused before approval.
+    public async Task CheckAsync_Modes_Table_BLUEPRINT41(PermissionMode mode, string command, bool allowed, int prompts)
+    {
+        var (gate, _, _) = Build(Policy(mode));
+        var decision = await gate.CheckAsync(Req(command), CancellationToken.None);
+        Assert.Equal(allowed, decision.Allowed);
+        Assert.Equal(prompts, _events.Events.OfType<PermissionRequested>().Count());
+    }
+
+    [Fact]
+    public async Task CheckAsync_TimeoutDenial_UsesBlueprintMessage_LTP074()
+    {
+        var (gate, _, _) = Build(Policy(PermissionMode.Allowlist));
+        var decision = await gate.CheckAsync(Req("make"), CancellationToken.None);
+        Assert.StartsWith(ApprovalOutcome.DeniedMessage, decision.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CheckAsync_TestCommand_RunsWithoutPromptForDeveloperOnly_LTP074()
+    {
+        var (gate, _, _) = Build(Policy(PermissionMode.Ask));
+        Assert.True((await gate.CheckAsync(Req("npm test"), CancellationToken.None)).Allowed);
+        Assert.False((await gate.CheckAsync(Req("npm test --watch"), CancellationToken.None)).Allowed);
+        _ctx = _ctx with { Role = AgentRole.Architect };
+        Assert.False((await gate.CheckAsync(Req("npm test"), CancellationToken.None)).Allowed);
+    }
+
+    [Fact]
+    public async Task CheckAsync_FullAuto_AnnouncesAutoApprovalRedacted_LTP085()
+    {
+        var (gate, _, _) = Build(Policy(PermissionMode.FullAuto));
+        var key = "sk-" + "abcdefghijklmnop1234";
+        Assert.True((await gate.CheckAsync(Req("npm run build -- --key=" + key), CancellationToken.None)).Allowed);
+        var e = Assert.Single(_events.Events.OfType<CommandAutoApproved>());
+        Assert.Equal("run.auto_approved", e.Code);
+        Assert.Equal("T01", e.TaskId);
+        Assert.DoesNotContain(key, e.Command, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CheckAsync_FullAutoDoubtWithSafeJudge_AutoApprovesWithReason_LTP084()
+    {
+        var judge = new FakeJudge(new JudgeVerdict(true, "harmless"));
+        var (gate, _, _) = Build(Policy(PermissionMode.FullAuto), judge);
+        Assert.True((await gate.CheckAsync(Req("sh -c make"), CancellationToken.None)).Allowed);
+        Assert.Equal("harmless", Assert.Single(_events.Events.OfType<CommandAutoApproved>()).JudgeReason);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(null)]
+    public async Task CheckAsync_FullAutoDoubtUnsafeOrNoVerdict_GoesToHuman_LTP084(bool? safe)
+    {
+        var judge = new FakeJudge(safe is null ? null : new JudgeVerdict(safe.Value, "risky"));
+        var (gate, _, _) = Build(Policy(PermissionMode.FullAuto), judge);
+        Assert.False((await gate.CheckAsync(Req("sh -c make"), CancellationToken.None)).Allowed);
+        Assert.Single(_events.Events.OfType<CommandJudgeRefused>());
+        Assert.Single(_events.Events.OfType<PermissionRequested>());
+    }
+
+    [Fact]
+    public async Task CheckAsync_ExclusionNeverReachesJudge_LTP084()
+    {
+        var judge = new FakeJudge(new JudgeVerdict(true, "ok"));
+        var (gate, _, _) = Build(Policy(PermissionMode.FullAuto), judge);
+        Assert.False((await gate.CheckAsync(Req("git status --work-tree=x"), CancellationToken.None)).Allowed);
+        Assert.Equal(0, judge.Calls);
+    }
+
+    [Fact]
+    public async Task CheckAsync_RunGrant_SkipsPromptButNeverOverridesDenied_LTP078()
+    {
+        var (gate, broker, _) = Build(Policy(PermissionMode.Allowlist));
+        var pending = gate.CheckAsync(Req("make"), CancellationToken.None).AsTask();
+        while (broker.Pending("p1").Count == 0)
+        {
+            await Task.Delay(5);
+        }
+        broker.Resolve("p1", broker.Pending("p1")[0].RequestId, ApprovalDecision.Run);
+        Assert.True((await pending).Allowed);
+        Assert.True((await gate.CheckAsync(Req("make"), CancellationToken.None)).Allowed);
+        Assert.Single(_events.Events.OfType<PermissionRequested>());
+    }
+
+    [Fact]
+    public async Task CheckAsync_AlwaysDuringRun_AppliesToNextRequest_LTP074()
+    {
+        var (gate, broker, _) = Build(Policy(PermissionMode.Allowlist));
+        var pending = gate.CheckAsync(Req("npm run lint"), CancellationToken.None).AsTask();
+        while (broker.Pending("p1").Count == 0)
+        {
+            await Task.Delay(5);
+        }
+        Assert.True(broker.Resolve("p1", broker.Pending("p1")[0].RequestId, ApprovalDecision.Always).Persisted);
+        Assert.True((await pending).Allowed);
+        broker.EndRun("p1", "run1");
+        _ctx = _ctx with { RunId = "run2" };
+        Assert.True((await gate.CheckAsync(Req("npm run lint"), CancellationToken.None)).Allowed);
+        Assert.Single(_events.Events.OfType<PermissionRequested>());
+    }
+
+    [Fact]
+    public async Task CheckAsync_InvalidSettings_WarnsOncePerRun_LTP080()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "km-gate-" + Guid.NewGuid().ToString("N") + ".json");
+        await File.WriteAllTextAsync(path, "{bad");
+        try
+        {
+            var store = new FilePolicyStore(path);
+            var broker = new ApprovalBroker(_ => store, _events) { Timeout = TimeSpan.FromMilliseconds(20) };
+            var gate = new PolicyCommandGate(store, broker, _events, () => _ctx) { Windows = false };
+            await gate.CheckAsync(Req("git status"), CancellationToken.None);
+            await gate.CheckAsync(Req("git status"), CancellationToken.None);
+            Assert.Single(_events.Events.OfType<PermissionSettingsWarning>());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    // LTP-054: agent-built code in the workspace never runs under the allowlist, by path or through PATH.
+    [InlineData("/abs/workspace/bin/Debug/net10.0/git status", null)]
+    [InlineData("git status", "/abs/workspace/bin/Debug/net10.0/git")]
+    public async Task CheckAsync_ProgramInsideRootWithAllowlistedBasename_NeedsApproval_LTP054(string command, string? program)
+    {
+        var (gate, _, _) = Build(Policy(PermissionMode.Allowlist));
+        Assert.False((await gate.CheckAsync(Req(command, program: program), CancellationToken.None)).Allowed);
+        Assert.Single(_events.Events.OfType<PermissionRequested>());
+    }
+
+    [Theory]
+    // LTP-082/LTP-041: Full auto never auto-runs a write into a protected folder or a root wipe written absolute.
+    [InlineData("cp /abs/workspace/src/evil.json settings.json", ".kodemancer")]
+    [InlineData("cp /abs/workspace/src/evil.json config", ".git")]
+    [InlineData("rm -rf /abs/workspace", ".")]
+    public async Task CheckAsync_FullAutoProtectedCwdOrAbsoluteRoot_GoesToHuman_LTP082(string command, string cwd)
+    {
+        var (gate, _, _) = Build(Policy(PermissionMode.FullAuto));
+        Assert.False((await gate.CheckAsync(Req(command, cwd: cwd), CancellationToken.None)).Allowed);
+        Assert.Empty(_events.Events.OfType<CommandAutoApproved>());
+        Assert.Single(_events.Events.OfType<PermissionRequested>());
+    }
+}
