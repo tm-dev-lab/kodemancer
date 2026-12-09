@@ -1,0 +1,37 @@
+# Kodemancer: agent map
+
+Kodemancer is a native Windows app (C#, .NET 10, WinUI 3) that runs provider-agnostic coding
+agents and integrates only work that is proven: tests run by the app, independent review,
+a receipt per task. Read `BLUEPRINT.md` for the what and why.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `BLUEPRINT.md` | Master spec: thesis, decisions, scope, milestones. |
+| `docs/rulebook/` | Hard-won rules distilled from the previous product. Read the chapter for the area you touch. |
+| `docs/plans/` | Living plan per milestone: tasks, progress, decision log, surprises. |
+| `src/Kodemancer.Core` | Cross-platform core: providers, agent loop, tools, flow. No Windows APIs. |
+| `src/Kodemancer.Cli` | Headless CLI over the core. |
+| `tests/` | xUnit tests, one project per source project. |
+| `scripts/test.sh` | The only way to run tests (isolated temp dir, cleaned up). |
+
+Windows-only projects (WinUI app, Job Object runner) arrive with the milestones that need them and
+build in CI on `windows-latest`.
+
+## Commands
+
+- Build: `dotnet build Kodemancer.slnx`
+- Tests: `scripts/test.sh` (all) or `scripts/test.sh --filter "FullyQualifiedName~Providers"`
+- Never call `dotnet test` directly: tests create temp folders and the script cleans them.
+
+## Conventions
+
+- C# latest, nullable enabled, warnings as errors. File-scoped namespaces.
+- No exceptions for expected control flow; return results. Never swallow exceptions silently.
+- Tests live next to the behavior they prove (same folder structure under `tests/`).
+  Name them `Method_Condition_Expected`. Use fakes for providers; never call a real model in tests.
+- No secrets in code or tests. Build keys at runtime in tests (`"sk-" + "test"`).
+- Every rule taken from the rulebook is cited in a comment or test name by its id (e.g. `PRV-012`).
+- Keep files under ~400 lines; split by responsibility, not by layer.
+- English everywhere: code, comments, docs, UI text.

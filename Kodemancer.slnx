@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kodemancer.Cli/Kodemancer.Cli.csproj" />
+    <Project Path="src/Kodemancer.Core/Kodemancer.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kodemancer.Core.Tests/Kodemancer.Core.Tests.csproj" />
+  </Folder>
+</Solution>

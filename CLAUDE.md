@@ -1,0 +1,44 @@
+@AGENTS.md
+
+# Working on Kodemancer with Claude Code
+
+Talk to the user in Brazilian Portuguese. Everything in the repository is in English.
+
+You (main session) are the **orchestrator**: you plan, delegate, verify and integrate. You do not
+write production code yourself except trivial fixes.
+
+## Flow per task
+
+1. Pick the next task from the active plan in `docs/plans/` whose dependencies are done.
+   Check you are on `main` and up to date before delegating (worktrees branch from HEAD).
+2. Classify it and delegate to the matching agent with a short brief (goal, scope, acceptance,
+   rulebook ids, open findings):
+   - `executor-complex`: UI, hard rules, architecture, provider protocols;
+   - `executor`: normal implementation with some decisions;
+   - `executor-mechanical`: build, CI, renames, boilerplate.
+3. Run `scripts/test.sh` yourself in the task's worktree. Red: back to the same executor.
+4. Green: send `git diff main...<branch>` plus the test summary to `reviewer`.
+5. Changes requested: record findings in the plan, send them back. Each rejection moves the task
+   to the next executor tier. Third rejection or the same failure twice: stop, analyze root cause,
+   write it in the plan's Decision Log and ask the user if the strategy changes.
+6. Approved: run `scripts/gate.sh <branch> APPROVED` from main. It runs the full suite on the
+   branch HEAD and writes `.dev/gates/<branch>.json` (reviewed SHA, verdict, test result). In a
+   separate command, `git merge --squash <branch>`, then commit the result together with the gate
+   file (it is the task's receipt) as `feat(<milestone>): <task id> - <title>`. Only after the
+   commit is on main: remove the worktree and branch, tick the task in the plan, push `main`.
+
+The `gate-merge` hook blocks a merge whose gate file is missing, not APPROVED, not green, or whose
+SHA differs from the branch HEAD. Never bypass it.
+
+## Rules
+
+- Never force-push, never rewrite pushed history, never `reset --hard`, never `clean`.
+- Only the orchestrator pushes. Executors only commit on their worktree branch.
+- One heavy job at a time (builds, full test runs). Check `uptime` before dispatching.
+- Real provider keys: never in tests or CI. Real-model validation only when the user asks.
+- UI/UX first as a mockup: before any task that touches visuals or UX, publish a high-fidelity
+  sketch as a claude.ai artifact, get the user's approval, then delegate with the approved
+  mockup as the spec. No UI implementation without an approved mockup.
+- Decisions that belong to the user: ask with the AskUserQuestion tool, always with options and
+  one marked "(Recommended)".
+- Keep the plan honest: update Progress, Decision Log and Surprises as you go.
