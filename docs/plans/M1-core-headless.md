@@ -19,7 +19,7 @@ Order is the dispatch order; `deps` must be done first.
 
 - [x] **M1-00** Tooling tidy. Update Microsoft.NET.Test.Sdk and xunit packages to current, remove the
   VSTEST warning, keep `scripts/test.sh` green on Linux and CI green on Windows. Tier mechanical. Deps none.
-- [ ] **M1-01** Core model types. Messages, content parts (text, image, tool call, tool result,
+- [x] **M1-01** Core model types. Messages, content parts (text, image, tool call, tool result,
   opaque provider items that must round-trip), tool definitions with JSON schema, usage and cost,
   stop reasons, the closed provider error vocabulary, effort levels. Immutable records, no I/O.
   Tier normal. Deps M1-00. Rules: PRV-001..PRV-012, PRV-020s (error vocabulary), LTP stop reasons.
@@ -60,6 +60,7 @@ Order is the dispatch order; `deps` must be done first.
 
 - 2026-12-09: plan written. Repository scaffolded (solution, scripts, gates, agents, CI).
 - 2026-12-09: M1-00 done (test packages, VSTEST artifacts inside the run temp dir).
+- 2026-12-09: M1-01 done after one review round (F-01: Result could not hold interface types; fixed with non-generic Result.Ok/Fail factories, executor moved up to complex tier).
 
 ## Decision Log
 
