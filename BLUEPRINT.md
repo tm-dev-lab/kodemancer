@@ -28,6 +28,7 @@ Not a "describe your app and we build it" tool for non-developers.
 | Cross-provider review | Builder and reviewer can be models from different labs. Only a provider-agnostic tool can offer this. |
 | Windows without prerequisites | One installer. No Docker, no WSL, no Git install. Native WinUI 3 app. |
 | Cost under control | Bring your own key or local models. Budget cap per task and per spec. Real spend in every receipt. |
+| Project view, end to end | The project home is a board driven by the real state machine: Ideas, Spec, Ready, Building, Testing, Review, Integrated. Cards move only when the code gates allow it, so the board is proof, not opinion. One lane per spec with progress, spend and what waits on the user. |
 | Premium craft | Visual design, UI and UX are a differentiator, not a finish. The app must look and feel clearly above every coding tool on the market. |
 
 ## 2. Non-negotiable principles
@@ -62,6 +63,7 @@ Not a "describe your app and we build it" tool for non-developers.
 | Specialists | Proposed by the triage interview, written as `skills/<name>/SKILL.md` (Agent Skills format) plus a short `AGENTS.md`, approved together with the spec. Portable to other tools. |
 | Model binding | Models bind to **tiers**, not to agents: **Deep**, **Standard**, **Fast**, each = connection + model + effort. The reviewer points to a tier and may require a different provider family than the executor. |
 | Media | Optional slots: **image**, **speech**, **music/sound effects**. Exposed as typed tools. Used only if the slot is configured or the task's model natively supports that modality; otherwise the agent writes a placeholder asset, the receipt lists it as pending, and the user is told. Never fake an illustration with hand-written SVG. |
+| Project board | The project opens on a Kanban board, one lane per spec, columns from **Ideas** to **Integrated**. Columns are task states; nobody drags a card past a gate. Not a project-management tool: no sprints, assignees, estimates or external trackers in v1. Clicking a card opens the task view with its live receipt. |
 | Codebase | Fresh rewrite. The previous product (Nants, Rust) is reference only; its hard-won knowledge is distilled in `docs/rulebook/`. |
 
 ## 4. How a project flows
