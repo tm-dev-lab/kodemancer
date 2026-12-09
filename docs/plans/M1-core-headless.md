@@ -27,7 +27,7 @@ Order is the dispatch order; `deps` must be done first.
   secret redaction in logs and errors, SSE reader (works without Content-Type, diagnoses cut
   streams), retry/backoff with Retry-After caps, rate-limit pacing, billing/quota pauses that do
   not retry. Fully tested with a fake HttpMessageHandler. Tier complex. Deps M1-01. Rules: PRV common layer and failures.
-- [ ] **M1-03** Fake provider and eval harness. Scripted fake backend (turn scripts, tool calls,
+- [x] **M1-03** Fake provider and eval harness. Scripted fake backend (turn scripts, tool calls,
   failures), an eval runner that executes scenarios in temp repos and scores them, and the first
   10 scenarios. Tier normal. Deps M1-01.
 - [ ] **M1-04** File tools and path sandbox. read, list, glob/grep search, write, str_replace,
@@ -62,6 +62,7 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09: M1-00 done (test packages, VSTEST artifacts inside the run temp dir).
 - 2026-12-09: M1-01 done after one review round (F-01: Result could not hold interface types; fixed with non-generic Result.Ok/Fail factories, executor moved up to complex tier).
 - 2026-12-09: M1-02 done after one review round (F-01: pacer clamp let bursts exceed the ceiling).
+- 2026-12-09: M1-03 done after one review round (F-01 process tree left running on timeout/cancel, F-02 vacuous check in scenario 008, F-03 duplicate fake tool-call ids, F-04 bad scenario data aborting the run). Scenarios 005-010 use guessed tool names; align them in M1-04/M1-05/M1-07.
 
 ## Decision Log
 
