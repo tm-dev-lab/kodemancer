@@ -1,0 +1,53 @@
+using Kodemancer.Core.Binding;
+using Kodemancer.Core.Models;
+using Kodemancer.Core.Providers.Transport;
+using Kodemancer.Testing.Evals;
+
+namespace Kodemancer.Cli;
+
+/// <summary>
+/// Everything the CLI takes from the process, injectable: output streams, input, environment, OS, the credential
+/// reader, and (tests only) a backend that replaces the resolved one.
+/// </summary>
+public sealed class CliHost
+{
+    public required TextWriter Out { get; init; }
+
+    public required TextWriter Err { get; init; }
+
+    public required IConsoleInput Input { get; init; }
+
+    public required Func<string, string?> GetEnv { get; init; }
+
+    public bool IsWindows { get; init; } = OperatingSystem.IsWindows();
+
+    /// <summary>Reads a Windows Credential Manager generic credential; null when none (non-Windows hosts never call it).</summary>
+    public Func<string, string?>? ReadCredential { get; init; }
+
+    /// <summary>Replaces the resolved backend (tests: the fake provider; no network, no real key).</summary>
+    public Func<ResolvedModel, IModelBackend>? BackendOverride { get; init; }
+
+    /// <summary>How long an approval prompt waits; then Deny (LTP-076).</summary>
+    public TimeSpan ApprovalTimeout { get; init; } = TimeSpan.FromSeconds(300);
+
+    public string CurrentDirectory { get; init; } = Environment.CurrentDirectory;
+
+    /// <summary>Finds the Python 3 launcher for <c>eval</c> (tests: a fixed answer, or none).</summary>
+    public Func<PythonLauncher?> FindPython { get; init; } = () => PythonLauncher.Detected;
+
+    public static CliHost System() => new()
+    {
+        Out = Console.Out,
+        Err = Console.Error,
+        Input = new SystemConsoleInput(),
+        GetEnv = Environment.GetEnvironmentVariable,
+        ReadCredential = OperatingSystem.IsWindows() ? CredentialManager.ReadGeneric : null,
+    };
+
+    /// <summary>The HTTP client of real backends: no redirects (PRV common layer).</summary>
+    internal static HttpClient CreateHttpClient() =>
+        new(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
+
+    internal static BackendServices Services(Action<TransportNotice>? onNotice) =>
+        new(CreateHttpClient()) { OnNotice = onNotice };
+}

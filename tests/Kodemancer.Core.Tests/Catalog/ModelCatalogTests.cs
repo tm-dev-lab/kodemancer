@@ -147,7 +147,8 @@ public class ModelCatalogTests
     {
         var catalog = ModelCatalog.LoadSnapshot().Value;
 
-        Assert.All(catalog.Models, m => Assert.Equal(m.Lab, ModelLabs.Normalize(m.Lab ?? "missing")));
+        Assert.All(catalog.Models, m => Assert.NotNull(m.Lab));
+        Assert.All(catalog.Models, m => Assert.Equal(m.Lab, ModelLabs.Normalize(m.Lab!)));
         Assert.Equal("alibaba", catalog.Find("openrouter", "qwen/qwen3-coder")!.Lab);
         Assert.Equal("alibaba", catalog.Find("ollama", "qwen2.5-coder:32b")!.Lab);
     }

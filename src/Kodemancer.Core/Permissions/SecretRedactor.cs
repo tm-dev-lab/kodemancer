@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -7,7 +8,8 @@ namespace Kodemancer.Core.Permissions;
 /// <summary>
 /// Redacts known secret shapes from command text before it reaches events, logs or prompts
 /// (LTP-077, LTP-072 <c>secret</c>). Heuristic: provider key prefixes, bearer tokens, URL
-/// credentials and <c>key=value</c> pairs whose name looks secret.
+/// credentials and <c>key=value</c> pairs whose name looks secret; plus exact values registered at runtime
+/// (<see cref="Register"/>: the keys a process resolved), whatever their shape.
 /// </summary>
 public static partial class SecretRedactor
 {
@@ -18,6 +20,24 @@ public static partial class SecretRedactor
 
     public const string TruncationMarker = "...[truncated]";
 
+    /// <summary>Registered values shorter than this are ignored (too likely to match ordinary text).</summary>
+    public const int MinRegisteredLength = 8;
+
+    private static readonly ConcurrentDictionary<string, byte> Registered = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Adds an exact value to redact from now on in this process (a resolved API key), so a key without a known
+    /// prefix is still masked in logs, stderr and errors. Values under <see cref="MinRegisteredLength"/> are ignored.
+    /// </summary>
+    public static void Register(string? secret)
+    {
+        var value = secret?.Trim();
+        if (value is { Length: >= MinRegisteredLength })
+        {
+            Registered.TryAdd(value, 0);
+        }
+    }
+
     public static bool ContainsSecret(string? text) => !string.IsNullOrEmpty(text) && Redact(text) != text;
 
     public static string Redact(string? text)
@@ -26,7 +46,15 @@ public static partial class SecretRedactor
         {
             return string.Empty;
         }
-        var r = KnownPrefixes().Replace(text, Mask);
+        var r = text;
+        if (!Registered.IsEmpty)
+        {
+            foreach (var secret in Registered.Keys.OrderByDescending(k => k.Length))
+            {
+                r = r.Replace(secret, Mask, StringComparison.Ordinal);
+            }
+        }
+        r = KnownPrefixes().Replace(r, Mask);
         r = Bearer().Replace(r, m => m.Groups[1].Value + Mask);
         r = UrlCredentials().Replace(r, m => m.Groups[1].Value + Mask + "@");
         r = SecretAssignment().Replace(r, m => m.Groups[1].Value + Mask);

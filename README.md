@@ -19,4 +19,78 @@ dotnet build Kodemancer.slnx
 scripts/test.sh
 ```
 
+## Headless CLI
+
+```text
+kodemancer run "<task>" --repo <path> [--tier deep|standard|fast] [--mode ask|allowlist|full-auto]
+                        [--max-usd N] [--max-steps N] [--config <file>]
+kodemancer eval [--tier ...] [--scenario <id>] [--scenarios-dir <dir>] [--max-steps N] [--config <file>]
+kodemancer models [--provider <id>]
+kodemancer config check [--config <file>]
+```
+
+- `run` runs the Developer agent in the repository with the real file tools, `run_command` behind the
+  permission gate, and the model of the tier (default `standard`). Progress lines go to stderr, the final
+  answer to stdout. Commands that need approval are asked on the console (`o` once, `r` for this run,
+  `a` always, `d` deny; no answer in 300 s is deny). Only a line typed after a prompt is shown answers it:
+  anything typed or pasted earlier (or after an earlier prompt timed out) is discarded, never read as an allow.
+  Without a terminal (stdin redirected) they are denied with a message. Ctrl+C stops the run. `--mode`
+  overrides the project's command mode for this run, unless the project's command settings are invalid
+  (then Ask stays in force).
+- `eval` runs `evals/scenarios` with the real loop against the configured model and prints PASS/FAIL/SKIP per
+  scenario and a summary `P passed, F failed, S skipped` (the M1 exit criterion: run it once per provider).
+  The scenario scripts are ignored; the configured model works and the checks decide. Six scenarios
+  (005-010) need Python 3: `eval` looks for `python3`, then `python`, then (Windows) `py -3`, keeps the first
+  whose `--version` reports Python 3 (the Microsoft Store alias is rejected) and uses it for the scenario
+  checks and as the test command the agent may run without a prompt
+  (`<python> -m unittest discover -s tests -t .`). Without Python 3 those scenarios are skipped, and a run
+  where no scenario passed exits 9.
+- `models` lists the catalog (limits, prices in USD per million tokens, lab) and warns when the snapshot
+  is unverified.
+- `config check` validates the config, shows whether each connection's key is available (never the key),
+  and resolves each tier and the reviewer (cross-lab rule).
+
+**Config.** JSON, shape in [`docs/config.sample.json`](docs/config.sample.json). Default location:
+Windows `%APPDATA%\Kodemancer\config.json`; elsewhere `$XDG_CONFIG_HOME/kodemancer/config.json` or
+`~/.config/kodemancer/config.json`. A config inside the target repository is refused. Keys are never in
+the file: `keyRef` is `env:NAME` (environment variable) or `credman:NAME` (Windows Credential Manager,
+generic credential; on other systems it is an error). Per-project command settings (allowed/denied
+commands, "always" decisions) are kept in `<config dir>/projects/<hash>.commands.json`.
+
+**Session log.** One JSONL file per run (one line per model call, response, usage, tool call, tool result,
+loop event, notice, permission event and the outcome; secrets redacted, including the exact values of the
+keys resolved for the run) under `%LOCALAPPDATA%\Kodemancer\sessions\` or `~/.local/share/kodemancer/sessions/`
+(files 0600 on Unix). The path is printed at the end.
+
+**Exit codes.**
+
+| Code | Meaning |
+| --- | --- |
+| 0 | done (final answer; `eval`: at least one scenario passed and none failed) |
+| 1 | unexpected internal error |
+| 2 | usage or config error (arguments, config file, missing key, `pricing_unknown`, `lab_unknown`) |
+| 3 | step ceiling reached (`steps_exhausted`) |
+| 4 | budget cap reached (`budget`) |
+| 5 | provider failed or broke the protocol (`provider_error`, `port_error`) |
+| 6 | cancelled (Ctrl+C) |
+| 7 | stopped by repeated permission denials (`denials`): a human decision is needed |
+| 8 | repeated or stalled (loop guard) |
+| 9 | `eval`: a scenario failed, or none passed (all skipped for a missing capability) |
+
+### Windows quick start with real keys
+
+1. Build: `dotnet build Kodemancer.slnx -c Release` (the CLI is `src\Kodemancer.Cli\bin\Release\net10.0\kodemancer.exe`).
+2. Store keys in Credential Manager: `cmdkey /generic:Kodemancer.Anthropic /user:kodemancer /pass:<key>`
+   (or set an environment variable such as `setx OPENAI_API_KEY <key>` and open a new terminal).
+3. Copy `docs\config.sample.json` to `%APPDATA%\Kodemancer\config.json`, keep the connections you have keys
+   for and point the tiers at them.
+4. `kodemancer config check` until it says `config OK`.
+5. `kodemancer run "Add a --verbose flag to the CLI" --repo C:\src\myproject --max-usd 2`
+6. Install Python 3 for the Python scenarios (python.org installer with the `py` launcher, or
+   `winget install Python.Python.3.12`). Check with `py -3 --version` or `python --version`; if `python`
+   opens the Microsoft Store, that is the store alias: `eval` skips it and uses `py -3`.
+7. `kodemancer eval --tier standard` (from the repository root, or pass `--scenarios-dir`), then again with
+   the standard tier pointed at a second provider. The stderr header names the Python it uses; `0 skipped` in the
+   summary confirms every scenario ran.
+
 Copyright TM Dev Lab. License to be decided; all rights reserved until then.

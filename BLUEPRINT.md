@@ -47,6 +47,10 @@ Not a "describe your app and we build it" tool for non-developers.
 7. **Design before build.** Every visual or UX change (screens, flows, logo, icons, motion) is
    first sketched as a high-fidelity mockup and approved by the product owner. Implementation
    follows the approved mockup faithfully; deviations go back for approval.
+8. **No technology coupling.** Kodemancer never hard-codes a language, runtime or toolchain
+   (Python, npm, Java...). The project's stack, its test command and any installs come from the
+   project and the models, approved by the human. Safety lists may recognize commands; nothing in
+   the product may require one.
 
 ## 3. Decisions
 

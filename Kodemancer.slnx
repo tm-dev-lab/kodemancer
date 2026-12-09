@@ -5,6 +5,7 @@
     <Project Path="src/Kodemancer.Testing/Kodemancer.Testing.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Kodemancer.Cli.Tests/Kodemancer.Cli.Tests.csproj" />
     <Project Path="tests/Kodemancer.Core.Tests/Kodemancer.Core.Tests.csproj" />
     <Project Path="tests/Kodemancer.Testing.Tests/Kodemancer.Testing.Tests.csproj" />
   </Folder>

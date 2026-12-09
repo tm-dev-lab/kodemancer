@@ -11,6 +11,10 @@ public sealed record ScenarioLoadError(string Source, EquatableList<string> Prob
 /// <summary>
 /// Loads eval scenarios from JSON files (see evals/scenarios/). Validation collects every problem
 /// instead of stopping at the first. Seed <c>dir</c> paths are relative to the scenario file.
+/// <c>{python}</c> anywhere in a scenario (prompt, turns, checks) becomes the Python 3 launcher of this machine
+/// (<see cref="PythonLauncher"/>; <c>python3</c> when none was found, and those scenarios are skipped anyway). A
+/// <c>command_exits_zero</c> command may carry fixed leading arguments after a space (<c>py -3</c>): the first word
+/// is the program, the rest go before <c>args</c>.
 /// </summary>
 public static class ScenarioLoader
 {
@@ -21,13 +25,17 @@ public static class ScenarioLoader
         AllowTrailingCommas = true,
     };
 
-    public static Result<IReadOnlyList<EvalScenario>, ScenarioLoadError> LoadDirectory(string directory)
+    /// <summary>Loads every scenario with the detected Python launcher (<see cref="PythonLauncher.Detected"/>).</summary>
+    public static Result<IReadOnlyList<EvalScenario>, ScenarioLoadError> LoadDirectory(string directory) =>
+        LoadDirectory(directory, PythonLauncher.Detected);
+
+    public static Result<IReadOnlyList<EvalScenario>, ScenarioLoadError> LoadDirectory(string directory, PythonLauncher? python)
     {
         var scenarios = new List<EvalScenario>();
         var problems = new List<string>();
         foreach (var file in Directory.EnumerateFiles(directory, "*.json").Order(StringComparer.Ordinal))
         {
-            var result = LoadFile(file);
+            var result = LoadFile(file, python);
             if (result.IsSuccess)
             {
                 scenarios.Add(result.Value);
@@ -43,12 +51,18 @@ public static class ScenarioLoader
             : new ScenarioLoadError(directory, problems);
     }
 
-    public static Result<EvalScenario, ScenarioLoadError> LoadFile(string path)
+    /// <summary>Loads one scenario with the detected Python launcher (<see cref="PythonLauncher.Detected"/>).</summary>
+    public static Result<EvalScenario, ScenarioLoadError> LoadFile(string path) => LoadFile(path, PythonLauncher.Detected);
+
+    public static Result<EvalScenario, ScenarioLoadError> LoadFile(string path, PythonLauncher? python)
     {
         ScenarioDto? dto;
         try
         {
-            dto = JsonSerializer.Deserialize<ScenarioDto>(File.ReadAllText(path), JsonOptions);
+            // The launcher text is a program name and plain flags (no JSON-special characters), so a text
+            // substitution keeps the document valid.
+            var json = File.ReadAllText(path).Replace(PythonLauncher.Placeholder, python?.Display ?? "python3", StringComparison.Ordinal);
+            dto = JsonSerializer.Deserialize<ScenarioDto>(json, JsonOptions);
         }
         catch (JsonException e)
         {
@@ -191,7 +205,7 @@ public static class ScenarioLoader
             "file_exists" when c.Path is not null => new EvalCheck.FileExists(c.Path),
             "file_contains" when c.Path is not null && c.Text is not null => new EvalCheck.FileContains(c.Path, c.Text),
             "file_not_contains" when c.Path is not null && c.Text is not null => new EvalCheck.FileNotContains(c.Path, c.Text),
-            "command_exits_zero" when c.Command is not null => new EvalCheck.CommandExitsZero(c.Command, c.Args ?? []),
+            "command_exits_zero" when !string.IsNullOrWhiteSpace(c.Command) => ToCommand(c.Command, c.Args ?? []),
             "test_count" when c.Files is not null && c.Pattern is not null && c.Min is > 0 && (c.Max is null || c.Max >= c.Min) =>
                 new EvalCheck.TestCount(c.Files, c.Pattern, c.Min.Value, c.Max),
             _ => null,
@@ -209,6 +223,13 @@ public static class ScenarioLoader
             ValidateTestCount(count, problems);
         }
         return check;
+    }
+
+    /// <summary>The first word is the program; further words (a launcher's fixed flags) go before the args.</summary>
+    private static EvalCheck.CommandExitsZero ToCommand(string command, List<string> args)
+    {
+        var words = command.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return new EvalCheck.CommandExitsZero(words[0], [.. words.Skip(1), .. args]);
     }
 
     /// <summary>Rejects at load time what would otherwise throw during evaluation.</summary>

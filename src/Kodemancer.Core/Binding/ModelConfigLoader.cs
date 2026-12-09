@@ -25,7 +25,7 @@ namespace Kodemancer.Core.Binding;
 /// Protocols: <c>chat</c>, <c>responses</c>, <c>anthropic</c>, <c>gemini</c>. A key is never in the file: only a
 /// reference (<c>env:NAME</c> or <c>credman:NAME</c>); anything else is rejected so a pasted key fails loudly.
 /// An optional connection <c>lab</c> is normalized to the canonical set (<see cref="ModelLabs"/>; <c>qwen</c> becomes
-/// <c>alibaba</c>); a value outside it is <c>lab_invalid</c>.
+/// <c>alibaba</c>); a value outside it is <c>lab_invalid</c> naming the connection.
 /// </summary>
 public static class ModelConfigLoader
 {
@@ -104,7 +104,7 @@ public static class ModelConfigLoader
                 lab = ModelLabs.Normalize(labText);
                 if (lab is null)
                 {
-                    return new BindingError("lab_invalid", labText); // a lab name, not a secret
+                    return new BindingError("lab_invalid", id); // names the connection; the raw value is never echoed
                 }
             }
             list.Add(new ConnectionConfig(id, protocol, Text(c, "baseUrl"), keyRef)

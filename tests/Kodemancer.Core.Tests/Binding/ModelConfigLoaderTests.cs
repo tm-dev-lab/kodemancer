@@ -105,6 +105,6 @@ public class ModelConfigLoaderTests
     {
         var json = """{"connections":[{"id":"a","protocol":"chat","baseUrl":"https://x.test/v1","lab":"ollama"}],"tiers":{}}""";
 
-        Assert.Equal(new BindingError("lab_invalid", "ollama"), ModelConfigLoader.Parse(json).Error);
+        Assert.Equal(new BindingError("lab_invalid", "a"), ModelConfigLoader.Parse(json).Error);
     }
 }

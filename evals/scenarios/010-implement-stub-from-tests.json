@@ -42,7 +42,7 @@
         {
           "name": "run_command",
           "arguments": {
-            "command": "python3 -m unittest discover -s tests -t ."
+            "command": "{python} -m unittest discover -s tests -t ."
           }
         }
       ]
@@ -65,7 +65,7 @@
     },
     {
       "kind": "command_exits_zero",
-      "command": "python3",
+      "command": "{python}",
       "args": [
         "-m",
         "unittest",

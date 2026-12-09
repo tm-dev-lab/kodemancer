@@ -55,6 +55,33 @@ public sealed class ScenarioLoaderTests : IDisposable
     }
 
     [Fact]
+    public void LoadFile_PythonPlaceholder_BecomesTheLauncherInTurnsAndChecks()
+    {
+        var path = Path.Combine(RepoScenariosDir(), "005-rename-symbol-across-files.json");
+
+        var scenario = ScenarioLoader.LoadFile(path, new PythonLauncher("py", ["-3"], "3.13.0")).Value;
+
+        var check = Assert.Single(scenario.Checks.OfType<EvalCheck.CommandExitsZero>());
+        Assert.Equal("py", check.Command);
+        Assert.Equal(["-3", "-m", "unittest", "discover", "-s", "tests", "-t", "."], check.Args);
+        var commands = scenario.Script!.Turns.OfType<Kodemancer.Testing.Fakes.ScriptedTurn.Respond>()
+            .SelectMany(t => t.Response.Message.ToolCalls).Where(c => c.Name == "run_command").Select(c => c.ArgumentsJson).ToList();
+        Assert.NotEmpty(commands);
+        Assert.All(commands, c => Assert.Contains("py -3 -m unittest", c, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LoadDirectory_RepoScenarios_UseThePlaceholderNotAHardCodedPython()
+    {
+        foreach (var file in Directory.EnumerateFiles(RepoScenariosDir(), "*.json"))
+        {
+            var text = File.ReadAllText(file);
+            Assert.DoesNotContain("\"python3 -m", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"command\": \"python3\"", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void LoadFile_SeedDirectory_ReadsFilesRelativeToScenario()
     {
         Directory.CreateDirectory(Path.Combine(_dir, "seed", "src"));

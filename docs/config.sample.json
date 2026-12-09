@@ -1,0 +1,15 @@
+{
+  "connections": [
+    { "id": "claude", "protocol": "anthropic", "keyRef": "credman:Kodemancer.Anthropic", "thinking": "adaptive" },
+    { "id": "openai", "protocol": "responses", "baseUrl": "https://api.openai.com/v1", "keyRef": "env:OPENAI_API_KEY" },
+    { "id": "gemini", "protocol": "gemini", "keyRef": "env:GEMINI_API_KEY" },
+    { "id": "deepseek", "protocol": "chat", "baseUrl": "https://api.deepseek.com/v1", "keyRef": "env:DEEPSEEK_API_KEY" },
+    { "id": "local", "protocol": "chat", "baseUrl": "http://localhost:11434/v1", "catalogProvider": "ollama", "lab": "qwen" }
+  ],
+  "tiers": {
+    "deep": { "connection": "claude", "model": "claude-opus-4-5", "effort": "high" },
+    "standard": { "connection": "openai", "model": "gpt-5", "effort": "medium" },
+    "fast": { "connection": "gemini", "model": "gemini-2.5-flash" }
+  },
+  "review": { "tier": "deep", "requireDifferentLab": true, "fallbacks": ["fast"] }
+}

@@ -1,0 +1,121 @@
+using Kodemancer.Core;
+using Kodemancer.Core.Binding;
+using Kodemancer.Core.Catalog;
+
+namespace Kodemancer.Cli;
+
+/// <summary>Entry point: parses the command line and dispatches. Every expected failure is an exit code, not an exception.</summary>
+public static class CliApp
+{
+    public const string Usage =
+        """
+        Usage:
+          kodemancer run "<task>" --repo <path> [--tier deep|standard|fast] [--mode ask|allowlist|full-auto]
+                                  [--max-usd N] [--max-steps N] [--config <file>]
+          kodemancer eval [--tier ...] [--scenario <id>] [--scenarios-dir <dir>] [--max-steps N] [--config <file>]
+          kodemancer models [--provider <id>]
+          kodemancer config check [--config <file>]
+          kodemancer --help | --version
+
+        Config: JSON (see docs/config.sample.json). Default location: Windows %APPDATA%\Kodemancer\config.json,
+        else $XDG_CONFIG_HOME/kodemancer/config.json or ~/.config/kodemancer/config.json. A config inside the
+        target repository is refused. Keys are never in the file: keyRef is env:NAME or credman:NAME (Windows
+        Credential Manager, generic credential).
+        Session logs (JSONL, secrets redacted): %LOCALAPPDATA%\Kodemancer\sessions or ~/.local/share/kodemancer/sessions.
+        Progress goes to stderr; the final answer goes to stdout. Ctrl+C stops the run.
+        eval: the Python scenarios need Python 3, found as python3, python or (Windows) py -3; without it they are
+        skipped. The summary is "P passed, F failed, S skipped"; a run where no scenario passed exits 9.
+        """;
+
+    public static async Task<int> RunAsync(IReadOnlyList<string> args, CliHost host, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        var parsed = CliArgsParser.Parse(args);
+        if (!parsed.TryGetValue(out var cli))
+        {
+            host.Err.WriteLine("error: " + parsed.Error);
+            host.Err.WriteLine("Run `kodemancer --help` for usage.");
+            return ExitCodes.Usage;
+        }
+        try
+        {
+            return cli.Command switch
+            {
+                CliCommand.Help => Help(host),
+                CliCommand.Version => Version(host),
+                CliCommand.Run => await RunCommand.ExecuteAsync(cli, host, ct).ConfigureAwait(false),
+                CliCommand.Eval => await EvalCommand.ExecuteAsync(cli, host, ct).ConfigureAwait(false),
+                CliCommand.Models => ModelsCommand.Execute(cli, host),
+                CliCommand.ConfigCheck => ConfigCheckCommand.Execute(cli, host),
+                _ => ExitCodes.Usage,
+            };
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            host.Err.WriteLine("cancelled");
+            return ExitCodes.Cancelled;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            host.Err.WriteLine($"internal error: {e.GetType().Name}: {Kodemancer.Core.Permissions.SecretRedactor.Redact(e.Message)}");
+            return ExitCodes.Internal;
+        }
+    }
+
+    private static int Help(CliHost host)
+    {
+        host.Out.WriteLine(ProductInfo.Banner);
+        host.Out.WriteLine();
+        host.Out.WriteLine(Usage);
+        host.Out.WriteLine(ExitCodes.Table);
+        return ExitCodes.Done;
+    }
+
+    private static int Version(CliHost host)
+    {
+        host.Out.WriteLine(ProductInfo.Banner);
+        return ExitCodes.Done;
+    }
+
+    /// <summary>Loads the embedded catalog; warns on stderr when its source says it is unverified.</summary>
+    internal static ModelCatalog Catalog(CliHost host, bool warn)
+    {
+        var loaded = ModelCatalog.LoadSnapshot();
+        if (!loaded.TryGetValue(out var catalog))
+        {
+            host.Err.WriteLine($"warning: the model catalog could not be loaded ({loaded.Error.Code}); limits and prices are unknown");
+            return ModelCatalog.Empty;
+        }
+        if (warn && IsUnverified(catalog))
+        {
+            host.Err.WriteLine("warning: the model catalog snapshot is unverified: " + catalog.Source);
+        }
+        return catalog;
+    }
+
+    internal static bool IsUnverified(ModelCatalog catalog) =>
+        catalog.Source is { } s && s.Contains("unverified", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A plain-language message for a config or binding error (names only, never a key).</summary>
+    public static string Describe(BindingError error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        var s = error.Subject;
+        return error.Code switch
+        {
+            "key_env_missing" or "credman_unsupported" or "credman_missing" => "missing key: " + KeyResolver.Describe(error),
+            "key_unavailable" => $"missing key: the key of connection {s} cannot be read (run `kodemancer config check`)",
+            "config_not_found" => $"no config file at {s} (pass --config <file> or create it; see docs/config.sample.json)",
+            "config_in_repo" => $"refusing the config file {s}: it is inside the target repository, and keys must never live in the repo",
+            "config_location_unknown" => "cannot find the default config location (APPDATA / XDG_CONFIG_HOME / HOME not set); pass --config",
+            "config_unreadable" => $"cannot read the config file {s}",
+            "pricing_unknown" => $"pricing_unknown: --max-usd needs prices, and the catalog lists none for model {s}",
+            "lab_unknown" => $"lab_unknown: the lab of connection {s} is unknown, so cross-lab review cannot be checked; set \"lab\" on the connection",
+            "review_same_lab" => $"review_same_lab: no review tier has a lab different from the executor's ({s})",
+            "lab_invalid" => $"lab_invalid: connection {s} has a lab outside the known set",
+            "invalid_key_ref" => $"invalid_key_ref: connection {s} must use keyRef env:NAME or credman:NAME",
+            "tier_unbound" => $"tier_unbound: tier {s} is not configured",
+            _ => s is null ? $"config error: {error.Code}" : $"config error: {error.Code} ({s})",
+        };
+    }
+}
