@@ -92,7 +92,7 @@ Order is the dispatch order; `deps` must be done first.
 - [ ] **M1-19** Keys only in Windows Credential Manager, written by the app (user decision).
   Remove `env:` key references (a config that still uses one fails `config check` with a clear
   message naming the connection and the new command). New `kodemancer key set <connection>`
-  (hidden input, `CredWriteW` generic credential, UTF-16 like `cmdkey`), `key list` (names and
+  (hidden input, `CredWriteW` generic credential, `CRED_PERSIST_LOCAL_MACHINE` so it never roams, target `Kodemancer/<connection>`, UTF-16 like `cmdkey`), `key list` (names and
   whether a key exists, never values) and `key remove <connection>`. README, config sample and
   `--help` updated. Tier normal.
   Deps M1-16.
