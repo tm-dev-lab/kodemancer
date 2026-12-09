@@ -37,7 +37,7 @@ SHA differs from the branch HEAD. Never bypass it.
 - Windows-only code is verified before review by pushing the task branch to `ci/<task id>`
   (suffix `b`, `c`... for new runs, never force-push). Work saved after a crash goes to
   `wip/<task id>`. The `prune-ci-branches` workflow deletes both kinds
-  them once the task's `feat(...)` commit is on main.
+  once the task's `feat(...)` commit is on main.
 - One heavy job at a time (builds, full test runs). Check `uptime` before dispatching.
 - Real provider keys: never in tests or CI. Real-model validation only when the user asks.
 - UI/UX first as a mockup: before any task that touches visuals or UX, publish a high-fidelity
