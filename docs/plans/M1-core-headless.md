@@ -1,0 +1,74 @@
+# M1: Core, headless
+
+Living plan (ExecPlan style). Update Progress, Decision Log and Surprises as work happens.
+
+## Purpose
+
+A headless core that can run a coding agent end to end against any of the four wire protocols,
+with the file tools, command execution under containment, permissions and a loop that stops for
+the right reasons. Driven from a CLI. No UI, no delivery flow yet (that is M2).
+
+Exit criterion (BLUEPRINT section 8): passes the eval set with two providers. Real-model runs
+only when the user asks; until then the eval set runs against the scripted fake provider and the
+user runs the real-provider pass.
+
+## Tasks
+
+Tier: `mechanical` → executor-mechanical, `normal` → executor, `complex` → executor-complex.
+Order is the dispatch order; `deps` must be done first.
+
+- [ ] **M1-00** Tooling tidy. Update Microsoft.NET.Test.Sdk and xunit packages to current, remove the
+  VSTEST warning, keep `scripts/test.sh` green on Linux and CI green on Windows. Tier mechanical. Deps none.
+- [ ] **M1-01** Core model types. Messages, content parts (text, image, tool call, tool result,
+  opaque provider items that must round-trip), tool definitions with JSON schema, usage and cost,
+  stop reasons, the closed provider error vocabulary, effort levels. Immutable records, no I/O.
+  Tier normal. Deps M1-00. Rules: PRV-001..PRV-012, PRV-020s (error vocabulary), LTP stop reasons.
+- [ ] **M1-02** Transport foundation. HttpClient pipeline without redirects, idle timeout, body cap,
+  secret redaction in logs and errors, SSE reader (works without Content-Type, diagnoses cut
+  streams), retry/backoff with Retry-After caps, rate-limit pacing, billing/quota pauses that do
+  not retry. Fully tested with a fake HttpMessageHandler. Tier complex. Deps M1-01. Rules: PRV common layer and failures.
+- [ ] **M1-03** Fake provider and eval harness. Scripted fake backend (turn scripts, tool calls,
+  failures), an eval runner that executes scenarios in temp repos and scores them, and the first
+  10 scenarios. Tier normal. Deps M1-01.
+- [ ] **M1-04** File tools and path sandbox. read, list, glob/grep search, write, str_replace,
+  apply_patch; every path resolved inside the workspace root (symlinks, `..`, Windows drive and
+  UNC forms, case-insensitivity, long paths, CRLF preserved). Tier normal. Deps M1-01. Rules: LTP file tools, DLV-089.
+- [ ] **M1-05** Command execution. `ICommandRunner` with a POSIX implementation for tests and a
+  Windows Job Object implementation (kill whole tree on close, memory and process limits, NUL
+  stdin, explicit environment, timeout), PowerShell host, output spill with head/tail. Windows
+  parts compile everywhere and are tested on the Windows CI job. Tier complex. Deps M1-01. Rules: LTP-062, LTP-063 and command section.
+- [ ] **M1-06** Permissions. allow/ask/deny rules, project allowlist, approval requests with
+  timeout-means-deny, dangerous-command classifier, the three modes (Ask, Allowlist, Full auto).
+  Tier normal. Deps M1-04, M1-05. Rules: LTP permissions section, BLUEPRINT 4.1.
+- [ ] **M1-07** Agent loop. Turn loop over `IModelBackend`, tool dispatch with ids, step ceilings,
+  typed stop reasons, repeat detectors, large-output truncation, compaction with prefix-cache
+  stability, budget cap. Tested only with the fake provider. Tier complex. Deps M1-03, M1-04, M1-06. Rules: LTP loop, detectors, context.
+- [ ] **M1-08** Chat Completions adapter (OpenAI-compatible; covers OpenRouter, Ollama, DeepSeek,
+  Qwen...). Tier normal. Deps M1-02.
+- [ ] **M1-09** OpenAI Responses adapter (encrypted reasoning round-trip, streaming events).
+  Tier complex. Deps M1-02.
+- [ ] **M1-10** Anthropic Messages adapter (thinking signatures, prompt caching, streaming).
+  Tier complex. Deps M1-02.
+- [ ] **M1-11** Gemini adapter (thought signatures, function calling, streaming). Tier complex. Deps M1-02.
+- [ ] **M1-12** Optional-field rejection fallback and model catalog (models.dev snapshot, tiers to
+  connection+model binding). Tier normal. Deps M1-08..M1-11.
+- [ ] **M1-13** Headless CLI. `kodemancer run "<task>" --repo <path>`: config file for
+  connections and tiers (keys from environment or Windows Credential Manager, never files in the
+  repo), JSONL session log, exit codes by stop reason. Tier normal. Deps M1-07, M1-12.
+
+## Progress
+
+- 2026-12-09: plan written. Repository scaffolded (solution, scripts, gates, agents, CI).
+
+## Decision Log
+
+- 2026-12-09: the eval set runs on the fake provider in CI; real providers only on the user's
+  request (repository rule). The two-provider exit criterion is checked by the user.
+
+## Surprises
+
+(none yet)
+
+## Outcomes
+
+(filled at the end of the milestone)
