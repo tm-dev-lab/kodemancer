@@ -1,0 +1,145 @@
+# Kodemancer: Blueprint
+
+> Kodemancer by TM Dev Lab. **The coding agent that proves what it delivered.**
+> Native Windows. Any model. Status: approved direction, 2026-12-09.
+
+This is the master spec. It says what Kodemancer is, what it is not, and the rules that
+do not bend. Detailed behavior lives in `docs/rulebook/`; execution plans live in `docs/plans/`.
+
+## 1. Product thesis
+
+Coding agents are a commodity: every tool runs a model in a loop with file and shell tools,
+and every desktop app now runs several agents in parallel worktrees. What is still missing is
+**proof**. Kodemancer guarantees, in code, that nothing reaches your project without:
+
+1. tests run by the app itself, with the output recorded;
+2. approval by an independent reviewer, preferably a model from a different provider;
+3. a **receipt** per task: acceptance criteria, test command and output, review verdict,
+   integrated commit, and cost.
+
+Audience: developers and tech leads who want to delegate work to agents and stay in control.
+Not a "describe your app and we build it" tool for non-developers.
+
+### Four pillars
+
+| Pillar | What it means |
+| --- | --- |
+| Delivery with proof | Gates enforced by code: tests run by the app, independent review, reviewed SHA equals integrated SHA, receipt per task. |
+| Cross-provider review | Builder and reviewer can be models from different labs. Only a provider-agnostic tool can offer this. |
+| Windows without prerequisites | One installer. No Docker, no WSL, no Git install. Native WinUI 3 app. |
+| Cost under control | Bring your own key or local models. Budget cap per task and per spec. Real spend in every receipt. |
+| Premium craft | Visual design, UI and UX are a differentiator, not a finish. The app must look and feel clearly above every coding tool on the market. |
+
+## 2. Non-negotiable principles
+
+1. **Determinism in code, not in prompts.** State machine, gates, attempt limits, tool
+   permissions and the reviewer's read-only access are enforced by the runtime. A rule that
+   matters becomes code or a test, never a paragraph in a prompt.
+2. **Every harness component encodes an assumption about the model.** A component enters only
+   if the eval set shows it changes outcomes, and is re-evaluated (and removed if dead weight)
+   whenever models change.
+3. **State lives in the user's repository**, in readable files (Markdown + front matter, JSON),
+   and Git is the source of truth: a task is DONE only when its integration commit exists.
+4. **Provider-agnostic by construction.** No feature may depend on one vendor's API.
+5. **Small on purpose.** Target: at most ~25k lines of production code for v1.
+6. **English only** in the product, code and docs. No localization layer.
+7. **Design before build.** Every visual or UX change (screens, flows, logo, icons, motion) is
+   first sketched as a high-fidelity mockup and approved by the product owner. Implementation
+   follows the approved mockup faithfully; deviations go back for approval.
+
+## 3. Decisions
+
+| Topic | Decision |
+| --- | --- |
+| Platform | Windows 10/11 x64 and ARM64 first. macOS/Linux later, not in v1. |
+| Language | C# on .NET 10 LTS. |
+| UI | WinUI 3 (Windows App SDK), Fluent with Mica. **Zero web**: no WebView. Diff, Markdown and terminal views are native controls. |
+| Distribution | MSIX (Store and/or signed sideload). Auto-update. |
+| Git | Embedded via LibGit2Sharp. Users install nothing. |
+| Command execution | Directly on the host through PowerShell, contained by Job Objects (memory, process count, kill whole tree on timeout). Restricted-token / AppContainer sandbox is a later layer. |
+| Providers | Four wire protocols: Anthropic Messages, OpenAI Responses, OpenAI-compatible Chat Completions (covers Ollama, LM Studio, DeepSeek, GLM, Kimi, OpenRouter...), Gemini. Official .NET SDKs where they help; protocol modules own the quirks. Embedded models.dev catalog snapshot. |
+| Agents | Three fixed functions: **planner**, **executor**, **reviewer**. Specialists (UI, 3D, audio...) are **Agent Skills**, not agents. |
+| Specialists | Proposed by the triage interview, written as `skills/<name>/SKILL.md` (Agent Skills format) plus a short `AGENTS.md`, approved together with the spec. Portable to other tools. |
+| Model binding | Models bind to **tiers**, not to agents: **Deep**, **Standard**, **Fast**, each = connection + model + effort. The reviewer points to a tier and may require a different provider family than the executor. |
+| Media | Optional slots: **image**, **speech**, **music/sound effects**. Exposed as typed tools. Used only if the slot is configured or the task's model natively supports that modality; otherwise the agent writes a placeholder asset, the receipt lists it as pending, and the user is told. Never fake an illustration with hand-written SVG. |
+| Codebase | Fresh rewrite. The previous product (Nants, Rust) is reference only; its hard-won knowledge is distilled in `docs/rulebook/`. |
+
+## 4. How a project flows
+
+1. **Triage.** The planner interviews the user (few, sharp questions) and inspects the repo.
+   It proposes: a short spec, the skills the project needs, and the test command.
+2. **Spec.** Intent, acceptance criteria (verifiable), tasks with `depends_on`, file scope,
+   tier (`simple` / `normal` / `complex`) and the skills each task loads.
+3. **Approval.** The user approves the spec. This is one of only two mandatory human gates.
+4. **Execution**, task by task in dependency order:
+   1. create a worktree for the task;
+   2. the executor works on the task's tier model, with the task's skills;
+   3. the app runs the test command and records the output (the model's claim is never evidence);
+   4. tests fail: back to the executor with the output;
+   5. tests pass: the reviewer (read-only, fresh context) judges the diff against the criteria;
+   6. rejected: findings go back to the executor and the task moves up one tier;
+   7. third rejection, or the same failure twice: the task is **BLOCKED** and waits for the user;
+   8. approved: squash into the base branch, write the receipt, DONE comes from the commit.
+5. **Report.** A final report lists receipts, total cost and pending items.
+6. **Acceptance.** The user accepts the result (second human gate).
+
+Model switches happen only between tasks, never inside one: prompt caches and signed reasoning
+do not transfer between models.
+
+### Task states
+
+`TODO → IN_PROGRESS → IN_REVIEW → APPROVED → INTEGRATING → DONE`, plus `CHANGES_REQUESTED`
+and `BLOCKED`. Only DONE is completion, and DONE is derived from Git.
+
+## 5. Tiers
+
+| Tier | Default use |
+| --- | --- |
+| Deep | Triage, spec, plan, tasks tagged complex, escalations. |
+| Standard | Normal task execution. |
+| Fast | Exploration, summaries, mechanical tasks. |
+| Review | Points to one of the above; optional "different provider family" requirement. |
+
+## 6. Receipt (per task)
+
+Acceptance criteria covered · test command · exit code and output excerpt · reviewer model and
+verdict · findings resolved · integrated commit SHA · tokens and cost per tier · pending items
+(for example media placeholders) · timestamps.
+
+## 7. Scope
+
+### v1 includes
+
+Provider layer (4 protocols) · agent loop with step/budget limits, compaction and loop
+detection · file tools, apply-patch/str-replace edit, search, PowerShell · Job Object
+containment · allow/ask/deny permission rules · embedded Git with per-task worktrees and squash ·
+triage, spec, gates, receipts, idempotent resume · tiers and media slots · WinUI 3 app with four
+screens: Conversation/Plan, Board, Review (diff + receipt), Settings.
+
+### v1 excludes
+
+Docker, embedded browser, running or previewing the user's app, LAN/phone access, WSL,
+subscription OAuth logins, knowledge base/RAG, any web UI, localization, multiple projects
+running at once, macOS/Linux builds.
+
+### Later
+
+MCP, arena on failure (same task on two models, keep the one that passes the gates), restricted
+token or AppContainer sandbox, parallel tasks, push/PR automation, video and 3D media slots,
+exportable audit trail, macOS/Linux.
+
+## 8. Milestones
+
+| Milestone | Exit criterion |
+| --- | --- |
+| M0 Decision | This blueprint, the rulebook and an eval set of 20-30 real tasks. |
+| M1 Core, headless | Providers, loop, tools, execution, CLI. Passes the eval set with two providers. |
+| M2 Delivery with proof | Spec, tasks, worktrees, gates, receipts, resume. Delivers a 5-task spec unattended and survives a killed process mid-run. |
+| M3 App | WinUI 3 app with the four screens, approvals and live cost. |
+| M4 Beta | Signed installer, auto-update, 5-10 test users. |
+
+## 9. Guardrails against scope drift
+
+- A harness component needs a measured gain on the eval set before it ships.
+- Behavior fixes become code or tests, not prompt paragraphs. Prompts have size budgets.
+- New infrastructure only on a real user's request.
