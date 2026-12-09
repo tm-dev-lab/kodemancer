@@ -30,7 +30,7 @@ Order is the dispatch order; `deps` must be done first.
 - [x] **M1-03** Fake provider and eval harness. Scripted fake backend (turn scripts, tool calls,
   failures), an eval runner that executes scenarios in temp repos and scores them, and the first
   10 scenarios. Tier normal. Deps M1-01.
-- [ ] **M1-04** File tools and path sandbox. read, list, glob/grep search, write, str_replace,
+- [x] **M1-04** File tools and path sandbox. read, list, glob/grep search, write, str_replace,
   apply_patch; every path resolved inside the workspace root (symlinks, `..`, Windows drive and
   UNC forms, case-insensitivity, long paths, CRLF preserved). Tier normal. Deps M1-01. Rules: LTP file tools, DLV-089.
 - [ ] **M1-05** Command execution. `ICommandRunner` with a POSIX implementation for tests and a
@@ -63,6 +63,7 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09: M1-01 done after one review round (F-01: Result could not hold interface types; fixed with non-generic Result.Ok/Fail factories, executor moved up to complex tier).
 - 2026-12-09: M1-02 done after one review round (F-01: pacer clamp let bursts exceed the ceiling).
 - 2026-12-09: M1-03 done after one review round (F-01 process tree left running on timeout/cancel, F-02 vacuous check in scenario 008, F-03 duplicate fake tool-call ids, F-04 bad scenario data aborting the run). Scenarios 005-010 use guessed tool names; align them in M1-04/M1-05/M1-07.
+- 2026-12-09: M1-04 done after one review round (F-01 HIGH: `GIT~1` 8.3 alias bypassed the .git exclusion; F-02 FIFO lstat offset and silent fallback; F-03 lone surrogate escaping the registry). Windows path verified on CI, including a probe that proved the 8.3 test runs instead of skipping on the runner.
 
 ## Decision Log
 
@@ -71,6 +72,10 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09 (M1-02): HTTP 429 follows the throttle schedule, not the transient one; 529 is transient.
 - 2026-12-09 (M1-02, F-01): the pacer's request ceiling always wins. Queue waits may exceed the 60 s wait cap; they stay cancellable and announce a wait notice refreshed every 15 s. The cap only bounds waits derived from quota headers.
 - 2026-12-09 (M1-02): the pacer exists but adapters must wire it (reserve, mark sent, complete, observe headers and throttles).
+
+- 2026-12-09 (M1-04): Core may call Windows APIs through guarded P/Invoke (`OperatingSystem.IsWindows()` plus `[SupportedOSPlatform]`), tested on the Windows CI job. AGENTS.md wording to follow.
+- 2026-12-09 (M1-04): `apply_patch` is snippet replacement (path, old, new, replace_all), not unified diff.
+- 2026-12-09 (M1-04): eval scenarios 001-004 write over unread files, which LTP-045 rejects under the real tools; fix them in M1-07.
 
 ## Surprises
 
