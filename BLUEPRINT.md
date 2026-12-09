@@ -53,6 +53,10 @@ Not a "describe your app and we build it" tool for non-developers.
    tool and ask to run its install command, but no list of supported stacks exists anywhere in
    the product. A stack nobody anticipated works the same way. Safety lists may recognize
    commands to ask before running them; an unknown command simply asks too.
+9. **No fixed test command.** How a piece of work is proven is decided by the models per task
+   and documented in the project (the task file, and the project's own docs when it is a
+   lasting convention). Kodemancer runs exactly what is documented and records it; it never
+   stores or imposes a test command per project.
 
 ## 3. Decisions
 
@@ -75,18 +79,22 @@ Not a "describe your app and we build it" tool for non-developers.
 ## 4. How a project flows
 
 1. **Triage.** The planner interviews the user (few, sharp questions) and inspects the repo.
-   It proposes: a short spec, the skills the project needs, and the test command.
+   It proposes: a short spec and the skills the project needs. There is no fixed test command
+   per project (principle 9).
 2. **Spec.** Intent, acceptance criteria (verifiable), tasks with `depends_on`, file scope,
-   tier (`simple` / `normal` / `complex`) and the skills each task loads.
+   tier (`simple` / `normal` / `complex`), the skills each task loads, and each task's **proof**:
+   the commands that show its criteria hold, chosen by the models and written in the task file.
 3. **Approval.** Depends on the autonomy mode (section 4.1): in Guided (the default) and
    Supervised the user approves the plan; in Autonomous the plan proceeds unless the planner has
    an open question or the plan exceeds the size or cost threshold the user set.
 4. **Execution**, task by task in dependency order:
    1. create a worktree for the task;
    2. the executor works on the task's tier model, with the task's skills;
-   3. the app runs the test command and records the output (the model's claim is never evidence);
+   3. the app runs the task's proof commands, as written in the task file, and records the
+      output (the model's claim is never evidence);
    4. tests fail: back to the executor with the output;
-   5. tests pass: the reviewer (read-only, fresh context) judges the diff against the criteria;
+   5. tests pass: the reviewer (read-only, fresh context) judges the diff against the criteria,
+      and whether the proof really covers them (a proof that proves nothing is a finding);
    6. rejected: findings go back to the executor and the task moves up one tier;
    7. third rejection, or the same failure twice: the task is **BLOCKED** and waits for the user;
    8. approved: squash into the base branch, write the receipt, DONE comes from the commit.
@@ -112,14 +120,15 @@ independent review, approved SHA equals delivered SHA) are what make delivery sa
 - a task rejected three times, or failing twice for the same reason (BLOCKED);
 - the budget cap of the task or feature would be exceeded;
 - a change outside the task's allowed scope;
-- a change to the test command or to the checks themselves;
+- removing or weakening existing tests or checks of delivered work (the reviewer flags it);
 - a blocking question from the planner;
 - a command outside the allowed list (see below), or one classified as dangerous.
 
 **Command permissions** (what agents run on the machine), per project:
 - Ask: every command beyond reading files asks first.
 - **Allowlist** (default): commands on the project's list run alone; others ask. Triage proposes
-  the list (build, test, package managers, read-only git).
+  the list (build, package managers, read-only git). A task's proof commands run without asking
+  for the executor and reviewer of that task.
 - Full auto: everything runs inside the Job Object limits; only dangerous commands escalate.
 
 ### UI vocabulary

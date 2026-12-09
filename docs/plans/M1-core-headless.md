@@ -63,6 +63,12 @@ Order is the dispatch order; `deps` must be done first.
   them generically and skips with the scenario's own message when a tool is missing. Product code
   (Core, CLI `run`) keeps no language-specific behavior beyond the command-safety lists (which
   recognize commands, never require them). Tier normal. Deps M1-13.
+- [ ] **M1-15** Proof commands per task, not per project (BLUEPRINT principle 9). Remove
+  `TestCommand` from `CommandPolicy` and the project settings file (`test_command`); the command
+  gate takes the current task's proof commands from the run (LTP-074 a, exact grant key, executor
+  and reviewer only), set by the caller: the eval scenario's `proof`, later the task file (M2).
+  CLI `run` gains a repeatable `--proof "<command>"`. Old settings files with `test_command` load
+  with a warning and the field ignored. Tier normal. Deps M1-14.
 
 ## Progress
 
@@ -173,6 +179,8 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09 (M1-13 review round 1): F-01 approval input: stdin lines are stamped on arrival (`StampedLineBuffer`); every prompt first discards pending lines (`IConsoleInput.DiscardPending`) and its read ignores lines older than itself, so a stray, pasted or late line (after a timed-out prompt) can never answer a later prompt (LTP-076). F-02 eval: summary `P passed, F failed, S skipped`; exit 9 also when nothing passed (all skipped), naming the missing capability. Root cause of the Windows skips: the harness hard-coded `python3`. `PythonLauncher` probes `python3`, `python`, then `py -3` (Windows) and keeps the first whose `--version` exits 0 and prints `Python 3.x` (rejects the Store alias and Python 2). Scenarios write `{python}`; the loader substitutes the launcher in prompts, turns and checks (a `command_exits_zero` command may carry fixed leading args, `py -3`). The capability id stays `python3` (meaning Python 3). Found while fixing: the eval allowlist `python3 -m unittest *` never took effect, because Python is an interpreter and LTP-070 keeps interpreters at NeedsApproval whatever the allowlist, and eval has no human, so every Python command of the agent was denied. Fix: the eval workspace's project test command (LTP-074 a) is `<launcher> -m unittest discover -s tests -t .`, which runs without a prompt; every other command (py_compile included) is still denied. No new exposure: the scenario checks already run the same command on the agent's code. The system prompt names the exact test command. Extras: resolved keys are registered with `SecretRedactor.Register` for exact-match redaction for the rest of the process (log, stderr, errors); session logs are created 0600 (folder 0700) on Unix, default ACL on Windows.
 
 - 2026-12-09 (principle 8, user): Kodemancer never hard-codes a language, runtime or toolchain (Python, npm, Java...). The project's stack, its test command and any installs come from the project and the models (BLUEPRINT flow: the model proposes the test command, the human approves it). The command-safety lists (LTP-070 interpreters, LTP-081 publishers) stay: they recognize commands to ask before running them, they never require a tool. M1-14 removes the Python coupling from the eval harness.
+
+- 2026-12-09 (principle 9, user): no fixed test command per project (it was a pain point in Nants). The models choose each task's proof commands and document them in the task file (and in the project's docs when they become a convention); the app runs exactly those and records them; the reviewer judges whether the proof covers the criteria. Overrides rulebook LTP-074 (a)'s "project test command": the grant is the task's proof commands. Triage no longer proposes a test command; the escalation "change to the test command" becomes "removing or weakening existing tests or checks". M1-15 changes the code.
 
 ## Surprises
 
