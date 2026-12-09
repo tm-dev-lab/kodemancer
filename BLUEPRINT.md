@@ -49,7 +49,7 @@ Not a "describe your app and we build it" tool for non-developers.
    follows the approved mockup faithfully; deviations go back for approval.
 8. **No technology coupling.** Kodemancer never hard-codes a language, runtime or toolchain
    (Python, npm, Java...). The project's stack, its test command and any installs come from the
-   project and the models, approved by the human: the agent may find that the project needs a
+   project and the models, approved (or, for admin installs, performed) by the human: the agent may find that the project needs a
    tool and ask to run its install command, but no list of supported stacks exists anywhere in
    the product. A stack nobody anticipated works the same way. Safety lists may recognize
    commands to ask before running them; an unknown command simply asks too.
@@ -67,7 +67,7 @@ Not a "describe your app and we build it" tool for non-developers.
 | UI | WinUI 3 (Windows App SDK), Fluent with Mica. **Zero web**: no WebView. Diff, Markdown and terminal views are native controls. |
 | Distribution | MSIX (Store and/or signed sideload). Auto-update. |
 | Git | Embedded via LibGit2Sharp. Users install nothing. |
-| Command execution | Directly on the host through PowerShell, contained by Job Objects (memory, process count, kill whole tree on timeout). Restricted-token / AppContainer sandbox is a later layer. |
+| Command execution | Directly on the host through PowerShell, always without elevation, contained by Job Objects (memory, process count, kill whole tree on timeout). Restricted-token / AppContainer sandbox is a later layer. |
 | Providers | Four wire protocols: Anthropic Messages, OpenAI Responses, OpenAI-compatible Chat Completions (covers Ollama, LM Studio, DeepSeek, GLM, Kimi, OpenRouter...), Gemini. Official .NET SDKs where they help; protocol modules own the quirks. Embedded models.dev catalog snapshot. |
 | Agents | Three fixed functions: **planner**, **executor**, **reviewer**. Specialists (UI, 3D, audio...) are **Agent Skills**, not agents. |
 | Specialists | Proposed by the triage interview, written as `skills/<name>/SKILL.md` (Agent Skills format) plus a short `AGENTS.md`, approved together with the spec. Portable to other tools. |
@@ -122,7 +122,11 @@ independent review, approved SHA equals delivered SHA) are what make delivery sa
 - a change outside the task's allowed scope;
 - removing or weakening existing tests or checks of delivered work (the reviewer flags it);
 - a blocking question from the planner;
-- a command outside the allowed list (see below), or one classified as dangerous.
+- a command outside the allowed list (see below), or one classified as dangerous;
+- a step that needs administrator rights: the agent never runs it; it becomes a host-setup
+  request (what, why, exact commands, where the need came from, a verify command) that the user
+  performs in their own admin terminal; the app then refreshes the environment, runs the verify
+  command and resumes the task. Only that task waits; it is not a denial or a failed attempt.
 
 **Command permissions** (what agents run on the machine), per project:
 - Ask: every command beyond reading files asks first.

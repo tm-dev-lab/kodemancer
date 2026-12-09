@@ -561,6 +561,8 @@ The touched-files list holds every `path` argument seen in the session, accumula
 **Scenarios:** `f09_recursive_or_follow_flags_rejected`; `f11_developer_search_flags_are_exact_whitelist`.
 
 ### LTP-058 Privilege escalation is refused outright
+> **Kodemancer (2026-12-09, user-approved):** the refusal stays, but it is not a dead end: its message says to try a per-user install first and otherwise to file a host-setup request (BLUEPRINT §4.1), which is not a denial under LTP-018. Spawn error 740 (ERROR_ELEVATION_REQUIRED) maps to the same guidance. "Ask the Architect" is replaced.
+
 **Rule:** A command that invokes privilege escalation as a program MUST be refused before any approval or judge step, in every mode and role, and counts as a denial. Escalation is detected in any segment (`;`, `&&`, `|`), behind pass-through wrappers (`env`, `nohup`, `timeout`, `xargs`, …), behind `VAR=x`, by absolute path, behind a leading `\`, or inside `sh -c "…"` up to depth 4. A mere argument is not a match (`grep sudo README`). The refusal tells the agent to ask the Architect instead.
 **Why:** Spec 071: an agent ran `sudo npx playwright install-deps`. Nants never changes the host system.
 **Source:** src/harness/allowlist.rs:489, 571-656; src/harness/tools.rs:2357-2363.

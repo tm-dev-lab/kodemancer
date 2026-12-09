@@ -152,7 +152,7 @@ Each question has options and a recommendation. Rulebook open-question numbers a
    - (a) Keep no shell. Safest, but models trained on `| head`, `&&` and `2>&1` will waste steps.
    - (b) **(Recommended)** Extend the existing `PowerShellHost` to accept pipelines and redirects checked on the PowerShell AST, with each sub-command and redirect target evaluated, as Claude Code does. Measure failed command shapes in the eval set first.
    - (c) Embed a POSIX interpreter, as Crush does.
-2. **Privilege escalation (LTP-058 vs. BLUEPRINT §4.1).**
+2. **Privilege escalation (LTP-058 vs. BLUEPRINT §4.1).** DECIDED (user, after a Fable consult): hybrid, neither option below. Never elevate inside the agent; the need becomes a host-setup request the user performs, then the app verifies and resumes.
    - (a) **(Recommended)** Refuse outright. On Windows, elevation pops a UAC prompt on the user's desktop anyway, so "escalate" adds nothing, and the product promises never to change the host. Reword BLUEPRINT §4.1 to say so.
    - (b) Escalate to the human like other dangerous commands, as Codex and Claude Code do.
 3. **Unanswered approval (LTP-076).**
