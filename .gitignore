@@ -484,3 +484,4 @@ $RECYCLE.BIN/
 # Kodemancer
 .claude/settings.local.json
 *.local.json
+.claude/worktrees/

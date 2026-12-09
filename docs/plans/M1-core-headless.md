@@ -17,7 +17,7 @@ user runs the real-provider pass.
 Tier: `mechanical` → executor-mechanical, `normal` → executor, `complex` → executor-complex.
 Order is the dispatch order; `deps` must be done first.
 
-- [ ] **M1-00** Tooling tidy. Update Microsoft.NET.Test.Sdk and xunit packages to current, remove the
+- [x] **M1-00** Tooling tidy. Update Microsoft.NET.Test.Sdk and xunit packages to current, remove the
   VSTEST warning, keep `scripts/test.sh` green on Linux and CI green on Windows. Tier mechanical. Deps none.
 - [ ] **M1-01** Core model types. Messages, content parts (text, image, tool call, tool result,
   opaque provider items that must round-trip), tool definitions with JSON schema, usage and cost,
@@ -59,6 +59,7 @@ Order is the dispatch order; `deps` must be done first.
 ## Progress
 
 - 2026-12-09: plan written. Repository scaffolded (solution, scripts, gates, agents, CI).
+- 2026-12-09: M1-00 done (test packages, VSTEST artifacts inside the run temp dir).
 
 ## Decision Log
 
