@@ -226,7 +226,7 @@ internal sealed class ChunkStream : Stream
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
 
-internal static class Responses
+internal static class HttpReplies
 {
     public static HttpResponseMessage Json(HttpStatusCode status, string body)
     {

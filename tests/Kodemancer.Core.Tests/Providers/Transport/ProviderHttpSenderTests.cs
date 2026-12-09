@@ -32,7 +32,7 @@ public class ProviderHttpSenderTests
     [Fact]
     public async Task SendAsync_SuccessBody_IsReadWhole_PRV010()
     {
-        var (sender, _, _) = Create((_, _) => Task.FromResult(Responses.Json(HttpStatusCode.OK, "{\"ok\":true}")));
+        var (sender, _, _) = Create((_, _) => Task.FromResult(HttpReplies.Json(HttpStatusCode.OK, "{\"ok\":true}")));
         using var request = Post();
         var reply = (await sender.SendAsync(request, CancellationToken.None)).Value;
         Assert.Equal(200, reply.StatusCode);
@@ -45,7 +45,7 @@ public class ProviderHttpSenderTests
     [InlineData(HttpStatusCode.InternalServerError)]
     public async Task SendAsync_BodyOverCapWithContentLength_IsTooLarge_PRV010(HttpStatusCode status)
     {
-        var (sender, _, _) = Create((_, _) => Task.FromResult(Responses.Json(status, new string('a', 65))));
+        var (sender, _, _) = Create((_, _) => Task.FromResult(HttpReplies.Json(status, new string('a', 65))));
         using var request = Post();
         var result = await sender.SendAsync(request, CancellationToken.None);
         Assert.Equal(new ProviderError.BadResponse(BadResponseKind.TooLarge), result.Error);
@@ -55,7 +55,7 @@ public class ProviderHttpSenderTests
     [Fact]
     public async Task SendAsync_ChunkedBodyWithoutContentLengthOverCap_IsTooLarge_PRV010()
     {
-        var (sender, _, _) = Create((_, _) => Task.FromResult(Responses.Streamed(ChunkStream.Of(new string('a', 40), new string('b', 40)))));
+        var (sender, _, _) = Create((_, _) => Task.FromResult(HttpReplies.Streamed(ChunkStream.Of(new string('a', 40), new string('b', 40)))));
         using var request = Post();
         var result = await sender.SendAsync(request, CancellationToken.None);
         Assert.Equal(new ProviderError.BadResponse(BadResponseKind.TooLarge), result.Error);
@@ -75,7 +75,7 @@ public class ProviderHttpSenderTests
     public async Task SendAsync_NonStreamingBodySlowerThanTimeout_IsTotalTimeout_PRV009()
     {
         var body = new ChunkStream();
-        var (sender, _, time) = Create((_, _) => Task.FromResult(Responses.Streamed(body)));
+        var (sender, _, time) = Create((_, _) => Task.FromResult(HttpReplies.Streamed(body)));
         using var request = Post();
         var pending = sender.SendAsync(request, CancellationToken.None);
         body.Write("{");
@@ -112,7 +112,7 @@ public class ProviderHttpSenderTests
     public async Task SendStreamingAsync_LiveStreamLongerThanTimeout_IsNotCut_PRV009()
     {
         var body = new ChunkStream();
-        var (sender, _, time) = Create((_, _) => Task.FromResult(Responses.Streamed(body, "text/event-stream")),
+        var (sender, _, time) = Create((_, _) => Task.FromResult(HttpReplies.Streamed(body, "text/event-stream")),
             Options with { MaxBodyBytes = 1 << 20 });
         using var request = Post();
         using var reply = (await sender.SendStreamingAsync(request, CancellationToken.None)).Value;
@@ -149,7 +149,7 @@ public class ProviderHttpSenderTests
     public async Task SendStreamingAsync_IdleBodyBeforeAnyDelta_EndsIdleAndMapsToRetriedTimeout_PRV009()
     {
         var body = new ChunkStream();
-        var (sender, _, time) = Create((_, _) => Task.FromResult(Responses.Streamed(body, "text/event-stream")));
+        var (sender, _, time) = Create((_, _) => Task.FromResult(HttpReplies.Streamed(body, "text/event-stream")));
         using var request = Post();
         using var reply = (await sender.SendStreamingAsync(request, CancellationToken.None)).Value;
         var buffer = new byte[16];
@@ -165,7 +165,7 @@ public class ProviderHttpSenderTests
     [Fact]
     public async Task SendStreamingAsync_StreamOverByteCap_EndsTooLarge_PRV010()
     {
-        var (sender, _, _) = Create((_, _) => Task.FromResult(Responses.Streamed(ChunkStream.Of("data: " + new string('x', 100) + "\n\n"), "text/event-stream")));
+        var (sender, _, _) = Create((_, _) => Task.FromResult(HttpReplies.Streamed(ChunkStream.Of("data: " + new string('x', 100) + "\n\n"), "text/event-stream")));
         using var request = Post();
         using var reply = (await sender.SendStreamingAsync(request, CancellationToken.None)).Value;
         var items = await Collect(reply.Body);
@@ -179,7 +179,7 @@ public class ProviderHttpSenderTests
         var body = new ChunkStream();
         body.Write("data: a\n\n");
         body.Fail();
-        var (sender, _, _) = Create((_, _) => Task.FromResult(Responses.Streamed(body, "text/event-stream")));
+        var (sender, _, _) = Create((_, _) => Task.FromResult(HttpReplies.Streamed(body, "text/event-stream")));
         using var request = Post();
         using var reply = (await sender.SendStreamingAsync(request, CancellationToken.None)).Value;
         var items = await Collect(reply.Body);

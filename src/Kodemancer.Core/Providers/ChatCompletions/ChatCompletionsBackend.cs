@@ -58,7 +58,7 @@ public sealed partial class ChatCompletionsBackend : IModelBackend
         var call = new CallContext(request, bytes, _options.Pacers.For(_connection.ConnectionId, request.Model),
             PaceCostEstimator.Estimate(request, _options.Transport));
         var outcome = await _retry.RunAsync((_, ct) => AttemptAsync(call, ct), _options.OnNotice, cancellationToken).ConfigureAwait(false);
-        return Unwrap(outcome);
+        return AdapterAttempts.Unwrap(outcome);
     }
 
     private async Task<Result<Result<ModelResponse, ProviderError>, AttemptFailure>> AttemptAsync(CallContext call, CancellationToken ct)
@@ -67,7 +67,7 @@ public sealed partial class ChatCompletionsBackend : IModelBackend
         var message = NewRequest(call.Body, stream: false);
         if (!message.TryGetValue(out var http))
         {
-            return Terminal(message.Error);
+            return AdapterAttempts.Terminal(message.Error);
         }
         using (http)
         {
@@ -77,25 +77,13 @@ public sealed partial class ChatCompletionsBackend : IModelBackend
             {
                 return new AttemptFailure(sent.Error);
             }
-            Observe(call.Pacer, reply.Headers);
+            AdapterAttempts.Observe(call.Pacer, reply.Headers, _options.Time);
             if (!reply.IsSuccess)
             {
                 return HttpFailure(call.Pacer, reply.StatusCode, reply.Headers, reply.Body);
             }
-            return Settle(call.Pacer, ticket, ChatResponseReader.Parse(reply.Body), deliveredOutput: false);
+            return AdapterAttempts.Settle(call.Pacer, ticket, ChatResponseReader.Parse(reply.Body), deliveredOutput: false);
         }
-    }
-
-    /// <summary>PRV-020: reserve a slot; a cancelled pace wait never sends and throws as a Stop (PRV-068).</summary>
-    private async Task<PaceTicket> ReserveAsync(CallContext call, CancellationToken ct)
-    {
-        var reservation = await call.Pacer.ReserveAsync(call.Estimate, _options.OnNotice, ct).ConfigureAwait(false);
-        if (reservation is PaceReservation.Granted granted)
-        {
-            return granted.Ticket;
-        }
-        ct.ThrowIfCancellationRequested();
-        throw new OperationCanceledException("The pace wait stopped without a cancellation request.");
     }
 
     private Result<HttpRequestMessage, ProviderError> NewRequest(byte[] body, bool stream)
@@ -118,61 +106,12 @@ public sealed partial class ChatCompletionsBackend : IModelBackend
         return http;
     }
 
-    private void Observe(RateLimitPacer pacer, HttpResponseHeaders headers) =>
-        pacer.Observe(QuotaHeaders.Parse(headers, _options.Time.GetUtcNow())); // PRV-021: every response.
+    private Task<PaceTicket> ReserveAsync(CallContext call, CancellationToken ct) =>
+        AdapterAttempts.ReserveAsync(call.Pacer, call.Estimate, _options.OnNotice, ct);
 
-    /// <summary>A non-success status: classified (PRV-013, PRV-023), overflow mapped (PRV-027), throttles taught (PRV-021).</summary>
     private Result<Result<ModelResponse, ProviderError>, AttemptFailure> HttpFailure(
-        RateLimitPacer pacer, int status, HttpResponseHeaders headers, ReadOnlySpan<byte> body)
-    {
-        var failure = ErrorClassifier.ClassifyHttp(status, headers, body, ConnectionKind.ApiKey, _options.Time.GetUtcNow());
-        var error = ContextOverflowWording.ForHttp(failure.Error, ErrorFields.FromBody(body));
-        if (ContextOverflowWording.IsOverflow(error))
-        {
-            return Terminal(error);
-        }
-        if (RetryPolicy.Classify(error) == FailureClass.Throttle)
-        {
-            pacer.ObserveThrottle();
-        }
-        return failure with { Error = error };
-    }
-
-    /// <summary>The parsed outcome of an attempt: success corrects the pacer's estimate with real usage (PRV-020).</summary>
-    private static Result<Result<ModelResponse, ProviderError>, AttemptFailure> Settle(
-        RateLimitPacer pacer, PaceTicket ticket, Result<ModelResponse, ProviderError> parsed, bool deliveredOutput)
-    {
-        if (parsed.TryGetValue(out var response))
-        {
-            if (response.Usage is { } usage)
-            {
-                ticket.Complete((long)usage.PromptTokens + usage.CompletionTokens);
-            }
-            return Result.Ok<Result<ModelResponse, ProviderError>, AttemptFailure>(parsed);
-        }
-        return BodyFailure(pacer, parsed.Error, deliveredOutput);
-    }
-
-    private static Result<Result<ModelResponse, ProviderError>, AttemptFailure> BodyFailure(
-        RateLimitPacer pacer, ProviderError error, bool deliveredOutput)
-    {
-        if (ContextOverflowWording.IsOverflow(error) || error is ProviderError.Limit)
-        {
-            return Terminal(error); // PRV-027 overflow and PRV-023 limits are never retried.
-        }
-        if (RetryPolicy.Classify(error) == FailureClass.Throttle)
-        {
-            pacer.ObserveThrottle();
-        }
-        return new AttemptFailure(error, DeliveredOutput: deliveredOutput);
-    }
-
-    // A failure that must not be retried travels as the attempt's "value" so the executor stops at once.
-    private static Result<Result<ModelResponse, ProviderError>, AttemptFailure> Terminal(ProviderError error) =>
-        Result.Ok<Result<ModelResponse, ProviderError>, AttemptFailure>(Result.Fail<ModelResponse, ProviderError>(error));
-
-    private static Result<ModelResponse, ProviderError> Unwrap(Result<Result<ModelResponse, ProviderError>, ProviderError> outcome) =>
-        outcome.TryGetValue(out var inner) ? inner : outcome.Error;
+        RateLimitPacer pacer, int status, HttpResponseHeaders headers, ReadOnlySpan<byte> body) =>
+        AdapterAttempts.HttpFailure(pacer, status, headers, body, ConnectionKind.ApiKey, _options.Time);
 
     private sealed record CallContext(ModelRequest Request, byte[] Body, RateLimitPacer Pacer, long Estimate);
 }

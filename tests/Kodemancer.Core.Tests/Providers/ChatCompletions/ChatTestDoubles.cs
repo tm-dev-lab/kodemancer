@@ -25,10 +25,10 @@ internal sealed class ScriptedServer : HttpMessageHandler
     }
 
     public ScriptedServer ThenJson(HttpStatusCode status, string json, params (string Name, string Value)[] headers) =>
-        Then(() => WithHeaders(Responses.Json(status, json), headers));
+        Then(() => WithHeaders(HttpReplies.Json(status, json), headers));
 
     public ScriptedServer ThenSse(params string[] dataPayloads) =>
-        Then(() => Responses.Streamed(ChunkStream.Of(Sse(dataPayloads)), "text/event-stream"));
+        Then(() => HttpReplies.Streamed(ChunkStream.Of(Sse(dataPayloads)), "text/event-stream"));
 
     public static string Sse(params string[] dataPayloads) => string.Concat(dataPayloads.Select(d => "data: " + d + "\n\n"));
 

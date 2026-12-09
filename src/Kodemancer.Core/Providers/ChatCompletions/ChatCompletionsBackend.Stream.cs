@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Threading.Channels;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Providers.Transport;
 
@@ -24,62 +23,11 @@ public sealed partial class ChatCompletionsBackend
         }
         var call = new CallContext(request, bytes, _options.Pacers.For(_connection.ConnectionId, request.Model),
             PaceCostEstimator.Estimate(request, _options.Transport));
-        var channel = Channel.CreateUnbounded<StreamEvent>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var run = RunStreamAsync(call, channel.Writer, stop.Token);
-        try
+        await foreach (var item in StreamPump.RunAsync(_retry, _options.OnNotice, (emit, ct) => StreamAttemptAsync(call, emit, ct), cancellationToken)
+            .ConfigureAwait(false))
         {
-            await foreach (var item in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
-            {
-                yield return item;
-            }
+            yield return item;
         }
-        finally
-        {
-            await stop.CancelAsync().ConfigureAwait(false);
-            try
-            {
-                await run.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested)
-            {
-                // The consumer stopped reading or cancelled; the producer ended because of that.
-            }
-        }
-    }
-
-    private async Task RunStreamAsync(CallContext call, ChannelWriter<StreamEvent> writer, CancellationToken ct)
-    {
-        try
-        {
-            var emitted = false;
-            var outcome = await _retry.RunAsync(
-                async (n, token) =>
-                {
-                    if (n > 1 && emitted)
-                    {
-                        writer.TryWrite(new StreamEvent.Retrying(n));
-                        emitted = false;
-                    }
-                    return await StreamAttemptAsync(call, e => emitted |= Emit(writer, e), token).ConfigureAwait(false);
-                },
-                _options.OnNotice,
-                ct).ConfigureAwait(false);
-            var result = Unwrap(outcome);
-            writer.TryWrite(result.IsSuccess ? new StreamEvent.Completed(result.Value) : new StreamEvent.Failed(result.Error));
-            writer.TryComplete();
-        }
-        catch (Exception e)
-        {
-            writer.TryComplete(e); // Surfaces to the reader (cancellation included); never swallowed.
-            throw;
-        }
-    }
-
-    private static bool Emit(ChannelWriter<StreamEvent> writer, StreamEvent e)
-    {
-        writer.TryWrite(e);
-        return e is not StreamEvent.UsageReported;
     }
 
     private async Task<Result<Result<ModelResponse, ProviderError>, AttemptFailure>> StreamAttemptAsync(
@@ -89,7 +37,7 @@ public sealed partial class ChatCompletionsBackend
         var message = NewRequest(call.Body, stream: true);
         if (!message.TryGetValue(out var http))
         {
-            return Terminal(message.Error);
+            return AdapterAttempts.Terminal(message.Error);
         }
         using (http)
         {
@@ -101,7 +49,7 @@ public sealed partial class ChatCompletionsBackend
             }
             using (reply)
             {
-                Observe(call.Pacer, reply.Headers);
+                AdapterAttempts.Observe(call.Pacer, reply.Headers, _options.Time);
                 if (!reply.IsSuccess || !await SseReader.DetectAsync(reply.Body, reply.ContentType, requestedStream: true, ct).ConfigureAwait(false))
                 {
                     return await PlainReplyAsync(call, ticket, reply, ct).ConfigureAwait(false);
@@ -124,7 +72,7 @@ public sealed partial class ChatCompletionsBackend
         {
             return HttpFailure(call.Pacer, reply.StatusCode, reply.Headers, bytes);
         }
-        return Settle(call.Pacer, ticket, ChatResponseReader.Parse(bytes), deliveredOutput: false);
+        return AdapterAttempts.Settle(call.Pacer, ticket, ChatResponseReader.Parse(bytes), deliveredOutput: false);
     }
 
     private async Task<Result<Result<ModelResponse, ProviderError>, AttemptFailure>> ReadEventsAsync(
@@ -146,13 +94,13 @@ public sealed partial class ChatCompletionsBackend
                     var error = accumulator.Feed(sse.Data, deltas);
                     foreach (var delta in deltas)
                     {
-                        Track(tracker, delta);
+                        AdapterAttempts.Track(tracker, delta);
                         emit(delta);
                     }
                     if (error is not null)
                     {
                         // A stream error event is not a cut (PRV-056); throttles still teach the pace.
-                        return BodyFailure(call.Pacer, error, tracker.DeliveredOutput);
+                        return AdapterAttempts.BodyFailure(call.Pacer, error, tracker.DeliveredOutput);
                     }
                     if (accumulator.Done)
                     {
@@ -187,37 +135,9 @@ public sealed partial class ChatCompletionsBackend
         {
             _options.OnCut?.Invoke(diagnosis);
         }
-        return Settle(call.Pacer, ticket, built, tracker.DeliveredOutput);
+        return AdapterAttempts.Settle(call.Pacer, ticket, built, tracker.DeliveredOutput);
     }
 
-    // PRV-056: the diagnosis goes out before the error propagates; reported usage is kept (PRV-066).
-    private Result<Result<ModelResponse, ProviderError>, AttemptFailure> Cut(RateLimitPacer pacer, StreamCutTracker tracker, ProviderError error)
-    {
-        if (tracker.Diagnose(error) is { } diagnosis)
-        {
-            _options.OnCut?.Invoke(diagnosis);
-        }
-        return BodyFailure(pacer, error, tracker.DeliveredOutput);
-    }
-
-    private static void Track(StreamCutTracker tracker, StreamEvent delta)
-    {
-        switch (delta)
-        {
-            case StreamEvent.TextDelta text:
-                tracker.OnGenerated(text.Text, visible: true);
-                break;
-            case StreamEvent.ReasoningDelta reasoning:
-                tracker.OnGenerated(reasoning.Text, visible: true);
-                break;
-            case StreamEvent.ToolCallDelta call:
-                tracker.OnGenerated(call.ArgumentsFragment, visible: false);
-                break;
-            case StreamEvent.UsageReported usage:
-                tracker.OnUsage(usage.Usage);
-                break;
-            default:
-                break;
-        }
-    }
+    private Result<Result<ModelResponse, ProviderError>, AttemptFailure> Cut(RateLimitPacer pacer, StreamCutTracker tracker, ProviderError error) =>
+        AdapterAttempts.Cut(pacer, tracker, error, _options.OnCut);
 }

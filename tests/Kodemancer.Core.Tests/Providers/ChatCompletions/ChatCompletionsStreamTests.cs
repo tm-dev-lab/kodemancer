@@ -120,7 +120,7 @@ public class ChatCompletionsStreamTests
             var body = new ChunkStream();
             body.Write(ScriptedServer.Sse(Chunk("half", null)));
             body.Fail();
-            return Responses.Streamed(body, "text/event-stream");
+            return HttpReplies.Streamed(body, "text/event-stream");
         });
         h.Server.ThenSse(Chunk("whole", "stop"), "[DONE]");
 
@@ -177,7 +177,7 @@ public class ChatCompletionsStreamTests
     public async Task StreamAsync_SseWithoutContentType_IsReadAsSse_PRV054()
     {
         var h = new Harness();
-        h.Server.Then(() => Responses.Streamed(ChunkStream.Of(ScriptedServer.Sse(Chunk("x", "stop"), "[DONE]"))));
+        h.Server.Then(() => HttpReplies.Streamed(ChunkStream.Of(ScriptedServer.Sse(Chunk("x", "stop"), "[DONE]"))));
 
         var events = await h.Stream(Simple());
 

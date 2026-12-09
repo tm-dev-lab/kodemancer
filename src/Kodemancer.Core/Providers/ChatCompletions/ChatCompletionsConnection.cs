@@ -40,7 +40,7 @@ public sealed record ChatCompletionsConnection
     public MaxTokensField MaxTokensField { get; }
 
     /// <summary>PRV-004: the Chat wire posts to <c>/chat/completions</c> under the base URL.</summary>
-    public Uri Endpoint => new(BaseUrl.AbsoluteUri.TrimEnd('/') + "/chat/completions");
+    public Uri Endpoint => ConnectionValidation.Endpoint(BaseUrl, "/chat/completions");
 
     /// <summary>
     /// Validates the base URL (PRV-004: http or https, a host, no userinfo, query or fragment;
@@ -54,28 +54,14 @@ public sealed record ChatCompletionsConnection
         {
             return new ProviderError.InvalidConfig("empty_connection_id");
         }
-        var trimmed = (baseUrl ?? string.Empty).Trim().TrimEnd('/');
-        if (trimmed.Length == 0)
+        var url = ConnectionValidation.BaseUrl(baseUrl);
+        if (!url.TryGetValue(out var uri))
         {
-            return new ProviderError.InvalidConfig("empty_base_url");
+            return url.Error;
         }
-        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
-            || string.IsNullOrEmpty(uri.Host)
-            || !string.IsNullOrEmpty(uri.UserInfo)
-            || !string.IsNullOrEmpty(uri.Query)
-            || !string.IsNullOrEmpty(uri.Fragment))
+        if (ConnectionValidation.Key(apiKey, ConnectionKind.ApiKey) is { } keyError)
         {
-            return new ProviderError.InvalidConfig("invalid_base_url");
-        }
-        if (apiKey is not null)
-        {
-            using var probe = new HttpRequestMessage();
-            var auth = AuthHeaders.Apply(probe, ConnectionKind.ApiKey, apiKey);
-            if (!auth.IsSuccess)
-            {
-                return auth.Error; // PRV-005: the reason code never echoes the key.
-            }
+            return keyError; // PRV-005: the reason code never echoes the key.
         }
         var field = maxTokensField
             ?? (string.Equals(uri.Host, "api.openai.com", StringComparison.OrdinalIgnoreCase)
