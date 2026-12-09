@@ -33,7 +33,7 @@ Order is the dispatch order; `deps` must be done first.
 - [x] **M1-04** File tools and path sandbox. read, list, glob/grep search, write, str_replace,
   apply_patch; every path resolved inside the workspace root (symlinks, `..`, Windows drive and
   UNC forms, case-insensitivity, long paths, CRLF preserved). Tier normal. Deps M1-01. Rules: LTP file tools, DLV-089.
-- [ ] **M1-05** Command execution. `ICommandRunner` with a POSIX implementation for tests and a
+- [x] **M1-05** Command execution. `ICommandRunner` with a POSIX implementation for tests and a
   Windows Job Object implementation (kill whole tree on close, memory and process limits, NUL
   stdin, explicit environment, timeout), PowerShell host, output spill with head/tail. Windows
   parts compile everywhere and are tested on the Windows CI job. Tier complex. Deps M1-01. Rules: LTP-062, LTP-063 and command section.
@@ -64,6 +64,7 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09: M1-02 done after one review round (F-01: pacer clamp let bursts exceed the ceiling).
 - 2026-12-09: M1-03 done after one review round (F-01 process tree left running on timeout/cancel, F-02 vacuous check in scenario 008, F-03 duplicate fake tool-call ids, F-04 bad scenario data aborting the run). Scenarios 005-010 use guessed tool names; align them in M1-04/M1-05/M1-07.
 - 2026-12-09: M1-04 done after one review round (F-01 HIGH: `GIT~1` 8.3 alias bypassed the .git exclusion; F-02 FIFO lstat offset and silent fallback; F-03 lone surrogate escaping the registry). Windows path verified on CI, including a probe that proved the 8.3 test runs instead of skipping on the runner.
+- 2026-12-09: M1-05 done after one review round (F-01 HIGH: the opt-in PowerShell host skipped the cmd metacharacter refusal and was not flagged as a shell wrapper, reopening BatBadBut through npm.cmd-style shims and quote splitting). Windows CI found two test bugs before review (no product bugs); process and memory limits, job tree kill and NUL stdin verified on windows-latest. CI now logs failure details (console verbosity normal).
 
 ## Decision Log
 
@@ -76,6 +77,12 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09 (M1-04): Core may call Windows APIs through guarded P/Invoke (`OperatingSystem.IsWindows()` plus `[SupportedOSPlatform]`), tested on the Windows CI job. AGENTS.md wording to follow.
 - 2026-12-09 (M1-04): `apply_patch` is snippet replacement (path, old, new, replace_all), not unified diff.
 - 2026-12-09 (M1-04): eval scenarios 001-004 write over unread files, which LTP-045 rejects under the real tools; fix them in M1-07.
+- 2026-12-09 (M1-05, rulebook ch. 02 open question 1): the child environment is an allowlist (`CommandEnvironment.PassThrough`: PATH/PATHEXT, OS and profile folders, HOME/USERPROFILE/APPDATA, locale, toolchain homes, proxy variables) plus pinned values (GIT_CONFIG_NOSYSTEM, GIT_TERMINAL_PROMPT=0, pagers off, TERM=dumb, NO_COLOR, PYTHONUTF8, DOTNET_CLI_UI_LANGUAGE=en); TEMP/TMP/TMPDIR point to a per-command folder that `run_command` deletes afterwards. Everything else, API keys included, is dropped.
+- 2026-12-09 (M1-05): when a Job Object limit trips (process count or job memory), the runner records it and terminates the whole job at once, so the result names the cause (LTP-064) instead of a tree limping on failed allocations or spawns. The main process ending also terminates the job (leftover background processes die, as with kill-on-close).
+- 2026-12-09 (M1-05): the POSIX runner (tests and dev only) isolates the tree with `setsid` and kills the group; it enforces no memory/process caps (that would need cgroups) and infers limits only from output markers.
+- 2026-12-09 (M1-05, open questions 3 and 6): PowerShell is an opt-in host set by the app (`RunCommandOptions.Host`), never chosen by the model; tokens become single-quoted literals and the script goes through `-EncodedCommand`. Model-facing command strings are English; `exit: ` stays the parsed marker.
+- 2026-12-09 (M1-05, review F-01): PowerShell rebuilds native command lines with Legacy argument passing (always on Windows PowerShell 5.1, and for .bat/.cmd on pwsh 7.3+): it quotes only arguments with spaces and never escapes an embedded `"`, and it resolves `npm` to `npm.cmd` itself. So the PowerShell host refuses every token with `"`, a cmd metacharacter (`& | < > ^ % ! \n \r`) or a trailing backslash, and marks the command as a shell wrapper for the M1-06 gate.
+- 2026-12-09 (M1-05): LTP-054 argument check resolves each path-like argument against the cwd and requires it inside the root (links followed), so `../README` from a subfolder is fine; the program token itself may never contain `..`. Absolute program paths are accepted here; role limits (Architect, trusted dirs) belong to M1-06's gate.
 
 ## Surprises
 

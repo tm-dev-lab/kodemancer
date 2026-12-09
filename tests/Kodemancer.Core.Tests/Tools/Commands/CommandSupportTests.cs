@@ -1,0 +1,155 @@
+using System.Text;
+using Kodemancer.Core.Tools.Commands;
+using Kodemancer.Core.Tools.Commands.Windows;
+
+namespace Kodemancer.Core.Tests.Tools.Commands;
+
+public sealed class CommandSupportTests
+{
+    private const long MiB = ResourceLimits.MiB;
+
+    [Theory]
+    [InlineData(16L * 1024, 8L * 1024, 4096)]
+    [InlineData(4L * 1024, 2L * 1024, 2048)]
+    [InlineData(1024L, 512L, 1024)]
+    [InlineData(600L, 512L, 1024)]
+    [InlineData(64L * 1024, 32L * 1024, 4096)]
+    public void FromTotalRam_HalfRamFloorAndProcessClamp_LTP063(long ramMiB, long memMiB, int processes)
+    {
+        var l = ResourceLimits.FromTotalRam(ramMiB * MiB);
+        Assert.Equal(memMiB * MiB, l.MemoryBytes);
+        Assert.Equal(processes, l.MaxProcesses);
+    }
+
+    [Fact]
+    public void FromTotalRam_Unknown_Uses4GiB_LTP063()
+    {
+        var l = ResourceLimits.FromTotalRam(null);
+        Assert.Equal(4096 * MiB, l.MemoryBytes);
+        Assert.Equal(4096, l.MaxProcesses);
+        Assert.Equal(1000 * MiB, ResourceLimits.FromTotalRam((2001 * MiB) + 7).MemoryBytes);
+    }
+
+    [Fact]
+    public void Lower_OnlyLowersNeverRaisesOrDisables_LTP063()
+    {
+        var l = new ResourceLimits(2048 * MiB, 2048);
+        Assert.Equal(new ResourceLimits(1024 * MiB, 2048), l.Lower(1024 * MiB, 9999));
+        Assert.Equal(l, l.Lower(0, -1));
+        Assert.Equal(l, l.Lower(null, null));
+    }
+
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(-5, 2)]
+    [InlineData(25 * 3600, 2)]
+    [InlineData(10, 0)]
+    [InlineData(10, -1)]
+    public async Task RunAsync_InvalidTimeoutOrHeartbeat_IsTypedStartFailure_LTP059(int timeoutSeconds, int heartbeatSeconds)
+    {
+        var spec = new CommandSpec("/no/such/program", [], Path.GetTempPath(), new Dictionary<string, string> { ["PATH"] = "/usr/bin" })
+        {
+            Timeout = TimeSpan.FromSeconds(timeoutSeconds),
+            HeartbeatInterval = TimeSpan.FromSeconds(heartbeatSeconds),
+        };
+        var r = await CommandRunners.ForCurrentOs().RunAsync(spec, CancellationToken.None);
+        Assert.Equal(CommandTermination.StartFailed, r.Termination);
+        Assert.StartsWith("invalid ", r.StartError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Build_PassesAllowlistPinsAndDropsSecrets_LTP062()
+    {
+        var host = new Dictionary<string, string>
+        {
+            ["PATH"] = "/usr/bin",
+            ["HOME"] = "/home/u",
+            ["OPENAI_API_KEY"] = "sk-" + "test",
+            ["GIT_CONFIG_PARAMETERS"] = "'core.pager=evil'",
+            ["GIT_TERMINAL_PROMPT"] = "1",
+            ["TMPDIR"] = "/tmp",
+        };
+        var env = CommandEnvironment.Build(host, "/run/tmp/x", windows: false, new Dictionary<string, string> { ["EXTRA"] = "1" });
+        Assert.Equal("/usr/bin", env["PATH"]);
+        Assert.Equal("/home/u", env["HOME"]);
+        Assert.False(env.ContainsKey("OPENAI_API_KEY"));
+        Assert.False(env.ContainsKey("GIT_CONFIG_PARAMETERS"));
+        Assert.Equal("0", env["GIT_TERMINAL_PROMPT"]);
+        Assert.Equal("1", env["GIT_CONFIG_NOSYSTEM"]);
+        Assert.Equal("1", env["PYTHONUTF8"]);
+        Assert.Equal("/run/tmp/x", env["TMPDIR"]);
+        Assert.Equal("/run/tmp/x", env["TEMP"]);
+        Assert.Equal("1", env["EXTRA"]);
+    }
+
+    [Fact]
+    public void Build_Windows_NamesAreCaseInsensitive_LTP062()
+    {
+        var host = new Dictionary<string, string> { ["Path"] = @"C:\Windows", ["SYSTEMROOT"] = @"C:\Windows" };
+        var env = CommandEnvironment.Build(host, @"C:\t", windows: true);
+        Assert.Equal(@"C:\Windows", CommandEnvironment.Get(env, "PATH", windows: true));
+        Assert.Equal(@"C:\Windows", CommandEnvironment.Get(env, "SystemRoot", windows: true));
+    }
+
+    [Theory]
+    [InlineData("plain", "plain")]
+    [InlineData("two words", "\"two words\"")]
+    [InlineData("", "\"\"")]
+    [InlineData("say \"hi\"", "\"say \\\"hi\\\"\"")]
+    [InlineData(@"C:\dir\", @"C:\dir\")]
+    [InlineData(@"C:\my dir\", "\"C:\\my dir\\\\\"")]
+    [InlineData(@"a\\""b", "\"a\\\\\\\\\\\"b\"")]
+    public void AppendQuoted_FollowsCommandLineToArgvW_LTP053(string arg, string expected)
+    {
+        var sb = new StringBuilder();
+        WindowsCommandLine.AppendQuoted(sb, arg);
+        Assert.Equal(expected, sb.ToString());
+    }
+
+    [Fact]
+    public void ForExecutable_QuotesProgramAndEachArgument_LTP053()
+    {
+        Assert.Equal("\"C:\\Program Files\\x.exe\" a \"b c\" \"\"",
+            WindowsCommandLine.ForExecutable(@"C:\Program Files\x.exe", ["a", "b c", ""]));
+    }
+
+    [Theory]
+    [InlineData("a&calc")]
+    [InlineData("a|b")]
+    [InlineData("%PATH%")]
+    [InlineData("!x!")]
+    [InlineData("\"quoted\"")]
+    [InlineData("a^b")]
+    [InlineData("line\nbreak")]
+    public void CheckBatchArguments_CmdMetacharacters_AreRefused_LTP053(string arg)
+    {
+        Assert.NotNull(WindowsCommandLine.CheckBatchArguments(["ok", arg]));
+    }
+
+    [Fact]
+    public void ForBatch_RunsThroughCmdWithSafeSwitches_LTP053()
+    {
+        Assert.Null(WindowsCommandLine.CheckBatchArguments(["test", "a b"]));
+        Assert.Equal("\"C:\\W\\cmd.exe\" /d /e:ON /v:OFF /s /c \"\"C:\\n\\npm.cmd\" test \"a b\"\"",
+            WindowsCommandLine.ForBatch(@"C:\W\cmd.exe", @"C:\n\npm.cmd", ["test", "a b"]));
+    }
+
+    [Fact]
+    public void EnvironmentBlock_SortedNulSeparatedDoubleTerminated_LTP062()
+    {
+        var block = WindowsCommandLine.EnvironmentBlock(new Dictionary<string, string> { ["b"] = "2", ["A"] = "1", ["bad=name"] = "x" });
+        Assert.Equal("A=1\0b=2\0\0", block);
+    }
+
+    [Fact]
+    public void PowerShellScript_ArgumentsAreLiteralsAndParameterNamesBare_LTP053()
+    {
+        var script = PowerShellHost.Script(["Get-ChildItem", "-Path", "src; rm x", "it's", "$env:HOME", "-Recurse:"]);
+        Assert.Contains("& 'Get-ChildItem' -Path 'src; rm x' 'it''s' '$env:HOME' -Recurse:", script, StringComparison.Ordinal);
+        Assert.Equal("'a\u2019\u2019b'", PowerShellHost.Literal("a\u2019b"));
+        Assert.Contains("'-Bad;x'", PowerShellHost.Script(["x", "-Bad;x"]), StringComparison.Ordinal);
+        var args = PowerShellHost.Arguments(["Get-Date"]);
+        Assert.Equal(["-NoProfile", "-NonInteractive", "-NoLogo", "-EncodedCommand"], args.Take(4));
+        Assert.Equal(PowerShellHost.Script(["Get-Date"]), Encoding.Unicode.GetString(Convert.FromBase64String(args[4])));
+    }
+}
