@@ -6,8 +6,8 @@ namespace Kodemancer.Testing.Evals;
 public sealed record AgentRunResult(int Steps, Usage Usage, string? Error);
 
 /// <summary>
-/// Seam between the eval harness and whatever drives the model. The agent loop (M1-07) will
-/// implement it; until then <see cref="ScriptedWriteRunner"/> does.
+/// Seam between the eval harness and whatever drives the model. <see cref="LoopAgentRunner"/> runs
+/// the real agent loop and tools; <see cref="ScriptedWriteRunner"/> is the minimal write-only stand-in.
 /// </summary>
 public interface IAgentRunner
 {

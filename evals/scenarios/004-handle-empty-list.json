@@ -13,6 +13,16 @@
     {
       "toolCalls": [
         {
+          "name": "read_file",
+          "arguments": {
+            "path": "src/stats.py"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
           "name": "write_file",
           "arguments": {
             "path": "src/stats.py",

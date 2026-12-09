@@ -2,7 +2,8 @@
   "id": "006-fix-failing-test",
   "description": "slugify keeps uppercase; the existing test fails.",
   "requires": [
-    "agent-loop"
+    "agent-loop",
+    "python3"
   ],
   "seed": {
     "files": {

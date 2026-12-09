@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Kodemancer.Core\Kodemancer.Core.csproj" />
+    <ProjectReference Include="..\..\src\Kodemancer.Testing\Kodemancer.Testing.csproj" />
   </ItemGroup>
 
 </Project>

@@ -26,6 +26,15 @@ public sealed record ToolOutput(string Content, bool IsError)
 
     public static ToolOutput Error(string message) => new(ErrorPrefix + message, true);
 
+    /// <summary>
+    /// LTP-018: the permission layer refused the call (policy Deny, human deny or timeout, privilege
+    /// escalation). The loop counts denials by this flag, never by message text. Structural refusals
+    /// (path outside the root, forbidden flag, tool not permitted for the role) are plain errors.
+    /// </summary>
+    public bool PermissionDenied { get; init; }
+
+    public static ToolOutput Denied(string message) => Error(message) with { PermissionDenied = true };
+
     public ToolResultPart ToPart(string callId) => new(callId, Content, IsError);
 }
 

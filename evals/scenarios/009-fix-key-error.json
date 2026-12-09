@@ -2,7 +2,8 @@
   "id": "009-fix-key-error",
   "description": "lookup crashes with KeyError for unknown codes; return a default.",
   "requires": [
-    "agent-loop"
+    "agent-loop",
+    "python3"
   ],
   "seed": {
     "files": {

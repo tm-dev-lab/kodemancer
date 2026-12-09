@@ -2,7 +2,8 @@
   "id": "007-add-cli-flag",
   "description": "Add a --shout flag to the greet CLI.",
   "requires": [
-    "agent-loop"
+    "agent-loop",
+    "python3"
   ],
   "seed": {
     "files": {

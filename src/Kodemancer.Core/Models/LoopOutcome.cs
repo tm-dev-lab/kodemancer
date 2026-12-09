@@ -30,7 +30,19 @@ public abstract record ExhaustionReason
     }
 }
 
-/// <summary>The loop ends in exactly one of two ways (LTP-002).</summary>
+/// <summary>Which per-run budget cap stopped the loop (BLUEPRINT 4.1 escalation).</summary>
+public enum BudgetLimitKind
+{
+    Tokens,
+    Cost,
+}
+
+/// <summary>
+/// How the loop ended. LTP-002: a session that runs to its end is <see cref="Final"/> or
+/// <see cref="Exhausted"/>. The other outcomes are interruptions, each with its own stop code:
+/// a user Stop (LTP-006), a budget escalation (BLUEPRINT 4.1), a provider failure the loop could not
+/// recover from, and a protocol violation such as a duplicate tool-call id (LTP-009).
+/// </summary>
 public abstract record LoopOutcome
 {
     private protected LoopOutcome()
@@ -48,5 +60,29 @@ public abstract record LoopOutcome
     public sealed record Exhausted(ExhaustionReason Reason) : LoopOutcome
     {
         public override string StopCode => Reason.StopCode;
+    }
+
+    /// <summary>The user stopped the session (LTP-006). Never counted as a denial or an exhaustion.</summary>
+    public sealed record Cancelled : LoopOutcome
+    {
+        public override string StopCode => "cancelled";
+    }
+
+    /// <summary>The per-run budget cap was reached or the next call would pass it: an escalation to the human.</summary>
+    public sealed record BudgetExceeded(BudgetLimitKind Kind) : LoopOutcome
+    {
+        public override string StopCode => "budget";
+    }
+
+    /// <summary>A provider failure the loop could not recover from (after the LTP-011/LTP-038 retries).</summary>
+    public sealed record ProviderFailed(ProviderError Error) : LoopOutcome
+    {
+        public override string StopCode => "provider_error";
+    }
+
+    /// <summary>The provider broke the protocol, e.g. a duplicate tool-call id (LTP-009), before any tool ran.</summary>
+    public sealed record ProtocolViolation(string Code) : LoopOutcome
+    {
+        public override string StopCode => "port_error";
     }
 }

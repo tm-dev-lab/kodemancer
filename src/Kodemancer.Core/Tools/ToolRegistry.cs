@@ -49,6 +49,13 @@ public sealed class ToolRegistry
             PerResultCapBytes = PerResultCapBytes, OnUnexpectedError = OnUnexpectedError,
         };
 
+    /// <summary>
+    /// A copy with another per-result cap. The agent loop raises it to the LTP-050 generic cap when it
+    /// stores outputs, so its spill (LTP-031..LTP-033) sees the whole result before cutting it.
+    /// </summary>
+    public ToolRegistry WithResultCap(int bytes) =>
+        new(_tools, _readOnly, _permitted) { PerResultCapBytes = bytes, OnUnexpectedError = OnUnexpectedError };
+
     /// <summary>Called once per unexpected tool exception before it becomes an error result (LTP-008).</summary>
     public Action<string, Exception> OnUnexpectedError { get; init; } =
         (tool, ex) => Trace.TraceError($"tool `{tool}` failed unexpectedly: {ex}");

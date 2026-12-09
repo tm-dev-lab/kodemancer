@@ -11,6 +11,16 @@
   "prompt": "parse_age in src/people.py accepts '-4' and crashes with an unclear error on 'abc'. Make it raise ValueError with a clear message for non-numeric input and for ages outside 0..150, and add tests.",
   "turns": [
     {
+      "toolCalls": [
+        {
+          "name": "read_file",
+          "arguments": {
+            "path": "src/people.py"
+          }
+        }
+      ]
+    },
+    {
       "text": "Adding validation.",
       "toolCalls": [
         {

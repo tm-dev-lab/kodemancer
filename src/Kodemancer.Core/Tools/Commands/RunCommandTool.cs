@@ -107,7 +107,7 @@ public sealed class RunCommandTool : ITool
         var decision = await _gate.CheckAsync(new CommandGateRequest(cmd, cwdPath.Relative, command, ctx.Sandbox.Root), ct).ConfigureAwait(false);
         if (!decision.Allowed)
         {
-            return ToolOutput.Error("command not permitted: " + (decision.Reason ?? "denied"));
+            return ToolOutput.Denied("command not permitted: " + (decision.Reason ?? "denied")); // LTP-018: a counted denial
         }
         var timeout = timeoutS is { } s ? TimeSpan.FromSeconds(s) : _options.DefaultTimeout;
         if (timeout > _options.MaxTimeout)

@@ -2,7 +2,8 @@
   "id": "010-implement-stub-from-tests",
   "description": "is_palindrome is a stub; existing tests define the behavior.",
   "requires": [
-    "agent-loop"
+    "agent-loop",
+    "python3"
   ],
   "seed": {
     "files": {

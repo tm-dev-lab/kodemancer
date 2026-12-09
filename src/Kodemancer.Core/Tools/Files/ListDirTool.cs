@@ -3,7 +3,7 @@ using Kodemancer.Core.Models;
 
 namespace Kodemancer.Core.Tools.Files;
 
-/// <summary>list_dir (LTP-049): sorted entries, directories end in <c>/</c>; links are listed, never followed.</summary>
+/// <summary>list_dir (LTP-049): sorted entries, directories end in <c>/</c>; links are listed, never followed; the spill folder is hidden (LTP-034).</summary>
 public sealed class ListDirTool : ITool
 {
     public string Name => "list_dir";
@@ -38,6 +38,8 @@ public sealed class ListDirTool : ITool
         }
         var entries = new DirectoryInfo(p.Real)
             .EnumerateFileSystemInfos("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 })
+            // LTP-034: stored outputs are read by path from cut markers, never listed.
+            .Where(e => !(e is DirectoryInfo && string.Equals(e.Name, OutputCap.SpillDirectoryName, StringComparison.OrdinalIgnoreCase)))
             .Select(e => e is DirectoryInfo && e.LinkTarget is null ? e.Name + "/" : e.Name)
             .Order(StringComparer.Ordinal)
             .ToList();

@@ -16,7 +16,7 @@ public sealed class SearchTool : ITool
 
     private static readonly HashSet<string> SkippedDirs = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".git", "target", "node_modules", ".nants-outputs", "bin", "obj", ".vs",
+        ".git", "target", "node_modules", OutputCap.SpillDirectoryName, "bin", "obj", ".vs", // LTP-034
     };
 
     public string Name => "search";

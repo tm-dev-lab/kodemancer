@@ -2,7 +2,8 @@
   "id": "008-extract-duplicated-logic",
   "description": "Two functions duplicate price-with-tax logic; extract it.",
   "requires": [
-    "agent-loop"
+    "agent-loop",
+    "python3"
   ],
   "seed": {
     "files": {

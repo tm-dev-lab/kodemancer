@@ -12,6 +12,16 @@
   "prompt": "Add a function clamp(value, low, high) to src/mathutil.py that limits value to [low, high], and add unit tests for it in tests/test_mathutil.py.",
   "turns": [
     {
+      "toolCalls": [
+        {
+          "name": "read_file",
+          "arguments": {
+            "path": "src/mathutil.py"
+          }
+        }
+      ]
+    },
+    {
       "text": "Adding clamp and its tests.",
       "toolCalls": [
         {

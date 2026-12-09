@@ -2,7 +2,8 @@
   "id": "005-rename-symbol-across-files",
   "description": "Rename get_usr to get_user in the module and every caller.",
   "requires": [
-    "agent-loop"
+    "agent-loop",
+    "python3"
   ],
   "seed": {
     "files": {
