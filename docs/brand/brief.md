@@ -1,5 +1,8 @@
 # Kodemancer: brand brief
 
+> Status: delivered 2026-12-09. The approved identity is in [identity/](identity/) (start with
+> `identity/board.png` and `identity/guide.md`; colors and fonts in `identity/tokens.json`).
+
 Use this brief to generate the full visual identity: logo, app icon, color, typography, motion
 and voice. It describes the product and its character. It deliberately does not prescribe
 imagery: the designer (human or model) chooses the form.
