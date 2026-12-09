@@ -93,8 +93,8 @@ Order is the dispatch order; `deps` must be done first.
   Remove `env:` key references (a config that still uses one fails `config check` with a clear
   message naming the connection and the new command). New `kodemancer key set <connection>`
   (hidden input, `CredWriteW` generic credential, UTF-16 like `cmdkey`), `key list` (names and
-  whether a key exists, never values) and `key remove <connection>`. Non-Windows: `key` commands
-  and `credman:` report unsupported. README, config sample and `--help` updated. Tier normal.
+  whether a key exists, never values) and `key remove <connection>`. README, config sample and
+  `--help` updated. Tier normal.
   Deps M1-16.
 
 ## Progress
@@ -216,7 +216,8 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09 (market audit, deferred to M2 planning, open): Q9 ask_architect vs typed `needs_scope` result; Q10 contested findings (arbitration or not); Q11 plan review rounds; Q12 recovery after BLOCKED; Q13 tier escalation on every rejection vs from the 2nd; Q14 test-gate/finding elaborations; Q15 rollback via in-memory merge; Q17 final verification; Q18 README deliverable; rulebook contradictions RPL-034 vs ch03 Dropped, RPL-041 vs ch03 Dropped, RPL-009 vs DLV-072. Each needs the market check and, where in doubt, the user, before M2 tasks are written.
 - 2026-12-09 (user): Q1 shell: extend the PowerShell host to pipelines and redirects, each part checked (M1-18). Q16 long-running processes: refused in v1 (LTP-059 stays); revisit with data. Q2 elevation: consulting Fable, with the user's concern that a block must not hurt UX.
 - 2026-12-09 (user, after a Fable consult): Q2 elevation: never run elevated inside the agent, in any mode (UAC names only the binary, not the model's arguments, and the elevated process leaves the Job Object). The need becomes a "Needs you: host setup" request the user performs; the app refreshes the environment from the registry, runs the request's verify command non-elevated and resumes; only that task waits; not a denial nor an attempt. No list of installers in code (principle 8): `winget`/`choco`/`msiexec` are not blocked; a silent timeout carries a hint. v1 card is copy-command only. To verify on Windows: elevated child vs Job Object, 740 for `.cmd`/`.msi`.
-- 2026-12-09 (user): provider keys live only in Windows Credential Manager, written by Kodemancer itself (`kodemancer key set`, later the Setup screen); no environment-variable keys. Desktop apps keep secrets in the OS store (VS Code SecretStorage uses Credential Manager); env keys are a terminal/CI habit and v1 is desktop. Our tests and CI never use real keys, so nothing needs `env:`. macOS/Linux will need their own store after v1. M1-19.
+- 2026-12-09 (user): provider keys live only in Windows Credential Manager, written by Kodemancer itself (`kodemancer key set`, later the Setup screen); no environment-variable keys. Desktop apps keep secrets in the OS store (VS Code SecretStorage uses Credential Manager); env keys are a terminal/CI habit and v1 is desktop. Our tests and CI never use real keys, so nothing needs `env:`. M1-19.
+- 2026-12-09 (user): forget Linux and macOS for now. No product work for them (paths, messages, key stores, docs). The core still builds and its tests run on Linux only because the development container is Linux; Windows CI validates the Windows paths. Existing cross-platform code is neither removed nor extended.
 
 ## Surprises
 
