@@ -34,6 +34,9 @@ SHA differs from the branch HEAD. Never bypass it.
 
 - Never force-push, never rewrite pushed history, never `reset --hard`, never `clean`.
 - Only the orchestrator pushes. Executors only commit on their worktree branch.
+- Windows-only code is verified before review by pushing the task branch to `ci/<task id>`
+  (suffix `b`, `c`... for new runs, never force-push). The `prune-ci-branches` workflow deletes
+  them once the task's `feat(...)` commit is on main.
 - One heavy job at a time (builds, full test runs). Check `uptime` before dispatching.
 - Real provider keys: never in tests or CI. Real-model validation only when the user asks.
 - UI/UX first as a mockup: before any task that touches visuals or UX, publish a high-fidelity

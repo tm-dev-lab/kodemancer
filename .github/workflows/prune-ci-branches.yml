@@ -1,0 +1,45 @@
+name: prune-ci-branches
+
+# Deletes temporary verification branches (ci/<task id>, ci/<task id>b, ...) once
+# the task is integrated, i.e. main has a commit "feat(<milestone>): <task id> - ...".
+# Branches of tasks still under verification are left alone.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prune-ci-branches
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Delete ci branches of integrated tasks
+        shell: bash
+        run: |
+          set -euo pipefail
+          git ls-remote --heads origin 'refs/heads/ci/*' | awk '{print $2}' | sed 's|^refs/heads/||' |
+          while read -r branch; do
+            id=$(sed -nE 's|^ci/([A-Za-z0-9]+-[0-9]+)[a-z]?$|\1|p' <<<"$branch")
+            if [ -z "$id" ]; then
+              echo "skip $branch (no task id)"
+              continue
+            fi
+            if git log origin/main --format=%s | grep -qE "^feat\([^)]+\): ${id} - "; then
+              echo "delete $branch ($id integrated)"
+              git push origin --delete "$branch"
+            else
+              echo "keep $branch ($id not integrated yet)"
+            fi
+          done
