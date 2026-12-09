@@ -68,7 +68,22 @@ Order is the dispatch order; `deps` must be done first.
   gate takes the current task's proof commands from the run (LTP-074 a, exact grant key, executor
   and reviewer only), set by the caller: the eval scenario's `proof`, later the task file (M2).
   CLI `run` gains a repeatable `--proof "<command>"`. Old settings files with `test_command` load
-  with a warning and the field ignored. Tier normal. Deps M1-14.
+  with a warning and the field ignored. Tier normal. Deps M1-14. Also fix the flaky
+  `RunCommandTests.Run_InteractiveAllowOnce_RunsTheCommand` (failed once on Windows CI).
+- [ ] **M1-16** Permissions aligned with market practice (Decision Log, market audit): approvals
+  wait instead of timing out (Q3; Stop denies; non-interactive CLI still denies at once);
+  out-of-root argument paths and whitelist misses ask with the reason instead of denying (Q7);
+  broker HTTP-style statuses dropped; protected paths add `.vscode`, `.husky`, `.gitmodules`,
+  `.github/workflows`; `CommandEnvironment` stops pinning toolchain variables (principle 8);
+  elevation per the decision pending with the user. Tier normal. Deps M1-15.
+- [ ] **M1-17** Search and loop aligned with market practice: regex (with timeout) plus glob
+  search that respects `.gitignore`, no fixed skip list (Q8, principle 8); step ceilings as
+  runaway guards (executor 300, reviewer 80; Q5); Nants-only loop extras behind flags for the
+  M1 exit eval (Q6). Tier normal. Deps M1-16.
+- [ ] **M1-18** Verified PowerShell shell (Q1, user): `run_command` accepts pipelines, redirects
+  and `&&`/`;` chains through the PowerShell host, parsed with the PowerShell AST; every
+  sub-command and every redirect target goes through the command gate on its own; anything the
+  parser cannot place asks. BLUEPRINT §3 wording updated. Tier complex. Deps M1-16.
 
 ## Progress
 
@@ -186,6 +201,7 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09 (user, models): Fable is available as a consultant only, for very complex decisions, at medium effort; never as executor or reviewer.
 - 2026-12-09 (market audit, `docs/research/nants-market-audit.md`): rules inherited from Nants were checked against Claude Code, Codex CLI, Gemini CLI, OpenCode, Crush, Roo, Cline and Aider (Cursor and some Cline/OpenCode claims from search snippets only). Decided by market practice or principle 2, without asking (user may veto): (Q3) an unanswered approval waits as "Needs you" instead of denying after 300 s, Stop still denies, a non-interactive CLI still denies at once; (Q4) "always" decisions go to a per-user local file, never to a committed one (the CLI already does this); (Q7) out-of-root argument paths and whitelist misses (LTP-054..057) ask with the reason instead of denying, never auto-run; (Q8) search becomes regex (.NET Regex with timeout) plus glob and respects `.gitignore`, no fixed skip list; (Q5) step ceilings become runaway guards (executor 300, reviewer 80), the cost cap is the real brake; (Q6) Nants-only loop extras (alternation, explore streak, late stall, reread cache, final check) go behind flags, measured on/off at the M1 exit eval and removed if they do not help; count trim and same-call detector stay; broker HTTP-style statuses dropped; protected paths widened to `.vscode`, `.husky`, `.gitmodules`, `.github/workflows`. Principle-8 leaks found in Core: `CommandEnvironment` pins `PYTHONUTF8`/`DOTNET_CLI_*`, `SearchTool` skips `node_modules`/`target`/`bin`/`obj` by name; both go (M1-16).
 - 2026-12-09 (market audit, deferred to M2 planning, open): Q9 ask_architect vs typed `needs_scope` result; Q10 contested findings (arbitration or not); Q11 plan review rounds; Q12 recovery after BLOCKED; Q13 tier escalation on every rejection vs from the 2nd; Q14 test-gate/finding elaborations; Q15 rollback via in-memory merge; Q17 final verification; Q18 README deliverable; rulebook contradictions RPL-034 vs ch03 Dropped, RPL-041 vs ch03 Dropped, RPL-009 vs DLV-072. Each needs the market check and, where in doubt, the user, before M2 tasks are written.
+- 2026-12-09 (user): Q1 shell: extend the PowerShell host to pipelines and redirects, each part checked (M1-18). Q16 long-running processes: refused in v1 (LTP-059 stays); revisit with data. Q2 elevation: consulting Fable, with the user's concern that a block must not hurt UX.
 
 ## Surprises
 
