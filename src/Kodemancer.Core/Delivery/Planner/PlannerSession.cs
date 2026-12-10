@@ -28,6 +28,9 @@ public sealed record PlannerOptions
     public Action<LoopEvent>? OnEvent { get; init; }
 
     public Func<DateTimeOffset> Clock { get; init; } = () => DateTimeOffset.UtcNow;
+
+    /// <summary>M2-17 (Q11): the one plan-review pass, null = off (default until M2-21 shows a gain). Nothing runs or is spent when off.</summary>
+    public PlanReviewer? PlanReview { get; init; }
 }
 
 public enum PlannerEnd
@@ -61,6 +64,9 @@ public sealed record PlannerOutcome(PlannerEnd End, string Code)
     public UsdCost Cost { get; init; } = UsdCost.Zero;
 
     public DeliveryError? SpendError { get; init; }
+
+    /// <summary>M2-17 advisory issues, shown at approval; null when the review is off or did not run. Never blocks.</summary>
+    public PlanReviewResult? Review { get; init; }
 }
 
 /// <summary>Stable codes of the planner.</summary>
@@ -192,7 +198,12 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
         var outcome = report.CanApprove
             ? new PlannerOutcome(PlannerEnd.Planned, "planned") { Report = report }
             : new PlannerOutcome(PlannerEnd.PlanHasErrors, ApprovalCodes.PlanHasErrors) { Report = report, Errors = report.Errors };
-        return Saved(store, state with { Phase = report.CanApprove ? PlannerPhase.Checked : PlannerPhase.Planning }, outcome, turn, spending);
+        var saved = Saved(store, state with { Phase = report.CanApprove ? PlannerPhase.Checked : PlannerPhase.Planning }, outcome, turn, spending);
+        if (saved.End != PlannerEnd.Planned || _options.PlanReview is not { } reviewer)
+            return saved;
+        // Q11: one pass, no rounds; the planner is not re-run and the issues never change the outcome.
+        var review = await reviewer.RunAsync(paths, state.SpecId, model.Tier, _options.Clock, ct).ConfigureAwait(false);
+        return saved with { Review = review, SpendError = saved.SpendError ?? review.SpendError, Usage = saved.Usage + review.Usage, Cost = saved.Cost + review.Cost };
     }
 
     /// <summary>The plan on disk through the M2-05 checks; a missing or unreadable spec is a <c>plan_missing</c> error.</summary>

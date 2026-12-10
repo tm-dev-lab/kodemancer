@@ -151,7 +151,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   recommendation, answered interactively or with `--decide` (RPL-033); state snapshot per turn
   (RPL-036); one in-turn correction from plan checks (RPL-030); README rule as one prompt line
   (Q18); proof chosen per task (principle 9); prompt ≤ 60 lines. Tier complex. Deps M2-05. Est. 450.
-- [ ] **M2-17** One plan-review pass (Q11): reviewer `issues` JSON (RPL-007 kinds, max 8) shown at
+- [x] **M2-17** One plan-review pass (Q11): reviewer `issues` JSON (RPL-007 kinds, max 8) shown at
   approval, no rounds; flag, default off until M2-21 shows a gain. Tier normal. Deps M2-16. Est. 150.
 - [ ] **M2-18** Final verification (O5): rerun every proof list on the integration tip in a scratch
   worktree; reviewer judges global criteria with the evidence check; failure → one `final_fix` task
@@ -232,6 +232,14 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-17 done after one review round (same executor). `Delivery/Planner`: one advisory
+  plan-review pass behind `PlannerOptions.PlanReview` (default off until M2-21 shows a gain); strict
+  `issues` parser (RPL-007 kinds, at most 8, `too_many_issues`), one repair, no rounds; reviewer
+  from `ResolveReviewer(authorTier)` (Standard, cross-lab when available); spend recorded as
+  `plan_reviewer` with `SpendError` surfaced; input and issue Text/Task/Ref redacted; an issue
+  naming an unknown task id gives an `issue_task_unknown` warning. Round 1 F-01: a spend-log error
+  was dropped. Open: issues are not yet shown or persisted at approval, no rerun on resume, no CLI
+  wiring (M2-13). Windows CI green.
 - 2026-12-10: M2-11 done after one review round (same complex executor). `Delivery/Runner`: one
   task at a time in topological order, released only when Git has each dependency's integration
   commit (DLV-003/013); dispatch on persisted status, every transition saved before its action
