@@ -1,0 +1,223 @@
+using System.ComponentModel;
+using Kodemancer.App.Platform;
+using Kodemancer.App.Views;
+using Kodemancer.Hosting;
+using Kodemancer.Presentation.Shell;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Kodemancer.App;
+
+/// <summary>
+/// M3-05: the shell window. Wires the view model (Presentation) to the views: the page in the host, the navigation's
+/// selection and state, the S3b overlay, the motion of each change and the harness's scene report. Chrome (title bar,
+/// backdrop, theme, size) is in ShellWindow.Chrome.cs; keys in ShellWindow.Keys.cs.
+/// </summary>
+public sealed partial class ShellWindow : Window
+{
+    private readonly LaunchOptions _options;
+    private readonly StartView _start;
+    private readonly BoardView _board;
+    private readonly Dictionary<ShellPage, FrameworkElement> _pages;
+    private readonly CreateGitDialog _dialog;
+    private bool _syncingNav;
+    private bool _reducedMotion;
+
+    public ShellWindow(LaunchOptions options)
+    {
+        _options = options ?? throw new ArgumentNullException(nameof(options));
+        var dataDir = AppData.Directory(options.DataDir);
+        TimeProvider time = options.Now is { } now ? new FixedClock(now) : TimeProvider.System;
+        var services = new ShellServices(
+            new DispatcherQueueDispatcher(DispatcherQueue),
+            new SystemFolderPicker(() => AppWindow),
+            new SystemClipboard(),
+            new ExplorerLauncher(),
+            new ConfigFileConnections(new HostContext { GetEnv = Environment.GetEnvironmentVariable }),
+            new SystemProcessRunner(),
+            time,
+            dataDir,
+            ShellServices.RealFeed);
+        ViewModel = new ShellViewModel(services, options, AppPreferences.Load(dataDir));
+        InitializeComponent();
+
+        _start = new StartView(ViewModel.Start);
+        _board = new BoardView(ViewModel.Board);
+        _dialog = new CreateGitDialog(ViewModel.Start);
+        _pages = new()
+        {
+            [ShellPage.Start] = _start,
+            [ShellPage.Board] = _board,
+            [ShellPage.Conversation] = new PageHost(ShellText.Conversation),
+            [ShellPage.Review] = new PageHost(ShellText.Review),
+            [ShellPage.Settings] = new SettingsView(ViewModel),
+        };
+
+        SetUpChrome();
+        SetUpKeys();
+        ViewModel.PropertyChanged += OnViewModelChanged;
+        ViewModel.Start.PropertyChanged += OnStartChanged;
+        ViewModel.Board.PropertyChanged += OnBoardChanged;
+        Closed += (_, _) => ViewModel.Dispose();
+        ShowPage(ViewModel.Page, animate: false);
+        UpdatePaneParts();
+        Root.Loaded += OnRootLoaded;
+    }
+
+    public ShellViewModel ViewModel { get; }
+
+    private async void OnRootLoaded(object sender, RoutedEventArgs e)
+    {
+        Appear(PageSlot, MotionMoment.FirstRunAppear);
+        WriteReport();
+        try
+        {
+            await ViewModel.InitializeAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            CrashLog.Write("initialize", ex); // the start screen stays; the path the app was given did not open
+        }
+        FocusPrimary();
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(ShellViewModel.Page):
+                ShowPage(ViewModel.Page, animate: true);
+                break;
+            case nameof(ShellViewModel.Chip):
+                Appear(Chip, MotionMoment.TitleBarChip);
+                break;
+            case nameof(ShellViewModel.Preferences):
+                _reducedMotion = MotionCatalog.IsReduced(Motion.SystemAnimationsEnabled, ViewModel.Preferences.ReducedMotion);
+                WriteReport();
+                break;
+            case nameof(ShellViewModel.SceneState):
+                WriteReport();
+                break;
+        }
+    }
+
+    private void OnStartChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(StartViewModel.IsCreateGitOpen))
+            ShowOverlay(ViewModel.Start.IsCreateGitOpen);
+        if (e.PropertyName is nameof(StartViewModel.IsCreateGitOpen) or nameof(StartViewModel.IdentityMissing)
+            or nameof(StartViewModel.CommitPending) or nameof(StartViewModel.Failure) or nameof(StartViewModel.RecentLoaded))
+        {
+            if (e.PropertyName is nameof(StartViewModel.Failure) && ViewModel.Start.Failure is not null)
+                Appear(_start, MotionMoment.EmptyOrErrorState);
+            WriteReport();
+        }
+    }
+
+    private void OnBoardChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(BoardHostViewModel.State))
+            Appear(_board, MotionMoment.LoadingToContent);
+    }
+
+    /// <summary>Puts the page in the host, selects its navigation item and plays the page motion (premium bar 6).</summary>
+    private void ShowPage(ShellPage page, bool animate)
+    {
+        var view = _pages[page];
+        if (PageSlot.Children.Count != 1 || PageSlot.Children[0] != view)
+        {
+            PageSlot.Children.Clear();
+            PageSlot.Children.Add(view);
+            if (animate)
+                Appear(view, MotionMoment.PageNavigation);
+        }
+        _syncingNav = true;
+        Nav.SelectedItem = page switch
+        {
+            ShellPage.Conversation => ConversationItem,
+            ShellPage.Board => BoardItem,
+            ShellPage.Review => ReviewItem,
+            ShellPage.Settings => SettingsItem,
+            _ => null,
+        };
+        _syncingNav = false;
+        MarkSelected();
+        if (animate)
+            FocusPrimary();
+    }
+
+    private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (_syncingNav)
+            return;
+        if (args.SelectedItemContainer?.Tag is string tag && Enum.TryParse<ShellPage>(tag, out var page))
+            ViewModel.Navigate(page);
+        MarkSelected();
+    }
+
+    private void OnNavItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer == NeedsYouRailItem)
+            ViewModel.GoToNeedsYouCommand.Execute(null);
+    }
+
+    /// <summary>The selected item is semibold (frame 2); NavigationView has no setting for it.</summary>
+    private void MarkSelected()
+    {
+        foreach (var item in new[] { ConversationItem, ReviewItem, SettingsItem })
+            item.FontWeight = ReferenceEquals(item, Nav.SelectedItem) ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        BoardItemText.FontWeight = ReferenceEquals(Nav.SelectedItem, BoardItem) ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+    }
+
+    private void OnNavDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args) => UpdatePaneParts();
+
+    private void OnPaneChanged(NavigationView sender, object args) => UpdatePaneParts();
+
+    /// <summary>Expanded pane: the Needs-you card. Rail (S9): the card becomes a button with a badge.</summary>
+    private void UpdatePaneParts()
+    {
+        var expanded = Nav.IsPaneOpen && Nav.DisplayMode == NavigationViewDisplayMode.Expanded;
+        NeedsYouCard.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        NeedsYouRailItem.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+        WriteReport();
+    }
+
+    private void ShowOverlay(bool open)
+    {
+        if (open)
+        {
+            DialogHost.Content = _dialog;
+            Overlay.Visibility = Visibility.Visible;
+            Appear(_dialog, MotionMoment.EmptyOrErrorState);
+            // After layout: the dialog's buttons are not loaded yet in this call, so focus would stay behind the overlay.
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, _dialog.FocusPrimary);
+        }
+        else
+        {
+            Overlay.Visibility = Visibility.Collapsed;
+            DialogHost.Content = null;
+            FocusPrimary();
+        }
+    }
+
+    /// <summary>Focus on the page's primary action, once the page is laid out (a page just put in the host is not).</summary>
+    private void FocusPrimary() => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (ViewModel.Start.IsCreateGitOpen)
+            return;
+        if (ViewModel.Page == ShellPage.Start)
+            _start.FocusPrimary();
+        else if (ViewModel.Page == ShellPage.Board)
+            _board.FocusPrimary();
+    });
+
+    /// <summary>
+    /// Plays a moment of the motion catalog. Screenshot runs show settled states only (M3-01 f), so they skip motion
+    /// rather than wait for it.
+    /// </summary>
+    private void Appear(UIElement element, MotionMoment moment)
+    {
+        if (!_options.Screenshot)
+            Motion.Appear(element, moment, _reducedMotion);
+    }
+}

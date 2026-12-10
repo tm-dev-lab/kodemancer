@@ -1,0 +1,268 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Kodemancer.Core.Models;
+using Kodemancer.Presentation.Board;
+using Kodemancer.Presentation.Session;
+using Kodemancer.Presentation.Watch;
+
+namespace Kodemancer.Presentation.Shell;
+
+/// <summary>The shell's pages. Start is first run and Open project (S1-S3b); the others are the navigation's items.</summary>
+public enum ShellPage
+{
+    Start,
+    Conversation,
+    Board,
+    Review,
+    Settings,
+}
+
+/// <summary>
+/// M3-05: the window's view model: title bar (project, branch, status chip), navigation (pages, the Board badge, the
+/// Needs-you card), the open project and its live feed (M3-04), the start screen and the Board host. Opening a project
+/// never needs a model (owner, 2026-12-10). Feed changes arrive on a timer thread and are marshalled through
+/// <see cref="IUiDispatcher"/>. M3-07 adds the in-process runner (<c>ProjectSession</c>) behind the same project slot.
+/// </summary>
+public sealed partial class ShellViewModel : ObservableObject, IDisposable
+{
+    private readonly ShellServices _services;
+    private readonly LaunchOptions _options;
+    private readonly Stack<ShellPage> _history = new();
+    private BoardFeed? _feed;
+    private ITimer? _skeletonTimer;
+    private bool _skeleton;
+    private int _openGeneration;
+    private AppPreferences _saved;
+
+    public ShellViewModel(ShellServices services, LaunchOptions options, AppPreferences preferences)
+    {
+        _services = services ?? throw new ArgumentNullException(nameof(services));
+        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _saved = preferences ?? throw new ArgumentNullException(nameof(preferences));
+        Preferences = _saved.With(options);
+        Start = new StartViewModel(new StartActions(() => OpenProjectCommand.ExecuteAsync(null), OpenPathAsync,
+            () => Navigate(ShellPage.Settings)), services);
+        Board = new BoardHostViewModel(services.Launcher, () => Navigate(ShellPage.Conversation));
+        Chip = TitleChip.None;
+        NeedsYou = NeedsYouSummary.Nothing;
+    }
+
+    public StartViewModel Start { get; }
+
+    public BoardHostViewModel Board { get; }
+
+    /// <summary>Theme and the reduced-motion switch for this run (saved preference, then the command line).</summary>
+    [ObservableProperty]
+    public partial AppPreferences Preferences { get; private set; }
+
+    /// <summary>
+    /// The reduced-motion switch (Settings): cross-fades instead of movement from now on, saved for the next start.
+    /// Windows' own "Animation effects" off reduces motion too, whatever this says (<see cref="MotionCatalog.IsReduced"/>).
+    /// A failed save keeps the switch for this run and returns the coded error.
+    /// </summary>
+    public Result<bool, PresentationError> SetReducedMotion(bool reduced)
+    {
+        Preferences = Preferences with { ReducedMotion = reduced };
+        _saved = _saved with { ReducedMotion = reduced };
+        return _saved.Save(_services.DataDir);
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SceneState))]
+    public partial ShellPage Page { get; private set; } = ShellPage.Start;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProject), nameof(TitleProject), nameof(SceneState))]
+    public partial ProjectView? Project { get; private set; }
+
+    /// <summary>The checked-out branch (the title bar's <c>main</c>); null when detached or unknown.</summary>
+    [ObservableProperty]
+    public partial string? Branch { get; private set; }
+
+    [ObservableProperty]
+    public partial TitleChip Chip { get; private set; }
+
+    [ObservableProperty]
+    public partial NeedsYouSummary NeedsYou { get; private set; }
+
+    public bool HasProject => Project is not null;
+
+    /// <summary>The title bar's second word: the project name, or "No project open" (S1).</summary>
+    public string TitleProject => Project?.Name ?? ShellText.NoProjectOpen;
+
+    /// <summary>
+    /// A stable word for what is on screen, read by the UI-test harness to know a scene has settled (e.g.
+    /// <c>board:new-project</c>, <c>start:not-git</c>). Not shown and not read by Narrator.
+    /// </summary>
+    public string SceneState => Page switch
+    {
+        ShellPage.Start when Start.IsCreateGitOpen => Start.IdentityMissing ? "start:identity-missing"
+            : Start.CommitPending ? "start:commit-pending" : "start:create-git",
+        ShellPage.Start when Start.Failure is { } f => f.Code switch
+        {
+            ShellCodes.NotAGitRepository => "start:not-git",
+            ShellCodes.InsideGitRepository => "start:inside-git",
+            _ => "start:folder-not-found",
+        },
+        ShellPage.Start => Start.RecentLoaded ? "start" : "start:reading",
+        ShellPage.Board => Board.State switch
+        {
+            BoardHostState.Opening => Board.ShowSkeleton ? "board:loading" : "board:opening",
+            BoardHostState.NewProject => "board:new-project",
+            BoardHostState.Failed => "board:failed",
+            _ => Board.ErrorCard is null ? "board:content" : "board:error",
+        },
+        _ => Page.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>Whether a navigation item can be chosen: the project pages need an open project (S1 draws them disabled).</summary>
+    public bool CanNavigate(ShellPage page) => page is ShellPage.Settings or ShellPage.Start || HasProject;
+
+    /// <summary>Opens the start screen, or <see cref="LaunchOptions.Path"/> when the app was started with a folder.</summary>
+    public Task InitializeAsync() => _options.Path is { } path ? OpenPathAsync(path) : Start.RefreshAsync();
+
+    [RelayCommand]
+    private async Task OpenProject()
+    {
+        var picked = await _services.Picker.PickFolderAsync().ConfigureAwait(true);
+        if (picked is not null)
+            await OpenPathAsync(picked).ConfigureAwait(true);
+    }
+
+    /// <summary>Opens a folder: a repository opens on the Board (with or without <c>.kodemancer</c>), anything else shows why on the start screen.</summary>
+    public async Task OpenPathAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        var check = ProjectOpener.Check(path);
+        if (check != FolderCheck.Repository)
+        {
+            CloseProject();
+            Start.ShowFailure(Path.GetFullPath(path), check);
+            SetPage(ShellPage.Start, remember: false);
+            OnPropertyChanged(nameof(SceneState));
+            await Start.RefreshAsync().ConfigureAwait(true);
+            return;
+        }
+        await OpenRepositoryAsync(Path.GetFullPath(path)).ConfigureAwait(true);
+    }
+
+    private async Task OpenRepositoryAsync(string root)
+    {
+        CloseProject();
+        Start.ClearFailure();
+        var generation = ++_openGeneration;
+        var name = ProjectOpener.FolderName(root);
+        Branch = HeadBranch(root);
+        Show(new ProjectView(name, root, ProjectPhase.Opening, null, null));
+        SetPage(ShellPage.Board, remember: false);
+        // A failed save of the recent list does not stop the open; the list is advisory.
+        _ = new RecentProjectsStore(_services.DataDir).Add(root, _services.Time.GetLocalNow());
+        _skeletonTimer = _services.Time.CreateTimer(_ => _services.Dispatcher.Post(() =>
+        {
+            if (generation != _openGeneration || Project?.Phase != ProjectPhase.Opening)
+                return;
+            _skeleton = true;
+            Show(Project);
+        }), null, MotionCatalog.SkeletonDelay, Timeout.InfiniteTimeSpan);
+        if (_options.HoldLoading)
+            return;
+        var feed = _services.Feeds(root, new SnapshotOptions { CapUsd = _options.SpendCapUsd });
+        _feed = feed;
+        feed.Changed += state => _services.Dispatcher.Post(() =>
+        {
+            if (generation == _openGeneration)
+                Apply(name, root, state);
+        });
+        await Task.Run(feed.Start).ConfigureAwait(true);
+    }
+
+    private void Apply(string name, string root, BoardState state)
+    {
+        var phase = state.Snapshot is null && state.Error is not null ? ProjectPhase.Failed : ProjectPhase.Ready;
+        if (state.Snapshot is { } s)
+            Branch = s.Branch;
+        Show(new ProjectView(name, root, phase, state.Snapshot, state.Error));
+    }
+
+    private void Show(ProjectView? project)
+    {
+        Project = project;
+        Chip = TitleChip.For(project);
+        NeedsYou = NeedsYouSummary.For(project);
+        Board.Apply(project, _skeleton);
+        OnPropertyChanged(nameof(SceneState));
+    }
+
+    /// <summary>Closes the open project (its feed stops); the start screen comes back.</summary>
+    public void CloseProject()
+    {
+        _openGeneration++;
+        _feed?.Dispose();
+        _feed = null;
+        _skeletonTimer?.Dispose();
+        _skeletonTimer = null;
+        _skeleton = false;
+        Branch = null;
+        Show(null);
+    }
+
+    [RelayCommand]
+    public void Navigate(ShellPage page)
+    {
+        if (!CanNavigate(page) || page == Page)
+            return;
+        SetPage(page, remember: true);
+        if (page == ShellPage.Start)
+            _ = Start.RefreshAsync();
+    }
+
+    /// <summary>Alt+Left (S11): the previous page.</summary>
+    [RelayCommand]
+    private void GoBack()
+    {
+        while (_history.Count > 0)
+        {
+            var previous = _history.Pop();
+            if (CanNavigate(previous))
+            {
+                SetPage(previous, remember: false);
+                return;
+            }
+        }
+    }
+
+    /// <summary>Ctrl+4 (S11): where the waiting items are. They live on the Board's lane (M3-10 focuses the first).</summary>
+    [RelayCommand]
+    private void GoToNeedsYou() => Navigate(HasProject ? ShellPage.Board : ShellPage.Start);
+
+    private void SetPage(ShellPage page, bool remember)
+    {
+        if (remember && page != Page)
+            _history.Push(Page);
+        Page = page;
+    }
+
+    /// <summary>The branch named by <c>.git/HEAD</c>, read before the first snapshot so the title bar shows it while opening (S5).</summary>
+    public static string? HeadBranch(string root)
+    {
+        var head = Path.Combine(root, ".git", "HEAD");
+        try
+        {
+            if (!File.Exists(head))
+                return null;
+            var text = File.ReadAllText(head).Trim();
+            const string prefix = "ref: refs/heads/";
+            return text.StartsWith(prefix, StringComparison.Ordinal) ? text[prefix.Length..] : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null; // the snapshot reads it properly a moment later
+        }
+    }
+
+    public void Dispose()
+    {
+        _feed?.Dispose();
+        _skeletonTimer?.Dispose();
+    }
+}

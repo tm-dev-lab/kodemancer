@@ -127,16 +127,7 @@ public sealed class FixtureRepo : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        var top = Path.GetDirectoryName(Root)!;
-        if (!Directory.Exists(top))
-            return;
-        // Git objects are read-only on Windows.
-        foreach (var f in Directory.EnumerateFiles(top, "*", SearchOption.AllDirectories))
-            File.SetAttributes(f, FileAttributes.Normal);
-        Directory.Delete(top, recursive: true);
-    }
+    public void Dispose() => TempTree.Delete(Path.GetDirectoryName(Root)!);
 
     private sealed record GitData(string? Name, string? Head, IReadOnlyList<CommitData>? Commits);
 

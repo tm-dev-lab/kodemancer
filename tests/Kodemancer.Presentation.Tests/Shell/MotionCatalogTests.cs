@@ -1,0 +1,58 @@
+using Kodemancer.Presentation.Shell;
+
+namespace Kodemancer.Presentation.Tests.Shell;
+
+public sealed class MotionCatalogTests
+{
+    [Fact]
+    public void For_PageNavigation_IsAppearWith180msAnd6pxRise()
+    {
+        var spec = MotionCatalog.For(MotionMoment.PageNavigation, reduced: false);
+
+        Assert.Equal((MotionKind.FadeRise, 180.0, 6.0, MotionEasing.Decelerate), (spec.Kind, spec.Duration.TotalMilliseconds, spec.RisePx, spec.Easing));
+    }
+
+    [Fact]
+    public void For_TitleBarChip_IsCrossFade() =>
+        Assert.Equal(MotionKind.CrossFade, MotionCatalog.For(MotionMoment.TitleBarChip, reduced: false).Kind);
+
+    [Fact]
+    public void For_LoadingToContent_WaitsForTheSkeletonDelay() =>
+        Assert.Equal(MotionCatalog.SkeletonDelay, MotionCatalog.For(MotionMoment.LoadingToContent, reduced: false).Delay);
+
+    [Fact]
+    public void For_Reduced_NothingMovesEveryMomentIsShort()
+    {
+        foreach (var moment in MotionCatalog.All)
+        {
+            var spec = MotionCatalog.For(moment, reduced: true);
+
+            Assert.Equal(0, spec.RisePx);
+            Assert.NotEqual(MotionKind.FadeRise, spec.Kind);
+            Assert.NotEqual(MotionKind.Slide, spec.Kind);
+            Assert.True(spec.Duration <= MotionCatalog.ReducedCrossFade, moment.ToString());
+            Assert.Equal(TimeSpan.Zero, spec.Delay);
+        }
+    }
+
+    [Fact]
+    public void For_EveryMoment_HasASpecInBothModes()
+    {
+        foreach (var moment in MotionCatalog.All)
+        {
+            Assert.True(MotionCatalog.For(moment, reduced: false).Duration > TimeSpan.Zero, moment.ToString());
+            _ = MotionCatalog.For(moment, reduced: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, true, true)]
+    public void IsReduced_SystemOffOrSwitchOn_IsReduced(bool system, bool user, bool expected) =>
+        Assert.Equal(expected, MotionCatalog.IsReduced(system, user));
+
+    [Fact]
+    public void Bezier_Decelerate_IsFluentDecelerate() =>
+        Assert.Equal((0.1f, 0.9f, 0.2f, 1.0f), MotionCatalog.For(MotionMoment.PageNavigation, reduced: false).Bezier);
+}

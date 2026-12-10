@@ -1,0 +1,109 @@
+using Kodemancer.Presentation.Shell;
+using Kodemancer.Testing.Repos;
+
+namespace Kodemancer.App.UiTests;
+
+/// <summary>
+/// The world a scene starts in: project folders placed where the frames show them (<c>C:\dev\invoicer</c>, from the
+/// M3-04 fixture layers), the recent list, the model connections and Git's identity. Git and the app's config read
+/// private files, never the runner's.
+/// </summary>
+internal sealed class SceneWorld : IDisposable
+{
+    private readonly string _root;
+    private readonly List<string> _placed = [];
+
+    public SceneWorld(string scene)
+    {
+        _root = Environment.GetEnvironmentVariable("KODEMANCER_UI_PROJECTS") is { Length: > 0 } projects
+            ? projects
+            : Path.Combine(Path.GetTempPath(), "km-projects");
+        Directory.CreateDirectory(_root);
+        Scratch = Directory.CreateTempSubdirectory("km-scene-" + scene + "-").FullName;
+        DataDir = Path.Combine(Scratch, "data");
+        Identity(set: true);
+        Connections(0);
+    }
+
+    /// <summary>Per-scene temporary folder: the app's data, the private Git and app configs.</summary>
+    public string Scratch { get; }
+
+    public string DataDir { get; }
+
+    public static string Layer(string name) => FixtureRepo.SourcePath("tests/fixtures/app/" + name);
+
+    /// <summary>Builds the fixture from its layers and copies it to <c>&lt;projects&gt;\&lt;name&gt;</c>.</summary>
+    public string Project(string name, params string[] layers)
+    {
+        using var repo = FixtureRepo.Build(layers.Select(Layer).ToArray());
+        var target = Path.Combine(_root, name);
+        Remove(target);
+        Copy(repo.Root, target);
+        _placed.Add(target);
+        return target;
+    }
+
+    /// <summary>A plain folder with a file in it (S3's <c>notes</c>).</summary>
+    public string Folder(string name)
+    {
+        var target = Path.Combine(_root, name);
+        Remove(target);
+        Directory.CreateDirectory(target);
+        File.WriteAllText(Path.Combine(target, "todo.md"), "- milk\n");
+        _placed.Add(target);
+        return target;
+    }
+
+    public void Recent(string path, DateTimeOffset when) => Assert.True(new RecentProjectsStore(DataDir).Add(path, when).IsSuccess);
+
+    /// <summary>Git's name and email in a private global config, or none at all (<c>git_identity_missing</c>).</summary>
+    public void Identity(bool set)
+    {
+        var config = Path.Combine(Scratch, "gitconfig");
+        File.WriteAllText(config, set
+            ? "[user]\n\tname = Kodemancer Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n"
+            : string.Empty);
+        Environment.SetEnvironmentVariable("GIT_CONFIG_GLOBAL", config);
+        Environment.SetEnvironmentVariable("GIT_CONFIG_NOSYSTEM", "1");
+        foreach (var name in new[] { "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL" })
+            Environment.SetEnvironmentVariable(name, null);
+    }
+
+    /// <summary>The model connections the app counts (S1 step 1): a private APPDATA with that many in its config.</summary>
+    public void Connections(int count)
+    {
+        var appData = Path.Combine(Scratch, "roaming");
+        var dir = Path.Combine(appData, "Kodemancer");
+        Directory.CreateDirectory(dir);
+        var connections = string.Join(",\n", Enumerable.Range(1, count).Select(i =>
+            $"    {{ \"id\": \"c{i}\", \"protocol\": \"chat\", \"baseUrl\": \"http://localhost:1{i}434/v1\", \"keyRef\": \"none\" }}"));
+        var tiers = count > 0 ? "\"Standard\": { \"connection\": \"c1\", \"model\": \"m\" }" : string.Empty;
+        File.WriteAllText(Path.Combine(dir, "config.json"), $"{{\n  \"connections\": [\n{connections}\n  ],\n  \"tiers\": {{ {tiers} }}\n}}\n");
+        Environment.SetEnvironmentVariable("APPDATA", appData);
+    }
+
+    private static void Copy(string from, string to)
+    {
+        foreach (var dir in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, dir)));
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(to, Path.GetRelativePath(from, file)), overwrite: true);
+    }
+
+    private static void Remove(string path)
+    {
+        if (!Directory.Exists(path))
+            return;
+        foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+            File.SetAttributes(file, FileAttributes.Normal); // Git's objects are read-only
+        Directory.Delete(path, recursive: true);
+    }
+
+    public void Dispose()
+    {
+        foreach (var path in _placed)
+            Remove(path);
+        Remove(Scratch);
+    }
+}

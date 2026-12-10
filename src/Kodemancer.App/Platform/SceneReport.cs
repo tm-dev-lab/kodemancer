@@ -1,0 +1,49 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Kodemancer.App.Platform;
+
+/// <summary>
+/// What the UI-test harness reads next to each capture: the scene on screen, the theme asked for and the one applied, the
+/// backdrop in use, the motion settings and the window's sizes. Written only when the harness passes <c>--report</c>.
+/// </summary>
+internal sealed record SceneReport(
+    string Scene,
+    string RequestedTheme,
+    string ActualTheme,
+    string SystemTheme,
+    string Backdrop,
+    bool SystemAnimations,
+    bool ReducedMotion,
+    int ClientWidth,
+    int ClientHeight,
+    int WindowWidth,
+    int WindowHeight,
+    uint Dpi,
+    string Pane,
+    string Activation)
+{
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public void Write(string path)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (dir is not null)
+                Directory.CreateDirectory(dir);
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, Json));
+            File.Move(temp, path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            CrashLog.Write("report", ex); // the harness then fails on the missing report, with this in the log
+        }
+    }
+}

@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    M3-01 spike (throwaway): drives the built WinUI app with FlaUI (UIA3) on windows-latest and writes the spike report.
-    It does not reference the app project: the workflow passes the exe path (KODEMANCER_APP_EXE) and the report folder
-    (KODEMANCER_SPIKE_OUT). Windows CI only, through Kodemancer.Windows.slnx.
+    M3-05: the UI-test harness. Drives the built WinUI app with FlaUI (UIA3) on windows-latest: a scene runner over the
+    M3-04 fixture repositories, PrintWindow captures cropped to the client area (screens/<screen>-<state>-<theme>-<size>.png)
+    and UIA name checks. It does not reference the app project: the workflow passes the exe (KODEMANCER_APP_EXE), the
+    screens folder (KODEMANCER_SCREENS) and where projects are placed (KODEMANCER_UI_PROJECTS). Windows CI only, through
+    Kodemancer.Windows.slnx.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -17,6 +19,11 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Kodemancer.Presentation\Kodemancer.Presentation.csproj" />
+    <ProjectReference Include="..\..\src\Kodemancer.Testing\Kodemancer.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,129 @@
+using System.Collections;
+using System.ComponentModel;
+using System.Diagnostics;
+
+namespace Kodemancer.Presentation.Shell;
+
+/// <summary>How a run ended: on its own, killed at the time limit, or killed because the caller cancelled.</summary>
+public enum ProcessEnd
+{
+    Exited,
+    TimedOut,
+    Canceled,
+}
+
+/// <summary>A finished process: exit code and its output (stdout and stderr together, for the error detail).</summary>
+public sealed record ProcessOutcome(int ExitCode, string Output, ProcessEnd End = ProcessEnd.Exited);
+
+/// <summary>Runs one program with an argument list (never a command string) in a folder. Tests use a recording fake.</summary>
+public interface IProcessRunner
+{
+    /// <summary>
+    /// Null when the program cannot be started (not installed). A timeout or a cancellation of <paramref name="ct"/> kills
+    /// it and is exit code -1 with <see cref="ProcessOutcome.End"/> saying which.
+    /// </summary>
+    Task<ProcessOutcome?> RunAsync(string program, IReadOnlyList<string> args, string workingDirectory, CancellationToken ct);
+}
+
+/// <summary>
+/// The real runner: no shell, no window, output captured, killed (with its tree) after the timeout. The environment is
+/// the app's own (or <c>environment</c>, for tests) minus Git's repository redirects (<see cref="RepositoryRedirects"/>),
+/// plus the no-prompt pins.
+/// </summary>
+public sealed class SystemProcessRunner(TimeSpan? timeout = null, IReadOnlyDictionary<string, string>? environment = null) : IProcessRunner
+{
+    /// <summary>
+    /// DLV-087: the variables that send Git to another repository than the folder it runs in. Exactly these names: the
+    /// <c>GIT_CONFIG_*</c> variables and the identity stay (they are the user's settings). Mirrors the repository part of
+    /// Core's <c>CommandEnvironment.GitInjectionPrefixes</c>, which also drops config variables and so is not reused.
+    /// </summary>
+    public static readonly IReadOnlyList<string> RepositoryRedirects =
+        ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_NAMESPACE"];
+
+    /// <summary>Git must not stop to ask (an editor, a pager or a credential prompt) behind a window that has none.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Pinned = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["GIT_TERMINAL_PROMPT"] = "0",
+        ["GIT_EDITOR"] = "true",
+        ["GIT_PAGER"] = "cat",
+    };
+
+    private readonly TimeSpan _timeout = timeout ?? TimeSpan.FromSeconds(30);
+
+    public async Task<ProcessOutcome?> RunAsync(string program, IReadOnlyList<string> args, string workingDirectory, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var info = new ProcessStartInfo(program)
+        {
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = true,
+        };
+        foreach (var a in args)
+            info.ArgumentList.Add(a);
+        Prepare(info.Environment, environment);
+        Process? process;
+        try
+        {
+            process = Process.Start(info);
+        }
+        catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
+        {
+            return null;
+        }
+        if (process is null)
+            return null;
+        using (process)
+        {
+            process.StandardInput.Close();
+            var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+            var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(_timeout);
+            try
+            {
+                await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill(entireProcessTree: true);
+                return ct.IsCancellationRequested
+                    ? new ProcessOutcome(-1, $"{program} was stopped", ProcessEnd.Canceled)
+                    : new ProcessOutcome(-1, $"{program} did not finish within {_timeout.TotalSeconds:0} s", ProcessEnd.TimedOut);
+            }
+            return new ProcessOutcome(process.ExitCode, (await stdout.ConfigureAwait(false)) + (await stderr.ConfigureAwait(false)));
+        }
+    }
+
+    /// <summary>Fills a child's environment: <paramref name="source"/> when given (else the inherited one), DLV-087, pins.</summary>
+    public static void Prepare(IDictionary<string, string?> target, IReadOnlyDictionary<string, string>? source)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (source is not null)
+        {
+            target.Clear();
+            foreach (var (name, value) in source)
+                target[name] = value;
+        }
+        // Names are case-insensitive on Windows: compare the same way everywhere, a redirect is never kept by its case.
+        foreach (var name in target.Keys.Where(k => RepositoryRedirects.Contains(k, StringComparer.OrdinalIgnoreCase)).ToList())
+            target.Remove(name);
+        foreach (var (name, value) in Pinned)
+            target[name] = value;
+    }
+
+    /// <summary>The current process's environment as a dictionary (a starting point for <c>environment</c>).</summary>
+    public static Dictionary<string, string> CurrentEnvironment()
+    {
+        var copy = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (DictionaryEntry e in Environment.GetEnvironmentVariables())
+        {
+            if (e.Key is string name && e.Value is string value)
+                copy[name] = value;
+        }
+        return copy;
+    }
+}

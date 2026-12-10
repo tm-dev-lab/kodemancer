@@ -184,7 +184,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   builder in `Kodemancer.Testing` (names no tool or language; M1-14) fed by data files under
   `tests/fixtures/app/` with the mockups' content ("invoicer", 011, 012, 013, their proof lines as
   plain strings). Tier complex. Deps M3-03. Est. 650.
-- [ ] **M3-05** App shell and UI-test harness (Win CI): `Kodemancer.App` and
+- [x] **M3-05** App shell and UI-test harness (Win CI): `Kodemancer.App` and
   `Kodemancer.Windows.slnx`, the `app` CI job; custom title bar (project, branch, feature status
   chip, spend chip as drawn); `NavigationView` (Conversation, Board, Review, Needs you with count,
   Settings); theme resources generated from `tokens.json` by a Linux-tested generator (fails on a
@@ -663,6 +663,105 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   click: record whether either runs a line before Enter (the multi-line paste risk in Surprises). (5) Run the
   script again and answer No: `Start-Process` reports the operation was cancelled and nothing opens. Record the
   results here.
+- 2026-12-10: M3-05 written on `worktree-agent-a4a187cc9e5e51d31` (not yet run on Windows CI, not reviewed). The
+  M3-01 spike is gone (probes, `MainWindow`, `SpikeTests`); the shell replaces it.
+  **Presentation (Linux).** `Shell/` holds the view models and every rule, with CommunityToolkit.Mvvm:
+  - `ShellViewModel` covers the page, project, branch, title chip, Needs-you summary, history and Alt+Left, the
+    reduced-motion switch (saved preference; the command line wins for the run and is never saved), and the scene word
+    the harness waits on.
+  - `StartViewModel` drives S1-S3b. The checklist follows the owner's order. `CanPlan` and
+    `PlanBlockedCode = no_model_connection` stay off until a connection exists. "Open Settings" navigates to Settings.
+  - `BoardHostViewModel` hosts S4, S5 and S7 plus a coded failure; lanes, cards, queue and ideas stay M3-06's.
+  - `GitRepositoryCreator` reads `user.name`/`user.email`, then runs exactly `git init` and
+    `git commit --allow-empty -m "Initial commit"`, with no shell, no prompts and a 30 s kill.
+    - A missing identity stops with `git_identity_missing` before anything is written. The app never sets the identity.
+    - Other failures: `git_not_found`, `git_init_failed`, `git_commit_failed`. A repository or a subfolder of one is
+      refused with `git_init_refused`.
+  - `ProjectOpener` sorts a folder into: repository, not found, not Git, or inside a repository (opened at the root
+    only; no nested init is offered).
+  - `RecentProjectsStore` keeps `recent.json` (10, newest first). Preferences live in `preferences.json`.
+  - `LaunchOptions` takes a path plus the harness switches `--screenshot`, `--theme`, `--client-size`, `--data-dir`,
+    `--report`, `--now`, `--hold-loading`, `--reduced-motion` and `--spend-cap`; bad input is `invalid_argument`.
+  - `MotionCatalog` (guide §7, S10):
+    - Appear is 180 ms decelerate with a 6 px rise.
+    - The chip cross-fades over 120 ms.
+    - The skeleton appears only after 300 ms.
+    - Reduced motion is a 100 ms cross-fade and the nav indicator moves instantly. Motion is reduced when Windows has
+      animations off or the switch is on.
+  - `ShellText` holds every word, exactly as the frames show it.
+  - `Theme/TokenThemeGenerator` builds `Themes/Tokens.xaml` from `tokens.json`:
+    - Dark (`Default`), Light and HighContrast, the latter on system colours.
+    - Derived `contentPane` and `onBrand`.
+    - NavigationView and text overrides.
+    - The two font families.
+    - A missing or bad token fails with its name.
+  - A test keeps the committed `Tokens.xaml` equal to the generator's output (`KODEMANCER_REGENERATE_THEME=1`
+    rewrites it).
+  **App (Windows).**
+  - `ShellWindow`:
+    - a 40 px title bar drawn by the app (mark, Kodemancer, project, branch, status chip with spend and bar; caption
+      buttons in token colours);
+    - NavigationView: 248 px pane; a 48 px rail below 1280 px (S9); the Board badge; the Needs-you card above
+      Settings, which becomes a rail button with a badge;
+    - the page host and the S3b overlay;
+    - keys Ctrl+O/1/2/3/4/,/N, Alt+Left and Esc;
+    - Mica Alt with a fallback to the token background (solid in screenshot mode);
+    - the theme set on the root content;
+    - the client size and a minimum of 1024 x 640;
+    - the scene report (scene, requested/actual/system theme, backdrop, activation, animations, reduced motion,
+      sizes, dpi, pane).
+  - `Views/` holds StartView, CreateGitDialog, BoardView, SettingsView (the reduced-motion switch), PageHost and
+    BrandMark (`mark.svg` as paths).
+  - Composition motion comes from the catalog and is skipped in screenshot mode.
+  - Seams: DispatcherQueue, the Windows App SDK folder picker, clipboard, Explorer, and a pinned clock for `--now`.
+  - Fonts and notices: `docs/brand/FONTS.md`. `.gitignore` excludes no font, so both TTFs and their OFL texts are
+    committed.
+  **UI tests.** `Scenes` is the scene runner:
+  - Fixture repos (M3-04 layers plus a new `invoicer-damaged` with a truncated `012.json`) are placed under `C:\dev`.
+  - Each scene gets a private Git config and `APPDATA`, and a seeded recent list.
+  - The app is shell-executed and killed with its tree in `Dispose`.
+  - Each scene waits until the reported scene has settled, then captures with PrintWindow cropped to the client area to
+    `screens/<screen>-<state>-<theme>-<size>.png`, plus the scene's JSON.
+  - Assertions run after the capture: client size, not blank, actual theme, the screenshot backdrop, and a UIA name on
+    every enabled focusable element.
+  - 19 captures:
+    - start first-run: dark and light at 1440 x 900, dark at 1024 x 640 and 1880 x 1000;
+    - start recent and not-git: dark and light;
+    - create-git: confirm, identity-missing, created → new project;
+    - board: new-project dark/light, loading, state-damaged dark/light, live at 1440 x 900 and 1024 x 640 (rail),
+      blocked light.
+  **CI (`app` job).**
+  - Build x64 (unfiltered output); arm64 is non-blocking.
+  - Raise the display, then run the scenes with `--blame-hang-dump-type none` and results under `RUNNER_TEMP`.
+  - Step and job timeouts; leftover app killed; reports and event log printed.
+  - Artifact `kodemancer-screens-<sha>`.
+  - The last, always-run step prints each PNG as base64 between `=====BEGIN-PNG <path> <bytes>=====` and
+    `=====END-PNG=====`. Images are at most 1440 px wide and under 400 KB, with `=====PNG-COUNT n=====` before and
+    after.
+  - The `admin-terminal` job is unchanged.
+  **Linux checks.** The full suite is green: Core 2820, Cli 146, Hosting 46, PowerShell 264, Testing 81, Shell 14,
+  Presentation 175 (110 of them M3-05's: shell 82, XAML 9, theme generator 19). `AppXamlTests` checks the XAML the Linux build cannot compile:
+  - well-formed files;
+  - every Km resource defined;
+  - every `ShellText`/`ShellCodes` member, `Ui` function, `ViewModel` path and handler present;
+  - the S3b commands equal what runs;
+  - each font's family equal to its `#Family`.
+  The App and UI-test C# also compiled against the real Windows App SDK on Linux, with stubs for the XAML-generated
+  parts; that cannot check XAML.
+  **Size.** About 4,050 lines of product code (Presentation `Shell/` and `Theme/`, the app, the CI YAML, the generated
+  `Tokens.xaml` included) and 1,900 of tests, against an estimate of 700.
+  **Open for review: words and decisions no frame draws.**
+  - Needs-you words for kinds other than approval and blocked.
+  - The "Analyze project" step and the disabled-planning wording (the S1 frame says "Plan a feature in
+    Conversation"; New feature and Ctrl+N still go to Conversation, where M3-14 shows the blocked state).
+  - The Settings switch copy ("Reduce motion").
+  - The folder-not-found card.
+  - Frame 2's "Approve a command · 1 needs you" needs the in-process broker (M3-07/M3-10); on disk the live fixture
+    has nothing waiting.
+  - The spend cap comes from `--spend-cap` until M3-07 reads it from the run.
+  - Caption buttons are Windows' 32 px standard height inside a 40 px bar.
+  - Icons are Segoe Fluent Icons glyphs (the same design as Fluent System Icons).
+  - 2560 px stays an owner check (M3-01).
 
 ## Decision Log
 
@@ -858,6 +957,22 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   and a multi-line command would run line by line before the user reviews it; Windows Terminal (the Windows 11
   default) warns before a multi-line paste but then also sends the lines as input. The guidance says Ctrl+V; the
   owner hand check (step 4) records the real behaviour, and M3-11/M3-00b decide how several commands are copied.
+- 2026-12-10 (M3-05): the Windows build failed twice with `BoardView.xaml(93,127): WMC0610`, an XBF syntax error
+  `0xc00cee23` (XmlLite `WC_E_GREATERTHAN`, "expected '>'"). The first guess, a whitespace-only `<Run Text=" " />`,
+  was removed and the error came back unchanged. By then line 93 of the source was shorter than 127 columns, so the
+  position points into the intermediate XAML that the x:Bind pass writes under `obj/`. On a WMC0610 failure,
+  `app.yml` now prints that file around the reported line. Run c showed the real cause, a compiler bug. A start tag
+  can open at the end of a line after another element (`... /><Run`) and carry on to the next line. The compiler
+  then inserts that tag's `x:ConnectionId` inside the previous element's `/>`, which gives
+  `<Run ... / x:ConnectionId='31'><Run`. Rule: never split a start tag across lines when another element comes
+  before it on the line. The Runs of a TextBlock go on one line, because whitespace between Runs on separate lines
+  would change the text. `AppXamlTests` guards against such split tags and against whitespace-only attributes. The
+  inline texts stay as named Runs set from code-behind, so that no further CI runs are spent: constants once,
+  `ProjectName` and `Failure.Path` on PropertyChanged. x:Bind on a Run was never the cause.
+- 2026-12-10 (M3-05): with the content extended into the title bar, `AppWindow.ResizeClient` still subtracts the
+  caption. On CI, 900 was asked and the client area came out 931, always 31 px more. The app now measures
+  `ClientSize` after `ResizeClient` and corrects the outer size by the difference. It does this again on the first
+  activation, because the frame can change when the window is first shown.
 - 2026-12-10 (M3-07, not yet tested): `ReconcileStep.Lock` leaves the locks in place on purpose when clearing a dead
   run's Git locks fails, counting on the process exiting (the locks are then stale for the next run). It has already set
   `runLock.Companion = projectLock` before that failing return, so both the spec lock and `project.runlock` leak
@@ -869,6 +984,12 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10 (M3-07): the session's tests ran on Linux only; they do real Git, worktree and file-handle work (the problem
   log is read with shared access, as Windows refuses a plain read of a file being written), so a `ci/M3-07` run is worth
   having before the merge.
+- 2026-12-10 (follow-up, Windows CI timing): several time-limited tests time out on the shared Windows
+  runner under load: `FrontMatterTests.Parse_AliasBombAsKey_IsInvalidYamlPromptly` (twice),
+  `ApprovalBrokerTests.RequestAsync_NoTimeoutByDefault_WaitsForTheHuman_MarketAuditQ3`, a Regex timeout in
+  `ShellGateCorpusTests`, `ShellGateShadowTests…LTP070`. Each passed on rerun; they are not tied to the tasks
+  that saw them. To do before M3-18: make the limits CPU-independent (bounded work counts, or generous limits
+  that still catch a hang) instead of wall-clock budgets.
 
 ## Outcomes
 

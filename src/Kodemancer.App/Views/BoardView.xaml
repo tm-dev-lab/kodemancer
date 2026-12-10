@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Board page host: header ("Board", the project line, New feature) and the shell's states: S4 new project, S5
+  reading (skeleton after 300 ms), S7 a damaged state file, and a coded error when nothing could be read. The lane's
+  cards, the queue and the ideas are M3-06's; this host keeps the lane's seven columns as empty slots.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.BoardView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:shell="using:Kodemancer.Presentation.Shell">
+
+    <UserControl.Resources>
+        <Style x:Key="SlotStyle" TargetType="Rectangle">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="RadiusX" Value="6" />
+            <Setter Property="RadiusY" Value="6" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Stroke" Value="{ThemeResource KmBorderBrush}" />
+        </Style>
+        <Style x:Key="ColumnHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource KmMutedTextStyle}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <!-- The line under the column headers (frames 2 and 6). -->
+        <Style x:Key="ColumnRuleStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{ThemeResource KmBorderBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <!-- A queue or idea row while the project is read (frame 5). -->
+        <Style x:Key="SkeletonRowStyle" TargetType="Border">
+            <Setter Property="Height" Value="46" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{ThemeResource KmBorderBrush}" />
+            <Setter Property="Background" Value="{ThemeResource KmSurfaceBrush}" />
+        </Style>
+        <Style x:Key="SkeletonStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource KmSurfaceRaisedBrush}" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header. -->
+        <Grid Padding="24,14,24,12" ColumnSpacing="12" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,0,0,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <!-- Frames 2 and 6: the project line sits beside the title, on its baseline. -->
+            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource KmPageTitleStyle}" Text="{x:Bind shell:ShellText.Board}" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" VerticalAlignment="Bottom" Margin="0,0,0,3"
+                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" />
+            </Grid>
+            <Button Grid.Column="1" Style="{StaticResource KmButtonStyle}" VerticalAlignment="Center"
+                    Command="{x:Bind ViewModel.NewFeatureCommand}" AutomationProperties.Name="{x:Bind shell:ShellText.NewFeature}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE710;" />
+                    <TextBlock Text="{x:Bind shell:ShellText.NewFeature}" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="24,14,24,14" Spacing="16">
+
+                <!-- S5 (frame 5): nothing for the first 300 ms, then the skeleton card with the lane's columns and the status
+                     line at its foot, and placeholders for the queue and the ideas. -->
+                <StackPanel Spacing="20" Visibility="{x:Bind local:Ui.Skeleton(ViewModel.State, ViewModel.ShowSkeleton), Mode=OneWay}"
+                            AutomationProperties.LiveSetting="Polite">
+                    <Border Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
+                            Background="{ThemeResource KmBackgroundBrush}">
+                        <StackPanel Spacing="14">
+                            <StackPanel Spacing="10" AutomationProperties.AccessibilityView="Raw">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Border Style="{StaticResource SkeletonStyle}" Width="92" Height="18" />
+                                    <Border Style="{StaticResource SkeletonStyle}" Width="28" Height="10" VerticalAlignment="Center" />
+                                    <Border Style="{StaticResource SkeletonStyle}" Width="210" Height="12" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Border Style="{StaticResource SkeletonStyle}" Width="120" Height="4" VerticalAlignment="Center" />
+                                    <Border Style="{StaticResource SkeletonStyle}" Width="260" Height="8" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+                            <Grid x:Name="SkeletonColumns" ColumnSpacing="8" AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                                <ProgressRing Width="16" Height="16" MinWidth="16" MinHeight="16" IsActive="{x:Bind ViewModel.ShowSkeleton, Mode=OneWay}"
+                                              Foreground="{ThemeResource KmBrandBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Style="{StaticResource KmMutedTextStyle}">
+                                    <Run x:Name="ReadingRun" /><Run FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12.5" Text=".kodemancer" /><Run x:Name="ReadingRestRun" />
+                                </TextBlock>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Spacing="8">
+                        <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:ShellText.Queue}" />
+                        <Border Style="{StaticResource SkeletonRowStyle}" AutomationProperties.AccessibilityView="Raw" />
+                        <Border Style="{StaticResource SkeletonRowStyle}" AutomationProperties.AccessibilityView="Raw" />
+                    </StackPanel>
+                    <StackPanel Spacing="8">
+                        <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:ShellText.Ideas}" />
+                        <Border Style="{StaticResource SkeletonRowStyle}" Width="222" HorizontalAlignment="Left" AutomationProperties.AccessibilityView="Raw" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- S4: a repository without .kodemancer. -->
+                <StackPanel Spacing="16" Visibility="{x:Bind local:Ui.NewProject(ViewModel.State), Mode=OneWay}">
+                    <Border Background="{ThemeResource KmInfoSubtleBrush}" CornerRadius="6" Padding="14,10,14,10">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Style="{StaticResource KmIconStyle}" Glyph="&#xE946;" Foreground="{ThemeResource KmInfoBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13">
+                                <Run x:Name="NewProjectLeadRun" FontWeight="SemiBold" /><Run x:Name="NewProjectSpaceRun" /><Run x:Name="ProjectNameRun" /><Run x:Name="NewProjectHasNoRun" /><Run FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12.5" Text=".kodemancer" /><Run x:Name="NewProjectRestRun" />
+                            </TextBlock>
+                        </Grid>
+                    </Border>
+                    <Border Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
+                            Background="{ThemeResource KmBackgroundBrush}">
+                        <StackPanel Spacing="28">
+                            <Grid x:Name="NewProjectColumns" ColumnSpacing="8" />
+                            <StackPanel Spacing="8" Padding="4,0,4,4">
+                                <TextBlock Style="{StaticResource KmEmptyTitleStyle}" Text="{x:Bind shell:ShellText.NoFeatureYet}"
+                                           AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13.5" MaxWidth="640" HorizontalAlignment="Left"
+                                           Text="{x:Bind shell:ShellText.NoFeatureBody}" />
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+                                    <Button x:Name="NewFeatureButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.NewFeatureCommand}"
+                                            AutomationProperties.Name="{x:Bind shell:ShellText.NewFeature}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE710;" />
+                                            <TextBlock Text="{x:Bind shell:ShellText.NewFeature}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                                        <Border Style="{StaticResource KmKeycapStyle}"><TextBlock Style="{StaticResource KmKeycapTextStyle}" Text="Ctrl" /></Border>
+                                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" Text="+" />
+                                        <Border Style="{StaticResource KmKeycapStyle}"><TextBlock Style="{StaticResource KmKeycapTextStyle}" Text="N" /></Border>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <!-- Frame 2: the queue, then the ideas, each the full width. -->
+                    <StackPanel Spacing="20">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:ShellText.Queue}" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind shell:ShellText.QueueOneAtATime}" />
+                            </StackPanel>
+                            <Grid>
+                                <Rectangle RadiusX="6" RadiusY="6" StrokeThickness="1" StrokeDashArray="4,3" Stroke="{ThemeResource KmBorderBrush}" />
+                                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Margin="14,12,14,12" Text="{x:Bind shell:ShellText.NothingQueued}" />
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:ShellText.Ideas}" AutomationProperties.HeadingLevel="Level2" />
+                            <Grid>
+                                <Rectangle RadiusX="6" RadiusY="6" StrokeThickness="1" StrokeDashArray="4,3" Stroke="{ThemeResource KmBorderBrush}" />
+                                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Margin="14,12,14,12" Text="{x:Bind shell:ShellText.NoIdeas}" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- S7: a feature whose state file cannot be read; its lane is left out instead of guessed. -->
+                <Border Padding="16" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmErrorBrush}"
+                        Background="{ThemeResource KmBackgroundBrush}" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.ErrorCard), Mode=OneWay}">
+                    <Grid ColumnSpacing="24">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="10" AutomationProperties.LiveSetting="Assertive">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Style="{StaticResource KmIconStyle}" Glyph="&#xEA39;" Foreground="{ThemeResource KmErrorBrush}" />
+                                <TextBlock Style="{StaticResource KmPageTitleStyle}" FontSize="15" TextWrapping="Wrap"
+                                           Text="{x:Bind ViewModel.ErrorCard.Title, Mode=OneWay}" AutomationProperties.HeadingLevel="Level2" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind ViewModel.ErrorCard.Body, Mode=OneWay}" />
+                            <Border Background="{ThemeResource KmSurfaceRaisedBrush}" CornerRadius="4" Padding="12,10,12,10">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True"
+                                               Text="{x:Bind ViewModel.ErrorCard.File, Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmTextMutedBrush}"
+                                               IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ErrorCard.Detail, Mode=OneWay}" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource KmMutedTextStyle}" Text="{x:Bind shell:ShellText.StateDamagedReload}" />
+                        </StackPanel>
+                        <!-- Frame 7: the action at the top right, the code at the bottom right. -->
+                        <Grid Grid.Column="1" RowSpacing="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Button Style="{StaticResource KmButtonStyle}" HorizontalAlignment="Stretch" Command="{x:Bind ViewModel.OpenStateFolderCommand}"
+                                    AutomationProperties.Name="{x:Bind shell:ShellText.OpenStateFolder}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE8B7;" />
+                                    <TextBlock Text="{x:Bind shell:ShellText.OpenStateFolder}" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Grid.Row="1" Style="{StaticResource KmCodeTextStyle}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                       Text="{x:Bind ViewModel.ErrorCard.Code, Mode=OneWay}" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Content: the lane's columns (M3-06 draws the feature and its cards into them). -->
+                <Border Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
+                        Background="{ThemeResource KmBackgroundBrush}" Visibility="{x:Bind local:Ui.Lane(ViewModel.State, ViewModel.ErrorCard), Mode=OneWay}">
+                    <Grid x:Name="ContentColumns" ColumnSpacing="8" />
+                </Border>
+
+                <!-- Nothing could be read (no frame: the code and the reader's words). -->
+                <Border Style="{StaticResource KmCardStyle}" BorderBrush="{ThemeResource KmErrorBrush}" Padding="16"
+                        Visibility="{x:Bind local:Ui.Failed(ViewModel.State), Mode=OneWay}">
+                    <StackPanel Spacing="8" AutomationProperties.LiveSetting="Assertive">
+                        <TextBlock Style="{StaticResource KmPageTitleStyle}" FontSize="15" TextWrapping="Wrap" Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True"
+                                   Text="{x:Bind local:Ui.Detail(ViewModel.Failure), Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource KmCodeTextStyle}" HorizontalAlignment="Right" Text="{x:Bind local:Ui.Code(ViewModel.Failure), Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

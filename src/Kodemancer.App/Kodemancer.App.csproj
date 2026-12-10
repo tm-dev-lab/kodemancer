@@ -1,8 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    M3-01 spike (throwaway): an unpackaged, self-contained WinUI 3 app built with plain `dotnet build`, no Visual
-    Studio, no MSIX. Windows CI only (Kodemancer.Windows.slnx, .github/workflows/app.yml). M3-05 replaces the code.
+    M3-05: the WinUI 3 app shell. Unpackaged and self-contained, built with plain `dotnet build` (M3-01), no Visual
+    Studio, no MSIX. Windows CI only (Kodemancer.Windows.slnx, .github/workflows/app.yml). Thin: XAML views, the theme
+    resources generated from tokens.json (Themes/Tokens.xaml), Mica, Composition motion and the platform seams; view
+    models and every rule live in Kodemancer.Presentation and are tested on Linux.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -11,6 +13,7 @@
     <RootNamespace>Kodemancer.App</RootNamespace>
     <AssemblyName>Kodemancer.App</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Kodemancer.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
@@ -31,6 +34,18 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kodemancer.Presentation\Kodemancer.Presentation.csproj" />
+  </ItemGroup>
+
+  <!-- Fonts (SIL OFL 1.1; the licence travels next to each font, notices for M4 in docs/brand/FONTS.md) and icons. -->
+  <ItemGroup>
+    <Content Include="Assets\Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Fonts\*-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\AppIcon64.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Kodemancer.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

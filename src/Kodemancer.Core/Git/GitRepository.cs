@@ -35,6 +35,9 @@ public sealed class GitRepository : IDisposable
     /// <summary>True when opened on a linked worktree (not the main checkout).</summary>
     public bool IsWorktree { get; }
 
+    /// <summary>True while HEAD names a branch with no commit yet (right after <c>git init</c>).</summary>
+    public Result<bool, GitError> IsHeadUnborn() => GitBoundary.Run(() => Result.Ok<bool, GitError>(Repo.Info.IsHeadUnborn));
+
     /// <summary>Opens exactly <paramref name="path"/> (a working directory or Git directory); a subfolder is refused.</summary>
     public static Result<GitRepository, GitError> Open(string path)
     {

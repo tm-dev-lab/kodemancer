@@ -1,0 +1,119 @@
+using System.Globalization;
+using Kodemancer.Core.Models;
+
+namespace Kodemancer.Presentation.Shell;
+
+public enum ThemeChoice
+{
+    Dark,
+    Light,
+    System,
+}
+
+/// <summary>
+/// M3-05: the app's command line. A plain argument is a project folder to open at start. The other options are for the
+/// UI-test harness (screenshot mode and scene control) and are harmless for a user: they never write outside
+/// <see cref="DataDir"/>.
+/// </summary>
+/// <param name="Path">A folder to open at start, or null for first run.</param>
+/// <param name="Theme">Overrides the saved theme for this run.</param>
+/// <param name="DataDir">Where recent projects and preferences live; null is the user's local app data.</param>
+/// <param name="Screenshot">Solid <c>background</c> instead of Mica, so captures are deterministic (M3-01 e).</param>
+/// <param name="ClientSize">Client area in pixels to size the window to (screenshots).</param>
+/// <param name="Now">The clock the shell formats dates with ("Today 14:02").</param>
+/// <param name="HoldLoading">The Board stays in its loading state (S5 capture).</param>
+/// <param name="ReportFile">Where the app writes the scene report (theme, backdrop, window, motion settings).</param>
+/// <param name="SpendCapUsd">The feature's cap until M3-07 reads it from the run (a run setting, not on disk).</param>
+public sealed record LaunchOptions(
+    string? Path,
+    ThemeChoice? Theme,
+    string? DataDir,
+    bool Screenshot,
+    (int Width, int Height)? ClientSize,
+    DateTimeOffset? Now,
+    bool HoldLoading,
+    bool? ReducedMotion,
+    string? ReportFile,
+    decimal? SpendCapUsd)
+{
+    public static readonly LaunchOptions Default = new(null, null, null, false, null, null, false, null, null, null);
+
+    public static Result<LaunchOptions, PresentationError> Parse(IReadOnlyList<string> args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var o = Default;
+        for (var i = 0; i < args.Count; i++)
+        {
+            var a = args[i];
+            string? Next() => i + 1 < args.Count ? args[++i] : null;
+            PresentationError Bad(string detail) => new(LaunchCodes.InvalidArgument, $"{a}: {detail}");
+            switch (a)
+            {
+                case "--screenshot":
+                    o = o with { Screenshot = true };
+                    break;
+                case "--hold-loading":
+                    o = o with { HoldLoading = true };
+                    break;
+                case "--reduced-motion":
+                    o = o with { ReducedMotion = true };
+                    break;
+                case "--theme":
+                    var theme = Next();
+                    if (!Enum.TryParse<ThemeChoice>(theme, ignoreCase: true, out var t) || !Enum.IsDefined(t) || int.TryParse(theme, out _))
+                        return Bad("expected dark, light or system");
+                    o = o with { Theme = t };
+                    break;
+                case "--data-dir":
+                    if (Next() is not { Length: > 0 } dir)
+                        return Bad("expected a folder");
+                    o = o with { DataDir = dir };
+                    break;
+                case "--report":
+                    if (Next() is not { Length: > 0 } report)
+                        return Bad("expected a file");
+                    o = o with { ReportFile = report };
+                    break;
+                case "--client-size":
+                    if (ParseSize(Next()) is not { } size)
+                        return Bad("expected WIDTHxHEIGHT");
+                    o = o with { ClientSize = size };
+                    break;
+                case "--now":
+                    if (!DateTimeOffset.TryParse(Next(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var now))
+                        return Bad("expected an ISO 8601 time");
+                    o = o with { Now = now };
+                    break;
+                case "--spend-cap":
+                    if (!decimal.TryParse(Next(), NumberStyles.Number, CultureInfo.InvariantCulture, out var cap) || cap <= 0)
+                        return Bad("expected a positive amount");
+                    o = o with { SpendCapUsd = cap };
+                    break;
+                default:
+                    if (a.StartsWith("--", StringComparison.Ordinal))
+                        return Bad("unknown option");
+                    if (o.Path is not null)
+                        return Bad("only one folder can be opened");
+                    o = o with { Path = a };
+                    break;
+            }
+        }
+        return o;
+    }
+
+    private static (int, int)? ParseSize(string? text)
+    {
+        var parts = text?.Split('x', 'X');
+        return parts is [var w, var h]
+               && int.TryParse(w, NumberStyles.None, CultureInfo.InvariantCulture, out var width)
+               && int.TryParse(h, NumberStyles.None, CultureInfo.InvariantCulture, out var height)
+               && width >= 320 && height >= 240
+            ? (width, height)
+            : null;
+    }
+}
+
+public static class LaunchCodes
+{
+    public const string InvalidArgument = "invalid_argument";
+}

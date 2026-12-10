@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "spec_id": "012",
+  "status": "IN_PROGRESS",
+  "approval": {
+    "approved_at": "2026-12-10T09:12:00+00:00",
+    "approved_by": "Owner",
+    "spec_hash": "7314da24ba6e2a3222e94ff9b8b6f9314da33b6e188fe99bf2fa6d4760e33d5d"
+  },
+  "delivering": true,
+  "tasks": [
+    {
+      "task_id": "T01",
+      "status": "DONE",
+      "attempt_log": [
+        {
+          "number": 1,
+          "tier": "NORMAL",
+          "model": "gpt-5",
+          "started_at": "2026-12-10T09:20:00+00:00"
+        }
+      ],
+      "approval_hash": "d341ad83b06d3fc900823af86e6ebe97a64648d41202c5143782894d29978500",
+      "reviewer_model": "claude-opus-4-5"
+    },
+    {
+      "task_id": "T02",
+      "status": "DONE",
+      "attempt_log": [
+        {
+          "number": 1,
+          "tier": "NORMAL",
+          "model": "gpt-5",
+          "started_at": "2026-12-10T09:20:00+00:00"
+        }
+      ],
+      "approval_hash": "a2000a992f84b7a4a37b6babb714a644c51637a4cb6f2debb6c772906dfb7b43",
+      "reviewer_model": "claude-opus-4-5"
+    },
+    {
+      "task_id": "T03",
+      "status": "IN_PROGRESS",
+      "phase": "EXECUTING",
