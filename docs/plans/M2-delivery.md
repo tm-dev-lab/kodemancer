@@ -199,6 +199,10 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   refuses; the app's queue is M3); crash takeover follows the existing run-lock rules. Tier normal.
   Deps M2-12, M2-13.
 
+- [ ] **M2-30** Final fix runs by itself in Guided (owner, revises O5): the automatic confirmation of
+  M2-26 applies to every mode except Supervised; `ConfirmedBy` stays `Mode`; rulebook DLV-095 and
+  BLUEPRINT step text updated. Tier normal. Deps M2-26, M2-29.
+
 ## Open decisions (owner)
 
 Answered by the owner on 2026-12-10 (see Decision Log):
@@ -518,6 +522,11 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 
 ## Decision Log
 
+- 2026-12-10 (owner): the default flow is agent-driven; the human looks only if they want to. In
+  Guided the final fix now runs by itself (once), as in Autonomous; only Supervised asks (follow-up
+  M2-30, revises O5). Guided keeps the human only for plan approval, commands outside the allowed
+  list, BLOCKED tasks and host setup. The Review screen is read-only by default; "Accept" exists
+  only in Supervised.
 - 2026-12-10 (owner, mockups approved; second review of the new screens): the next approved
   feature in the queue starts by itself when the active one is delivered; host setup offers an
   "Open administrator terminal" button (elevated PowerShell via the Windows prompt, command typed
