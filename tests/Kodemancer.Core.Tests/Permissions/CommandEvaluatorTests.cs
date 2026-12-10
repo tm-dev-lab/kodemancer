@@ -139,6 +139,8 @@ public sealed class CommandEvaluatorTests
     [InlineData("gsudo dir")]
     [InlineData("cmd /c runas /user:x y")]
     [InlineData("powershell -c \"Start-Process x -Verb RunAs\"")]
+    [InlineData("powershell -c \"Start-Process x -Verb:RunAs\"")]
+    [InlineData("powershell -c \"Start-Process x -RunAs y\"")]
     [InlineData("schtasks /create /tn x")]
     [InlineData("PSEXEC.EXE -s cmd")]
     public void Evaluate_PrivilegeEscalation_DeniesEvenWhenAllowlisted_LTP058(string command)
@@ -261,6 +263,7 @@ public sealed class CommandEvaluatorTests
     [Theory]
     [InlineData("powershell -EncodedCommand ZQBjAGgAbwA=")]
     [InlineData("pwsh -enc ZQBjAGgAbwA=")]
+    [InlineData("pwsh -enc:ZQBjAGgAbwA=")]
     [InlineData("pwsh -e ZQBjAGgAbwA=")]
     public void Evaluate_EncodedPowerShell_Denies_LTP069(string command) =>
         Assert.Equal(Verdict.Deny, Eval(command));

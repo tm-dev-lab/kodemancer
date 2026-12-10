@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    M1-18b: the PowerShell 7.6 parser (Decision Log "Q1 shell = Kodemancer ships its own PowerShell 7.6").
+    Parse only: no runspace is ever created here. The SDK version is pinned; an upgrade must pass the
+    fail-closed AST coverage test (every concrete Ast type classified).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.PowerShell.SDK" Version="[7.6.11]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kodemancer.Core\Kodemancer.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -8,7 +8,7 @@ namespace Kodemancer.Core.Permissions;
 /// modes of BLUEPRINT 4.1 and the approval broker. Structural checks (LTP-053, LTP-054) already
 /// ran in <see cref="CommandPreparer"/>; approval wait time is outside the command time limit (LTP-059).
 /// </summary>
-public sealed class PolicyCommandGate : ICommandGate, IWriteGate
+public sealed partial class PolicyCommandGate : ICommandGate, IWriteGate
 {
     private readonly IPolicyStore _store;
     private readonly IApprovalBroker _broker;

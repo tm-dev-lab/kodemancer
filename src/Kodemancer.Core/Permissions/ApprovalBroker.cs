@@ -76,12 +76,16 @@ public sealed class ApprovalBroker : IApprovalBroker
         ArgumentNullException.ThrowIfNull(request);
         var ctx = request.Context;
         var key = AlwaysCriteria.GrantKey(request.CommandText);
-        var always = request.OnceOnly ? AlwaysDeniedReason.AskOnly : AlwaysCriteria.Check(request.CommandText, ctx.Role, request.Windows);
+        var parts = request.Parts.Select(p => new PartEntry(p, PartAlways(p, ctx.Role, request.Windows))).ToList();
+        var lineOnceOnly = request.OnceOnly || parts.Any(p => p.Part.OnceOnly);
+        var always = request.OnceOnly ? AlwaysDeniedReason.AskOnly
+            : parts.Count > 0 ? LineAlways(request.CommandText, parts, lineOnceOnly)
+            : AlwaysCriteria.Check(request.CommandText, ctx.Role, request.Windows);
         var id = NewId();
-        var entry = new Entry(request, key, always, id ?? string.Empty);
+        var entry = new Entry(request, key, always, id ?? string.Empty) { Parts = parts, LineOnceOnly = lineOnceOnly };
         lock (_gate)
         {
-            if (!request.OnceOnly && _grants.Contains((ctx.ProjectId, ctx.RunId, key)))
+            if (!lineOnceOnly && _grants.Contains((ctx.ProjectId, ctx.RunId, key)))
             {
                 return new(true, ApprovalDecision.Run);
             }
@@ -137,7 +141,15 @@ public sealed class ApprovalBroker : IApprovalBroker
         ApprovalOutcome? outcome = null;
         try
         {
-            if (applied == ApprovalDecision.Always)
+            if (applied == ApprovalDecision.Always && entry.Parts.Count > 0)
+            {
+                // M1-18b: "always" is saved per eligible part, never for the whole line; the line itself runs as Run or Once.
+                var eligible = entry.Parts.Where(p => p.Always == AlwaysDeniedReason.None).ToList();
+                var saved = entry.Always == AlwaysDeniedReason.Secret ? 0 : eligible.Count(p => TryPersist(ctx, p.Part.Command));
+                persisted = saved > 0;
+                applied = saved == entry.Parts.Count ? ApprovalDecision.Always : ApprovalDecision.Run;
+            }
+            else if (applied == ApprovalDecision.Always)
             {
                 // LTP-079: re-check the criteria, persist outside the lock, fall back as in LTP-078.
                 persisted = entry.Always == AlwaysDeniedReason.None && TryPersist(ctx, entry.Request.CommandText);
@@ -147,7 +159,8 @@ public sealed class ApprovalBroker : IApprovalBroker
             {
                 lock (_gate)
                 {
-                    if (_endedRuns.Contains((projectId, ctx.RunId)) || entry.Always == AlwaysDeniedReason.Secret)
+                    // M1-18b: a line with a once-only part never gets a run grant.
+                    if (_endedRuns.Contains((projectId, ctx.RunId)) || entry.Always == AlwaysDeniedReason.Secret || entry.LineOnceOnly)
                     {
                         applied = ApprovalDecision.Once;
                     }
@@ -156,7 +169,7 @@ public sealed class ApprovalBroker : IApprovalBroker
                         _grants.Add((projectId, ctx.RunId, entry.Key));
                         // LTP-078: identical requests pending in the same run get the same decision.
                         siblings = _pending.Values
-                            .Where(e => e.Request.Context.ProjectId == projectId && e.Request.Context.RunId == ctx.RunId && e.Key == entry.Key && !e.Request.OnceOnly)
+                            .Where(e => e.Request.Context.ProjectId == projectId && e.Request.Context.RunId == ctx.RunId && e.Key == entry.Key && !e.LineOnceOnly)
                             .ToList();
                         siblings.ForEach(e => _pending.Remove(e.Id));
                     }
@@ -278,8 +291,35 @@ public sealed class ApprovalBroker : IApprovalBroker
         }
     }
 
+    /// <summary>M1-18b: a part's "always" status: the gate's reason when not offered, else LTP-072 on its canonical command.</summary>
+    private static AlwaysDeniedReason PartAlways(ApprovalPart part, AgentRole role, bool windows) =>
+        part.OnceOnly ? AlwaysDeniedReason.AskOnly
+        : !part.AlwaysCandidate ? part.NotAlways
+        : AlwaysCriteria.Check(part.Command, role, windows);
+
+    /// <summary>The line offers "always" when some part may be saved and the line carries no secret.</summary>
+    private static AlwaysDeniedReason LineAlways(string text, List<PartEntry> parts, bool lineOnceOnly)
+    {
+        if (SecretRedactor.ContainsSecret(text))
+        {
+            return AlwaysDeniedReason.Secret;
+        }
+        if (parts.Any(p => p.Always == AlwaysDeniedReason.None))
+        {
+            return AlwaysDeniedReason.None;
+        }
+        return lineOnceOnly ? AlwaysDeniedReason.AskOnly : parts[0].Always;
+    }
+
+    private sealed record PartEntry(ApprovalPart Part, AlwaysDeniedReason Always);
+
     private sealed class Entry(ApprovalRequest request, string key, AlwaysDeniedReason always, string id)
     {
+        public List<PartEntry> Parts { get; init; } = [];
+
+        /// <summary>The request or one of its parts is once-only: no run grant for the line.</summary>
+        public bool LineOnceOnly { get; init; }
+
         public ApprovalRequest Request { get; } = request;
 
         public string Key { get; } = key;
@@ -295,8 +335,11 @@ public sealed class ApprovalBroker : IApprovalBroker
             SecretRedactor.ForEvent(Request.CommandText), Always == AlwaysDeniedReason.None, AlwaysCriteria.Code(Always))
         {
             Reason = Request.Reason is null ? null : SecretRedactor.ForEvent(Request.Reason),
-            OnceOnly = Request.OnceOnly,
+            OnceOnly = Request.OnceOnly || (LineOnceOnly && Always != AlwaysDeniedReason.None),
             IsFileWrite = Request.IsFileWrite,
+            Parts = Parts.Select(p => new PendingPart(
+                SecretRedactor.ForEvent(p.Part.Command), SecretRedactor.ForEvent(p.Part.Reason), p.Part.OnceOnly,
+                p.Always == AlwaysDeniedReason.None, AlwaysCriteria.Code(p.Always), p.Part.IsFragment)).ToList(),
         };
     }
 }

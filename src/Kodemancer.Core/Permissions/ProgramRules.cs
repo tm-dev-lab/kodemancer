@@ -56,13 +56,19 @@ public static class ProgramRules
             {
                 return PrivilegeRefusal;
             }
-            // Windows note: Start-Process -Verb RunAs.
-            if (name == "start-process" && cmd.Any(t => t.Equals("runas", StringComparison.OrdinalIgnoreCase)))
+            // Windows note: Start-Process -Verb RunAs, also attached (`-Verb:RunAs`, `-Ve:RunAs`) and `-RunAs` (Credential alias).
+            if (name == "start-process" && cmd.Skip(1).Any(IsRunAs))
             {
                 return PrivilegeRefusal;
             }
         }
         return null;
+    }
+
+    private static bool IsRunAs(string token)
+    {
+        var value = token[(token.LastIndexOf(':') + 1)..].Trim().Trim('\'', '"').TrimStart('-', '/');
+        return value.Equals("runas", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Role rules for one expanded command (LTP-039, LTP-055); a non-null result is a denial.</summary>

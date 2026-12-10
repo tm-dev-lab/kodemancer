@@ -91,7 +91,7 @@ Order is the dispatch order; `deps` must be done first.
   locked session (no profile, no autoload, own PSModulePath, UTF-8), Job Object containment of
   the helper's children. Output: numbers in the Decision Log; stop and ask the user if size or
   start-up are poor. Tier complex. Deps M1-16.
-- [ ] **M1-18b** Shell parser and composite gate (Linux-testable): `Kodemancer.PowerShell`
+- [x] **M1-18b** Shell parser and composite gate (Linux-testable): `Kodemancer.PowerShell`
   parses text into a Core `ShellPlan` (parts native/cmdlet with constant args and chain
   operators, redirects, unknown fragments); AST node whitelist with a fail-closed test over every
   `Ast` subclass; read-only builtin table, writer cmdlets with path tables (ask), never-auto list
@@ -101,8 +101,8 @@ Order is the dispatch order; `deps` must be done first.
   inside the Job Object; the helper re-parses and refuses a plan-hash mismatch; exit-status rules
   for `&&`, `;`, `|`; kill-tree across pipelines; `.cmd` shims; UTF-8 round trip; tool description
   says PowerShell 7 syntax with a short crib; BLUEPRINT §3 and rulebook LTP-053/067/069..073
-  updated; literal-argument `PowerShellHost` retired; proof commands keep direct spawn. Tier
-  complex. Deps M1-18b.
+  updated; literal-argument `PowerShellHost` retired; proof commands keep direct spawn; a `.git`
+  working directory is refused (M1-18b review). Tier complex. Deps M1-18b.
 - [x] **M1-19** Keys only in Windows Credential Manager, written by the app (user decision).
   Remove `env:` key references (a config that still uses one fails `config check` with a clear
   message naming the connection and the new command). New `kodemancer key set <connection>`
@@ -139,6 +139,7 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-10: M1-17 done after one review round, fixed one tier up (complex): F-01 an explicit path inside an ignored directory was searched/listed as empty; F-02 a crafted `.gitignore` rule caused catastrophic backtracking (rules now use the linear NonBacktracking engine); F-03 `.git/info/exclude` and nested ignore files were read through links leaving the root; F-04 `--loop-off reminder` also removed the post-compaction and summary reminders. Windows CI green.
 - 2026-12-10: M1-19 done after one review round, fixed one tier up (complex): F-01 a connection with no keyRef whose id had a space or colon made the whole config fail with a misleading keyRef error. Windows CI first failed the real Credential Manager round trip (test bug: hand-built host without %APPDATA%); after the fix the real CredWrite/CredRead/CredDelete round trip passes on windows-latest.
 - 2026-12-10: M1-20 done, approved on first review. File writes to protected paths are once-only asks through the broker, checked on the written spelling and the resolved target. Windows CI green. Noted, outside scope: in-place writes follow an existing hard link (applies to `.git` too); creating one needs `run_command`, which is gated. Rename/delete tools, when added, must call `FileChecks.AskIfProtectedAsync`.
+- 2026-12-10: M1-18b done after one review round, fixed by the same complex executor: F-01 a `..` after a wildcard segment escaped the root (now unplaceable; wildcard writes check every segment for `.git` and protected names); F-02 `New-Item -Name` was not checked; F-03 Start-Process skipped the wrapper, privilege and denylist checks (new `CommandEvaluator.HardCheck` over canonical, as-written and started forms; `-Verb:RunAs`, `-Ve:RunAs`, `-RunAs`); F-04 file-writing cmdlets outside the table fell into Other (seven added; in Other every path-like constant is checked as a write and `.git` is refused first). Windows CI first failed on drive-letter functions A:..Z: (now one list). Suite: Core 1631, PowerShell 247, Cli 110, Testing 69; Windows CI green. Side effects: `run_command` now refuses `-Verb:RunAs` and denies `-enc:value`; `Get-Item .git/config` is refused. Carried to M1-18c: reject a `.git` working directory. Later hardening: a symlink inside the workspace reached through a wildcard match is read through its target; array arguments to Start-Process (`-ArgumentList 'a','b'`) hide the started arguments and fall to a once-only ask, like `curl $x`. Decisions: `.gi*` stays a once-only ask (it also matches `.github`); in-root redirects to non-protected paths are Allow; read-only builtins ask in Ask mode; `.git` writes are refused.
 
 ## Decision Log
 

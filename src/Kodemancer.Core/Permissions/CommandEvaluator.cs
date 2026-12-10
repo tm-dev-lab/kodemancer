@@ -82,6 +82,37 @@ public static class CommandEvaluator
         return IsAllowlisted(tokens, policy.Allowed, windows) ? Evaluation.Allowed : Evaluation.Approval;
     }
 
+    /// <summary>
+    /// The hard steps of <see cref="Evaluate"/> alone, over every wrapper expansion (M1-18b review F-03): privilege
+    /// (LTP-058, guidance), encoded PowerShell (LTP-069) and denied patterns (LTP-068). Null when none applies.
+    /// </summary>
+    public static Evaluation? HardCheck(IReadOnlyList<string> tokens, CommandPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        ArgumentNullException.ThrowIfNull(policy);
+        if (tokens.Count == 0)
+        {
+            return null;
+        }
+        var expanded = CommandShape.Expand(tokens, out _);
+        if (ProgramRules.CheckPrivilege(expanded) is { } privilege)
+        {
+            return Evaluation.Guidance(privilege);
+        }
+        foreach (var cmd in expanded)
+        {
+            if (EncodedCommand(cmd))
+            {
+                return Evaluation.Denied("encoded PowerShell commands cannot be inspected and are not permitted (LTP-069)");
+            }
+            if (MatchDenied(cmd, policy.Denied) is { } pattern)
+            {
+                return Evaluation.Denied($"the command matches the denied pattern `{pattern}` (LTP-068)");
+            }
+        }
+        return null;
+    }
+
     /// <summary>LTP-071: every token is plain and the whole command matches an allowed glob (program token raw, see <see cref="CommandShape.ProgramForAllow"/>).</summary>
     public static bool IsAllowlisted(IReadOnlyList<string> tokens, IReadOnlyList<string> allowed, bool windows)
     {
@@ -168,7 +199,9 @@ public static class CommandEvaluator
             {
                 continue;
             }
-            var flag = "-" + t[1..];
+            // M1-18b: `-enc:AAAA` is the same flag with its value attached; fail closed on the name before the colon.
+            var colon = t.IndexOf(':', StringComparison.Ordinal);
+            var flag = "-" + (colon > 0 ? t[1..colon] : t[1..]);
             if (flag is "-e" or "-ec" || (flag.Length >= 3 && "-encodedcommand".StartsWith(flag, StringComparison.Ordinal)))
             {
                 return true;

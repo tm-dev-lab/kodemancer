@@ -30,6 +30,30 @@ public sealed record ApprovalRequest(ApprovalContext Context, string CommandText
 
     /// <summary>M1-20: a file change under a protected path; <see cref="CommandText"/> is the tool and the relative path.</summary>
     public bool IsFileWrite { get; init; }
+
+    /// <summary>
+    /// M1-18b: a shell line asks once for every part that needs the human. Empty for a plain command. "Always" is saved
+    /// per part (its canonical command), never for the whole line; a once-only part blocks the line's run grant.
+    /// </summary>
+    public IReadOnlyList<ApprovalPart> Parts { get; init; } = [];
+}
+
+/// <summary>One part of a shell line that needs the human, with why (M1-18b).</summary>
+/// <param name="Command">The part's canonical command (cmdlet aliases resolved), or the unknown fragment.</param>
+/// <param name="Reason">Why it asks.</param>
+public sealed record ApprovalPart(string Command, string Reason)
+{
+    /// <summary>Only the human, this time: no "always" for this part and no run grant for the line (market audit Q7).</summary>
+    public bool OnceOnly { get; init; }
+
+    /// <summary>The gate offers "always" for this part; the broker still re-checks LTP-072 on <see cref="Command"/>.</summary>
+    public bool AlwaysCandidate { get; init; }
+
+    /// <summary>Why "always" is not offered when <see cref="AlwaysCandidate"/> is false.</summary>
+    public AlwaysDeniedReason NotAlways { get; init; } = AlwaysDeniedReason.Generic;
+
+    /// <summary>An unknown fragment: the prompt highlights it.</summary>
+    public bool IsFragment { get; init; }
 }
 
 /// <summary>What the requester gets back. Once, Run and Always all execute (LTP-074).</summary>
@@ -65,7 +89,13 @@ public sealed record PendingApproval(string RequestId, string ProjectId, AgentRo
 
     /// <summary>M1-20: a file change, not a command.</summary>
     public bool IsFileWrite { get; init; }
+
+    /// <summary>M1-18b: the parts of a shell line that need the human (redacted), each with its reason.</summary>
+    public IReadOnlyList<PendingPart> Parts { get; init; } = [];
 }
+
+/// <summary>A part of a pending shell line as shown to the UI (M1-18b). Text is redacted.</summary>
+public sealed record PendingPart(string Command, string Reason, bool OnceOnly, bool AlwaysAllowed, string? AlwaysDeniedReason, bool IsFragment);
 
 /// <summary>Permission events for the UI and the session log. Command text is always redacted (LTP-077, LTP-085).</summary>
 public abstract record PermissionEvent(string ProjectId);
