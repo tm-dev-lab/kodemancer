@@ -27,6 +27,8 @@ write production code yourself except trivial fixes.
    file (it is the task's receipt) as `feat(<milestone>): <task id> - <title>`. Only after the
    commit is on main: remove the worktree and branch, tick the task in the plan, push `main`.
 
+Never pipe `scripts/gate.sh` (a pipe hides its exit code); read its `tests=` line before merging.
+
 The `gate-merge` hook blocks a merge whose gate file is missing, not APPROVED, not green, or whose
 SHA differs from the branch HEAD. Never bypass it.
 

@@ -14,7 +14,7 @@ wt="$(git worktree list --porcelain | awk -v b="refs/heads/$branch" '/^worktree 
 sha="$(git -C "$wt" rev-parse HEAD)"
 log="$(mktemp)"; trap 'rm -f "$log"' EXIT
 if (cd "$wt" && "$main_root/scripts/test.sh") >"$log" 2>&1; then tests=pass; else tests=fail; fi
-summary="$(grep -E 'Passed!|Failed!|error' "$log" | tail -5 | tr '\n' ' ' | sed 's/"/\\"/g')"
+summary="$( { grep -E '^\s+Failed [A-Za-z]' "$log" | sort -u | head -5; grep -E 'Passed!|Failed!' "$log" | tail -6; } | tr '\n' ' ' | sed 's/"/\\"/g')"
 safe="${branch//\//_}"
 mkdir -p "$main_root/.dev/gates"
 cat > "$main_root/.dev/gates/$safe.json" <<JSON
