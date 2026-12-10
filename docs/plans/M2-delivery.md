@@ -480,6 +480,10 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 
 ## Decision Log
 
+- 2026-12-10 (owner): licence. The repository stays closed (not open source); the product is
+  free to use. A proprietary licence (free-use EULA, no redistribution or modification of the
+  code) is written before the M4 beta; a lawyer reviews it. Third-party notices (LibGit2Sharp,
+  libgit2, OFL fonts, PowerShell) ship with the installer.
 - 2026-12-10 (owner answers O1-O5): O1 no line budget at all ("limiting the product by lines of
   code makes no sense"); O2 (b); O3 (a); O4 auto-advance a checked-out base too, when safe; O5
   automatic fix task in Autonomous mode. Follow-ups M2-24, M2-25, M2-26; M2-20 rewords the docs.
