@@ -1,0 +1,98 @@
+name: package
+
+# M1-21: a Windows test package (zip) for hand-testing the headless CLI. Nothing is installed system-wide; no signing.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'pkg/**']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Self-contained, ReadyToRun, never trimmed (trimming breaks the PowerShell engine).
+      # The Cli project publishes the shell helper into out\kodemancer\shell\ (ShellHelper.targets).
+      - name: Publish
+        shell: pwsh
+        run: |
+          dotnet publish src/Kodemancer.Cli -r win-x64 -c Release --self-contained true -p:PublishReadyToRun=true -o out/kodemancer
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited $LASTEXITCODE" }
+
+      - name: Smoke - helper present
+        shell: pwsh
+        run: |
+          if (-not (Test-Path out\kodemancer\shell\Kodemancer.Shell.exe)) { throw 'shell\Kodemancer.Shell.exe is missing from the publish output' }
+          if (-not (Test-Path out\kodemancer\shell\Modules)) { throw 'shell\Modules is missing from the publish output' }
+
+      # The app is self-contained, so the helper must be too (a PC without .NET 10 must still run run_command).
+      - name: Smoke - helper is self-contained
+        shell: pwsh
+        run: |
+          foreach ($f in 'hostfxr.dll', 'coreclr.dll') {
+            if (-not (Test-Path "out\kodemancer\shell\$f")) { throw "shell\$f is missing: the helper is not self-contained" }
+          }
+
+      # No arguments is a bad request: the helper refuses with its reserved exit code and its stderr marker.
+      # That proves the exe starts (runtime, engine assemblies) without needing a plan hash.
+      - name: Smoke - helper starts
+        shell: pwsh
+        run: |
+          $err = & out\kodemancer\shell\Kodemancer.Shell.exe 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $err
+          Write-Host "exit code: $code"
+          if ($code -ne 0x4B4D5302) { throw "helper exited $code, expected 1263358722 (0x4B4D5302, bad request)" }
+          if ($err -notmatch 'kodemancer-shell\[') { throw 'helper did not print its kodemancer-shell[ refusal marker' }
+          $global:LASTEXITCODE = 0  # the runner exits with the last native code
+
+      - name: Smoke - --help
+        shell: pwsh
+        run: |
+          out\kodemancer\kodemancer.exe --help
+          if ($LASTEXITCODE -ne 0) { throw "--help exited $LASTEXITCODE" }
+
+      # Without keys the check reports the missing keys and exits 2 (usage/config error). Any other code fails
+      # (1 is an internal error); the output must be the check's own report.
+      - name: Smoke - config check
+        shell: pwsh
+        run: |
+          $cfg = Join-Path $env:RUNNER_TEMP 'config.sample.json'
+          Copy-Item docs\config.sample.json $cfg
+          $out = & out\kodemancer\kodemancer.exe config check --config $cfg 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $out
+          Write-Host "exit code: $code"
+          if ($code -notin 0, 2) { throw "config check exited $code (expected 0 or 2)" }
+          if ($out -notmatch 'connections:') { throw 'config check did not print its report' }
+          $global:LASTEXITCODE = 0  # exit 2 is expected without keys
+
+      # No end-to-end run_command check: the CLI has no fake-provider or eval mode that runs without a real key
+      # (the fake backend is a test-only hook); the helper itself is exercised by the test suite in ci.yml.
+
+      - name: Assemble package
+        shell: pwsh
+        run: |
+          Copy-Item docs\config.sample.json out\kodemancer\
+          Copy-Item docs\TESTING-WINDOWS.md out\kodemancer\
+          New-Item -ItemType Directory out\kodemancer\evals | Out-Null
+          Copy-Item -Recurse evals\scenarios out\kodemancer\evals\scenarios
+          $sha = "${env:GITHUB_SHA}".Substring(0, 7)
+          $zip = "kodemancer-win-x64-$sha.zip"
+          Compress-Archive -Path out\kodemancer -DestinationPath $zip
+          "ZIP_NAME=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
+          Write-Host "Package: $zip, $mb MB"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kodemancer-win-x64
+          path: ${{ env.ZIP_NAME }}
+          retention-days: 14

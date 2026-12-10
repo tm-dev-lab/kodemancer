@@ -25,6 +25,7 @@ build in CI on `windows-latest`.
 
 - Build: `dotnet build Kodemancer.slnx`
 - Tests: `scripts/test.sh` (all) or `scripts/test.sh --filter "FullyQualifiedName~Providers"`
+- Windows test package: `.github/workflows/package.yml` (push to `main`/`pkg/**`, or manual) publishes the self-contained CLI, smoke-tests it and uploads the `kodemancer-win-x64` zip (14 days); guide in `docs/TESTING-WINDOWS.md`.
 - Size report: `scripts/loc.sh` (raw and code lines per `src/` project; `--tests` adds `tests/`).
 - Never call `dotnet test` directly: tests create temp folders and the script cleans them.
 

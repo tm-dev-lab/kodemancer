@@ -27,15 +27,19 @@
           SkipUnchangedFiles="true" />
   </Target>
 
-  <!-- Publish (Windows targets): the helper is published win-x64 (or the app's RID), framework-dependent, ReadyToRun. -->
+  <!-- Publish (Windows targets): the helper is published win-x64 (or the app's RID), ReadyToRun; framework-dependent unless the app is self-contained (M1-21). -->
   <Target Name="KmPublishShellHelper" AfterTargets="Publish"
           Condition="('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows'))) or $(RuntimeIdentifier.StartsWith('win'))">
     <PropertyGroup>
       <_KmShellRid>$(RuntimeIdentifier)</_KmShellRid>
       <_KmShellRid Condition="'$(_KmShellRid)' == ''">win-x64</_KmShellRid>
+      <!-- M1-21: the helper follows the app: a self-contained app (the test package) gets a self-contained helper, so no
+           machine-wide .NET is needed. Dev builds stay framework-dependent. -->
+      <_KmShellSelfContained>false</_KmShellSelfContained>
+      <_KmShellSelfContained Condition="'$(SelfContained)' == 'true'">true</_KmShellSelfContained>
     </PropertyGroup>
     <PropertyGroup>
-      <_KmShellPublishProps>Configuration=$(Configuration);RuntimeIdentifier=$(_KmShellRid);SelfContained=false;PublishReadyToRun=true;PublishTrimmed=false</_KmShellPublishProps>
+      <_KmShellPublishProps>Configuration=$(Configuration);RuntimeIdentifier=$(_KmShellRid);SelfContained=$(_KmShellSelfContained);PublishReadyToRun=true;PublishTrimmed=false</_KmShellPublishProps>
     </PropertyGroup>
     <!-- Restore in its own evaluation (the ReadyToRun compiler pack is a restore-time download), then publish. -->
     <MSBuild Projects="$(MSBuildThisFileDirectory)Kodemancer.Shell.csproj" Targets="Restore"
