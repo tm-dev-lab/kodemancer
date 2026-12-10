@@ -289,6 +289,14 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   in `config.worktree` too.
   (6) Nested `.git`: `Stage` of a directory holding one throws `invalid path` and stages nothing;
   detach nested repositories first, then verify index entries (no gitlinks).
+- M2-08 size stop (orchestrator, 2026-12-10): ~465 code lines against 300 (150 of them
+  brace-only lines; the hand-walked JSON parser gives one coded error per problem for the single
+  repair, RPL-005). Accepted without a split. Estimates in this plan undercount C# brace and
+  validation lines by about 1.5x; later tasks are judged against 1.5x the plan figure before
+  stopping. Contract decisions: an unmet or missing criterion under APPROVED is invalid (RPL-006,
+  not DLV-052's conversion); CHANGES_REQUESTED with nothing blocking converts to APPROVED only if
+  the approval rules hold (DLV-053); APPROVED with any HIGH is invalid; out-of-diff demotion only
+  for MEDIUM/LOW, by path-suffix match; reviewer picks finding ids, reuse is invalid (DLV-054).
 - M2-04 size stop (orchestrator, 2026-12-10): the executor stopped at ~890 code lines against an
   estimate of 550 (stop line ~715). Accepted without a split: nothing is extra; the estimate missed
   the run lock, the spend log and the Markdown section parser. Task tier values follow BLUEPRINT
