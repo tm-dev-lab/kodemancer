@@ -25,6 +25,9 @@ public sealed record SpendTotals(int Calls, long InputTokens, long OutputTokens,
 /// <summary>Totals per task and for the whole spec; <see cref="SkippedLines"/> counts unreadable lines.</summary>
 public sealed record SpendSummary(IReadOnlyDictionary<string, SpendTotals> PerTask, SpendTotals Spec, int SkippedLines)
 {
+    /// <summary>M3-03: totals per model (the lane's tokens per model), every role and task included.</summary>
+    public IReadOnlyDictionary<string, SpendTotals> PerModel { get; init; } = new Dictionary<string, SpendTotals>();
+
     public SpendTotals ForTask(string taskId) => PerTask.GetValueOrDefault(taskId, SpendTotals.Zero);
 }
 
@@ -86,6 +89,7 @@ public static class SpendLog
             return SharedFile.ErrorOf(ex);
         }
         var perTask = new Dictionary<string, SpendTotals>(StringComparer.Ordinal);
+        var perModel = new Dictionary<string, SpendTotals>(StringComparer.Ordinal);
         var spec = SpendTotals.Zero;
         var skipped = 0;
         foreach (var line in lines.Where(l => !string.IsNullOrWhiteSpace(l)))
@@ -97,12 +101,13 @@ public static class SpendLog
                 continue;
             }
             spec = spec.Add(entry);
+            perModel[entry.Model] = perModel.GetValueOrDefault(entry.Model, SpendTotals.Zero).Add(entry);
             if (entry.Task is { } task)
             {
                 perTask[task] = perTask.GetValueOrDefault(task, SpendTotals.Zero).Add(entry);
             }
         }
-        return new SpendSummary(perTask, spec, skipped);
+        return new SpendSummary(perTask, spec, skipped) { PerModel = perModel };
     }
 
     private static SpendEntry? TryParse(string line)

@@ -1,3 +1,4 @@
+using Kodemancer.Core.Delivery.Events;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Git;
 using Kodemancer.Core.Git.Worktrees;
@@ -21,12 +22,19 @@ public sealed class DeliveryRunner
     {
         ArgumentNullException.ThrowIfNull(main);
         var paths = new DeliveryPaths(main.WorkingDirectory ?? main.OpenedPath);
-        _parts = new RunnerParts(main, layout, identity, executor, proof, reviewer, integrator, options ?? new RunnerOptions(), paths,
-            new StateStore(paths));
+        var o = options ?? new RunnerOptions();
+        _parts = new RunnerParts(main, layout, identity, executor, proof, reviewer, integrator, o, paths, new StateStore(paths), new EventGuard(o.Events));
     }
 
+    /// <summary>M3-03: a listener that threw is reported as a coded warning; the run itself went on.</summary>
+    private RunReport WithListenerFailures(RunReport report) =>
+        _parts.Events.Drain() is { Count: > 0 } failed ? report with { Warnings = [.. report.Warnings, .. failed] } : report;
+
     /// <param name="spec">The approved spec; its global criteria drive the final verification (M2-18) when the option is on.</param>
-    public async Task<RunReport> RunAsync(string specId, IReadOnlyList<RunTask> tasks, CancellationToken ct, SpecDocument? spec = null)
+    public async Task<RunReport> RunAsync(string specId, IReadOnlyList<RunTask> tasks, CancellationToken ct, SpecDocument? spec = null) =>
+        WithListenerFailures(await RunLockedAsync(specId, tasks, spec, ct).ConfigureAwait(false));
+
+    private async Task<RunReport> RunLockedAsync(string specId, IReadOnlyList<RunTask> tasks, SpecDocument? spec, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tasks);
         if (_parts.Main.WorkingDirectory is null)
@@ -45,7 +53,7 @@ public sealed class DeliveryRunner
             if (!baseTip.TryGetValue(out var tip) || tip is null)
                 return new RunReport(RunEnd.Stopped, baseTip.IsSuccess ? Integration.IntegrationCodes.BaseMissing : baseTip.Error.Code, null,
                     "the integration branch cannot be read; approve the plan first");
-            var state = new RunState(_parts.Store, specId);
+            var state = new RunState(_parts.Store, specId, _parts.Events);
             if ((state.Load() ?? state.Prepare(order)) is { } broken)
                 return Stopped(broken, null);
             if (state.State.Tasks.Any(t => t.NeedsYou.Any(n => n.Kind == NeedsYouKind.HostSetup)))
@@ -162,7 +170,7 @@ public sealed class DeliveryRunner
             return locked.Error;
         using (runLock)
         {
-            var state = new RunState(_parts.Store, specId);
+            var state = new RunState(_parts.Store, specId, _parts.Events);
             if (state.Load() is { } broken)
                 return broken;
             if (state.State.Tasks.All(t => t.TaskId != task.Id))
@@ -188,7 +196,7 @@ public sealed class DeliveryRunner
             return locked.Error;
         using (runLock)
         {
-            var state = new RunState(_parts.Store, specId);
+            var state = new RunState(_parts.Store, specId, _parts.Events);
             if (state.Load() is { } broken)
                 return broken;
             return ApplyFixAnswer(state, optionId, FinalFixConfirmedBy.Human) is { } notApplied ? notApplied : state.State.Final!;
@@ -215,16 +223,22 @@ public sealed class DeliveryRunner
 
 /// <summary>What every part of a run shares.</summary>
 internal sealed record RunnerParts(GitRepository Main, WorktreeLayout Layout, GitIdentity Identity, ITaskExecutor Executor, ITaskProof Proof,
-    ITaskReviewer Reviewer, ITaskIntegrator Integrator, RunnerOptions Options, DeliveryPaths Paths, StateStore Store);
+    ITaskReviewer Reviewer, ITaskIntegrator Integrator, RunnerOptions Options, DeliveryPaths Paths, StateStore Store, EventGuard Events);
 
-/// <summary>The spec state as last read or written by this run, with the hash the next save must expect (DLV-005).</summary>
-internal sealed class RunState(StateStore store, string specId)
+/// <summary>
+/// The spec state as last read or written by this run, with the hash the next save must expect (DLV-005). M3-03: every
+/// durable change it sees (its own writes, a reload, the integration service's writes) raises its events (<see cref="StateEvents"/>).
+/// </summary>
+internal sealed class RunState(StateStore store, string specId, IDeliveryEvents? events = null)
 {
     public string SpecId => specId;
 
     public SpecState State { get; private set; } = new() { SpecId = specId, Status = SpecStatus.InProgress };
 
     private string? _hash;
+
+    /// <summary>The last durable state seen, for the event diff; null until the first load or write.</summary>
+    private SpecState? _seen;
 
     public TaskState Task(string id) => State.Tasks.First(t => t.TaskId == id);
 
@@ -235,7 +249,19 @@ internal sealed class RunState(StateStore store, string specId)
             return loaded.Error;
         State = snapshot.State ?? State;
         _hash = snapshot.Hash;
+        Observe(snapshot.State);
         return null;
+    }
+
+    /// <summary>A durable state written by someone else under this run's lock (the integration service).</summary>
+    public void Observe(SpecState? durable)
+    {
+        if (durable is null)
+            return;
+        if (events is not null)
+            foreach (var e in StateEvents.Diff(_seen, durable))
+                events.Publish(e);
+        _seen = durable;
     }
 
     /// <summary>Adds a TODO entry for every task the state does not know yet and marks the spec in progress.</summary>
@@ -266,6 +292,7 @@ internal sealed class RunState(StateStore store, string specId)
             return saved.Error;
         State = next;
         _hash = snapshot.Hash;
+        Observe(next);
         return null;
     }
 }

@@ -36,16 +36,26 @@ internal sealed class ParkingApprovalBroker(CancellationTokenSource stop) : IApp
 /// Appends one <see cref="SpendEntry"/> per model call as soon as it returns (Decision Log "State and Git"), so the
 /// per-task cap survives a kill. A failed append is kept for the outcome; the call's response is still returned.
 /// </summary>
-internal sealed class SpendingBackend(IModelBackend inner, string spendFile, Func<Usage, SpendEntry> entry) : IModelBackend
+/// <param name="appended">M3-03: told after each successful append (the live spend event).</param>
+internal sealed class SpendingBackend(IModelBackend inner, string spendFile, Func<Usage, SpendEntry> entry, Action<SpendEntry>? appended = null)
+    : IModelBackend
 {
     public DeliveryError? Error { get; private set; }
 
     public async Task<Result<ModelResponse, ProviderError>> CompleteAsync(ModelRequest request, CancellationToken cancellationToken)
     {
         var result = await inner.CompleteAsync(request, cancellationToken).ConfigureAwait(false);
-        if (result.TryGetValue(out var response) && response.Usage is { } usage && SpendLog.Append(spendFile, entry(usage)) is { IsSuccess: false } failed)
+        if (result.TryGetValue(out var response) && response.Usage is { } usage)
         {
-            Error ??= failed.Error;
+            var line = entry(usage);
+            if (SpendLog.Append(spendFile, line) is { IsSuccess: false } failed)
+            {
+                Error ??= failed.Error;
+            }
+            else
+            {
+                appended?.Invoke(line);
+            }
         }
         return result;
     }

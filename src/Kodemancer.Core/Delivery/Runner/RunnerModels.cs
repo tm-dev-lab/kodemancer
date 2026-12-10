@@ -1,5 +1,6 @@
 using Kodemancer.Core.Agents;
 using Kodemancer.Core.Binding;
+using Kodemancer.Core.Delivery.Events;
 using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Integration;
 using Kodemancer.Core.Delivery.Plan;
@@ -21,8 +22,9 @@ public interface ITaskExecutor
 /// <summary>The proof seam; <see cref="ProofRunner"/> implements it.</summary>
 public interface ITaskProof
 {
+    /// <param name="progress">M3-03: told when each entry starts and finishes; never throws (the runner guards its listener).</param>
     Task<Result<ProofEvidence, DeliveryError>> RunAsync(IReadOnlyList<string> proof, string worktree, string testedSha, bool rerunAvailable,
-        CancellationToken ct);
+        Action<ProofEntryProgress>? progress, CancellationToken ct);
 }
 
 /// <summary>The review seam; <see cref="ReviewerSession"/> implements it.</summary>
@@ -121,6 +123,9 @@ public sealed record RunnerOptions
     /// what a host setup installed; called once per run when a task has waited for host setup.
     /// </summary>
     public Action? RefreshHostEnvironment { get; init; }
+
+    /// <summary>M3-03: the live listener (the app); a no-op by default. A listener that throws never breaks the run.</summary>
+    public IDeliveryEvents Events { get; init; } = NoDeliveryEvents.Instance;
 }
 
 /// <summary>One approved task: the parsed file, the SHA-256 of its bytes now (DLV-005) and its skills, read by the caller.</summary>

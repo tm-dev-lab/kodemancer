@@ -145,11 +145,19 @@ public sealed class FakeProof : ITaskProof
     public Action<string>? During { get; set; }
 
     public Task<Result<ProofEvidence, DeliveryError>> RunAsync(IReadOnlyList<string> proof, string worktree, string testedSha, bool rerunAvailable,
-        CancellationToken ct)
+        Action<ProofEntryProgress>? progress, CancellationToken ct)
     {
         TestedShas.Add(testedSha);
         During?.Invoke(worktree);
-        return Task.FromResult(RunnerFixture.Evidence(testedSha, Script.Count > 0 ? Script.Dequeue() : ProofStatus.Passed));
+        var status = Script.Count > 0 ? Script.Dequeue() : ProofStatus.Passed;
+        // M3-03: one start and one finish per entry, like the real runner (the last entry carries the scripted outcome).
+        for (var i = 0; i < proof.Count; i++)
+        {
+            progress?.Invoke(new ProofEntryProgress(i, false, null, null));
+            var passed = i < proof.Count - 1 || status is ProofStatus.Passed or ProofStatus.PassedFlaky;
+            progress?.Invoke(new ProofEntryProgress(i, false, passed ? "passed" : "failed", passed ? 0 : 1));
+        }
+        return Task.FromResult(RunnerFixture.Evidence(testedSha, status));
     }
 }
 

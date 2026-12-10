@@ -20,6 +20,19 @@ public enum DeliveryTaskStatus
     NeedsYou,
 }
 
+/// <summary>
+/// M3-03: what a task is doing now, persisted with the status so a reopened app draws the board without live events. Display
+/// only: the runner dispatches on the status, never on the phase. Kept through NEEDS_YOU and BLOCKED (the card keeps its
+/// column), null before the first attempt and once DONE.
+/// </summary>
+public enum TaskPhase
+{
+    Executing,
+    Proving,
+    Reviewing,
+    Integrating,
+}
+
 /// <summary>Who acts on a block (DLV-009).</summary>
 public enum BlockClass
 {
@@ -151,6 +164,9 @@ public sealed record TaskState
     public required string TaskId { get; init; }
 
     public DeliveryTaskStatus Status { get; init; } = DeliveryTaskStatus.Todo;
+
+    /// <summary>M3-03: null in files written before it, which still load.</summary>
+    public TaskPhase? Phase { get; init; }
 
     /// <summary>Rejections counted so far (DLV-070); <see cref="AttemptLog"/> has the tier of each attempt.</summary>
     public int Attempts { get; init; }

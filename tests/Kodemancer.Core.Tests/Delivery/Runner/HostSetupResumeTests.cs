@@ -227,8 +227,29 @@ public sealed class HostSetupResumeTests : IDisposable
         return parked;
     }
 
-    private HostSetupResume Service() => new(_fx.Main, _fx.Layout, _commands, _host,
-        new ProofOptions { IsExecutable = File.Exists, Limits = new ResourceLimits(512 * ResourceLimits.MiB, 64) });
+    [Fact]
+    public async Task Resume_VerifyPasses_RaisesHostSetupClearedAndKeepsThePhase_M303()
+    {
+        await Park();
+        Assert.Equal(TaskPhase.Executing, _fx.TaskState("T1").Phase); // parked mid-session: the card stays in Building
+        _commands.ExitCode = 0;
+        var events = new List<Kodemancer.Core.Delivery.Events.DeliveryEvent>();
+
+        Assert.True((await Service(new Listener(events)).ResumeAsync(RunnerFixture.Spec, "T1", CancellationToken.None)).IsSuccess);
+
+        var cleared = Assert.IsType<Kodemancer.Core.Delivery.Events.NeedsYouCleared>(events[0]);
+        Assert.Equal(("T1", NeedsYouKind.HostSetup, "host_setup_needed"), (cleared.TaskId, cleared.Kind, cleared.Code));
+        var moved = Assert.IsType<Kodemancer.Core.Delivery.Events.TaskPhaseChanged>(Assert.Single(events.Skip(1)));
+        Assert.Equal((DeliveryTaskStatus.InProgress, TaskPhase.Executing), (moved.Status, moved.Phase));
+    }
+
+    private sealed class Listener(List<Kodemancer.Core.Delivery.Events.DeliveryEvent> into) : Kodemancer.Core.Delivery.Events.IDeliveryEvents
+    {
+        public void Publish(Kodemancer.Core.Delivery.Events.DeliveryEvent e) => into.Add(e);
+    }
+
+    private HostSetupResume Service(Kodemancer.Core.Delivery.Events.IDeliveryEvents? events = null) => new(_fx.Main, _fx.Layout, _commands, _host,
+        new ProofOptions { IsExecutable = File.Exists, Limits = new ResourceLimits(512 * ResourceLimits.MiB, 64) }, events: events);
 
     public void Dispose()
     {

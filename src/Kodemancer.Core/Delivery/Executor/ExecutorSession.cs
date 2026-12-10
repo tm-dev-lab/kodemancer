@@ -59,7 +59,11 @@ public sealed record ExecutorRequest(
     BriefInput Brief,
     IReadOnlySet<string> ContestedBefore,
     RunBudget? TaskBudget = null,
-    RunBudget? SpecBudget = null);
+    RunBudget? SpecBudget = null)
+{
+    /// <summary>M3-03: told after each spend line is appended (the runner raises <c>SpendAppended</c>); must not throw.</summary>
+    public Action<SpendEntry>? SpendAppended { get; init; }
+}
 
 public enum ExecutorEnd
 {
@@ -138,7 +142,7 @@ public sealed class ExecutorSession(ExecutorHost host)
         var expected = new ResultExpectations(task.Criteria.Count, request.Brief.OpenFindings.Select(f => f.Id).ToList(), request.ContestedBefore);
         var sessionId = $"developer:{task.Id}:{runId}";
         var spending = new SpendingBackend(host.Backend, spendFile, usage => new SpendEntry(host.Clock(), request.SpecId, task.Id, "executor",
-            host.Connection, host.Model, usage.PromptTokens, usage.CompletionTokens, host.Pricer?.Invoke(usage).Amount ?? 0m));
+            host.Connection, host.Model, usage.PromptTokens, usage.CompletionTokens, host.Pricer?.Invoke(usage).Amount ?? 0m), request.SpendAppended);
         var defaults = new AgentLoopOptions { Role = AgentRole.Developer, Model = host.Model };
         var options = (host.Configure?.Invoke(defaults) ?? defaults) with
         {

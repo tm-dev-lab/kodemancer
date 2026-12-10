@@ -165,7 +165,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   returning results (no console). The CLI becomes a thin shell over them; behaviour and exit codes
   unchanged, CLI tests green, tests for the moved code move to `Kodemancer.Hosting.Tests`. Tier
   normal. Deps none. Est. 450 (mostly moved, about 150 new).
-- [ ] **M3-03** Runner events and persisted phase (Core, Linux): an `IDeliveryEvents` seam on
+- [x] **M3-03** Runner events and persisted phase (Core, Linux): an `IDeliveryEvents` seam on
   `DeliveryRunner`, reconcile, planner and final verification (task phase changed, attempt started,
   proof entry started/finished, review started/verdict, integrated, needs-you raised/cleared,
   spec status changed, spend appended); `TaskState.Phase` (`executing`, `proving`, `reviewing`,
@@ -445,6 +445,36 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   size; verdicts (a), (d), (e) and (g) corrected or hedged; recorded-only probes for theme, activation, foreground
   at capture and PrintWindow off screen and oversize. Run 48545702790 (`ff5410f`) carried them; the results are
   folded into (a), (d) and (e) above.
+- 2026-12-10: M3-03 written (Core, Linux; not yet reviewed). `IDeliveryEvents` (one `Publish(DeliveryEvent)`, sealed
+  records carrying ids and codes only, `NoDeliveryEvents` by default) in `Core/Delivery/Events`, passed through
+  `RunnerOptions.Events`, `PlannerOptions.Events`, an optional `HostSetupResume`/`PlanReviewer` argument; the CLI and
+  composition compile unchanged with no listener. An `EventGuard` wraps the listener: a throw is traced and becomes an
+  `event_listener_failed` warning on the run's report (traced only where there is no report), never thrown into the
+  engine. Task phase changed, attempt started, needs-you raised/cleared, integrated and spec status changed are derived
+  from the state before and after each durable save (`StateEvents.Diff` in `RunState`), so they are raised after the
+  write by construction and cover reconcile, `unblock`/`accept`, `setup-done` and final-fix answers; the integration
+  service's own writes reach the same diff through `IntegrationRequest.Saved`, so INTEGRATING shows live. Proof entry
+  started/finished come from a per-call `Action<ProofEntryProgress>` on `ITaskProof.RunAsync` (index, rerun, outcome code,
+  exit code); review started/verdict around each review (every start gets a coded end: approved, changes_requested, a
+  review error code, cancelled; the final verification's carries its status code and no task id); spend appended after
+  each successful `spend.jsonl` append (executor via `ExecutorRequest.SpendAppended`, reviewer, final verification,
+  planner, plan review). `TaskState.Phase` (`EXECUTING`, `PROVING`, `REVIEWING`, `INTEGRATING`, upper case like every
+  delivery enum) is folded into the existing writes (attempt start, executor result, green proof, retry, rejection,
+  INTEGRATING, reopen) plus two new ones so a resume redraws what reruns (a resumed IN_PROGRESS writes EXECUTING before
+  the executor, a resumed review writes PROVING before it proves the HEAD again); it is kept through NEEDS_YOU and BLOCKED
+  and cleared at DONE and at a reopen to TODO. Display only: dispatch still reads the status, no gate changed.
+  `SpendSummary.PerModel`. Judgment calls: BLOCKED raises needs-you (kind null, the block code) and a proposed final fix
+  raises needs-you (kind null, `final_fix_proposed`); the planner raises needs-you for its questions (no task id) and
+  spec status `DRAFT` once the checked plan is saved (what `spec.md` holds; approval comes next); plan approval (spec
+  state creation) raises nothing yet; the final verification's budget wait writes no state, so it raises nothing; the
+  integration's base proof on the candidate raises no proof-entry events (the `IntegrationProof` delegate has no
+  observer); a review whose following save fails (a Stopped run) gets no verdict event; `Integrated` carries the
+  reviewed SHA, the listener reads the integration commit from Git (DLV-001); the verdict event is `ReviewVerdictGiven`
+  (`ReviewVerdict` is the reviewer's enum). For M3-04: the phase wins over the status for active work (IN_REVIEW with
+  PROVING is Testing), a null phase maps by status. Tests: event order on the happy path with a listener that reloads
+  the state on every task event, rejection and retry, Supervised wait and accept, last rejection, final verification,
+  phase at seven crash points and the first move after resume, reconcile's mark-done, throwing listener, no listener,
+  old-state JSON, phase round trip, `PerModel`, `ProofRunner` progress, planner questions, `setup-done`.
 - 2026-12-10: M3-02 written. New `src/Kodemancer.Hosting` (`net10.0`, Core + PowerShell, no console) and
   `tests/Kodemancer.Hosting.Tests`, both in `Kodemancer.slnx` (so `scripts/test.sh` runs them unchanged). Moved with
   `git mv`: `CredentialStore.cs` (`ICredentialStore`, the guarded `WindowsCredentialStore`), `ModelBinder.cs`,

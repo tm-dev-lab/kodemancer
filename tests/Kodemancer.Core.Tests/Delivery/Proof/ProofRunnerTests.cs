@@ -274,6 +274,24 @@ public sealed class ProofRunnerTests : IDisposable
         Assert.Equal(e.Runs[0].Run, back.Value.Runs[0].Run);
     }
 
+    [Fact]
+    public async Task Run_Progress_StartAndFinishPerRunWithCodes_RefusedEntryOnlyFinishes_M303()
+    {
+        _runner.Enqueue(Exit(0, "ok"), Exit(1, "random fail"), Exit(0, "ok"));
+        var seen = new List<ProofEntryProgress>();
+
+        var r = await new ProofRunner(_runner, Options()).RunAsync(["tool a", "tool b", "tool c && tool d"], Worktree, "sha1", true, seen.Add,
+            CancellationToken.None);
+
+        Assert.Equal(ProofStatus.Refused, r.Value.Status);
+        Assert.Equal(
+        [
+            new(0, false, null, null), new(0, false, "passed", 0),
+            new(1, false, null, null), new(1, false, "failed", 1), new(1, true, null, null), new(1, true, "passed", 0),
+            new ProofEntryProgress(2, false, ProofCodes.ShellOperator, null), // refused before it ran: no start
+        ], seen);
+    }
+
     private async Task<ProofEvidence> Run(IReadOnlyList<string> proof, bool rerun = true, int tailBytes = 64 * 1024)
     {
         var r = await new ProofRunner(_runner, Options() with { TailBytes = tailBytes })

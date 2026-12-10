@@ -1,6 +1,7 @@
 using System.Text;
 using Kodemancer.Core.Agents;
 using Kodemancer.Core.Binding;
+using Kodemancer.Core.Delivery.Events;
 using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Proof;
@@ -31,6 +32,12 @@ public sealed record PlannerOptions
 
     /// <summary>M2-17 (Q11): the one plan-review pass, null = off (default until M2-21 shows a gain). Nothing runs or is spent when off.</summary>
     public PlanReviewer? PlanReview { get; init; }
+
+    /// <summary>
+    /// M3-03: questions raised and answered (needs you, no task), the checked plan (spec status Draft, as spec.md holds it: approval comes next) and spend.
+    /// A listener that throws is traced and never breaks the planning.
+    /// </summary>
+    public IDeliveryEvents Events { get; init; } = NoDeliveryEvents.Instance;
 }
 
 public enum PlannerEnd
@@ -92,6 +99,7 @@ public static class PlannerCodes
 public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError>> resolve, PlannerOptions? options = null)
 {
     private readonly PlannerOptions _options = options ?? new();
+    private readonly EventGuard _events = new((options ?? new()).Events);
 
     public async Task<PlannerOutcome> RunAsync(PlannerRequest request, CancellationToken ct)
     {
@@ -120,6 +128,9 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
             if (PlanQuestions.Validate(state.Questions, answers) is { } invalid)
                 return new(PlannerEnd.NeedsYou, invalid.Code) { Questions = state.Questions, Detail = invalid.Detail };
             state = state with { Phase = PlannerPhase.Planning, Answers = answers.Select(a => a with { Note = a.Note is null ? null : Redact(a.Note) }).ToList() };
+            if (store.Save(state) is { } notAnswered)
+                return Failed(notAnswered.Code, notAnswered.Detail);
+            _events.Publish(new NeedsYouCleared(request.SpecId, null, NeedsYouKind.Question, DeliveryEventCodes.Questions));
         }
         else if (state.Phase == PlannerPhase.Checked)
         {
@@ -165,7 +176,8 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
         if (!applied.TryGetValue(out var loopOptions))
             return Failed(PlannerCodes.PlannerUnavailable, $"{applied.Error.Code}: {applied.Error.Subject}");
         var spending = new SpendingBackend(model.Backend, paths.SpendFile(state.SpecId), usage => new SpendEntry(_options.Clock(), state.SpecId, null,
-            "planner", model.ConnectionId, model.Model, usage.PromptTokens, usage.CompletionTokens, loopOptions.Pricer?.Invoke(usage).Amount ?? 0m));
+            "planner", model.ConnectionId, model.Model, usage.PromptTokens, usage.CompletionTokens, loopOptions.Pricer?.Invoke(usage).Amount ?? 0m),
+            e => _events.Publish(SpendAppended.From(e)));
         var write = new WritePlanTool(state.SpecId);
         var ask = new AskQuestionsTool();
         ITool[] tools = state.Questions.Count == 0
@@ -179,7 +191,10 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
         {
             // RPL-033: questions come before the first plan; a draft written in the same turn stays on disk for the next one.
             state = state with { Phase = PlannerPhase.AwaitingAnswers, Questions = questions };
-            return Saved(store, state, new(PlannerEnd.NeedsYou, "questions") { Questions = questions }, turn, spending);
+            var asked = Saved(store, state, new(PlannerEnd.NeedsYou, DeliveryEventCodes.Questions) { Questions = questions }, turn, spending);
+            if (asked.End == PlannerEnd.NeedsYou)
+                _events.Publish(new NeedsYouRaised(state.SpecId, null, NeedsYouKind.Question, DeliveryEventCodes.Questions));
+            return asked;
         }
         if (Stopped(loop) is { } stopped)
             return Saved(store, state, stopped, turn, spending);
@@ -199,6 +214,8 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
             ? new PlannerOutcome(PlannerEnd.Planned, "planned") { Report = report }
             : new PlannerOutcome(PlannerEnd.PlanHasErrors, ApprovalCodes.PlanHasErrors) { Report = report, Errors = report.Errors };
         var saved = Saved(store, state with { Phase = report.CanApprove ? PlannerPhase.Checked : PlannerPhase.Planning }, outcome, turn, spending);
+        if (saved.End == PlannerEnd.Planned)
+            _events.Publish(new SpecStatusChanged(state.SpecId, SpecStatus.Draft)); // the checked plan as spec.md holds it; approval comes next
         if (saved.End != PlannerEnd.Planned || _options.PlanReview is not { } reviewer)
             return saved;
         // Q11: one pass, no rounds; the planner is not re-run and the issues never change the outcome.

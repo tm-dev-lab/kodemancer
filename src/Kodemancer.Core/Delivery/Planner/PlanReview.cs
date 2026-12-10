@@ -124,8 +124,12 @@ public static class PlanReviewPrompt
 /// M2-17 (Q11): one read-only review pass over the written plan, by a reviewer of another lab than the planner (RPL-012).
 /// One repair (RPL-005), no rounds: the planner is not re-run and the issues never block approval.
 /// </summary>
-public sealed class PlanReviewer(Func<Tier, Result<ResolvedModel, BindingError>> resolveReviewer, RunBudget? budget = null)
+/// <param name="events">M3-03: hears each spend line appended; a listener failure is traced, never thrown.</param>
+public sealed class PlanReviewer(Func<Tier, Result<ResolvedModel, BindingError>> resolveReviewer, RunBudget? budget = null,
+    Events.IDeliveryEvents? events = null)
 {
+    private readonly Events.EventGuard _events = new(events);
+
     /// <param name="plannerTier">The plan's author tier, passed as the "executor" of <c>TierResolver.ResolveReviewer</c>: the reviewer
     /// comes from the review binding (<c>review_plan</c> on Standard, RPL-012) and, when required, from another lab than the planner.</param>
     public async Task<PlanReviewResult> RunAsync(DeliveryPaths paths, string specId, Tier plannerTier, Func<DateTimeOffset> clock, CancellationToken ct)
@@ -157,7 +161,8 @@ public sealed class PlanReviewer(Func<Tier, Result<ResolvedModel, BindingError>>
         if (!applied.TryGetValue(out var options))
             return PlanReviewResult.Failed(new(ReviewCodes.ReviewerUnavailable, $"{applied.Error.Code}: {applied.Error.Subject}"));
         var spending = new SpendingBackend(model.Backend, paths.SpendFile(specId), usage => new SpendEntry(clock(), specId, null,
-            "plan_reviewer", model.ConnectionId, model.Model, usage.PromptTokens, usage.CompletionTokens, options.Pricer?.Invoke(usage).Amount ?? 0m));
+            "plan_reviewer", model.ConnectionId, model.Model, usage.PromptTokens, usage.CompletionTokens, options.Pricer?.Invoke(usage).Amount ?? 0m),
+            e => _events.Publish(Events.SpendAppended.From(e)));
         var c = new Conversation(spending, new ToolRegistry([new ReadFileTool(), new ListDirTool(), new SearchTool()]), repo, options, budget, opening);
 
         var text = await c.TurnAsync(null, ct).ConfigureAwait(false);

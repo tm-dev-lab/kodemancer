@@ -274,7 +274,7 @@ public sealed class ReconcileRunTests : IDisposable
         Assert.Equal(DeliveryTaskStatus.Done, _fx.TaskState("T1").Status);
         Assert.False(_fx.WorktreeExists("T1"));
         var parts = new RunnerParts(_fx.Main, _fx.Layout, WorktreeFixture.Identity, _fx.Executor, _fx.ProofFake, _fx.Reviewer, null!, new RunnerOptions(),
-            _fx.Paths, _fx.Store);
+            _fx.Paths, _fx.Store, new Kodemancer.Core.Delivery.Events.EventGuard(null));
         var view = ReconcileStep.Read(parts, RunnerFixture.Spec, ["T1"]).Value;
         Assert.Empty(Reconciler.Plan(_fx.State().Tasks, new Dictionary<string, TaskTier>(), view).Actions); // DLV-080
     }

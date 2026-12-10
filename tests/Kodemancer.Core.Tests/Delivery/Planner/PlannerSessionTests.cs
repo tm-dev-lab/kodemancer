@@ -92,6 +92,38 @@ public sealed class PlannerSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_QuestionsThenAnswersThenPlan_RaisesNeedsYouClearedAndTheDraft_M303()
+    {
+        var events = new List<Kodemancer.Core.Delivery.Events.DeliveryEvent>();
+        var listener = new ListEvents(events);
+        PlannerSession With(params ScriptedTurn[] turns)
+        {
+            var model = new ResolvedModel(Tier.Deep, "deep", "planner-model", null, ProtocolFamily.ChatCompletions, "lab", new FakeModelBackend(turns));
+            return new PlannerSession(_ => model, new PlannerOptions { Events = listener });
+        }
+
+        await With(Call("ask_questions", new { questions = new[] { PlanQuestionsTests.Question() } }), ScriptedTurn.FromText("Asked.")).RunAsync(Request(), default);
+        Assert.Equal(PlannerPhase.AwaitingAnswers, State()!.Phase);
+        var raised = Assert.IsType<Kodemancer.Core.Delivery.Events.NeedsYouRaised>(events[^1]);
+        Assert.Equal((null, NeedsYouKind.Question, "questions"), (raised.TaskId, raised.Kind, raised.Code));
+        Assert.All(events.SkipLast(1), e => Assert.Equal("planner-model", Assert.IsType<Kodemancer.Core.Delivery.Events.SpendAppended>(e).Model));
+        events.Clear();
+
+        var r = await With(WritePlan(WritePlanToolTests.Task()), Done()).RunAsync(Request([new("Q1", "b")]), default);
+
+        Assert.Equal(PlannerEnd.Planned, r.End);
+        Assert.IsType<Kodemancer.Core.Delivery.Events.NeedsYouCleared>(events[0]);
+        Assert.Equal(SpecStatus.Draft, Assert.IsType<Kodemancer.Core.Delivery.Events.SpecStatusChanged>(events[^1]).Status);
+        Assert.Contains("status: DRAFT", File.ReadAllText(new DeliveryPaths(_ws.Root).SpecFile("S1")), StringComparison.OrdinalIgnoreCase); // what a reload sees
+        Assert.Equal(2, events.OfType<Kodemancer.Core.Delivery.Events.SpendAppended>().Count());
+    }
+
+    private sealed class ListEvents(List<Kodemancer.Core.Delivery.Events.DeliveryEvent> into) : Kodemancer.Core.Delivery.Events.IDeliveryEvents
+    {
+        public void Publish(Kodemancer.Core.Delivery.Events.DeliveryEvent e) => into.Add(e);
+    }
+
+    [Fact]
     public async Task RunAsync_Decide_TakesTheRecommendedOptions_RPL033()
     {
         var (first, _) = Session(Call("ask_questions", new { questions = new[] { PlanQuestionsTests.Question(options: 3, recommended: "c") } }), Done());

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Kodemancer.Core.Delivery.Events;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Proof;
 using Kodemancer.Core.Delivery.Review;
@@ -30,6 +31,9 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
     /// <summary>A cancel during the proof or the review: nothing is saved and the next run verifies again.</summary>
     private bool _cancelled;
 
+    /// <summary>M3-03: the review pass started, so its end is raised (ReviewVerdictGiven, task id null).</summary>
+    private bool _reviewed;
+
     /// <summary>Takes the run's Completed report; returns it (with the outcome) or a NeedsYou report for the proposed fix.</summary>
     public async Task<RunReport> RunAsync(RunReport completed)
     {
@@ -41,12 +45,16 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         var fixDelivered = final?.Status == FinalVerificationStatus.FixConfirmed;
         var (verdict, budget) = await VerifyAsync().ConfigureAwait(false);
         if (_cancelled || ct.IsCancellationRequested)
+        {
+            Verdict(RunnerCodes.Cancelled);
             return new RunReport(RunEnd.Cancelled, RunnerCodes.Cancelled, null, "cancelled during the final verification") { Warnings = [.. completed.Warnings, .. _warnings] };
+        }
         if (budget is not null)
             return budget with { Warnings = [.. completed.Warnings, .. _warnings] };
         var next = verdict.Status == FinalVerificationStatus.Failed && !fixDelivered ? verdict with { Status = FinalVerificationStatus.FixProposed, Fix = FixFor(verdict) } : verdict;
         if (state.SaveFinal(next) is { } notSaved)
             return new RunReport(RunEnd.Stopped, notSaved.Code, null, notSaved.Detail) { Warnings = [.. completed.Warnings, .. _warnings] };
+        Verdict(DeliveryEventCodes.Of(next.Status));
         return next.Status == FinalVerificationStatus.FixProposed ? NeedsFix(next, completed) : Report(completed, next);
     }
 
@@ -111,7 +119,8 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
     private async Task<FinalVerificationState> JudgeAsync(string worktree, string tip, Agents.RunBudget? budget)
     {
         var proof = tasks.SelectMany(t => t.Task.Proof).Distinct(StringComparer.Ordinal).ToList();
-        var run = await parts.Proof.RunAsync(proof, worktree, tip, rerunAvailable: true, ct).ConfigureAwait(false);
+        var run = await parts.Proof.RunAsync(proof, worktree, tip, rerunAvailable: true, TaskRun.ProgressTo(parts.Events, state.SpecId, null), ct)
+            .ConfigureAwait(false);
         _cancelled = ct.IsCancellationRequested || run is { IsSuccess: false, Error.Code: ProofCodes.Cancelled };
         if (_cancelled)
             return Unavailable(ProofCodes.Cancelled, "cancelled"); // discarded by RunAsync, never saved
@@ -129,6 +138,8 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         var criteria = spec.GlobalCriteria.Select(c => c.Text).ToList();
         var doc = new TaskDocument(ScratchId, "Final verification of spec " + spec.Id, [], ["**"], TaskTier.Complex, [], proof, [], Instruction, criteria, []);
         var baseSha = order.Select(id => state.Task(id).BaseSha).FirstOrDefault(b => b is not null) ?? tip;
+        parts.Events.Publish(new ReviewStarted(state.SpecId, null, 0, Binding.Tier.Deep));
+        _reviewed = true;
         var review = await parts.Reviewer.RunAsync(new ReviewRequest(doc, [], worktree, baseSha, evidence, null, [], Binding.Tier.Deep, budget), ct).ConfigureAwait(false);
         RecordSpend(review);
         _cancelled = ct.IsCancellationRequested;
@@ -175,6 +186,15 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
             review.Usage.CompletionTokens, review.Cost.Amount);
         if (SpendLog.Append(parts.Paths.SpendFile(state.SpecId), entry) is { IsSuccess: false } failed)
             _warnings.Add(new DeliveryWarning(failed.Error.Code, "final verification spend not recorded: " + failed.Error.Detail));
+        else
+            parts.Events.Publish(SpendAppended.From(entry));
+    }
+
+    /// <summary>M3-03: the review pass's coded end (the saved final status, or cancelled), only when it started.</summary>
+    private void Verdict(string code)
+    {
+        if (_reviewed)
+            parts.Events.Publish(new ReviewVerdictGiven(state.SpecId, null, code, []));
     }
 
     private RunReport NeedsFix(FinalVerificationState final, RunReport completed) =>

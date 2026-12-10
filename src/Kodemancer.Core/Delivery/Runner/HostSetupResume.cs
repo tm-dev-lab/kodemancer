@@ -20,9 +20,10 @@ public interface IHostEnvironmentSource
 /// A pass resumes the same attempt (nothing counted: no attempt, cycle or review round); a failure keeps it waiting with
 /// the redacted output. Under the run lock taken as the runner takes it (<see cref="ReconcileStep.Lock(GitRepository, WorktreeLayout, string, IProcessProbe, Action{string}?, List{DeliveryWarning})"/>:
 /// a dead run's lock is taken over and its stale Git locks cleared), compare-before-write, like <see cref="DeliveryRunner.Unblock"/>.
+/// <paramref name="events"/> (M3-03) hears the wait cleared or kept; a listener failure is only traced (no report here).
 /// </summary>
 public sealed class HostSetupResume(GitRepository main, WorktreeLayout layout, ICommandRunner runner, IHostEnvironmentSource host,
-    ProofOptions? proof = null, IProcessProbe? probe = null)
+    ProofOptions? proof = null, IProcessProbe? probe = null, Events.IDeliveryEvents? events = null)
 {
     public async Task<Result<TaskState, DeliveryError>> ResumeAsync(string specId, string taskId, CancellationToken ct)
     {
@@ -35,7 +36,7 @@ public sealed class HostSetupResume(GitRepository main, WorktreeLayout layout, I
             return locked.Error;
         using (runLock)
         {
-            var state = new RunState(new StateStore(paths), specId);
+            var state = new RunState(new StateStore(paths), specId, new Events.EventGuard(events)); // M3-03: the wait cleared or kept
             if (state.Load() is { } broken)
                 return broken;
             if (state.State.Tasks.All(t => t.TaskId != taskId))

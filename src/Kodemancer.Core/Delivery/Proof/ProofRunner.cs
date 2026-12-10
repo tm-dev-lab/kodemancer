@@ -42,8 +42,13 @@ public sealed class ProofRunner : Runner.ITaskProof
     /// <param name="testedSha">The worktree HEAD the proof runs on (DLV-031).</param>
     /// <param name="rerunAvailable">DLV-037: the attempt has not spent its single flaky rerun yet.</param>
     /// <returns>The evidence; <c>empty_proof</c> for an empty list; <c>proof_cancelled</c> when <paramref name="ct"/> fired.</returns>
+    public Task<Result<ProofEvidence, DeliveryError>> RunAsync(
+        IReadOnlyList<string> proof, string worktree, string testedSha, bool rerunAvailable, CancellationToken ct) =>
+        RunAsync(proof, worktree, testedSha, rerunAvailable, null, ct);
+
+    /// <param name="progress">M3-03: each entry's start and finish, as codes (see <see cref="ProofEntryProgress"/>).</param>
     public async Task<Result<ProofEvidence, DeliveryError>> RunAsync(
-        IReadOnlyList<string> proof, string worktree, string testedSha, bool rerunAvailable, CancellationToken ct)
+        IReadOnlyList<string> proof, string worktree, string testedSha, bool rerunAvailable, Action<ProofEntryProgress>? progress, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(proof);
         ArgumentException.ThrowIfNullOrWhiteSpace(worktree);
@@ -71,9 +76,12 @@ public sealed class ProofRunner : Runner.ITaskProof
             {
                 problem = prepared.Error;
                 status = problem.Code == ProofCodes.MissingProgram ? ProofStatus.MissingProgram : ProofStatus.Refused;
+                progress?.Invoke(new(i, false, problem.Code, null));
                 break;
             }
+            progress?.Invoke(new(i, false, null, null));
             var first = await RunEntryAsync(spec, proof[i], i, isRerun: false, ct).ConfigureAwait(false);
+            progress?.Invoke(Finished(i, false, first.Raw, ct));
             if (first.Raw.Termination == CommandTermination.Cancelled || ct.IsCancellationRequested)
             {
                 return new DeliveryError(ProofCodes.Cancelled, "the proof run was cancelled");
@@ -91,7 +99,9 @@ public sealed class ProofRunner : Runner.ITaskProof
             {
                 // DLV-037: one immediate rerun of the failed entry per attempt, recorded with both runs.
                 rerunUsed = true;
+                progress?.Invoke(new(i, true, null, null));
                 outcome = await RunEntryAsync(spec, proof[i], i, isRerun: true, ct).ConfigureAwait(false);
+                progress?.Invoke(Finished(i, true, outcome.Raw, ct));
                 if (outcome.Raw.Termination == CommandTermination.Cancelled || ct.IsCancellationRequested)
                 {
                     return new DeliveryError(ProofCodes.Cancelled, "the proof run was cancelled");
@@ -209,6 +219,12 @@ public sealed class ProofRunner : Runner.ITaskProof
         _options.ExtraEnvironment, _options.ScrubVariables);
 
     private static bool Passed(CommandResult r) => r.Termination == CommandTermination.Exited && r.ExitCode == 0;
+
+    /// <summary>M3-03: passed, failed, cancelled, or the termination as its code (timed_out, start_failed, memory_limit...).</summary>
+    private static ProofEntryProgress Finished(int index, bool rerun, CommandResult r, CancellationToken ct) => new(index, rerun,
+        ct.IsCancellationRequested ? "cancelled"
+        : r.Termination == CommandTermination.Exited ? (r.ExitCode == 0 ? "passed" : "failed")
+        : Events.DeliveryEventCodes.Of(r.Termination), r.ExitCode);
 
     /// <summary>DLV-037/DLV-039: a timeout, a kill by a cap or a start failure is never rerun as flaky.</summary>
     private static bool Rerunnable(CommandResult r) => r.Termination == CommandTermination.Exited;

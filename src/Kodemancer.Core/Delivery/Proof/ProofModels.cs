@@ -45,6 +45,14 @@ public sealed record ProofOptions
     public Func<string, string> Redact { get; init; } = SecretRedactor.Redact;
 }
 
+/// <summary>
+/// M3-03: one entry of a proof run starting (<see cref="Outcome"/> null) or finishing. Ids and codes only, never the command
+/// text or its output. Outcomes: <c>passed</c>, <c>failed</c>, <c>cancelled</c>, another termination as its code
+/// (<c>timed_out</c>, <c>start_failed</c>, <c>memory_limit</c>...), and for an entry refused before it ran (no start reported)
+/// the <see cref="ProofCodes"/> problem code (a refusal or <c>missing_program</c>).
+/// </summary>
+public sealed record ProofEntryProgress(int Index, bool Rerun, string? Outcome, int? ExitCode);
+
 /// <summary>Overall outcome of one proof run.</summary>
 public enum ProofStatus
 {

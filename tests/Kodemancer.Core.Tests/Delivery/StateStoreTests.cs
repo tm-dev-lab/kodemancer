@@ -197,6 +197,35 @@ public sealed class StateStoreTests : IDisposable
     }
 
     [Fact]
+    public void Load_StateWrittenBeforePhase_LoadsWithNullPhase()
+    {
+        // M3-03: the shape M2 wrote (no "phase" field) still loads; the board then maps by status alone.
+        Directory.CreateDirectory(Path.GetDirectoryName(Paths.StateFile("M2"))!);
+        File.WriteAllText(Paths.StateFile("M2"), """
+            {"version":1,"spec_id":"M2","status":"IN_PROGRESS","delivering":true,
+             "tasks":[{"task_id":"T01","status":"IN_REVIEW","attempts":1,"tested_sha":"abc"},{"task_id":"T02"}]}
+            """);
+
+        var loaded = new StateStore(Paths).Load("M2");
+
+        Assert.True(loaded.IsSuccess, loaded.ToString());
+        Assert.All(loaded.Value.State!.Tasks, t => Assert.Null(t.Phase));
+        Assert.Equal(DeliveryTaskStatus.InReview, loaded.Value.State!.Tasks[0].Status);
+    }
+
+    [Fact]
+    public void Save_Phase_RoundTripsAsUpperCaseString()
+    {
+        var store = new StateStore(Paths);
+        var state = SampleState() with { Tasks = [new TaskState { TaskId = "T01", Status = DeliveryTaskStatus.InProgress, Phase = TaskPhase.Proving }] };
+
+        Assert.True(store.Save(state, null).IsSuccess);
+
+        Assert.Contains("\"phase\": \"PROVING\"", File.ReadAllText(Paths.StateFile("M2")), StringComparison.Ordinal);
+        Assert.Equal(TaskPhase.Proving, store.Load("M2").Value.State!.Tasks[0].Phase);
+    }
+
+    [Fact]
     public void Hash_IsLowerHexSha256OfBytes()
     {
         Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", AtomicFile.Hash(Encoding.ASCII.GetBytes("abc")));

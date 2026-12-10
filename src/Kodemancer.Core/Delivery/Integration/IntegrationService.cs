@@ -68,7 +68,7 @@ public sealed class IntegrationService : Runner.ITaskIntegrator
         if (!found.TryGetValue(out var existing))
             return Git(found.Error, task.Status, found.Error.Code == GitCodes.NotFound ? IntegrationCodes.BaseMissing : null);
         if (existing is not null && task.Status is DeliveryTaskStatus.Approved or DeliveryTaskStatus.Integrating or DeliveryTaskStatus.Done)
-            return Finish(session, existing, evidenceReused: false, baseEvidence: null, resumed: true, []);
+            return Finish(session, request, existing, evidenceReused: false, baseEvidence: null, resumed: true, []);
         if (task.Status is not (DeliveryTaskStatus.Approved or DeliveryTaskStatus.Integrating))
             return new IntegrationError(IntegrationCodes.NotApproved,
                 $"status is {task.Status}{(existing is null ? "" : " and Git already has its commit")}; integration needs APPROVED", task.Status);
@@ -79,7 +79,7 @@ public sealed class IntegrationService : Runner.ITaskIntegrator
         if (ct.IsCancellationRequested)
             return new IntegrationError(IntegrationCodes.Cancelled, "cancelled before integration started", task.Status);
         // DLV-004/067: INTEGRATING is durable before anything touches Git; from here on nothing is cancelled (DLV-068).
-        if (task.Status != DeliveryTaskStatus.Integrating && Save(session, task with { Status = DeliveryTaskStatus.Integrating }) is { } notSaved)
+        if (task.Status != DeliveryTaskStatus.Integrating && Save(session, task with { Status = DeliveryTaskStatus.Integrating, Phase = TaskPhase.Integrating }, request) is { } notSaved)
             return notSaved;
         Crash(IntegrationCrashPoints.AfterIntegratingPersisted);
         return await IntegrateCandidateAsync(session, request, baseRef, reviewedSha).ConfigureAwait(false);
@@ -98,7 +98,7 @@ public sealed class IntegrationService : Runner.ITaskIntegrator
         var squash = GitSquash.Squash(_main, baseTip, reviewedSha, message, _identity, _options.Clock());
         if (!squash.TryGetValue(out var candidate))
             return squash.Error.Code == GitCodes.Conflict
-                ? Block(session, GitCodes.Conflict, BlockClass.Quality, squash.Error.ToString(), null)
+                ? Block(session, request, GitCodes.Conflict, BlockClass.Quality, squash.Error.ToString(), null)
                 : Git(squash.Error, integrating);
         Crash(IntegrationCrashPoints.AfterCandidate);
 
@@ -125,7 +125,7 @@ public sealed class IntegrationService : Runner.ITaskIntegrator
         if (!advanced.IsSuccess)
             return Git(advanced.Error, integrating);
         Crash(IntegrationCrashPoints.AfterRefAdvanced);
-        return Finish(session, final, reuse, baseEvidence, resumed: false, warnings);
+        return Finish(session, request, final, reuse, baseEvidence, resumed: false, warnings);
     }
 
     /// <summary>DLV-066 guards; nothing is written except the IN_REVIEW return of a stale review. Returns the reviewed SHA.</summary>
@@ -140,7 +140,7 @@ public sealed class IntegrationService : Runner.ITaskIntegrator
         if (!string.Equals(task.ReviewedSha, tip, StringComparison.Ordinal))
         {
             var detail = $"reviewed_sha {Short(task.ReviewedSha)} is not the branch tip {Short(tip)}; the new commits need a review";
-            return Save(session, task with { Status = DeliveryTaskStatus.InReview }) is { } notSaved
+            return Save(session, task with { Status = DeliveryTaskStatus.InReview, Phase = TaskPhase.Reviewing }, request) is { } notSaved
                 ? notSaved
                 : new IntegrationError(IntegrationCodes.ReviewedShaMismatch, detail, DeliveryTaskStatus.InReview);
         }
@@ -198,23 +198,23 @@ public sealed class IntegrationService : Runner.ITaskIntegrator
         }
 
         if (!run.TryGetValue(out var evidence))
-            return Block(session, IntegrationCodes.BaseTestsNotRun, BlockClass.Environmental, run.Error.ToString(), null);
+            return Block(session, request, IntegrationCodes.BaseTestsNotRun, BlockClass.Environmental, run.Error.ToString(), null);
         if (evidence.Passed)
             return evidence;
         return evidence.Status == ProofStatus.Failed
-            ? Block(session, IntegrationCodes.BaseTestsFailed, BlockClass.Quality,
+            ? Block(session, request, IntegrationCodes.BaseTestsFailed, BlockClass.Quality,
                 $"the proof failed on the squash onto the integration branch (entry {evidence.Failure?.EntryIndex})", evidence)
-            : Block(session, IntegrationCodes.BaseTestsNotRun, BlockClass.Environmental,
+            : Block(session, request, IntegrationCodes.BaseTestsNotRun, BlockClass.Environmental,
                 evidence.Problem?.ToString() ?? $"the proof could not run on the candidate ({evidence.Status})", evidence);
     }
 
     /// <summary>The commit is on the integration branch: persist DONE, then clean up; cleanup problems are warnings (DLV-027).</summary>
-    private Result<IntegrationDone, IntegrationError> Finish(Session session, string commit, bool evidenceReused, ProofEvidence? baseEvidence,
+    private Result<IntegrationDone, IntegrationError> Finish(Session session, IntegrationRequest request, string commit, bool evidenceReused, ProofEvidence? baseEvidence,
         bool resumed, List<DeliveryWarning> warnings)
     {
         var task = session.Task!;
         if (task.Status != DeliveryTaskStatus.Done
-            && Save(session, task with { Status = DeliveryTaskStatus.Done, Block = null }) is { } notSaved)
+            && Save(session, task with { Status = DeliveryTaskStatus.Done, Phase = null, Block = null }, request) is { } notSaved)
             return notSaved;
         Crash(IntegrationCrashPoints.AfterDonePersisted);
         if (TaskWorktrees.Remove(_main, _layout, session.State.SpecId, task.TaskId) is { IsSuccess: false } cleanup)
@@ -222,16 +222,16 @@ public sealed class IntegrationService : Runner.ITaskIntegrator
         return new IntegrationDone(commit, evidenceReused, baseEvidence, resumed, warnings);
     }
 
-    private IntegrationError Block(Session session, string code, BlockClass cls, string detail, ProofEvidence? evidence)
+    private IntegrationError Block(Session session, IntegrationRequest request, string code, BlockClass cls, string detail, ProofEvidence? evidence)
     {
         var blocked = session.Task! with { Status = DeliveryTaskStatus.Blocked, Block = new BlockInfo(code, cls, detail) };
-        return Save(session, blocked) is { } notSaved
+        return Save(session, blocked, request) is { } notSaved
             ? notSaved with { Evidence = evidence }
             : new IntegrationError(code, detail, DeliveryTaskStatus.Blocked, evidence);
     }
 
     /// <summary>Compare-before-write save of one task (DLV-005); a failure leaves the file's status as it was.</summary>
-    private IntegrationError? Save(Session session, TaskState updated)
+    private IntegrationError? Save(Session session, TaskState updated, IntegrationRequest request)
     {
         var state = session.State with { Tasks = session.State.Tasks.Select(t => t.TaskId == updated.TaskId ? updated : t).ToList() };
         var saved = _store.Save(state, session.Hash);
@@ -239,6 +239,7 @@ public sealed class IntegrationService : Runner.ITaskIntegrator
             return new IntegrationError(saved.Error.Code, saved.Error.Detail, session.Task?.Status);
         session.State = state;
         session.Hash = snapshot.Hash;
+        request.Saved?.Invoke(state);
         return null;
     }
 

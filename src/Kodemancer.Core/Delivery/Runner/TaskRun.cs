@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Kodemancer.Core.Agents;
+using Kodemancer.Core.Delivery.Events;
 using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Integration;
 using Kodemancer.Core.Delivery.Plan;
@@ -17,7 +18,7 @@ namespace Kodemancer.Core.Delivery.Runner;
 /// session → proof (test cycles inside the attempt) → review → integration. Each stage returns null to go on, a report
 /// to stop the run, or <see cref="Finished"/> once the task is DONE.
 /// </summary>
-internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, IReadOnlyList<RunTask> all, List<DeliveryWarning> warnings,
+internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask input, IReadOnlyList<RunTask> all, List<DeliveryWarning> warnings,
     CancellationToken ct)
 {
     public static readonly RunReport Finished = new(RunEnd.Completed, "task_done", null, "");
@@ -76,6 +77,7 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
             var started = t with
             {
                 Status = DTS.InProgress,
+                Phase = TaskPhase.Executing,
                 BaseSha = baseSha,
                 AttemptLog = [.. t.AttemptLog, new AttemptRecord(t.AttemptLog.Count + 1, tier, parts.Executor.ModelFor(tier), _o.Clock())],
                 TestCycles = 0,
@@ -87,12 +89,14 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
                 return notSaved;
             Crash(RunnerCrashPoints.AfterAttemptStarted);
         }
+        else if (t.Phase != TaskPhase.Executing && Save(t with { Phase = TaskPhase.Executing }) is { } notExecuting)
+            return notExecuting; // M3-03: a resumed attempt runs the executor again, whatever phase the kill left
         if (Worktree() is { } noWorktree)
             return noWorktree;
         t = Task;
         var brief = new BriefInput(_doc, input.Skills, t.Findings.Where(f => f.Status == FindingStatus.Open).ToList(), t.LastFailureTail, t.Progress, t.Note);
         var request = new ExecutorRequest(parts.Main.WorkingDirectory!, state.SpecId, _worktree!, t.BaseSha!, brief,
-            t.Contested.ToHashSet(StringComparer.Ordinal), _o.TaskBudget, _o.SpecBudget);
+            t.Contested.ToHashSet(StringComparer.Ordinal), _o.TaskBudget, _o.SpecBudget) { SpendAppended = e => parts.Events.Publish(SpendAppended.From(e)) };
         var outcome = await parts.Executor.RunAsync(request, t.AttemptLog[^1].Tier, ct).ConfigureAwait(false);
         if (outcome.SpendError is { } spendError)
             warnings.Add(new DeliveryWarning(spendError.Code, "executor spend not recorded: " + spendError.Detail));
@@ -102,7 +106,7 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
             case ExecutorEnd.Submitted:
                 _gaps = outcome.Gaps; // RPL-020: after the two re-asks the result is taken as is; the reviewer sees the gaps
                 var contested = outcome.Result!.FindingResponses.Where(f => f.Answer == FindingAnswer.Contested).Select(f => f.Id);
-                if (Save(after with { Contested = [.. t.Contested.Union(contested)], Progress = null, Note = null, Interruptions = 0 }) is { } notSaved)
+                if (Save(after with { Contested = [.. t.Contested.Union(contested)], Progress = null, Note = null, Interruptions = 0, Phase = TaskPhase.Proving }) is { } notSaved)
                     return notSaved;
                 Crash(RunnerCrashPoints.AfterExecutorPersisted);
                 return await ProveAsync().ConfigureAwait(false);
@@ -134,8 +138,11 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
             return Stop(head.IsSuccess ? IntegrationCodes.BranchMissing : head.Error.Code, $"'{TaskRef}' cannot be read");
         if (Dirty() is { } dirty)
             return dirty;
+        // M3-03: the Testing column, also when a resumed review proves the HEAD again.
+        if (Task.Phase != TaskPhase.Proving && Save(Task with { Phase = TaskPhase.Proving }) is { } notProving)
+            return notProving;
         var t = Task;
-        var run = await parts.Proof.RunAsync(_doc.Proof, _worktree!.Path, sha, !t.RerunUsed, ct).ConfigureAwait(false);
+        var run = await parts.Proof.RunAsync(_doc.Proof, _worktree!.Path, sha, !t.RerunUsed, ProofProgress(_doc.Id), ct).ConfigureAwait(false);
         if (!run.TryGetValue(out var evidence))
             return run.Error.Code == ProofCodes.Cancelled
                 ? Report(RunEnd.Cancelled, RunnerCodes.Cancelled, "cancelled during the proof")
@@ -150,14 +157,14 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
                 return dirtied;
             _evidence = evidence;
             // DLV-036: a green run disarms the signature kept across the human's choice.
-            if (Save(t with { Status = DTS.InReview, TestedSha = sha, LastFailure = null, LastFailureTail = null }) is { } notSaved)
+            if (Save(t with { Status = DTS.InReview, Phase = TaskPhase.Reviewing, TestedSha = sha, LastFailure = null, LastFailureTail = null }) is { } notSaved)
                 return notSaved;
             Crash(RunnerCrashPoints.AfterProofPersisted);
             return null;
         }
         t = t with { LastFailure = evidence.Failure ?? t.LastFailure, LastFailureTail = evidence.Runs.Count > 0 ? evidence.Runs[^1].Run.OutputTail : t.LastFailureTail };
         // A test cycle stays inside the attempt (DLV-070); DLV-033/035/039 decide when the cycles end.
-        return decision.Step == ProofNextStep.RetryExecutor ? Save(t with { Status = DTS.InProgress }) : Block(decision.Block!, t);
+        return decision.Step == ProofNextStep.RetryExecutor ? Save(t with { Status = DTS.InProgress, Phase = TaskPhase.Executing }) : Block(decision.Block!, t);
     }
 
     private async Task<RunReport?> ReviewAsync()
@@ -174,8 +181,26 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
         var tier = t.AttemptLog.Count > 0 ? t.AttemptLog[^1].Tier : _doc.Tier;
         var others = all.Where(o => o.Task.Id != _doc.Id).Select(o => new TaskRef(o.Task.Id, o.Task.Title)).ToList();
         var request = new ReviewRequest(_doc, others, _worktree!.Path, tip, _evidence, Claims(t), t.Findings, TierPolicy.ModelTier(tier), remaining);
+        parts.Events.Publish(new ReviewStarted(state.SpecId, _doc.Id, t.AttemptLog.Count, request.ExecutorTier));
         var review = await parts.Reviewer.RunAsync(request, ct).ConfigureAwait(false);
         RecordSpend(review);
+        var step = Decide(t, review);
+        // M3-03: every review start gets a coded end, raised once its state is written (a stop wrote nothing).
+        if (step is not { End: RunEnd.Stopped })
+            parts.Events.Publish(new ReviewVerdictGiven(state.SpecId, _doc.Id, VerdictCode(review),
+                Task.Findings.Where(f => f.Status == FindingStatus.Open).Select(f => f.Id).ToList()));
+        return step;
+    }
+
+    private string VerdictCode(ReviewSessionResult review) =>
+        review.Status == ReviewSessionStatus.Reviewed && review.Outcome is not null
+            ? review.Approved ? DeliveryEventCodes.Approved : DeliveryEventCodes.ChangesRequested
+            : ct.IsCancellationRequested ? RunnerCodes.Cancelled
+            : review.Status == ReviewSessionStatus.Unverified ? RunnerCodes.ReviewUnverified
+            : review.Errors.Count > 0 ? review.Errors[0].Code : RunnerCodes.ReviewFailed;
+
+    private RunReport? Decide(TaskState t, ReviewSessionResult review)
+    {
         if (review.Status == ReviewSessionStatus.Reviewed && review.Outcome is { } outcome)
             return review.Approved ? Approve(t, outcome, review.ReviewerModel) : Reject(t, outcome);
         if (ct.IsCancellationRequested)
@@ -233,7 +258,7 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
         // DLV-004: findings persisted before the next session; the next attempt starts its own cycles and tier.
         var next = rejected with
         {
-            Status = DTS.ChangesRequested, TestCycles = 0, LastFailure = null, LastFailureTail = null, RerunUsed = false, Progress = null,
+            Status = DTS.ChangesRequested, Phase = TaskPhase.Executing, TestCycles = 0, LastFailure = null, LastFailureTail = null, RerunUsed = false, Progress = null,
         };
         if (Save(next) is { } notSaved)
             return notSaved;
@@ -254,6 +279,7 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
             Proof = _doc.Proof,
             TestedEvidence = _evidence is { } e && e.TestedSha == t.ReviewedSha ? e : null,
             ReceiptPath = $"{DeliveryPaths.FolderName}/specs/{state.SpecId}/receipts/{_doc.Id}.json",
+            Saved = state.Observe, // M3-03: the INTEGRATING and DONE writes raise their events as they happen
             BuildReceipt = facts => RunnerReceipt.Build(state.SpecId, _doc, Task, facts, _o.Clock(),
                 state.State.Final is { Fix: { } fix } final && fix.Id == _doc.Id ? final.ConfirmedBy : null),
         };
@@ -292,7 +318,7 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
     }
 
     /// <summary>DLV-001: the commit is on base; the status is only its cache.</summary>
-    public RunReport? MarkDone() => Save(Task with { Status = DTS.Done, Block = null, ResumeStatus = null }) ?? Finished;
+    public RunReport? MarkDone() => Save(Task with { Status = DTS.Done, Phase = null, Block = null, ResumeStatus = null }) ?? Finished;
 
     private RunReport? Worktree()
     {
@@ -304,43 +330,8 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
         return null;
     }
 
-    /// <summary>
-    /// BLUEPRINT §4.1: a task or spec cap reached parks the task (Budget), never an attempt. Otherwise
-    /// <paramref name="remaining"/> is the smaller remainder of both caps (null without caps), for the next session.
-    /// </summary>
-    private RunReport? OverBudget(DTS resume, out RunBudget? remaining)
-    {
-        remaining = null;
-        if (_o.TaskBudget is null && _o.SpecBudget is null)
-            return null;
-        var read = SpendLog.Read(parts.Paths.SpendFile(state.SpecId));
-        if (!read.TryGetValue(out var spend))
-            return Stop(read.Error.Code, read.Error.Detail);
-        remaining = SpendCaps.Remaining(_o.TaskBudget, _o.SpecBudget, spend, _doc.Id);
-        var code = SpendCaps.Reached(_o.TaskBudget, spend.ForTask(_doc.Id)) ? RunnerCodes.TaskBudget
-            : SpendCaps.Reached(_o.SpecBudget, spend.Spec) ? RunnerCodes.SpecBudget : null;
-        return code is null ? null : Park(NeedsYouKind.Budget, code, $"spent {spend.Spec.Usd} USD on the spec, {spend.ForTask(_doc.Id).Usd} on the task", resume);
-    }
 
-    /// <summary>Which cap stopped a session: the spec's when it tightened the task's remainder (or there is no task cap).</summary>
-    private string BindingCap()
-    {
-        if (_o.SpecBudget is null || !SpendLog.Read(parts.Paths.SpendFile(state.SpecId)).TryGetValue(out var spend))
-            return _o.SpecBudget is null ? RunnerCodes.TaskBudget : RunnerCodes.SpecBudget;
-        return SpendCaps.Remaining(_o.TaskBudget, _o.SpecBudget, spend, _doc.Id) != SpendCaps.Remaining(_o.TaskBudget, null, spend, _doc.Id)
-            ? RunnerCodes.SpecBudget : RunnerCodes.TaskBudget;
-    }
 
-    /// <summary>The reviewer's calls count against the caps too (the session itself does not append them).</summary>
-    private void RecordSpend(ReviewSessionResult review)
-    {
-        if (review.ReviewerModel is null)
-            return;
-        var entry = new SpendEntry(_o.Clock(), state.SpecId, _doc.Id, "reviewer", "", review.ReviewerModel, review.Usage.PromptTokens,
-            review.Usage.CompletionTokens, review.Cost.Amount);
-        if (SpendLog.Append(parts.Paths.SpendFile(state.SpecId), entry) is { IsSuccess: false } failed)
-            warnings.Add(new DeliveryWarning(failed.Error.Code, "reviewer spend not recorded: " + failed.Error.Detail));
-    }
 
     private string? Claims(TaskState t)
     {

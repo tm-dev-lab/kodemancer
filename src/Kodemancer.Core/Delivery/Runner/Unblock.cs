@@ -89,6 +89,7 @@ public static class Unblock
         return task with
         {
             Status = DeliveryTaskStatus.Todo,
+            Phase = null, // M3-03: back to Ready until the next attempt starts
             Attempts = 0,
             RejectedShas = [],
             Block = null,

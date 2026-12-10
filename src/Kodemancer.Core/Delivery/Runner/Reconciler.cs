@@ -124,7 +124,7 @@ public static class Reconciler
     private static void Integrated(TaskState task, TaskGitView git, List<ReconcileAction> actions, List<DeliveryWarning> flags)
     {
         if (task.Status != DTS.Done)
-            actions.Add(new(ReconcileKind.MarkDone, task.TaskId, task with { Status = DTS.Done, Block = null, ResumeStatus = null }));
+            actions.Add(new(ReconcileKind.MarkDone, task.TaskId, task with { Status = DTS.Done, Phase = null, Block = null, ResumeStatus = null }));
         // RCN-01: the branch is deleted only while its tip is the integrated (reviewed) work; commits made after it, or a tip
         // nothing proves integrated (no reviewed SHA), keep branch and worktree. A marked folder is still swept (ref kept).
         var tipIntegrated = git.BranchTip is null || (task.ReviewedSha is not null && git.BranchTip == task.ReviewedSha);
@@ -154,7 +154,7 @@ public static class Reconciler
             // integrator reruns the proof on the candidate: no evidence survives the run); newer commits need a review.
             case DTS.Done when git.BranchTip is not null:
                 var back = git.BranchTip == task.ReviewedSha ? DTS.Approved : DTS.InReview;
-                actions.Add(new(ReconcileKind.Reopen, task.TaskId, task with { Status = back, Block = null, ResumeStatus = null }));
+                actions.Add(new(ReconcileKind.Reopen, task.TaskId, task with { Status = back, Phase = TaskPhase.Reviewing, Block = null, ResumeStatus = null }));
                 break;
             case DTS.Done:
                 actions.Add(Block(task, tier, RunnerCodes.DoneWithoutCommit, "DONE on disk, but base has no integration commit and the task branch is gone"));

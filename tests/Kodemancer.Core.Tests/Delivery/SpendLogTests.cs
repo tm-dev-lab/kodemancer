@@ -36,6 +36,26 @@ public sealed class SpendLogTests : IDisposable
     }
 
     [Fact]
+    public void Read_SeveralModels_TotalsPerModelAcrossTasksAndRoles()
+    {
+        // M3-03: the lane's tokens per model, every role and task (and spec-level calls) included.
+        SpendLog.Append(LogPath, Call("T01", 100, 10, 0.10m));
+        SpendLog.Append(LogPath, Call("T02", 50, 5, 0.05m) with { Role = "reviewer", Model = "model-y" });
+        SpendLog.Append(LogPath, Call(null, 7, 1, 0.01m));
+        SpendLog.Append(LogPath, Call(null, 3, 2, 0.02m) with { Role = "planner", Model = "model-y" });
+
+        var s = SpendLog.Read(LogPath).Value;
+
+        Assert.Equal(2, s.PerModel.Count);
+        Assert.Equal(new SpendTotals(2, 107, 11, 0.11m), s.PerModel["model-x"]);
+        Assert.Equal(new SpendTotals(2, 53, 7, 0.07m), s.PerModel["model-y"]);
+        Assert.Equal(s.Spec.Calls, s.PerModel.Values.Sum(t => t.Calls));
+    }
+
+    [Fact]
+    public void Read_MissingFile_HasNoModels() => Assert.Empty(SpendLog.Read(LogPath).Value.PerModel);
+
+    [Fact]
     public void Read_TruncatedLastLine_IsSkippedAndCounted()
     {
         SpendLog.Append(LogPath, Call("T01", 100, 10, 0.10m));

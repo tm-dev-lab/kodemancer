@@ -39,6 +39,9 @@ public sealed record IntegrationRequest
     public required string ReceiptPath { get; init; }
 
     public required Func<IntegrationFacts, byte[]> BuildReceipt { get; init; }
+
+    /// <summary>M3-03: told with the whole state after each durable write of this call (the runner raises its events); must not throw.</summary>
+    public Action<SpecState>? Saved { get; init; }
 }
 
 public sealed record IntegrationOptions

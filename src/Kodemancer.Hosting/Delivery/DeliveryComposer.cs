@@ -1,6 +1,7 @@
 using Kodemancer.Core.Agents;
 using Kodemancer.Core.Binding;
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Events;
 using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Integration;
 using Kodemancer.Core.Delivery.Plan;
@@ -36,7 +37,8 @@ public sealed record DeliverySettings(string SpecId)
 public static class DeliveryComposer
 {
     /// <summary>The one place <see cref="RunnerOptions"/> is built.</summary>
-    public static RunnerOptions Options(DeliverySettings settings, HostContext host)
+    /// <param name="events">M3-03: the live listener (the app); none by default.</param>
+    public static RunnerOptions Options(DeliverySettings settings, HostContext host, IDeliveryEvents? events = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(host);
@@ -48,11 +50,13 @@ public static class DeliveryComposer
             // M2-15: after a host-setup wait, commands see what the setup installed (the registry on Windows; tests fake it).
             RefreshHostEnvironment = () => HostSetupResume.ApplyToProcess(host.HostEnvironment),
             CrashPoint = host.CrashPoint,
+            Events = events ?? NoDeliveryEvents.Instance,
         };
     }
 
     /// <param name="binder">Null for <c>unblock</c>/<c>accept</c>: they never reach a model.</param>
-    public static Result<DeliveryRunner, string> Build(DeliverySettings settings, HostContext host, GitRepository main, DeliveryPaths paths, ModelBinder? binder)
+    public static Result<DeliveryRunner, string> Build(DeliverySettings settings, HostContext host, GitRepository main, DeliveryPaths paths, ModelBinder? binder,
+        IDeliveryEvents? events = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(host);
@@ -79,7 +83,7 @@ public static class DeliveryComposer
             Configure = o => m.Apply(o).TryGetValue(out var applied) ? applied : o,
         }, paths);
         var reviewer = new LoggedReviewer(t => Bound(host, binder!.Resolver.ResolveReviewer(t)), paths, settings.SpecId);
-        return new DeliveryRunner(main, wt, who, executor, proof, reviewer, integration, Options(settings, host));
+        return new DeliveryRunner(main, wt, who, executor, proof, reviewer, integration, Options(settings, host, events));
     }
 
     /// <summary>
