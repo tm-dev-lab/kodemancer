@@ -10,7 +10,8 @@ public static class RoleToolMatrix
 {
     private static readonly IReadOnlySet<string> Architect = new HashSet<string>(StringComparer.Ordinal)
     {
-        "read_file", "list_dir", "search", "write_sdd_artifacts", "run_command",
+        "read_file", "list_dir", "search", "run_command",
+        "write_plan", "ask_questions", // M2-16 (RPL-002, RPL-033): the planner's plan write and its one round of questions.
     };
 
     private static readonly IReadOnlySet<string> Developer = new HashSet<string>(StringComparer.Ordinal)

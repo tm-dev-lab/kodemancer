@@ -38,6 +38,9 @@ public sealed class DeliveryPaths
 
     public string SpendFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".spend.jsonl");
 
+    /// <summary>M2-16 planner progress (RPL-036), resumed by the next planning session.</summary>
+    public string PlannerFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".planner.json");
+
     public string LockFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".lock");
 
     /// <summary>Writes <c>.kodemancer/.gitignore</c> (ignoring <c>state/</c> and <c>logs/</c>) only if missing; true when written.</summary>

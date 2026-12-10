@@ -146,7 +146,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 
 ### Tail (off the exit path; Nants-only parts behind a flag and measured)
 
-- [ ] **M2-16** Planner (triage and spec): Deep tier, read-only tools plus `write_plan` (only
+- [x] **M2-16** Planner (triage and spec): Deep tier, read-only tools plus `write_plan` (only
   under `.kodemancer/specs/<id>/` and proposed skill files); at most 4 questions with options and a
   recommendation, answered interactively or with `--decide` (RPL-033); state snapshot per turn
   (RPL-036); one in-turn correction from plan checks (RPL-030); README rule as one prompt line
@@ -232,6 +232,20 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-16 done after one review round (same complex executor). `Delivery/Planner`: Deep
+  tier session with read_file, list_dir, search, `write_plan` and `ask_questions` (until questions
+  exist), no `run_command`; `write_plan` takes the whole plan as contents, builds paths from
+  validated ids, parses everything with the M2-04 parsers before any write, refuses links and a
+  task id differing only by case, replaces the previous draft (stale files deleted only after the
+  same checks as writes); at most 4 questions with 2-4 options and a recommendation (RPL-033),
+  `--decide` takes the recommended options; app-built snapshot and persisted progress per turn
+  (RPL-036); one in-turn correction from `PlanCheck` (RPL-030), warnings never cost a turn;
+  refuses a spec in delivery or a folder it did not write; ~50-line prompt with no technology or
+  test-command names (principles 8/9, RPL-060, Q18 README line); free text redacted. Review round
+  1: F1 stale skill cleanup followed a linked folder and could delete a file outside the spec.
+  +666 code lines. Windows CI green. For M2-13: approval does not commit proposed skills; the
+  budget cap is per call; a new request is ignored on resume (re-plan needs a CLI decision). Docs
+  still naming `write_sdd_artifacts`: M1 plan, rulebook ch02 (M2-20).
 - 2026-12-10: M2-05 done, approved first round; two follow-up rounds on the reviewer's notes (the
   first fix of the reserved-scope check over-matched file names). `Delivery/Plan`: natural-id
   topological order (DLV-010), missing deps and SCC cycle members only (DLV-011), `too_large` at 6+
