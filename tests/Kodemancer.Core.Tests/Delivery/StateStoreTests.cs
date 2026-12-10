@@ -177,10 +177,20 @@ public sealed class StateStoreTests : IDisposable
     public void Paths_InvalidId_Throws_DLV007() => Assert.Throws<ArgumentException>(() => Paths.TaskFile("M2", "../x"));
 
     [Fact]
+    public void EnsureGitIgnore_LegacyAppContent_UpgradedWithSpecs_M2_19()
+    {
+        Directory.CreateDirectory(Paths.Root);
+        File.WriteAllText(Paths.GitIgnore, "state/\nlogs/\n");
+        Assert.True(Paths.EnsureGitIgnore().Value);
+        Assert.Equal(DeliveryPaths.GitIgnoreContent, File.ReadAllText(Paths.GitIgnore));
+        Assert.False(Paths.EnsureGitIgnore().Value);
+    }
+
+    [Fact]
     public void EnsureGitIgnore_Missing_WritesStateAndLogs_ThenLeavesExisting()
     {
         Assert.True(Paths.EnsureGitIgnore().Value);
-        Assert.Equal("state/\nlogs/\n", File.ReadAllText(Paths.GitIgnore));
+        Assert.Equal("state/\nlogs/\nspecs/\n", File.ReadAllText(Paths.GitIgnore));
         File.WriteAllText(Paths.GitIgnore, "custom\n");
         Assert.False(Paths.EnsureGitIgnore().Value);
         Assert.Equal("custom\n", File.ReadAllText(Paths.GitIgnore));

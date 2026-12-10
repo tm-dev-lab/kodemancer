@@ -157,7 +157,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   worktree; reviewer judges global criteria with the evidence check; failure → one `final_fix` task
   confirmed by a human; second failure → complete with the failure reported (DLV-095, RPL-045);
   flag. Tier normal. Deps M2-11, M2-09. Est. 300.
-- [ ] **M2-19** Deliver to the user's branch (O4): at COMPLETED fast-forward the user's base branch
+- [x] **M2-19** Deliver to the user's branch (O4): at COMPLETED fast-forward the user's base branch
   only if it has not moved and the checkout is clean, else leave the branch and say so; never
   touches a dirty checkout. Tier normal, Win CI. Deps M2-13. Est. 150.
 - [ ] **M2-20** Plan and docs sync: rulebook ch03/ch04 notes, BLUEPRINT wording after O1-O5. Tier
@@ -235,6 +235,28 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-19 done after two review rounds (fixed one tier up, complex). `approve` records
+  `BaseBranch`/`BaseSha` (new state only; a resumed approve takes the plan commit's parent). At
+  COMPLETED, under the run lock, `BaseHandoff` decides once per integration tip (`HandoffState.Tip`):
+  `delivered` (CAS fast-forward of the base ref, expected = its current SHA) only when the base has not
+  moved (moving only along the integration branch counts as unmoved), the tip descends from it, the
+  checkout is clean outside `.kodemancer/`, and the base is not checked out, rebased or bisected in any
+  worktree; otherwise a coded outcome (`base_unknown`, `base_moved`, `not_fast_forward`,
+  `checkout_dirty`, `base_checked_out`, `checkout_files_in_the_way`, `handoff_git_failed`) shown as a
+  warning with a command; exit stays 0. Decision (orchestrator): the app never moves a checked-out
+  base nor updates the user's working tree (libgit2 checkout may overwrite ignored files); auto-update
+  of a checked-out base is an owner question. `.kodemancer/.gitignore` now also ignores `specs/` (the
+  untracked spec copies otherwise block `git merge --ff-only`); a legacy app-written file is upgraded,
+  user content kept; an untracked copy that differs from the tip is listed, never overwritten. Printed
+  commands: `git switch <base> && git merge --ff-only <branch>` (sh) or `git switch X; if ($?) { git
+  merge ... }` (Windows PowerShell 5.1 and 7), printed only for names matching `[A-Za-z0-9._/-]+`,
+  with the folder to run in; real-shell tests run the exact string (powershell.exe on Windows CI).
+  Round 1: F-01 HIGH the printed command failed on the untracked spec folder, F-02 commands could act
+  on the wrong branch, F-03 outcome reused after new integration, F-04 a rebased branch read as not
+  checked out. Round 2: G-01 PowerShell typographic quotes in branch names, G-02 `&&` fails in
+  PowerShell 5.1. Open: after `revise_task` the branch keeps the first approved copy, so the hand-off
+  reports `checkout_files_in_the_way` for that file; a non-delivered outcome keeps its command until
+  the tip changes. Windows CI green.
 - 2026-12-10: M2-13 done after one review round (fixed one tier up, complex) plus a merge of main.
   CLI: `plan` (drives the M2-16 planner; answers via `--answer`/`--decide`, no prompt), `approve`
   (M2-05 checks; on an existing state refreshes task hashes and resumes `external_edit` parks, the

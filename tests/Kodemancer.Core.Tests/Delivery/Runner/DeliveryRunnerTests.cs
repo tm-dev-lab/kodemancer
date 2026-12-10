@@ -4,6 +4,8 @@ using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Proof;
 using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Git;
+using Kodemancer.Core.Tests.Git.Worktrees;
 using Kodemancer.Core.Models;
 
 namespace Kodemancer.Core.Tests.Delivery.Runner;
@@ -24,6 +26,58 @@ public sealed class DeliveryRunnerTests : IDisposable
 
     private Task<RunReport> Run(RunnerOptions? options = null, params RunTask[] tasks) =>
         _fx.Runner(options).RunAsync(RunnerFixture.Spec, tasks.Length == 0 ? Both : tasks, CancellationToken.None);
+
+    [Fact]
+    public async Task Run_Completed_SavesHandoffOnceAsInformationalWarning()
+    {
+        var report = await Run();
+
+        // M2-19: no base branch recorded in this fixture state, so the outcome is base_unknown; the run stays Completed.
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.Equal(HandoffCodes.BaseUnknown, report.Handoff?.Code);
+        Assert.Contains(report.Warnings, w => w.Code == HandoffCodes.BaseUnknown);
+        var saved = _fx.State().Handoff;
+        Assert.Equal(HandoffCodes.BaseUnknown, saved?.Code);
+
+        var again = await Run();
+        Assert.Equal(RunEnd.Completed, again.End);
+        // Same integration tip: the saved outcome is reused, not decided again.
+        Assert.NotNull(saved?.Tip);
+        Assert.Equal(saved, _fx.State().Handoff);
+    }
+
+    [Fact]
+    public async Task Run_CompletesTwice_HandsOffEachIntegrationTip_F03()
+    {
+        // The user's base: a branch checked out nowhere, at the commit the integration branch started from.
+        var start = GitRefs.Tip(_fx.Main, RunnerFixture.BaseRef).Value!;
+        Assert.True(GitRefs.AdvanceFromExpected(_fx.Main, "refs/heads/trunk", GitRefs.Absent, start, "test", WorktreeFixture.Identity).IsSuccess);
+        _fx.Approve("T1");
+        var loaded = _fx.Store.Load(RunnerFixture.Spec).Value;
+        Assert.True(_fx.Store.Save(loaded.State! with { BaseBranch = "trunk", BaseSha = start }, loaded.Hash).IsSuccess);
+
+        var first = await Run(null, RunnerFixture.Task(T1));
+        Assert.Equal(RunEnd.Completed, first.End);
+        var tip1 = GitRefs.Tip(_fx.Main, RunnerFixture.BaseRef).Value!;
+        Assert.Equal(HandoffCodes.Delivered, first.Handoff?.Code);
+        Assert.Equal(tip1, _fx.State().Handoff?.Tip);
+        Assert.Equal(tip1, GitRefs.Tip(_fx.Main, "refs/heads/trunk").Value);
+
+        // More work integrated after COMPLETED (here a task added by a new approval): the saved outcome is not reused.
+        loaded = _fx.Store.Load(RunnerFixture.Spec).Value;
+        Assert.True(_fx.Store.Save(loaded.State! with { Tasks = [.. loaded.State!.Tasks, new TaskState { TaskId = "T2", ApprovalHash = "h" }] }, loaded.Hash).IsSuccess);
+        var second = await Run();
+        Assert.Equal(RunEnd.Completed, second.End);
+        var tip2 = GitRefs.Tip(_fx.Main, RunnerFixture.BaseRef).Value!;
+        Assert.NotEqual(tip1, tip2);
+        // trunk sat at tip1 (moved only by the first hand-off, along the integration branch): fast-forwarded again.
+        Assert.Equal(HandoffCodes.Delivered, second.Handoff?.Code);
+        Assert.Equal(tip2, _fx.State().Handoff?.Tip);
+        Assert.Equal(tip2, GitRefs.Tip(_fx.Main, "refs/heads/trunk").Value);
+        // F-01 evidence: a real integration commits the spec folder's receipts, never .kodemancer/.gitignore, state or logs.
+        var tree = GitTreeReader.Files(_fx.Main, tip2).Value;
+        Assert.DoesNotContain(tree, p => p.StartsWith(".kodemancer/", StringComparison.Ordinal) && !p.StartsWith(".kodemancer/specs/", StringComparison.Ordinal));
+    }
 
     [Fact]
     public async Task Run_TwoTasksWithDependency_IntegratesBothInOrder()

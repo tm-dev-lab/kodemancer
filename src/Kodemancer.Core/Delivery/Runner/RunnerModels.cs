@@ -157,6 +157,9 @@ public sealed record RunReport(RunEnd End, string Code, string? TaskId, string D
     public NeedsYouKind? Wait { get; init; }
 
     public IReadOnlyList<DeliveryWarning> Warnings { get; init; } = [];
+
+    /// <summary>M2-19: the hand-off to the user's branch, set when the spec completed.</summary>
+    public HandoffState? Handoff { get; init; }
 }
 
 public static class RunnerCodes

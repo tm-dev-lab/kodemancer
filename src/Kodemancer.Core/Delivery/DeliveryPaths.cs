@@ -11,7 +11,16 @@ namespace Kodemancer.Core.Delivery;
 public sealed class DeliveryPaths
 {
     public const string FolderName = ".kodemancer";
-    public const string GitIgnoreContent = "state/\nlogs/\n";
+    /// <summary>
+    /// <c>state/</c> and <c>logs/</c> never reach Git. <c>specs/</c> (M2-19 review F-01): the planner's spec folder sits
+    /// untracked in the user's checkout while the integration branch commits the same paths, and Git refuses to merge or
+    /// switch over an untracked file unless it is ignored. Ignoring only affects untracked copies: once merged, the spec
+    /// folder is tracked like any file. The hand-off checks the copies are identical first, so nothing edited is replaced.
+    /// </summary>
+    public const string GitIgnoreContent = "state/\nlogs/\nspecs/\n";
+
+    /// <summary>The content written before M2-19; an exact copy is upgraded to <see cref="GitIgnoreContent"/>.</summary>
+    public const string LegacyGitIgnoreContent = "state/\nlogs/\n";
 
     public DeliveryPaths(string repoRoot)
     {
@@ -43,7 +52,10 @@ public sealed class DeliveryPaths
 
     public string LockFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".lock");
 
-    /// <summary>Writes <c>.kodemancer/.gitignore</c> (ignoring <c>state/</c> and <c>logs/</c>) only if missing; true when written.</summary>
+    /// <summary>
+    /// Writes <c>.kodemancer/.gitignore</c> (<see cref="GitIgnoreContent"/>) if missing, or over an exact copy of the
+    /// app's earlier content (<see cref="LegacyGitIgnoreContent"/>); any other content is the user's and is kept. True when written.
+    /// </summary>
     public Result<bool, DeliveryError> EnsureGitIgnore()
     {
         try
@@ -55,7 +67,22 @@ public sealed class DeliveryPaths
         }
         catch (IOException) when (File.Exists(GitIgnore))
         {
-            return false;
+            return UpgradeLegacy();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new DeliveryError(DeliveryCodes.IoError, ex.Message);
+        }
+    }
+
+    private Result<bool, DeliveryError> UpgradeLegacy()
+    {
+        try
+        {
+            if (File.ReadAllText(GitIgnore) != LegacyGitIgnoreContent)
+                return false;
+            File.WriteAllText(GitIgnore, GitIgnoreContent);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

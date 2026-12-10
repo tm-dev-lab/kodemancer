@@ -69,11 +69,33 @@ public sealed class DeliveryRunner
                 _ => SpecStatus.InProgress,
             };
             if ((state.Load() ?? state.SaveSpec(specStatus)) is not { } notSaved)
-                return report;
+                return specStatus == SpecStatus.Completed ? Handoff(state, report) : report;
             return report.End == RunEnd.Completed
                 ? Stopped(notSaved, null)
                 : report with { Warnings = [.. report.Warnings, new DeliveryWarning(notSaved.Code, notSaved.Detail)] };
         }
+    }
+
+    /// <summary>
+    /// M2-19: after COMPLETED is saved, once per integration tip: a later COMPLETED with more work integrated (a confirmed
+    /// final fix, a task added by a new approval) decides again (review F-03); a state saved before the tip was recorded
+    /// counts as another tip. A crash between the ref move and this save reruns idempotently (the base already at the tip
+    /// is <c>delivered</c>). The outcome is informational: the run stays Completed.
+    /// </summary>
+    private RunReport Handoff(RunState state, RunReport report)
+    {
+        var s = state.State;
+        var tip = GitRefs.Tip(_parts.Main, "refs/heads/" + WorktreeLayout.IntegrationBranch(s.SpecId)).TryGetValue(out var t) ? t : null;
+        var reuse = s.Handoff is { Tip: { } saved } && saved == tip;
+        var warnings = report.Warnings.ToList();
+        if (!reuse && _parts.Paths.EnsureGitIgnore() is { IsSuccess: false } ignore)
+            warnings.Add(new DeliveryWarning(ignore.Error.Code, ignore.Error.Detail)); // the hand-off then sees the spec copies as in the way
+        var handoff = reuse ? s.Handoff! : BaseHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, _parts.Identity, _parts.Options.Clock());
+        if (!reuse && state.SaveHandoff(handoff) is { } notSaved)
+            warnings.Add(new DeliveryWarning(notSaved.Code, notSaved.Detail));
+        if (!handoff.IsDelivered)
+            warnings.Add(new DeliveryWarning(handoff.Code, handoff.Advice));
+        return report with { Warnings = warnings, Handoff = handoff };
     }
 
     private async Task<RunReport> RunTasksAsync(RunState state, IReadOnlyList<string> order, Dictionary<string, RunTask> tasks,
@@ -212,6 +234,8 @@ internal sealed class RunState(StateStore store, string specId)
     /// <summary>Replaces the stored final verdict (compare-before-write, DLV-005); nothing is written when the status already matches.</summary>
     public DeliveryError? ResetFinal(FinalVerificationState? final) =>
         State.Final?.Status == final?.Status ? null : Write(State with { Final = final });
+
+    public DeliveryError? SaveHandoff(HandoffState handoff) => Write(State with { Handoff = handoff });
 
     public DeliveryError? SaveSpec(SpecStatus status) => State.Status == status ? null : Write(State with { Status = status });
 

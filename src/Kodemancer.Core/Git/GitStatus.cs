@@ -69,6 +69,27 @@ public static class GitStatus
         return changes.All(c => c.Paths.All(p => p.StartsWith(prefix, GitNames.PathComparison)));
     }
 
+    /// <summary>True when <paramref name="path"/> (repository-relative, <c>/</c>-separated) is ignored by the checkout's ignore rules.</summary>
+    public static Result<bool, GitError> IsIgnored(GitRepository repo, string path)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return GitBoundary.Run(() => Result.Ok<bool, GitError>(repo.Repo.Ignore.IsPathIgnored(path)));
+    }
+
+    /// <summary>
+    /// True when <paramref name="path"/> (repository-relative, <c>/</c>-separated) is in the checkout's index, as a file
+    /// or as a folder holding tracked files.
+    /// </summary>
+    public static Result<bool, GitError> IsTracked(GitRepository repo, string path)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var folder = path.TrimEnd('/') + "/";
+        return GitBoundary.Run(() => Result.Ok<bool, GitError>(repo.Repo.Index[path] is not null
+            || repo.Repo.Index.Any(e => e.Path.Replace('\\', '/').StartsWith(folder, GitNames.PathComparison))));
+    }
+
     private static void AddChanges(StatusEntry entry, List<GitChange> changes)
     {
         var s = entry.State;

@@ -23,7 +23,7 @@ public sealed record StageResult(IReadOnlyList<string> StagedPaths, IReadOnlyLis
 /// </summary>
 public static class GitStaging
 {
-    /// <summary>Folders never staged (M2-04's <c>.kodemancer/.gitignore</c> lists the same two).</summary>
+    /// <summary>Folders never staged (<c>.kodemancer/.gitignore</c> lists them too, plus <c>specs/</c> for the untracked spec copies, M2-19).</summary>
     public static readonly IReadOnlyList<string> ExcludedFolders = [".kodemancer/state/", ".kodemancer/logs/"];
 
     /// <summary>Nested-repository rounds before giving up: each round detaches one nesting level.</summary>

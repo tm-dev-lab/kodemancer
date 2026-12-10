@@ -151,6 +151,8 @@ public static class DeliverCommand
         foreach (var g in report.Warnings.GroupBy(w => w.Code))
             host.Err.WriteLine($"warning: {g.Key}{(g.Count() > 1 ? $" (x{g.Count()})" : "")}: {Redact(g.First().Detail)}");
         host.Out.WriteLine($"{report.End}: {report.Code}{(report.TaskId is null ? "" : " [" + report.TaskId + "]")}: {Redact(report.Detail)}");
+        if (report.Handoff is { } handoff)
+            host.Out.WriteLine(DeliveryCommands.HandoffLine(handoff).TrimStart());
         if (report.Pending.Count > 0)
             host.Out.WriteLine("pending: " + string.Join(", ", report.Pending));
         if (report.End is RunEnd.Blocked or RunEnd.NeedsYou)

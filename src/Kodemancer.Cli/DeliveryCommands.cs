@@ -52,6 +52,7 @@ public static class DeliveryCommands
         if (!store.Load(spec).TryGetValue(out var snapshot))
             return Fail(host, store.Load(spec).Error.ToString());
         var who = GitIdentity.Resolve(main).TryGetValue(out var id) ? id : GitIdentity.From(null, null);
+        string? baseBranch = null, baseSha = null;
         if (snapshot.State is null)
         {
             if (!GitTreeReader.Head(main).TryGetValue(out var head))
@@ -61,8 +62,13 @@ public static class DeliveryCommands
             if (!approved.TryGetValue(out var outcome))
                 return Fail(host, $"{approved.Error.Code}: {approved.Error.Detail}");
             host.Err.WriteLine($"{outcome.Branch} at {outcome.Tip[..8]}{(outcome.AlreadyApproved ? " (already approved)" : "")}");
+            // M2-19: the user's branch and where it was, for the fast-forward at COMPLETED (null when HEAD is detached). A
+            // resumed approval started from the plan commit's parent, whatever HEAD is now.
+            var from = outcome.AlreadyApproved && GitBranches.FirstParent(main, outcome.Tip).TryGetValue(out var parent) && parent is not null ? parent : head;
+            if (GitBranches.HeadRef(main).TryGetValue(out var headRef) && headRef?.StartsWith("refs/heads/", StringComparison.Ordinal) == true)
+                (baseBranch, baseSha) = (headRef["refs/heads/".Length..], from);
         }
-        var state = snapshot.State ?? new SpecState { SpecId = spec, Status = SpecStatus.InProgress };
+        var state = snapshot.State ?? new SpecState { SpecId = spec, Status = SpecStatus.InProgress, BaseBranch = baseBranch, BaseSha = baseSha };
         var tasks = folder.Tasks.Tasks.Select(t => Refresh(state.Tasks.FirstOrDefault(s => s.TaskId == t.Id) ?? new TaskState { TaskId = t.Id }, folder.Hash(t.Id)));
         var next = state with
         {
@@ -119,9 +125,15 @@ public static class DeliveryCommands
                     foreach (var o in DeliveryRunner.FinalFixOptions)
                         host.Out.WriteLine($"    unblock {state.SpecId} {final.Fix?.Id} --option {o.Id}: {o.Label}");
             }
+            if (state.Handoff is { } h)
+                host.Out.WriteLine(HandoffLine(h));
             return ExitCodes.Done;
         });
     }
+
+    /// <summary>M2-19: the hand-off outcome as one line, with where to run the command when it did not deliver (only the command in backticks).</summary>
+    internal static string HandoffLine(HandoffState h) =>
+        $"  delivery to your branch: {h.Code}: {R(h.Detail)}{(h.Command is { } c ? $"; run in {h.RunIn}: `{c}`" : "")}";
 
     /// <summary>Prints the receipt committed with the task's integration (DLV-063); it is already redacted (DLV-048).</summary>
     public static int Receipt(CliArgs cli, CliHost host)
@@ -166,6 +178,8 @@ public static class DeliveryCommands
                 host.Out.WriteLine($"Final verification: {final.Status}: {final.Detail}");
                 pending.AddRange(final.Unmet.Select(u => "unmet: " + u).Concat(final.Pending.Select(p => "unverified: " + p)));
             }
+            if (state.Handoff is { } handoff)
+                host.Out.WriteLine(HandoffLine(handoff).TrimStart());
             host.Out.WriteLine($"Total cost: {(spend is null ? "unknown (the spend log cannot be read)" : $"{Usd(spend.Spec.Usd)} over {spend.Spec.Calls} model calls")}");
             host.Out.WriteLine(pending.Count == 0 ? "Pending: none" : "Pending:");
             foreach (var p in pending)

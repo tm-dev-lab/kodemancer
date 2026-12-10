@@ -77,6 +77,14 @@ public sealed record SpecState
 
     /// <summary>M2-18 final verification (DLV-095, RPL-045); null until it first runs.</summary>
     public FinalVerificationState? Final { get; init; }
+
+    /// <summary>M2-19: the user's branch (short name) and its SHA when the plan was approved; null when HEAD was detached.</summary>
+    public string? BaseBranch { get; init; }
+
+    public string? BaseSha { get; init; }
+
+    /// <summary>M2-19: the hand-off to <see cref="BaseBranch"/> at COMPLETED, saved so it runs once.</summary>
+    public HandoffState? Handoff { get; init; }
 }
 
 public enum FinalVerificationStatus
