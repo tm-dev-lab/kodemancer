@@ -140,6 +140,9 @@ public sealed class DeliveryRunner
         }
     }
 
+    /// <summary>The answers to a proposed final-fix task (M2-13 <c>status</c> and <c>unblock</c>).</summary>
+    public static IReadOnlyList<UnblockOption> FinalFixOptions => FinalVerification.FixOptions;
+
     /// <summary>
     /// M2-18: the human's answer to a proposed final-fix task (<see cref="FinalVerification.FixOptions"/>), under the run lock.
     /// Confirming adds the task to the state with its approval hash; the next run delivers it and verifies once more.

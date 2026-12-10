@@ -1,6 +1,7 @@
 using System.Globalization;
 using Kodemancer.Core.Agents;
 using Kodemancer.Core.Binding;
+using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Permissions;
 
@@ -17,6 +18,14 @@ public enum CliCommand
     KeySet,
     KeyList,
     KeyRemove,
+    Plan,
+    Approve,
+    Deliver,
+    Status,
+    Unblock,
+    Accept,
+    Receipt,
+    Report,
     SetupDone,
 }
 
@@ -47,7 +56,7 @@ public sealed record CliArgs(CliCommand Command)
     /// <summary><c>key set|remove &lt;connection&gt;</c>: the connection id.</summary>
     public string? Connection { get; init; }
 
-    /// <summary><c>setup-done &lt;spec&gt; &lt;task&gt;</c>: the spec and task ids.</summary>
+    /// <summary><c>setup-done</c> and the delivery commands: the spec and task ids.</summary>
     public string? SpecId { get; init; }
 
     public string? TaskId { get; init; }
@@ -57,6 +66,20 @@ public sealed record CliArgs(CliCommand Command)
 
     /// <summary><c>eval --loop-off</c>, repeatable (M1-17, Q6): the Nants-only loop extras switched off for the run.</summary>
     public LoopExtras LoopExtras { get; init; } = LoopExtras.AllOn;
+
+    // M2-13 delivery commands (with SpecId and TaskId above).
+    /// <summary>BLUEPRINT §4.1; null keeps Guided.</summary>
+    public AutonomyMode? Autonomy { get; init; }
+
+    public string? Option { get; init; }
+
+    public string? Note { get; init; }
+
+    /// <summary><c>plan --answer &lt;question&gt;=&lt;option&gt;</c>, repeatable (RPL-033).</summary>
+    public IReadOnlyList<string> Answers { get; init; } = [];
+
+    /// <summary>Value-less switches: <c>--decide</c>, <c>--plan-review</c> (M2-17), <c>--final-verification</c> (M2-18); all off by default.</summary>
+    public IReadOnlySet<string> Flags { get; init; } = new HashSet<string>();
 }
 
 /// <summary>A small hand-written parser (no dependency): <c>--name value</c> or <c>--name=value</c>.</summary>
@@ -72,6 +95,28 @@ public static class CliArgsParser
         [CliCommand.KeyList] = ["--config"],
         [CliCommand.KeyRemove] = ["--config"],
         [CliCommand.SetupDone] = ["--repo"],
+        [CliCommand.Plan] = ["--repo", "--config", "--answer", "--decide", "--plan-review", "--autonomy", "--max-usd"],
+        [CliCommand.Approve] = ["--repo"],
+        [CliCommand.Deliver] = ["--repo", "--config", "--autonomy", "--mode", "--max-usd", "--final-verification"],
+        [CliCommand.Status] = ["--repo"],
+        [CliCommand.Unblock] = ["--repo", "--option", "--note"],
+        [CliCommand.Accept] = ["--repo", "--note"],
+        [CliCommand.Receipt] = ["--repo"],
+        [CliCommand.Report] = ["--repo"],
+    };
+
+    private static readonly string[] Switches = ["--decide", "--plan-review", "--final-verification"];
+
+    private static readonly Dictionary<string, CliCommand> DeliveryVerbs = new(StringComparer.Ordinal)
+    {
+        ["plan"] = CliCommand.Plan,
+        ["approve"] = CliCommand.Approve,
+        ["deliver"] = CliCommand.Deliver,
+        ["status"] = CliCommand.Status,
+        ["unblock"] = CliCommand.Unblock,
+        ["accept"] = CliCommand.Accept,
+        ["receipt"] = CliCommand.Receipt,
+        ["report"] = CliCommand.Report,
     };
 
     public static Result<CliArgs, string> Parse(IReadOnlyList<string> args)
@@ -125,18 +170,29 @@ public static class CliArgsParser
                 command = sub.Value;
                 break;
             default:
-                return Fail($"unknown command `{args[0]}`");
+                if (!DeliveryVerbs.TryGetValue(args[0], out command))
+                {
+                    return Fail($"unknown command `{args[0]}`");
+                }
+                break;
         }
         var options = new Dictionary<string, string>(StringComparer.Ordinal);
         var positional = new List<string>();
         var proof = new List<string>();
         var extras = LoopExtras.AllOn;
+        var answers = new List<string>();
+        var flags = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < rest.Count; i++)
         {
             var token = rest[i];
             if (!token.StartsWith("--", StringComparison.Ordinal))
             {
                 positional.Add(token);
+                continue;
+            }
+            if (Switches.Contains(token) && Allowed[command].Contains(token))
+            {
+                flags.Add(token);
                 continue;
             }
             string name;
@@ -169,6 +225,11 @@ public static class CliArgsParser
                 proof.Add(value.Trim());
                 continue;
             }
+            if (name == "--answer")
+            {
+                answers.Add(value.Trim());
+                continue;
+            }
             if (name == "--loop-off")
             {
                 if (extras.Without(value.Trim()) is not { } off)
@@ -183,7 +244,7 @@ public static class CliArgsParser
                 return Fail($"option `{name}` given twice");
             }
         }
-        return Build(command, options, positional, proof).Map(a => a with { LoopExtras = extras });
+        return Build(command, options, positional, proof).Map(a => a with { LoopExtras = extras, Answers = answers, Flags = flags });
     }
 
     private static Result<CliArgs, string> Build(CliCommand command, Dictionary<string, string> o, List<string> positional, List<string> proof)
@@ -216,6 +277,28 @@ public static class CliArgsParser
                 return Fail("`key set` and `key remove` take exactly one connection id");
             }
             parsed = parsed with { Connection = positional[0] };
+        }
+        else if (DeliveryVerbs.ContainsValue(command))
+        {
+            var withTask = command is CliCommand.Unblock or CliCommand.Accept or CliCommand.Receipt;
+            var max = withTask || command == CliCommand.Plan ? 2 : 1;
+            if (positional.Count < (withTask ? 2 : 1) || positional.Count > max || parsed.Repo is null)
+            {
+                var verb = DeliveryVerbs.First(p => p.Value == command).Key;
+                return Fail($"`{verb}` takes <spec>{(withTask ? " <task>" : command == CliCommand.Plan ? " [\"<request>\"]" : "")} and --repo <path>");
+            }
+            if (command == CliCommand.Unblock && !o.ContainsKey("--option"))
+            {
+                return Fail("`unblock` needs --option <id> (`status` lists the options)");
+            }
+            parsed = parsed with
+            {
+                SpecId = positional[0],
+                TaskId = withTask ? positional[1] : null,
+                Task = command == CliCommand.Plan && positional.Count == 2 ? positional[1] : null,
+                Option = command == CliCommand.Accept ? "accept" : o.GetValueOrDefault("--option"),
+                Note = o.GetValueOrDefault("--note"),
+            };
         }
         else if (command == CliCommand.SetupDone)
         {
@@ -258,6 +341,21 @@ public static class CliArgsParser
                 return Fail("--mode must be ask, allowlist or full-auto");
             }
             parsed = parsed with { Mode = m };
+        }
+        if (o.TryGetValue("--autonomy", out var autonomy))
+        {
+            AutonomyMode? a = autonomy.ToLowerInvariant() switch
+            {
+                "guided" => AutonomyMode.Guided,
+                "supervised" => AutonomyMode.Supervised,
+                "autonomous" => AutonomyMode.Autonomous,
+                _ => null,
+            };
+            if (a is null)
+            {
+                return Fail("--autonomy must be guided, supervised or autonomous");
+            }
+            parsed = parsed with { Autonomy = a };
         }
         if (o.TryGetValue("--max-usd", out var usd))
         {

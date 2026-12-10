@@ -168,11 +168,21 @@ internal sealed class CliSandbox : IDisposable
         Err.Dispose();
         try
         {
+            // Git objects are read-only on Windows: Directory.Delete refuses them (as in Core's GitFixture).
+            if (Directory.Exists(Root))
+            {
+                foreach (var f in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+                {
+                    if (new FileInfo(f).LinkTarget is null)
+                        File.SetAttributes(f, FileAttributes.Normal);
+                }
+            }
             Directory.Delete(Root, recursive: true);
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // scripts/test.sh removes the whole TMPDIR at the end anyway
+            // scripts/test.sh removes the whole TMPDIR at the end anyway; said, never swallowed silently.
+            Console.Error.WriteLine($"CliSandbox: {Root} not removed: {e.Message}");
         }
     }
 }

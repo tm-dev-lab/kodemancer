@@ -92,6 +92,47 @@ keys resolved for the run) under `%LOCALAPPDATA%\Kodemancer\sessions\` or `~/.lo
 | 8 | repeated or stalled (loop guard) |
 | 9 | `eval`: a scenario failed, or none passed (all skipped for a missing capability) |
 | 10 | host setup needed (`host_setup_needed`): the agent asks you to run setup it cannot run (what, why, commands, scope, verify command printed on stdout); run it, then run again |
+| 11 | needs you: a delivery task is blocked or waits for a human (`status` lists the options) |
+
+### Delivery commands
+
+```
+kodemancer plan <spec> ["<request>"] --repo <path> [--answer <question>=<option>]... [--decide] [--plan-review]
+                [--autonomy guided|supervised|autonomous] [--max-usd N] [--config <file>]
+kodemancer approve <spec> --repo <path>
+kodemancer deliver <spec> --repo <path> [--autonomy ...] [--mode ...] [--max-usd N] [--final-verification] [--config <file>]
+kodemancer status <spec> --repo <path>
+kodemancer unblock <spec> <task> --option <id> [--note "<text>"] --repo <path>
+kodemancer accept <spec> <task> [--note "<text>"] --repo <path>
+kodemancer receipt <spec> <task> --repo <path>
+kodemancer report <spec> --repo <path>
+kodemancer setup-done <spec> <task> [--repo <path>]
+```
+
+- `plan` runs the planner (Deep tier) and writes `.kodemancer/specs/<spec>/`. Questions are printed and the command
+  exits 11; answer them on the next `plan` with `--answer` or take the recommendations with `--decide`. With
+  `--autonomy autonomous` the plan approves itself when §4.1 allows. `--plan-review` adds one advisory review pass.
+- `approve` checks the plan, commits it to `kodemancer/<spec>` and records each task file's hash. Run it again after
+  editing a task (`unblock --option revise_task`). On a spec that already has a state, `approve` refreshes every task's
+  hash and resumes the tasks parked for an external edit (`external_edit`); the branch keeps the first approved copy.
+- `deliver` reconciles the state with Git, then runs the tasks one at a time. Running it again resumes.
+  `--autonomy supervised` waits before each integration (`accept`). `--max-usd` caps the whole spec.
+  `--final-verification` checks the spec's global criteria at the end; a failure proposes one final-fix task, which
+  you answer with `unblock <spec> <fix task> --option confirm_final_fix|complete_with_failure`.
+- `status` shows the stored state and each waiting task's options. `receipt` prints a task's committed receipt;
+  `report` lists status, cost (from the spend log), receipts and pending items, all from recorded facts.
+- `setup-done` answers a host-setup wait (exit 10): after you run the printed setup, it re-reads the environment,
+  runs the verify command and resumes the same attempt; a failed or refused verify exits 10 again (use `unblock`
+  with `retry` or `revise_task` if it cannot pass). `deliver` also refreshes the environment after such a wait.
+- A command the executor needs approved parks the task (11); add it to `allowed_commands` in the project's command
+  settings (`status` prints the file), then `unblock <spec> <task> --option continue`.
+- Before running, `deliver` checks that every tier a task can escalate to (and its reviewer) is configured
+  (`tier_unbound`, exit 2).
+- Per-session logs (JSONL, secrets redacted): `.kodemancer/logs/<spec>/<task>/`. The state and the logs only land under
+  `.kodemancer/` once its `.gitignore` exists; whichever command runs first writes it (no ignore file, no log or state).
+- `deliver` exit codes: 0 completed, 4 a task waits on a budget cap, 8 stalled on a dependency, 10 a task waits for host
+  setup (also after a failed verify), 11 needs you,
+  2 not approved or invalid plan, 1 a retryable stop (run again).
 
 ### Windows quick start with real keys
 

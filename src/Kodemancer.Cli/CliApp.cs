@@ -17,6 +17,13 @@ public static class CliApp
           kodemancer models [--provider <id>]
           kodemancer config check [--config <file>]
           kodemancer key set <connection> | key list | key remove <connection>   [--config <file>]
+          kodemancer plan <spec> ["<request>"] --repo <path> [--answer <question>=<option>]... [--decide] [--plan-review]
+                          [--autonomy guided|supervised|autonomous] [--max-usd N] [--config <file>]
+          kodemancer approve <spec> --repo <path>
+          kodemancer deliver <spec> --repo <path> [--autonomy ...] [--mode ...] [--max-usd N] [--final-verification] [--config <file>]
+          kodemancer status <spec> --repo <path> | report <spec> --repo <path> | receipt <spec> <task> --repo <path>
+          kodemancer unblock <spec> <task> --option <id> [--note "<text>"] --repo <path>
+          kodemancer accept <spec> <task> [--note "<text>"] --repo <path>
           kodemancer setup-done <spec> <task> [--repo <path>]
           kodemancer --help | --version
 
@@ -36,6 +43,13 @@ public static class CliApp
         skipped, naming the tool and the probes tried. The summary is "P passed, F failed, S skipped"; a run where no scenario passed exits 9.
         eval --loop-off <extra> (repeatable) switches a Nants-only loop extra off for the run, to measure it:
         alternation, explore-streak, late-stall, reread-cache, final-check, reminder. The summary names the extras that were off.
+        Delivery: `plan` writes .kodemancer/specs/<spec>/ (questions exit 11; answer with --answer or --decide on the next
+        `plan`). `approve` commits the plan to kodemancer/<spec> and records each task file's hash. `deliver` reconciles
+        with Git, then runs the tasks one at a time; running it again resumes. `status` lists each waiting task's
+        options; `unblock` applies one (`confirm_final_fix`/`complete_with_failure` answer a proposed final-fix task);
+        `accept` = `unblock --option accept` (Supervised). `receipt` and `report` read the committed receipts, the state
+        and the spend log. --plan-review and --final-verification are off by default. Session logs per task:
+        .kodemancer/logs/<spec>/<task>/ (git-ignored, secrets redacted).
         """;
 
     public static async Task<int> RunAsync(IReadOnlyList<string> args, CliHost host, CancellationToken ct)
@@ -61,6 +75,13 @@ public static class CliApp
                 CliCommand.KeySet => KeyCommand.Set(cli, host),
                 CliCommand.KeyList => KeyCommand.List(cli, host),
                 CliCommand.KeyRemove => KeyCommand.Remove(cli, host),
+                CliCommand.Plan => await PlanCommand.ExecuteAsync(cli, host, ct).ConfigureAwait(false),
+                CliCommand.Approve => DeliveryCommands.Approve(cli, host),
+                CliCommand.Deliver => await DeliverCommand.ExecuteAsync(cli, host, ct).ConfigureAwait(false),
+                CliCommand.Status => DeliveryCommands.Status(cli, host),
+                CliCommand.Unblock or CliCommand.Accept => DeliverCommand.Unblock(cli, host),
+                CliCommand.Receipt => DeliveryCommands.Receipt(cli, host),
+                CliCommand.Report => DeliveryCommands.Report(cli, host),
                 CliCommand.SetupDone => await SetupDoneCommand.ExecuteAsync(cli, host, ct).ConfigureAwait(false),
                 _ => ExitCodes.Usage,
             };

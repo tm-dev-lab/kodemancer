@@ -62,6 +62,21 @@ public static class GitTreeReader
         });
     }
 
+    /// <summary>The bytes of a file in <paramref name="commit"/> (M2-13 receipts); null when the path is not a file there.</summary>
+    public static Result<byte[]?, GitError> ReadFile(GitRepository repo, string commit, string path)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        if (GitNames.CheckSha(commit, "commit") is { } invalid)
+            return invalid;
+        return GitBoundary.Run(() =>
+        {
+            using var stream = (repo.Repo.Lookup<Commit>(commit)?[path]?.Target as Blob)?.GetContentStream();
+            using var copy = new MemoryStream();
+            stream?.CopyTo(copy);
+            return Result.Ok<byte[]?, GitError>(stream is null ? null : copy.ToArray());
+        });
+    }
+
     /// <summary>Number of lines of a text file in <paramref name="commit"/>; null when it is missing, binary or unreadable.</summary>
     public static int? LineCount(GitRepository repo, string commit, string path)
     {

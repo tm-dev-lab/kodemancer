@@ -150,6 +150,12 @@ public sealed record RunReport(RunEnd End, string Code, string? TaskId, string D
     /// <summary>Stalled: the tasks still waiting.</summary>
     public IReadOnlyList<string> Pending { get; init; } = [];
 
+    /// <summary>
+    /// M2-13 review F-01: NeedsYou: what the task waits for, whatever the last record's code (a failed host-setup verify
+    /// still waits for host setup). Null for other ends.
+    /// </summary>
+    public NeedsYouKind? Wait { get; init; }
+
     public IReadOnlyList<DeliveryWarning> Warnings { get; init; } = [];
 }
 

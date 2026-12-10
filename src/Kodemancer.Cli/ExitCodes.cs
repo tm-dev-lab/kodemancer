@@ -1,3 +1,7 @@
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Integration;
+using Kodemancer.Core.Delivery.Review;
+using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Core.Models;
 
 namespace Kodemancer.Cli;
@@ -16,6 +20,30 @@ public static class ExitCodes
     public const int Stalled = 8;
     public const int EvalFailed = 9;
     public const int HostSetupNeeded = 10;
+    public const int NeedsYou = 11;
+
+    /// <summary>
+    /// M2-13: a delivery run's end. A host-setup wait keeps its own 10 and a budget wait its own 4 (as for <c>run</c>),
+    /// decided by the wait's kind, not the last record's code (review F-01: a failed verify still waits for host setup);
+    /// every other block or wait is 11. Completed is 0 even when the final verification failed (reported, nothing to answer).
+    /// </summary>
+    public static int For(RunReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        return report.End switch
+        {
+            RunEnd.Completed => Done,
+            RunEnd.NeedsYou when report.Wait == NeedsYouKind.HostSetup => HostSetupNeeded,
+            RunEnd.NeedsYou when report.Wait == NeedsYouKind.Budget => Budget,
+            RunEnd.NeedsYou when report.Code == "host_setup_needed" => HostSetupNeeded,
+            RunEnd.NeedsYou when report.Code is RunnerCodes.TaskBudget or RunnerCodes.SpecBudget or ReviewCodes.ReviewBudget => Budget,
+            RunEnd.NeedsYou or RunEnd.Blocked => NeedsYou,
+            RunEnd.Stalled => Stalled,
+            RunEnd.Cancelled => Cancelled,
+            RunEnd.Stopped when report.Code is RunnerCodes.PlanInvalid or RunnerCodes.NoRepository or IntegrationCodes.BaseMissing => Usage,
+            _ => Internal,
+        };
+    }
 
     public const string Table =
         """
@@ -32,6 +60,10 @@ public static class ExitCodes
           9  eval: a scenario failed, or none passed (all skipped for a missing capability)
          10  host setup needed (host_setup_needed): the agent asks you to run setup commands it cannot run
              (printed on stdout: what, why, commands, scope, verify command); run them, then run again
+         11  needs you: a delivery task is blocked or waits for a human (`status` shows the options;
+             answer with `unblock`, `accept` or `approve`, then `deliver` again)
+        Delivery (`deliver`): 0 completed, 4 a budget cap parked a task, 8 stalled on a dependency, 10 host
+        setup, 11 needs you, 2 not approved or invalid plan, 1 a retryable stop (I/O, Git, lock): run again.
         """;
 
     public static int For(LoopOutcome outcome) => outcome switch

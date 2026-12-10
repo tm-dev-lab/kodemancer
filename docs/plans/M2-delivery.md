@@ -126,7 +126,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   DONE without commit → reintegrate (DLV-001); IN_PROGRESS → commit WIP, new session with progress
   block; orphan sweep; fail closed without a base (DLV-082); stale run lock and git `*.lock`; named
   crash-point seam for tests. Tier complex. Deps M2-11. Est. 350.
-- [ ] **M2-13** CLI delivery commands: `plan` (stub until M2-16, reads a hand-written spec folder),
+- [x] **M2-13** CLI delivery commands: `plan` (stub until M2-16, reads a hand-written spec folder),
   `approve`, `deliver` (reconcile then run; re-running = resume), `status`, `unblock <spec> <task>
   --option <id>`, `accept` (Supervised), `receipt`, `report` (code-generated from receipts: cost,
   pending; RPL-011 facts); exit code 11 "needs you"; one JSONL log per task session; README and
@@ -235,6 +235,24 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-13 done after one review round (fixed one tier up, complex) plus a merge of main.
+  CLI: `plan` (drives the M2-16 planner; answers via `--answer`/`--decide`, no prompt), `approve`
+  (M2-05 checks; on an existing state refreshes task hashes and resumes `external_edit` parks, the
+  branch keeps the first approved copy), `deliver` (reconcile then run; re-running resumes; warnings
+  printed once per code), `status`, `unblock <spec> <task> --option <id>` (also
+  `confirm_final_fix`/`complete_with_failure` for the proposed fix only), `accept`, `receipt`,
+  `report` (from receipts on `kodemancer/<spec>`, the state and the spend log; "no record of
+  execution" otherwise, RPL-011). Opt-ins off by default: `--plan-review`, `--final-verification`;
+  `--autonomy`, `--max-usd`. `RefreshHostEnvironment` wired. Exit codes by wait kind
+  (`RunReport.Wait`): 10 host setup, 4 budget, 11 other needs-you/blocked, 8 stalled, 6 cancelled, 2
+  invalid input/`tier_unbound`/`base_missing`, 1 retryable stop. Unbound escalation tiers refused up
+  front; mid-run `tier_unbound` blocks the task (no exception). Executor approvals park NeedsYou and
+  `status` points to `allowed_commands` (no console prompt mid-`deliver`). One JSONL log per session
+  under `.kodemancer/logs/<spec>/<task>/`, written only once `.kodemancer/.gitignore` exists. Round 1:
+  F-01 a host-setup wait after a failed verify exited 11; F-02 state and logs landed without the
+  ignore file on a hand-written spec. Windows CI caught test cleanup failing on read-only Git objects
+  (fixed). Size: about +703 Cli code lines against a 675 stop line, accepted. Open: no end-to-end
+  `deliver` test with a fake model (M2-14); an edited `.kodemancer/.gitignore` is not checked.
 - 2026-12-10: M2-23 done after one review round (fixed one tier up, complex). Root cause of the
   M2-18 CI flake: starvation, a reader looping Load reopened the file right after each close, so a
   save's bounded retry (~0.45 s) kept meeting an open handle (a Windows replace fails with any handle

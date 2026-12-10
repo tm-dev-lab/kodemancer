@@ -49,7 +49,7 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
                 DTS.InReview => await ReviewAsync().ConfigureAwait(false),
                 DTS.Approved or DTS.Integrating => await IntegrateAsync(skipAcceptance: false).ConfigureAwait(false),
                 DTS.Blocked => Report(RunEnd.Blocked, Task.Block?.Code ?? "blocked", Task.Block?.Detail ?? ""),
-                DTS.NeedsYou => Report(RunEnd.NeedsYou, "needs_you", Task.NeedsYou.Count > 0 ? Task.NeedsYou[^1].Detail : ""),
+                DTS.NeedsYou => StillWaiting(),
                 _ => Finished,
             };
             if (step is not null)
@@ -353,7 +353,19 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
     {
         var t = from ?? Task;
         var parked = t with { Status = DTS.NeedsYou, ResumeStatus = resume, NeedsYou = [.. t.NeedsYou, new NeedsYouRecord(kind, $"{code}: {detail}", _o.Clock())] };
-        return Save(parked) ?? Report(RunEnd.NeedsYou, code, detail);
+        return Save(parked) ?? Report(RunEnd.NeedsYou, code, detail) with { Wait = kind };
+    }
+
+    /// <summary>
+    /// M2-13: a run that finds the task still parked reports the last record's code (Park stores "&lt;code&gt;: &lt;detail&gt;")
+    /// and its kind, so the CLI gives the exit code of the wait (review F-01: 10 host setup, 4 budget, else 11).
+    /// </summary>
+    private RunReport StillWaiting()
+    {
+        if (Task.NeedsYou is not [.., var last])
+            return Report(RunEnd.NeedsYou, "needs_you", "");
+        var i = last.Detail.IndexOf(": ", StringComparison.Ordinal);
+        return Report(RunEnd.NeedsYou, i > 0 ? last.Detail[..i] : "needs_you", last.Detail) with { Wait = last.Kind };
     }
 
     /// <summary>DLV-008/009 plus Q12: the block carries its code, class, facts and the code-generated options.</summary>

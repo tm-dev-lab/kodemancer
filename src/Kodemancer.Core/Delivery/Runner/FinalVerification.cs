@@ -75,7 +75,8 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         if (!spend.TryGetValue(out var spent))
             return (Unavailable(spend.Error.Code, spend.Error.Detail), null);
         if (SpendCaps.Reached(parts.Options.SpecBudget, spent.Spec))
-            return (null!, new RunReport(RunEnd.NeedsYou, RunnerCodes.SpecBudget, null, $"spent {spent.Spec.Usd} USD on the spec; the final verification waits"));
+            return (null!, new RunReport(RunEnd.NeedsYou, RunnerCodes.SpecBudget, null, $"spent {spent.Spec.Usd} USD on the spec; the final verification waits")
+            { Wait = NeedsYouKind.Budget });
         var tip = GitRefs.Tip(parts.Main, "refs/heads/" + WorktreeLayout.IntegrationBranch(state.SpecId));
         if (!tip.TryGetValue(out var sha) || sha is null)
             return (Unavailable(tip.IsSuccess ? Integration.IntegrationCodes.BaseMissing : tip.Error.Code, "the integration branch cannot be read"), null);
