@@ -57,7 +57,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   cleanup failure never undoes DONE (DLV-027); worktree then branch (DLV-028); `core.autocrlf=false`,
   `.gitattributes` honoured, long paths (DLV-089); stale `*.lock` cleared only in app-owned git dirs
   after the run lock proves the old process dead. Tier complex, Win CI. Deps M2-02. Est. 400.
-- [ ] **M2-04** Spec, task and state files: spec = Markdown + YAML front matter (id, title,
+- [x] **M2-04** Spec, task and state files: spec = Markdown + YAML front matter (id, title,
   status) with Context, Approach, Assumptions, Global Acceptance Criteria (RPL-015/016, no test
   command fields); task (agent-written): `id`, `title`, `depends_on`, `scope` globs, `tier` (simple|normal|complex),
   `skills`, `proof` (list of commands), `covers`, body with Objective and numbered criteria
@@ -191,6 +191,18 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   market audit and the M1 Decision Log; reviewed by the orchestrator).
 - 2026-12-10: M2-00 done (`scripts/loc.sh`; src 24,659 raw / 19,265 code lines). Approved first
   review.
+- 2026-12-10: M2-04 done after one review round, fixed one tier up (complex). Size stop at ~890
+  lines accepted (Decision Log); final +1,139 code lines in Core. Windows CI first caught test
+  fixtures depending on LF checkouts and run-lock contention reported as `io_error`. Review F-01
+  HIGH a recursive YAML key overflowed the stack inside YamlDotNet and F-02 HIGH an alias bomb as a
+  key hung the CPU (front matter is now read from parser events: no anchors, aliases, tags,
+  non-scalar keys, depth over 2); F-03 deep nesting threw; F-04 Windows device names passed as ids;
+  F-05 readers and writers of state and spend blocked each other on Windows; F-06 state load
+  accepted unknown versions and bad task ids. Windows fact: a replace is blocked by any open handle,
+  even one sharing Delete; a bounded retry (~0.45 s) is the mechanism, then `file_busy`. New codes:
+  `file_busy`, `lock_unverifiable`. Noted: an unknown nested front matter field fails the file
+  (`invalid_yaml`) instead of warning; a read-only target on Windows reports `file_busy`; a residual
+  race when two contenders clear a crash-left takeover marker at the same instant.
 
 ## Decision Log
 

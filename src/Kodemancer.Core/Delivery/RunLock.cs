@@ -1,0 +1,229 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Kodemancer.Core.Models;
+
+namespace Kodemancer.Core.Delivery;
+
+/// <summary>Process identity for the run lock; faked in tests.</summary>
+public interface IProcessProbe
+{
+    int CurrentPid { get; }
+
+    /// <summary>Start time of a running process; null when it is not running or its start time cannot be read.</summary>
+    DateTimeOffset? StartTimeOf(int pid);
+}
+
+/// <summary>The real probe. A process whose start time cannot be read is not one of ours, so its lock is stale.</summary>
+public sealed class SystemProcessProbe : IProcessProbe
+{
+    public int CurrentPid => Environment.ProcessId;
+
+    public DateTimeOffset? StartTimeOf(int pid)
+    {
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            return p.HasExited ? null : new DateTimeOffset(p.StartTime.ToUniversalTime(), TimeSpan.Zero);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+            return null;
+        }
+    }
+}
+
+/// <summary>
+/// One delivery run per spec: <c>.kodemancer/state/&lt;spec&gt;.lock</c> holds the owner's PID and start time.
+/// Acquire fails with <c>lock_held</c> while that process lives with the same start time; a lock whose PID is dead,
+/// reused by another process (different start time) or unreadable for longer than a short grace is stale and taken over.
+/// </summary>
+public sealed class RunLock : IDisposable
+{
+    /// <summary>Start times read twice can differ by clock rounding; a reused PID starts later than this.</summary>
+    private static readonly TimeSpan SameStart = TimeSpan.FromSeconds(1);
+
+    /// <summary>A lock younger than this that does not parse yet is being written, not stale.</summary>
+    private static readonly TimeSpan WriteGrace = TimeSpan.FromSeconds(5);
+
+    /// <summary>A takeover takes milliseconds; a marker older than this was left by a crash.</summary>
+    private static readonly TimeSpan MarkerTimeout = TimeSpan.FromSeconds(30);
+
+    private readonly string _path;
+    private readonly byte[] _content;
+    private bool _released;
+
+    private RunLock(string path, byte[] content)
+    {
+        _path = path;
+        _content = content;
+    }
+
+    /// <summary>The nonce makes every lock's bytes unique, so "is it still the lock I judged" is a byte compare.</summary>
+    private sealed record LockInfo(int Pid, DateTimeOffset StartedAt, string Nonce);
+
+    public static Result<RunLock, DeliveryError> Acquire(string path, IProcessProbe probe)
+    {
+        ArgumentNullException.ThrowIfNull(probe);
+        // A lock without our real start time would look stale to every contender (two runs on one spec), so a
+        // process that cannot read its own start time refuses to run rather than hold an unverifiable lock.
+        if (probe.StartTimeOf(probe.CurrentPid) is not { } me)
+        {
+            return new DeliveryError(DeliveryCodes.LockUnverifiable, $"cannot read the start time of this process (PID {probe.CurrentPid}); the run lock could not be told apart from a stale one");
+        }
+        var content = JsonSerializer.SerializeToUtf8Bytes(new LockInfo(probe.CurrentPid, me, Guid.NewGuid().ToString("N")), DeliveryJson.Line);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                if (TryCreate(path, content))
+                {
+                    return new RunLock(path, content);
+                }
+                if (ReadOrNull(path) is not { } existing)
+                {
+                    continue; // Released or moved aside meanwhile.
+                }
+                if (Live(path, existing, probe) is { } pid)
+                {
+                    return new DeliveryError(DeliveryCodes.LockHeld, $"another delivery run (PID {pid}) holds this spec");
+                }
+                if (!RemoveStale(path, existing, content))
+                {
+                    return new DeliveryError(DeliveryCodes.LockHeld, "another delivery run is taking over this spec");
+                }
+            }
+            return new DeliveryError(DeliveryCodes.LockHeld, "another delivery run took over this spec");
+        }
+        catch (Exception ex) when (SharedFile.IsContention(ex))
+        {
+            return new DeliveryError(DeliveryCodes.LockHeld, $"the run lock is in use by another process: {ex.Message}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new DeliveryError(DeliveryCodes.IoError, ex.Message);
+        }
+    }
+
+    /// <summary>Removes the lock if it is still ours. Idempotent.</summary>
+    public void Dispose()
+    {
+        if (_released)
+        {
+            return;
+        }
+        _released = true;
+        try
+        {
+            if (ReadOrNull(_path) is { } now && now.AsSpan().SequenceEqual(_content))
+            {
+                File.Delete(_path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning($"run lock not released: {_path}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Holder PID when the lock belongs to a live process; an unreadable lock counts as live while young (being written).</summary>
+    private static int? Live(string path, byte[] existing, IProcessProbe probe)
+    {
+        if (Holder(existing) is not { } holder)
+        {
+            return DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < WriteGrace ? 0 : null;
+        }
+        return probe.StartTimeOf(holder.Pid) is { } started && (started - holder.StartedAt).Duration() <= SameStart
+            ? holder.Pid
+            : null;
+    }
+
+    /// <summary>
+    /// <see cref="FileMode.CreateNew"/> is atomic on Windows and Unix: exactly one creator wins. A name that just
+    /// vanished, or (Windows) is still pending delete, is retried briefly; contention left after that propagates.
+    /// </summary>
+    private static bool TryCreate(string path, byte[] content)
+    {
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                using var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
+                fs.Write(content);
+                fs.Flush(flushToDisk: true);
+                return true;
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                return false;
+            }
+            catch (Exception ex) when (i < 5 && (ex is IOException || SharedFile.IsContention(ex)))
+            {
+                Thread.Sleep(10 * (i + 1));
+            }
+        }
+    }
+
+    /// <summary>Reads while a writer may still hold the file (Windows sharing) or a contender may move it.</summary>
+    private static byte[]? ReadOrNull(string path)
+    {
+        try
+        {
+            using var fs = SharedFile.OpenRead(path);
+            using var ms = new MemoryStream();
+            fs.CopyTo(ms);
+            return ms.ToArray();
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows() && !File.Exists(path))
+        {
+            return null; // Pending delete (another handle still open): already gone for our purposes.
+        }
+    }
+
+    /// <summary>
+    /// Stale takeover. Only the holder of the <c>.takeover</c> marker (taken with CreateNew, so one contender wins)
+    /// removes the stale lock, and only if its bytes are still the ones judged stale: a moved-aside or re-read-then-
+    /// delete scheme without the marker let a slow contender remove a fresh lock (two winners in the race test).
+    /// A marker left by a crash is abandoned after <see cref="MarkerTimeout"/>. False when another contender holds it.
+    /// </summary>
+    private static bool RemoveStale(string path, byte[] judged, byte[] content)
+    {
+        var marker = path + ".takeover";
+        if (File.Exists(marker) && DateTime.UtcNow - File.GetLastWriteTimeUtc(marker) > MarkerTimeout)
+        {
+            File.Delete(marker);
+        }
+        if (!TryCreate(marker, content))
+        {
+            return false;
+        }
+        try
+        {
+            if (ReadOrNull(path) is { } now && now.AsSpan().SequenceEqual(judged))
+            {
+                File.Delete(path);
+            }
+            return true;
+        }
+        finally
+        {
+            File.Delete(marker);
+        }
+    }
+
+    private static LockInfo? Holder(byte[] json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<LockInfo>(json, DeliveryJson.Line);
+        }
+        catch (JsonException)
+        {
+            return null; // Empty or cut lock: a crash while creating it, or a write in progress.
+        }
+    }
+}
