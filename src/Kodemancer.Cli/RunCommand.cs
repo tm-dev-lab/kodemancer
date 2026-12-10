@@ -7,6 +7,7 @@ using Kodemancer.Core.Permissions;
 using Kodemancer.Core.Tools;
 using Kodemancer.Core.Tools.Commands;
 using Kodemancer.Core.Tools.Files;
+using Kodemancer.PowerShell;
 
 namespace Kodemancer.Cli;
 
@@ -64,7 +65,11 @@ public static class RunCommand
         var broker = new ApprovalBroker(_ => store, approver) { Timeout = host.ApprovalTimeout };
         approver.Broker = broker;
         const string projectId = "cli";
-        var gate = new PolicyCommandGate(store, broker, approver, () => new ApprovalContext(projectId, runId, AgentRole.Developer) { ProofCommands = cli.Proof });
+        var gate = new PolicyCommandGate(store, broker, approver, () => new ApprovalContext(projectId, runId, AgentRole.Developer) { ProofCommands = cli.Proof })
+        {
+            // M1-18c: run_command lines are PowerShell 7, parsed and checked part by part (M1-18b).
+            ShellParser = ShellParser.Instance,
+        };
         // M1-20: protected file writes ask through the same broker, once-only.
         context.WriteGate = gate;
         var tools = FileTools.All()

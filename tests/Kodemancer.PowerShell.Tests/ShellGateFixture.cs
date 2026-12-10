@@ -14,8 +14,10 @@ internal sealed class ShellGateFixture : IDisposable
 {
     private readonly string _parent;
 
-    public ShellGateFixture(CommandPolicy policy, bool windows = false, ICommandJudge? judge = null, Func<string, bool>? isExecutable = null)
+    public ShellGateFixture(
+        CommandPolicy policy, bool windows = false, ICommandJudge? judge = null, Func<string, bool>? isExecutable = null, Func<string, bool>? fileExists = null)
     {
+        FileExists = fileExists ?? (_ => false);
         _parent = Path.Combine(Path.GetTempPath(), "km-shell-" + Guid.NewGuid().ToString("N"));
         var root = Path.Combine(_parent, "ws");
         foreach (var dir in new[] { "src", ".git", ".github/workflows", ".vscode" })
@@ -49,7 +51,13 @@ internal sealed class ShellGateFixture : IDisposable
 
     public Func<string, bool> IsExecutable { get; }
 
+    /// <summary>Which <c>&lt;name&gt;.ps1</c> files exist on the fake PATH (none by default).</summary>
+    public Func<string, bool> FileExists { get; }
+
     public ApprovalContext Context { get; set; } = new("p1", "run1", AgentRole.Developer, "T01", "exec1");
+
+    /// <summary>The PATH the gate sees; defaults to the single fake bin directory.</summary>
+    public string? PathVariable { get; set; }
 
     /// <summary>What the human answers.</summary>
     public ApprovalDecision Answer { get; set; } = ApprovalDecision.Deny;
@@ -58,9 +66,10 @@ internal sealed class ShellGateFixture : IDisposable
 
     public Task<CommandGateDecision> Check(string text, string cwd = ".") =>
         Gate.CheckShellAsync(
-            new ShellGateRequest(text, cwd, Root, new Dictionary<string, string> { ["PATH"] = Windows ? @"C:\bin" : "/usr/bin" })
+            new ShellGateRequest(text, cwd, Root, new Dictionary<string, string> { ["PATH"] = PathVariable ?? (Windows ? @"C:\bin" : "/usr/bin") })
             {
                 IsExecutable = IsExecutable,
+                FileExists = FileExists,
             },
             CancellationToken.None).AsTask();
 

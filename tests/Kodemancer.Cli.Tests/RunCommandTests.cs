@@ -86,7 +86,7 @@ public class RunCommandTests
         Assert.Equal(0, code);
         Assert.Equal(1, input.Reads);
         Assert.Contains("? approve command: dotnet --version", box.Err.ToString(), StringComparison.Ordinal);
-        Assert.Contains(fake.Requests[1].Messages, m => m.Parts.OfType<ToolResultPart>().Any(p => !p.IsError));
+        Assert.Contains(fake.Requests[1].Messages, m => m.Parts.OfType<ToolResultPart>().Any(CliSandbox.Ran));
     }
 
     [Fact]

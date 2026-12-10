@@ -65,6 +65,27 @@ public sealed class ProgramResolverTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Resolve_Windows_SearchesUncEntries_SkipsRelativeAndRootedOnes_ReviewF02()
+    {
+        string[] files = [@".\git.exe", @"node_modules\.bin\git.cmd", @"\bin\git.exe", @"\\srv\share\git.exe", @"C:\bin\git.exe"];
+        bool Exists(string p) => files.Contains(p, StringComparer.OrdinalIgnoreCase);
+        var unc = ProgramResolver.Resolve("git", @".;node_modules\.bin;\bin;\\srv\share;C:\bin", null, windows: true, Exists);
+        Assert.Equal(@"\\srv\share\git.exe", unc.Value.Path, ignoreCase: true);
+        var drive = ProgramResolver.Resolve("git", @".;node_modules\.bin;\bin;C:\bin", null, windows: true, Exists);
+        Assert.Equal(@"C:\bin\git.exe", drive.Value.Path, ignoreCase: true);
+        // Only PATH entries changed: a UNC program token is still refused (LTP-054).
+        Assert.NotNull(ProgramResolver.CheckToken(@"\\srv\share\git.exe", windows: true));
+        Assert.Null(ProgramResolver.SearchableDirectory("rel", windows: true));
+        Assert.Null(ProgramResolver.SearchableDirectory(@"\bin", windows: true));
+        Assert.Null(ProgramResolver.SearchableDirectory(@"C:bin", windows: true));
+        Assert.Null(ProgramResolver.SearchableDirectory(@"%SystemRoot%\system32", windows: true));
+        Assert.Equal(@"\\srv\share", ProgramResolver.SearchableDirectory(@" ""\\srv\share"" ", windows: true));
+        Assert.Null(ProgramResolver.SearchableDirectory(@"\\srv\share", windows: false));
+        Assert.Null(ProgramResolver.SearchableDirectory("bin", windows: false));
+        Assert.Equal("/usr/bin", ProgramResolver.SearchableDirectory("/usr/bin", windows: false));
+    }
+
+    [Fact]
     public void Resolve_RealPathOnPosix_FindsShAndRefusesNonExecutable_LTP054()
     {
         if (OperatingSystem.IsWindows())

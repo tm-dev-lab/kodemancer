@@ -1,0 +1,47 @@
+<Project>
+
+  <!--
+    M1-18c packaging: places the shell helper (Kodemancer.Shell.exe, its engine and its Modules) in a `shell` folder
+    next to the importing project's output, where ShellHelperLocator looks for it. Imported by the Cli and by the test
+    projects that run real commands. Windows only: off Windows there is no helper (run_command reports
+    shell_unavailable). The helper's output path comes from MSBuild (Debug or Release, any RID), never a fixed bin path.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Kodemancer.Shell.csproj"
+                      ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishReadyToRun" />
+  </ItemGroup>
+
+  <Target Name="KmCopyShellHelper" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)Kodemancer.Shell.csproj" Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration)" RemoveProperties="RuntimeIdentifier;SelfContained;PublishReadyToRun">
+      <Output TaskParameter="TargetOutputs" ItemName="_KmShellTarget" />
+    </MSBuild>
+    <PropertyGroup>
+      <_KmShellDir>@(_KmShellTarget->'%(RootDir)%(Directory)')</_KmShellDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_KmShellFiles Include="$(_KmShellDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_KmShellFiles)" DestinationFiles="@(_KmShellFiles->'$(OutDir)shell\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- Publish (Windows targets): the helper is published win-x64 (or the app's RID), framework-dependent, ReadyToRun. -->
+  <Target Name="KmPublishShellHelper" AfterTargets="Publish"
+          Condition="('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows'))) or $(RuntimeIdentifier.StartsWith('win'))">
+    <PropertyGroup>
+      <_KmShellRid>$(RuntimeIdentifier)</_KmShellRid>
+      <_KmShellRid Condition="'$(_KmShellRid)' == ''">win-x64</_KmShellRid>
+    </PropertyGroup>
+    <PropertyGroup>
+      <_KmShellPublishProps>Configuration=$(Configuration);RuntimeIdentifier=$(_KmShellRid);SelfContained=false;PublishReadyToRun=true;PublishTrimmed=false</_KmShellPublishProps>
+    </PropertyGroup>
+    <!-- Restore in its own evaluation (the ReadyToRun compiler pack is a restore-time download), then publish. -->
+    <MSBuild Projects="$(MSBuildThisFileDirectory)Kodemancer.Shell.csproj" Targets="Restore"
+             Properties="$(_KmShellPublishProps);_KmShellRestore=true" />
+    <MSBuild Projects="$(MSBuildThisFileDirectory)Kodemancer.Shell.csproj" Targets="Publish"
+             Properties="$(_KmShellPublishProps);PublishDir=$([System.IO.Path]::GetFullPath('$(PublishDir)'))shell\" />
+  </Target>
+
+</Project>

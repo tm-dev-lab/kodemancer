@@ -59,7 +59,7 @@ public sealed class PolicyCommandGateTests
     {
         var tokens = CommandTokenizer.Tokenize(command).Value;
         program ??= tokens[0].StartsWith('/') ? tokens[0] : "/usr/bin/" + tokens[0];
-        return new(new PreparedCommand(tokens, program, tokens.Skip(1).ToList(), shellWrapper, CommandHost.Direct), cwd, command, Root);
+        return new(new PreparedCommand(tokens, program, tokens.Skip(1).ToList(), shellWrapper), cwd, command, Root);
     }
 
     private static CommandPolicy Policy(PermissionMode mode) =>

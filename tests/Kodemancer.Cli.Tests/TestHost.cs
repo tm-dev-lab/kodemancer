@@ -95,6 +95,14 @@ internal sealed class CliSandbox : IDisposable
 
     public string Root { get; }
 
+    /// <summary>
+    /// M1-18c: an approved command ran. On Windows it runs through the shell helper next to the tests; elsewhere
+    /// there is no helper, and the result is the coded error that comes after the gate.
+    /// </summary>
+    public static bool Ran(ToolResultPart result) => OperatingSystem.IsWindows()
+        ? !result.IsError
+        : result.Content.StartsWith("error: shell_unavailable: ", StringComparison.Ordinal);
+
     public string Home { get; }
 
     public string Repo { get; }

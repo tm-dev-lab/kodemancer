@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using Kodemancer.Core.Permissions.Shell;
 using Kodemancer.Core.Tools.Commands;
@@ -16,9 +17,17 @@ public sealed partial class PolicyCommandGate
     /// <summary>The shell parser (the PowerShell project); null refuses every shell line.</summary>
     public IShellParser? ShellParser { get; init; }
 
+    /// <summary>The verdict for a line; an Allow carries the hash of the plan checked here (M1-18c), for the shell helper.</summary>
     public async ValueTask<CommandGateDecision> CheckShellAsync(ShellGateRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var checkedPlan = new StrongBox<ShellPlan?>();
+        var decision = await CheckShellLineAsync(request, checkedPlan, ct).ConfigureAwait(false);
+        return decision.Allowed && checkedPlan.Value is { } plan ? decision with { PlanHash = ShellPlanHash.Compute(plan) } : decision;
+    }
+
+    private async ValueTask<CommandGateDecision> CheckShellLineAsync(ShellGateRequest request, StrongBox<ShellPlan?> checkedPlan, CancellationToken ct)
+    {
         var ctx = _context();
         var load = _store.Load();
         if (load.Warning is { } warning)
@@ -54,6 +63,7 @@ public sealed partial class PolicyCommandGate
             // Nothing runs on a parse error; a structural refusal, not a denial.
             return CommandGateDecision.Refuse(parsed.Error.Message);
         }
+        checkedPlan.Value = plan;
         var scope = new ShellScope(policy, ctx.Role, request.Root, request.WorkingDirectory, Windows);
         var findings = Findings(plan, scope, request);
         // Any Deny denies the line (LTP-067), whatever the order; a counted denial wins over a refusal.
@@ -136,26 +146,60 @@ public sealed partial class PolicyCommandGate
     /// <summary>A native part: the run_command pipeline unchanged (LTP-053, LTP-054, LTP-067..LTP-070).</summary>
     private ShellFinding Native(ShellPart part, ShellScope scope, ShellGateRequest request)
     {
-        var tokens = part.Tokens;
-        var subject = part.CanonicalText;
         if (part.Name.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))
         {
-            var script = CommandEvaluator.Evaluate(tokens, scope.Policy, scope.Role, Windows, isShellWrapper: true);
-            return script.Verdict == Verdict.Deny
-                ? new ShellFinding(FindingKind.Deny, subject, script.Reason) { IsDenial = script.IsDenial }
-                : ShellFinding.Ask(subject, "a PowerShell script runs arbitrary code; it is never auto-allowed (LTP-070)") with
-                {
-                    NotAlways = AlwaysDeniedReason.Arbitrary,
-                };
+            return ScriptPart(part.Tokens, scope, part.CanonicalText, "a PowerShell script runs arbitrary code; it is never auto-allowed (LTP-070)");
         }
+        var shadow = ShadowingScript(part.Name, request);
+        if (shadow is { NativeResolved: false } orphan)
+        {
+            // No program for the name before the script: the script is what runs, and the text names no file (review F-01).
+            var finding = ScriptPart(part.Tokens, scope, part.CanonicalText,
+                $"`{part.Name}` runs the PowerShell script `{orphan.Hit.Script}` found on PATH, and no program of that name comes first; it is never auto-allowed (LTP-070)");
+            return finding.Kind == FindingKind.Ask ? finding with { OnceOnly = true } : finding;
+        }
+        var native = NativeProgram(part, scope, request);
+        return shadow is { } s ? Shadowed(part, s.Hit, native) : native;
+    }
+
+    /// <summary>
+    /// Review F-01/F-03: PowerShell also finds <c>&lt;name&gt;.ps1</c> on PATH, and a script at or before the program the
+    /// gate checked is what runs. The program's own checks still hold (refusal, denial, outside-root and computed-argument
+    /// asks are kept); what would have been allowed or asked becomes the script's ask, never auto and never "always".
+    /// Next to the program (npm ships npm.ps1 beside npm.cmd) a proof line or run grant still covers it: whoever can write
+    /// there could plant the .cmd too. In an earlier directory the text names a different file than the one that runs,
+    /// so nothing granted on the text applies (proof line, run grant, Full auto): the human, once.
+    /// </summary>
+    private static ShellFinding Shadowed(ShellPart part, ScriptShadowHit hit, ShellFinding native)
+    {
+        if (native.Kind == FindingKind.Deny)
+        {
+            return native;
+        }
+        var reason = hit.BeforeProgram
+            ? $"`{part.Name}` runs the PowerShell script `{hit.Script}` found earlier on PATH, not the program the name suggests; it is never auto-allowed (LTP-070)"
+            : $"`{part.Name}` runs the PowerShell script `{hit.Script}` next to the program on PATH; a script runs arbitrary code; it is never auto-allowed (LTP-070)";
+        var keptAsk = native.Kind == FindingKind.Ask && native.OnceOnly ? $"; {native.Reason}" : string.Empty;
+        return ShellFinding.Ask(native.Subject, reason + keptAsk) with
+        {
+            OnceOnly = hit.BeforeProgram || native.OnceOnly,
+            NotAlways = AlwaysDeniedReason.Arbitrary,
+        };
+    }
+
+    /// <summary>The program's own checks for a native part (no script shadow involved).</summary>
+    private ShellFinding NativeProgram(ShellPart part, ShellScope scope, ShellGateRequest request)
+    {
+        var tokens = part.Tokens;
+        var subject = part.CanonicalText;
         var prepared = CommandPreparer.Prepare(
-            tokens, CommandHost.Direct, scope.Root, scope.AbsoluteWorkingDirectory, request.Environment, Windows, request.IsExecutable);
+            tokens, scope.Root, scope.AbsoluteWorkingDirectory, request.Environment, Windows, request.IsExecutable);
         if (!prepared.TryGetValue(out var cmd))
         {
             return ShellFinding.Refuse(subject, prepared.Error);
         }
         // LTP-053 BatBadBut: cmd.exe re-parses a batch file's arguments.
-        if (cmd.IsShellWrapper && PowerShellHost.CheckArguments(tokens) is { } batch)
+        if (cmd.IsShellWrapper && Tools.Commands.Windows.WindowsCommandLine.CheckBatchThroughPowerShell(tokens) is { } batch)
         {
             return ShellFinding.Refuse(subject, batch);
         }
@@ -182,6 +226,37 @@ public sealed partial class PolicyCommandGate
             NotAlways = cmd.IsShellWrapper || CommandLists.IsWrapperCommand(tokens) ? AlwaysDeniedReason.Arbitrary : AlwaysDeniedReason.Operators,
             AutoCandidate = cmd,
         };
+    }
+
+    /// <summary>A script part: denials still apply; otherwise an ask that is never saved as "always" (LTP-070).</summary>
+    private ShellFinding ScriptPart(IReadOnlyList<string> tokens, ShellScope scope, string subject, string reason)
+    {
+        var script = CommandEvaluator.Evaluate(tokens, scope.Policy, scope.Role, Windows, isShellWrapper: true);
+        return script.Verdict == Verdict.Deny
+            ? new ShellFinding(FindingKind.Deny, subject, script.Reason) { IsDenial = script.IsDenial }
+            : ShellFinding.Ask(subject, reason) with { NotAlways = AlwaysDeniedReason.Arbitrary };
+    }
+
+    /// <summary>
+    /// The <c>&lt;name&gt;.ps1</c> PowerShell would run instead of the PATH x PATHEXT program (review F-01), and whether a
+    /// program resolved at all. A PATHEXT that lists <c>.PS1</c> resolves a script, which is no program: then any script on
+    /// PATH counts as before the program.
+    /// </summary>
+    private (ScriptShadowHit Hit, bool NativeResolved)? ShadowingScript(string name, ShellGateRequest request)
+    {
+        if (ProgramResolver.CheckToken(name, Windows) is not null)
+        {
+            return null; // refused by the structural checks anyway
+        }
+        var isExecutable = request.IsExecutable ?? ProgramResolver.IsExecutableFile;
+        var path = CommandEnvironment.Get(request.Environment, "PATH", Windows);
+        var pathExt = CommandEnvironment.Get(request.Environment, "PATHEXT", Windows);
+        var native = ProgramResolver.Resolve(name, path, pathExt, Windows, isExecutable);
+        var resolved = native.TryGetValue(out var program) && !program.Path.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase)
+            ? program.Path
+            : null;
+        var exists = request.FileExists ?? File.Exists;
+        return ScriptShadow.Find(name, path, resolved, Windows, exists) is { } hit ? (hit, resolved is not null) : null;
     }
 
     /// <summary>LTP-080..LTP-084 per native part: not dangerous runs, a doubt goes to the judge; everything else stays an ask.</summary>

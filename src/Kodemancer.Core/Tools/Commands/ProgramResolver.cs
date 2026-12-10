@@ -71,8 +71,7 @@ public static class ProgramResolver
         var separator = windows ? ';' : ':';
         foreach (var rawDir in (pathVariable ?? string.Empty).Split(separator))
         {
-            var dir = rawDir.Trim().Trim('"');
-            if (dir.Length == 0 || !IsAbsolute(dir, windows))
+            if (SearchableDirectory(rawDir, windows) is not { } dir)
             {
                 continue;
             }
@@ -101,6 +100,24 @@ public static class ProgramResolver
         const UnixFileMode anyExecute = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
         return (File.GetUnixFileMode(path) & anyExecute) != 0;
     }
+
+    /// <summary>
+    /// Review F-02: a PATH entry the lookup searches, unquoted and trimmed, or null. Only entries that do not depend on
+    /// the current drive or directory: drive-absolute or UNC (<c>\\server\share</c>) on Windows, <c>/</c>-absolute
+    /// elsewhere. PowerShell would search a relative entry (<c>.</c>, <c>node_modules\.bin</c>) against the session's
+    /// location, where the model can write; <see cref="CommandEnvironment.Build"/> drops those from the child's PATH, so
+    /// the gate and the helper search the same directories.
+    /// </summary>
+    public static string? SearchableDirectory(string rawEntry, bool windows)
+    {
+        ArgumentNullException.ThrowIfNull(rawEntry);
+        var dir = rawEntry.Trim().Trim('"');
+        return dir.Length > 0 && (IsAbsolute(dir, windows) || (windows && IsUnc(dir))) ? dir : null;
+    }
+
+    /// <summary><c>\\server\share...</c> (either separator): absolute, whatever the current location.</summary>
+    private static bool IsUnc(string path) =>
+        path.Length >= 3 && (path[0] is '\\' or '/') && (path[1] is '\\' or '/') && path[2] is not ('\\' or '/');
 
     internal static bool IsAbsolute(string path, bool windows)
     {

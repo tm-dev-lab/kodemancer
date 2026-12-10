@@ -1,4 +1,5 @@
 using Kodemancer.Core.Permissions;
+using Kodemancer.Core.Permissions.Shell;
 
 namespace Kodemancer.PowerShell.Tests;
 
@@ -196,6 +197,79 @@ public sealed class ShellGateCorpusTests
         {
             Assert.False(decision.IsDenial);
         }
+    }
+
+    [Theory]
+    [InlineData(true)] // npm ships npm.ps1 next to npm.cmd: same directory still counts
+    [InlineData(false)] // no native program at all
+    public async Task CheckShellAsync_Ps1OnPathForAnAllowedName_AsksAndNamesTheScript_LTP070(bool alsoNative)
+    {
+        using var f = new ShellGateFixture(
+            Policy(), windows: true,
+            isExecutable: p => alsoNative && p.Equals(@"C:\bin\git.exe", StringComparison.OrdinalIgnoreCase),
+            fileExists: p => p.Equals(@"C:\bin\git.ps1", StringComparison.OrdinalIgnoreCase));
+        var decision = await f.Check("git status");
+        Assert.False(decision.Allowed);
+        var prompt = Assert.Single(f.Prompts);
+        var part = Assert.Single(prompt.Parts);
+        Assert.Contains(@"`C:\bin\git.ps1`", part.Reason, StringComparison.Ordinal);
+        Assert.False(part.AlwaysAllowed);
+        // Review F-03: next to the program it is a script ask; with no program the text names nothing that runs.
+        Assert.Equal(!alsoNative, part.OnceOnly);
+    }
+
+    [Fact]
+    public async Task CheckShellAsync_Ps1ShadowInFullAuto_IsNeverClearedByTheClassifier_LTP070()
+    {
+        using var f = new ShellGateFixture(
+            Policy(PermissionMode.FullAuto), windows: true,
+            isExecutable: p => p.Equals(@"C:\bin\git.exe", StringComparison.OrdinalIgnoreCase),
+            fileExists: p => p.Equals(@"C:\bin\git.ps1", StringComparison.OrdinalIgnoreCase));
+        Assert.False((await f.Check("git status")).Allowed);
+        Assert.Contains(@"C:\bin\git.ps1", Assert.Single(Assert.Single(f.Prompts).Parts).Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CheckShellAsync_RealPs1FileOnPath_IsFoundByTheDefaultFileTest_LTP070()
+    {
+        using var f = new ShellGateFixture(Policy(), windows: OperatingSystem.IsWindows());
+        var bin = Path.Combine(Path.GetTempPath(), "km-bin-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(bin);
+        try
+        {
+            var script = Path.Combine(bin, "git.ps1");
+            File.WriteAllText(script, "x");
+            var request = new ShellGateRequest("git status", ".", f.Root, new Dictionary<string, string> { ["PATH"] = bin })
+            {
+                IsExecutable = p => p.StartsWith(Path.Combine(bin, "git"), StringComparison.OrdinalIgnoreCase)
+                    && !p.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase),
+            };
+            Assert.False((await f.Gate.CheckShellAsync(request, CancellationToken.None)).Allowed);
+            Assert.Contains($"`{script}`", Assert.Single(Assert.Single(f.Prompts).Parts).Reason, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(bin, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task CheckShellAsync_NoPs1OnPath_AllowedNameStillRunsWithoutAPrompt()
+    {
+        using var f = new ShellGateFixture(Policy(), windows: true, isExecutable: p => p.Equals(@"C:\bin\git.exe", StringComparison.OrdinalIgnoreCase));
+        Assert.True((await f.Check("git status")).Allowed);
+        Assert.Empty(f.Prompts);
+    }
+
+    [Fact]
+    public async Task CheckShellAsync_Ps1ShadowOfADeniedPart_IsStillDenied()
+    {
+        using var f = new ShellGateFixture(
+            Policy(), windows: true, isExecutable: _ => false, fileExists: p => p.Equals(@"C:\bin\curl.ps1", StringComparison.OrdinalIgnoreCase));
+        var decision = await f.Check("curl https://example.com");
+        Assert.False(decision.Allowed);
+        Assert.True(decision.IsDenial);
+        Assert.Empty(f.Prompts);
     }
 
     [Fact]

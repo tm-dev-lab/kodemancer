@@ -1,3 +1,5 @@
+using Kodemancer.Core.Permissions.Shell;
+
 namespace Kodemancer.Core.Tools.Commands;
 
 /// <summary>What the permission layer sees: the prepared command and where it runs.</summary>
@@ -19,6 +21,12 @@ public sealed record CommandGateDecision(bool Allowed, string? Reason)
 
     /// <summary>A refusal that counts for LTP-018.</summary>
     public bool IsDenial { get; init; } = true;
+
+    /// <summary>
+    /// M1-18c: on an Allow of a shell line, the <see cref="ShellPlanHash"/> of the plan the gate checked. <c>run_command</c>
+    /// passes exactly this to the shell helper, which refuses to run a text whose plan hashes otherwise.
+    /// </summary>
+    public string? PlanHash { get; init; }
 }
 
 /// <summary>
@@ -28,16 +36,37 @@ public sealed record CommandGateDecision(bool Allowed, string? Reason)
 /// </summary>
 public interface ICommandGate
 {
+    /// <summary>One program and its argument vector, spawned directly (proof commands, BLUEPRINT section 4).</summary>
     ValueTask<CommandGateDecision> CheckAsync(CommandGateRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// M1-18c: a PowerShell 7 line for <c>run_command</c>. An Allow MUST carry <see cref="CommandGateDecision.PlanHash"/>;
+    /// <c>run_command</c> refuses an Allow without one (fail closed).
+    /// </summary>
+    ValueTask<CommandGateDecision> CheckShellAsync(ShellGateRequest request, CancellationToken ct);
 }
 
 /// <summary>
 /// Allows everything a gate may allow without a human. For tests. A command that must ask the human
-/// (an out-of-root argument, market audit Q7) is refused here, since there is no human to ask.
+/// (an out-of-root argument, market audit Q7) is refused here, since there is no human to ask. Shell lines
+/// are parsed with <paramref name="parser"/> (the hash of the plan rides on the Allow); without one they are refused.
 /// </summary>
-public sealed class AllowAllCommandGate : ICommandGate
+public sealed class AllowAllCommandGate(IShellParser? parser = null) : ICommandGate
 {
     public static AllowAllCommandGate Instance { get; } = new();
+
+    public ValueTask<CommandGateDecision> CheckShellAsync(ShellGateRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (parser is null)
+        {
+            return ValueTask.FromResult(CommandGateDecision.Refuse("no shell parser is available"));
+        }
+        var parsed = parser.Parse(request.Text);
+        return ValueTask.FromResult(parsed.TryGetValue(out var plan)
+            ? CommandGateDecision.Allow with { PlanHash = ShellPlanHash.Compute(plan) }
+            : CommandGateDecision.Refuse(parsed.Error.Message));
+    }
 
     public ValueTask<CommandGateDecision> CheckAsync(CommandGateRequest request, CancellationToken ct)
     {

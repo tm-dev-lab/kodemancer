@@ -8,5 +8,7 @@
     <Company>TM Dev Lab</Company>
     <Product>Kodemancer</Product>
     <Version>0.1.0</Version>
+    <!-- M1-18b/c: one PowerShell SDK version for the gate's parser and the shell helper; the plan hash guards drift. -->
+    <PwshSdkVersion>7.6.11</PwshSdkVersion>
   </PropertyGroup>
 </Project>

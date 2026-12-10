@@ -142,6 +142,26 @@ public sealed class CommandSupportTests
     }
 
     [Fact]
+    public void Build_Windows_PathKeepsOnlyDriveAbsoluteAndUncEntries_ReviewF02()
+    {
+        var host = new Dictionary<string, string> { ["Path"] = @".;C:\bin;;node_modules\.bin;\bin;\\srv\share\tools;C:rel;%X%\y;""C:\Program Files\x"";  C:\pad  " };
+        var env = CommandEnvironment.Build(host, @"C:\t", windows: true);
+        // Normalized (trimmed, unquoted): the child reads exactly the directories the gate searched.
+        Assert.Equal(@"C:\bin;\\srv\share\tools;C:\Program Files\x;C:\pad", CommandEnvironment.Get(env, "PATH", windows: true));
+        // A caller's PATH is filtered too: the rule holds whatever set it.
+        var extra = CommandEnvironment.Build(host, @"C:\t", windows: true, new Dictionary<string, string> { ["PATH"] = @".;C:\a" });
+        Assert.Equal(@"C:\a", CommandEnvironment.Get(extra, "PATH", windows: true));
+    }
+
+    [Fact]
+    public void Build_Posix_PathKeepsOnlyAbsoluteEntries_ReviewF02()
+    {
+        var host = new Dictionary<string, string> { ["PATH"] = ".:/usr/bin::rel/bin: /bin " };
+        Assert.Equal("/usr/bin:/bin", CommandEnvironment.Build(host, "/t", windows: false)["PATH"]);
+        Assert.False(CommandEnvironment.Build(new Dictionary<string, string>(), "/t", windows: false).ContainsKey("PATH"));
+    }
+
+    [Fact]
     public void Build_Windows_NamesAreCaseInsensitive_LTP062()
     {
         var host = new Dictionary<string, string> { ["Path"] = @"C:\Windows", ["SYSTEMROOT"] = @"C:\Windows" };
@@ -198,17 +218,5 @@ public sealed class CommandSupportTests
     {
         var block = WindowsCommandLine.EnvironmentBlock(new Dictionary<string, string> { ["b"] = "2", ["A"] = "1", ["bad=name"] = "x" });
         Assert.Equal("A=1\0b=2\0\0", block);
-    }
-
-    [Fact]
-    public void PowerShellScript_ArgumentsAreLiteralsAndParameterNamesBare_LTP053()
-    {
-        var script = PowerShellHost.Script(["Get-ChildItem", "-Path", "src; rm x", "it's", "$env:HOME", "-Recurse:"]);
-        Assert.Contains("& 'Get-ChildItem' -Path 'src; rm x' 'it''s' '$env:HOME' -Recurse:", script, StringComparison.Ordinal);
-        Assert.Equal("'a\u2019\u2019b'", PowerShellHost.Literal("a\u2019b"));
-        Assert.Contains("'-Bad;x'", PowerShellHost.Script(["x", "-Bad;x"]), StringComparison.Ordinal);
-        var args = PowerShellHost.Arguments(["Get-Date"]);
-        Assert.Equal(["-NoProfile", "-NonInteractive", "-NoLogo", "-EncodedCommand"], args.Take(4));
-        Assert.Equal(PowerShellHost.Script(["Get-Date"]), Encoding.Unicode.GetString(Convert.FromBase64String(args[4])));
     }
 }

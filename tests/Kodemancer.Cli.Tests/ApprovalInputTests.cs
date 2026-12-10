@@ -73,7 +73,7 @@ public class ApprovalInputTests
 
         Assert.Equal(0, code);
         Assert.Equal(2, input.Reads);
-        Assert.False(ResultSeenBy(fake, 1).IsError, ResultSeenBy(fake, 1).Content);
+        Assert.True(CliSandbox.Ran(ResultSeenBy(fake, 1)), ResultSeenBy(fake, 1).Content);
         Assert.True(ResultSeenBy(fake, 2).IsError, ResultSeenBy(fake, 2).Content);
     }
 
@@ -113,8 +113,8 @@ public class ApprovalInputTests
         var code = await CliApp.RunAsync(["run", "t", "--repo", box.Repo], box.Host(input, () => fake, approvalTimeout: TimeSpan.FromSeconds(5)), CancellationToken.None);
 
         Assert.Equal(0, code);
-        Assert.False(ResultSeenBy(fake, 1).IsError, ResultSeenBy(fake, 1).Content);
-        Assert.False(ResultSeenBy(fake, 2).IsError, ResultSeenBy(fake, 2).Content);
+        Assert.True(CliSandbox.Ran(ResultSeenBy(fake, 1)), ResultSeenBy(fake, 1).Content);
+        Assert.True(CliSandbox.Ran(ResultSeenBy(fake, 2)), ResultSeenBy(fake, 2).Content);
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public class ApprovalInputTests
 
         Assert.Equal(0, code);
         var err = box.Err.ToString();
-        Assert.Contains("asked because argument `../x` resolves outside the workspace", err, StringComparison.Ordinal);
+        Assert.Contains("asked because `dotnet --version ../x`: argument `../x` resolves outside the workspace", err, StringComparison.Ordinal);
         Assert.Contains("[o] allow once  [d] deny", err, StringComparison.Ordinal);
         Assert.DoesNotContain("[r] allow for this run", err, StringComparison.Ordinal);
         Assert.True(ResultSeenBy(fake, 1).IsError, ResultSeenBy(fake, 1).Content);

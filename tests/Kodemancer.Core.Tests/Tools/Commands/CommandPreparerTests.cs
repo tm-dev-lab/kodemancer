@@ -1,5 +1,6 @@
 using Kodemancer.Core.Tests.Tools.Files;
 using Kodemancer.Core.Tools.Commands;
+using Kodemancer.Core.Tools.Commands.Windows;
 
 namespace Kodemancer.Core.Tests.Tools.Commands;
 
@@ -16,20 +17,10 @@ public sealed class CommandPreparerTests
         ["PATHEXT"] = ".COM;.EXE;.BAT;.CMD",
     };
 
-    private static Kodemancer.Core.Models.Result<PreparedCommand, string> Prepare(TempWorkspace ws, CommandHost host, params string[] tokens) =>
-        CommandPreparer.Prepare(tokens, host, ws.Context.Sandbox.Root, ws.Context.Sandbox.Root, WindowsEnv, windows: true, WindowsFiles.Contains);
+    private static Kodemancer.Core.Models.Result<PreparedCommand, string> Prepare(TempWorkspace ws, params string[] tokens) =>
+        CommandPreparer.Prepare(tokens, ws.Context.Sandbox.Root, ws.Context.Sandbox.Root, WindowsEnv, windows: true, WindowsFiles.Contains);
 
-    [Fact]
-    public void Prepare_PowerShellHost_IsAShellWrapper_LTP053()
-    {
-        using var ws = new TempWorkspace();
-        var r = Prepare(ws, CommandHost.PowerShell, "npm", "test", "a;b $HOME");
-        Assert.True(r.IsSuccess, r.IsSuccess ? null : r.Error);
-        Assert.True(r.Value.IsShellWrapper);
-        Assert.Equal(@"C:\pwsh\pwsh.exe", r.Value.Program, ignoreCase: true);
-        Assert.Equal(CommandHost.PowerShell, r.Value.Host);
-    }
-
+    /// <summary>M1-18c: a batch file named in a PowerShell line (the composite gate's check, moved from the retired host).</summary>
     [Theory]
     [InlineData("x&calc")]
     [InlineData("a\" \"b")]
@@ -42,30 +33,29 @@ public sealed class CommandPreparerTests
     [InlineData("a<b")]
     [InlineData("line\rbreak")]
     [InlineData("src\\")]
-    public void Prepare_PowerShellHost_RefusesQuotesCmdMetacharactersAndTrailingBackslash_LTP053_LTP054(string arg)
+    public void CheckBatchThroughPowerShell_RefusesQuotesCmdMetacharactersAndTrailingBackslash_LTP053_LTP054(string arg)
     {
-        using var ws = new TempWorkspace();
-        var r = Prepare(ws, CommandHost.PowerShell, "npm", arg);
-        Assert.False(r.IsSuccess);
-        Assert.Contains("PowerShell host", r.Error, StringComparison.Ordinal);
+        var refused = WindowsCommandLine.CheckBatchThroughPowerShell(["npm", arg]);
+        Assert.NotNull(refused);
+        Assert.Contains("run through PowerShell", refused, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Prepare_PowerShellHost_ProgramTokenIsCheckedToo_LTP053()
+    public void CheckBatchThroughPowerShell_PlainArgumentsPassAndTheProgramTokenIsChecked_LTP053()
     {
-        using var ws = new TempWorkspace();
-        Assert.False(Prepare(ws, CommandHost.PowerShell, "npm&calc").IsSuccess);
+        Assert.Null(WindowsCommandLine.CheckBatchThroughPowerShell(["npm", "test", "--watch=false"]));
+        Assert.NotNull(WindowsCommandLine.CheckBatchThroughPowerShell(["npm&calc"]));
     }
 
     [Fact]
     public void Prepare_DirectBatchShim_IsShellWrapperAndRefusesMetacharacters_LTP053()
     {
         using var ws = new TempWorkspace();
-        var ok = Prepare(ws, CommandHost.Direct, "npm", "test");
+        var ok = Prepare(ws, "npm", "test");
         Assert.True(ok.Value.IsShellWrapper);
         Assert.Equal(@"C:\node\npm.cmd", ok.Value.Program, ignoreCase: true);
-        Assert.False(Prepare(ws, CommandHost.Direct, "npm", "x&calc").IsSuccess);
-        var node = Prepare(ws, CommandHost.Direct, "node", "x&y");
+        Assert.False(Prepare(ws, "npm", "x&calc").IsSuccess);
+        var node = Prepare(ws, "node", "x&y");
         Assert.True(node.IsSuccess);
         Assert.False(node.Value.IsShellWrapper);
     }

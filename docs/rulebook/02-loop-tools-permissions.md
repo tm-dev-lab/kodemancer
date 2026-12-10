@@ -508,6 +508,8 @@ The touched-files list holds every `path` argument seen in the session, accumula
 ## H. Command execution
 
 ### LTP-053 No shell: tokenize, never interpret
+> **Kodemancer (2026-12-10, M1-18c):** superseded for `run_command` by the Q1 shell decision. The model writes a PowerShell 7 line; there is no tokenizer and no implicit host. The text goes to Kodemancer's helper (`Kodemancer.Shell.exe`) in a UTF-8 file in the command's temp folder, never through argv quoting, with the gate's plan hash in argv; the helper re-parses with the same parser and refuses on any difference (reserved exit code plus a `kodemancer-shell[<nonce>]:` stderr line carrying the run's fresh nonce, passed in argv, so a command cannot fake a refusal). Interpretation is allowed because what is interpreted is exactly what was checked. The rule's Windows notes still hold for each native part: PATH x PATHEXT resolution in the gate, and a `.bat`/`.cmd` target (npm.cmd) is a shell wrapper, never auto-allowed, refused on cmd metacharacters or a trailing backslash (PowerShell's legacy argument passing for batch files). Proof commands (BLUEPRINT section 4) keep this rule as written: direct spawn, one command per entry. The literal-argument `PowerShellHost` is retired.
+
 **Rule:** `run_command` MUST run the program directly, never through a shell. Tokens are split on whitespace. Single and double quotes group text and are removed. There are no escapes. Unclosed quotes are an error, and an empty command is an error. Program and arguments go to the OS process API as a list.
 **Why:** BLUEPRINT §6.2. Shell grammar is where injection lives.
 **Source:** src/harness/tools.rs:3377-3412, 2514-2531.
@@ -519,6 +521,8 @@ The touched-files list holds every `path` argument seen in the session, accumula
 **Scenarios:** `tokenize_respects_quotes`.
 
 ### LTP-054 Program token and argument paths
+> **Kodemancer (2026-12-10, M1-18c, review F-02):** PowerShell 7.6 searches a relative PATH entry (`.`, `node_modules\.bin`) against the session's current location, where the model can write. `CommandEnvironment.Build` therefore keeps in the child's PATH only drive-absolute and UNC (`\\server\share`) entries on Windows, and `/`-absolute entries elsewhere: relative entries, rooted entries without a drive (`\bin`), drive-relative ones (`C:x`) and unexpanded `%VAR%` entries are dropped, whoever set them. The gate resolves against that same built environment (PATH x PATHEXT and `<name>.ps1`, UNC included), so it searches exactly the directories the helper will. A UNC path is still refused as a program token.
+
 **Rule:**
 - Program (token 0): MUST NOT contain `..`. A relative path with a separator (`./x`, `bin/x`) is refused with guidance to use the bare name or an absolute path. Absolute paths are allowed for the Developer. The Architect may use them only for a read-only program in a system directory.
 - Arguments, which are not inspected as scripts:
@@ -650,6 +654,8 @@ Windows has no swap analogue to cap, because commit charge is what the job memor
 **Source:** src/harness/allowlist.rs:1-31.
 
 ### LTP-067 Evaluation order and outcomes
+> **Kodemancer (2026-12-10, M1-18c):** for a shell line, steps 1-3 run on the whole text; step 4 is the PowerShell parser (a parse error refuses, nothing runs); steps 5-6 run per part (native parts through this evaluator, cmdlets through the cmdlet table, redirects as writes, unknown fragments as once-only asks). Any Deny denies the line; Allow needs every part. Run time follows PowerShell 7: `a && b` runs b only if a succeeded, `a || b` only if it failed, `a; b` always; the exit code is `exit N`, else 0 when the last statement succeeded, else the last native exit code or 1 (`ShellExitStatus`). The Allow carries the hash of the checked plan, which is what the helper runs.
+
 **Rule:** `evaluate(command, policy)` → `Allow | Deny(reason) | NeedsApproval`, in this order:
 1. Longer than 4096 bytes → Deny.
 2. Empty after whitespace normalization → Deny.
@@ -670,6 +676,8 @@ Windows has no swap analogue to cap, because commit charge is what the job memor
 **Scenarios:** `regressao_f03_wrappers_e_caminho_absoluto`; `regressao_f07_interpretadores_nunca_allow`.
 
 ### LTP-069 Structural fail-closed checks
+> **Kodemancer (2026-12-10, M1-18c):** the character deny set is replaced by the parser: PowerShell grammar is a whitelist of understood AST nodes (M1-18b), and anything else (variables, subexpressions, script blocks, `--%`) is an unknown fragment that only the human may run, once. The cmd deny set still applies to the arguments of a `.bat`/`.cmd` part. The working directory may not be `.git` or inside it (written, real and 8.3 long-name paths), checked before the gate.
+
 **Rule:** These MUST give Deny:
 - Outside single quotes: a backtick, `$`, `\` (no escapes are supported), or a newline or CR.
 - Outside double quotes: `<`, `>`, or a lone `&`. Inside double quotes, `;`, `|` and `&` are literal, but a backtick and `$` stay unsafe.
@@ -688,6 +696,8 @@ Since Kodemancer spawns directly (LTP-053), the evaluator only needs to reason a
 **Scenarios:** `regressao_f01_escape_com_barra_invertida`; `regressao_f02_expansao_dollar`; `regressao_f05_f06_estrutura_fail_closed`; `substituicao_e_redirecionamento_sao_deny`; `aspas_protegem_separadores`.
 
 ### LTP-070 Wrappers and interpreters are never auto-allowed
+> **Kodemancer (2026-12-10, M1-18c):** unchanged per part of a shell line. The helper itself is not a wrapper the model can name: it runs only a text whose plan the gate approved. `.ps1` parts stay never-auto; the session runs them (execution policy Bypass) only after the human allowed them. PowerShell's lookup of a bare name also matches `<name>.ps1` in every PATH directory, so the gate walks PATH in order (`ScriptShadow`, reviews F-01 and F-03), even when the name is on the allowlist; a denied pattern still denies, and the prompt names the script. A `<name>.ps1` in the same directory as the program PATH x PATHEXT resolved (npm ships `npm.ps1` next to `npm.cmd`) is an ordinary `.ps1` part: never auto, never "always", but a proof-command line or a run grant still covers it (LTP-074 a/b), since whoever can write that directory could plant the `.cmd` as well. A `<name>.ps1` in an earlier PATH directory, or anywhere on PATH when nothing resolves natively, means the text names a different file than the one that runs: it is a once-only ask of the human, and nothing granted on the text applies (no proof-command match, no run grant, no "always"); Full auto never clears either kind. The program's own checks still run first and win: a refusal (a `.cmd` metacharacter, LTP-053), a denial, or a human-only ask (an argument outside the workspace, one computed at run time) is kept, and only an allow or an ordinary ask becomes the script's ask. A PATHEXT that lists `.PS1` makes the lookup return a script, which is not a program: any `<name>.ps1` then counts as before the program. Only PATH entries that do not depend on the current location are searched, and the child's PATH keeps only those (LTP-054 note, review F-02).
+
 **Rule:** A subcommand MUST be treated as a wrapper (never `Allow`, at most `NeedsApproval`) when any of these holds:
 - its program basename is in WRAPPERS: `sh bash zsh dash env eval exec command builtin xargs nohup time timeout nice ionice sudo doas su setsid stdbuf watch`;
 - it is in INTERPRETERS: `perl ruby node nodejs deno bun php lua luajit tclsh awk gawk mawk nawk sed ed ex vi vim emacs jq gdb make cmake ninja cargo-script`;
@@ -702,6 +712,8 @@ The list is closed. Unknown programs fall back to denied patterns and human appr
 **Scenarios:** `regressao_f03_wrappers_e_caminho_absoluto` (Given `allowed: ["sh *"]`, when `sh -c "ls"`, then NeedsApproval); `regressao_f07_interpretadores_nunca_allow`.
 
 ### LTP-071 Glob matching of policy patterns
+> **Kodemancer (2026-12-10, M1-18c):** patterns match per part of a shell line, on the canonical form (aliases resolved: `rm` is `Remove-Item`), program case-insensitive; a project denied pattern is also matched against the whole line.
+
 **Rule:** Policy patterns MUST be whitespace-normalized when loaded. Matching is anchored over the whole subcommand: `*` matches any run of characters, including none, and every other character is literal and case-sensitive. The allowed match uses the raw subcommand text, so `"cargo" test` does not match `cargo test*` (fail-closed). Quoted wildcards in arguments are allowed (`echo "a*b"`).
 **Why:** Fix F04: double spaces in patterns let commands slip through. Fix F08: quoting the program bypassed `allowed`.
 **Source:** src/harness/allowlist.rs:37-50, 366-368, 459-486.
@@ -709,6 +721,8 @@ The list is closed. Unknown programs fall back to denied patterns and human appr
 **Scenarios:** `regressao_f04_normaliza_padroes`; `regressao_f08_primeira_palavra_com_espaco_entre_aspas`; `case_sensitive`; `glob_basico`.
 
 ### LTP-072 "Always" persistence criteria
+> **Kodemancer (2026-12-10, M1-18c):** "always" saves each eligible part of a shell line, never the whole line, and only parts that pass these criteria on their own.
+
 **Rule:** A command MAY be saved as an allowed pattern ("always") only when all of these hold:
 - once normalized, it is non-empty and at most 4096 bytes;
 - it uses only `[A-Za-z0-9_./:=@%+,~-]` and spaces: no quotes, operators or `*`;
@@ -722,6 +736,8 @@ Otherwise the reason MUST be reported as a stable code: `arbitrary` (wrapper or 
 **Scenarios:** `always_allowable_accepts_plain_literal_commands`; `always_allowable_rejects_wrappers_interpreters_and_unsafe_text`; `always_denied_reason_explains_each_case`; `secret_command_is_never_always_allowed_nor_granted_for_run`.
 
 ### LTP-073 Run-grant key normalization
+> **Kodemancer (2026-12-10, M1-18c):** the grant key of a shell line is taken from the whole text as written; a run grant covers that exact line only. The helper's plan hash is separate: it binds the run to the approved plan, not to a grant.
+
 **Rule:** The key for in-memory grants ("run" scope and the test command) MUST trim the ends and collapse spaces and tabs only outside quotes. Text inside quotes is kept byte for byte, including the rest after an unclosed quote. Outside quotes, `\` escapes the next character. Policy evaluation keeps using full normalization; the grant key is separate.
 **Why:** `echo "a  b"` and `echo "a b"` are different commands. A grant must not cover the other.
 **Source:** src/harness/allowlist.rs:179-221.

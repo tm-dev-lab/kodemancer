@@ -3,12 +3,14 @@
     <Project Path="src/Kodemancer.Cli/Kodemancer.Cli.csproj" />
     <Project Path="src/Kodemancer.Core/Kodemancer.Core.csproj" />
     <Project Path="src/Kodemancer.PowerShell/Kodemancer.PowerShell.csproj" />
+    <Project Path="src/Kodemancer.Shell/Kodemancer.Shell.csproj" />
     <Project Path="src/Kodemancer.Testing/Kodemancer.Testing.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Kodemancer.Cli.Tests/Kodemancer.Cli.Tests.csproj" />
     <Project Path="tests/Kodemancer.Core.Tests/Kodemancer.Core.Tests.csproj" />
     <Project Path="tests/Kodemancer.PowerShell.Tests/Kodemancer.PowerShell.Tests.csproj" />
+    <Project Path="tests/Kodemancer.Shell.Tests/Kodemancer.Shell.Tests.csproj" />
     <Project Path="tests/Kodemancer.Testing.Tests/Kodemancer.Testing.Tests.csproj" />
   </Folder>
 </Solution>

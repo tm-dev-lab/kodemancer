@@ -22,4 +22,7 @@
     <ProjectReference Include="..\..\src\Kodemancer.Testing\Kodemancer.Testing.csproj" />
   </ItemGroup>
 
+  <!-- M1-18c: proof commands run through the shell helper; on Windows it sits in shell\ next to the tests. -->
+  <Import Project="..\..\src\Kodemancer.Shell\ShellHelper.targets" />
+
 </Project>

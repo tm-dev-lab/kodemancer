@@ -45,6 +45,25 @@ public static class WindowsCommandLine
     }
 
     /// <summary>
+    /// M1-18c: a batch file named in a PowerShell line (LTP-053, LTP-054). PowerShell rebuilds a batch file's command
+    /// line with Legacy argument passing: only arguments with spaces are quoted and an embedded <c>"</c> is never
+    /// escaped, so on top of <see cref="CheckBatchArguments"/> (BatBadBut) a trailing <c>\</c> is refused: it would
+    /// escape the closing quote. <paramref name="tokens"/> holds the program first.
+    /// </summary>
+    public static string? CheckBatchThroughPowerShell(IReadOnlyList<string> tokens)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        if (CheckBatchArguments(tokens) is { } refused)
+        {
+            return refused.Replace("batch files (.bat/.cmd)", "batch files (.bat/.cmd) run through PowerShell", StringComparison.Ordinal);
+        }
+        var trailing = tokens.FirstOrDefault(t => t.EndsWith('\\'));
+        return trailing is null
+            ? null
+            : $"argument `{trailing}` ends with a backslash, which a batch file run through PowerShell cannot take safely; drop the trailing backslash";
+    }
+
+    /// <summary>
     /// Command line for <c>cmd.exe</c> running a batch file. Callers must have passed
     /// <see cref="CheckBatchArguments"/>; with no metacharacters, plain quoting is exact.
     /// </summary>

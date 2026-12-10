@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    M1-18c: Kodemancer's own PowerShell 7.6 helper, run once per run_command inside the Job Object (Decision Log
+    "Q1 shell", M1-18a spike). It re-parses the command with the same parser as the gate and refuses a plan-hash
+    mismatch, then runs it in a locked runspace (no profile, only the built-in modules shipped next to it).
+    Build: on Windows the output is RID-specific (System.Management.Automation.dll at the root, so $PSHOME is the
+    helper folder and its Modules are $PSHOME/Modules, as in the spike). Elsewhere it builds RID-less only so the
+    solution compiles; there is no helper off Windows.
+    Publish (from the Cli): win-x64, framework-dependent, ReadyToRun. Never trimmed (trimming breaks the engine).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>Kodemancer.Shell</AssemblyName>
+    <RootNamespace>Kodemancer.Shell</RootNamespace>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishTrimmed>false</PublishTrimmed>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
+    <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.PowerShell.SDK" Version="[$(PwshSdkVersion)]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kodemancer.PowerShell\Kodemancer.PowerShell.csproj" />
+  </ItemGroup>
+
+  <!--
+    The SDK ships the built-in modules only as content under runtimes/<os>/lib/net10.0/Modules. The engine looks for
+    them in $PSHOME/Modules, so the matching OS set is copied there. That folder is the helper's whole PSModulePath.
+  -->
+  <PropertyGroup>
+    <PwshModulesOs Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('win'))">win</PwshModulesOs>
+    <PwshModulesOs Condition="'$(PwshModulesOs)' == '' and '$(RuntimeIdentifier)' != ''">unix</PwshModulesOs>
+    <PwshModulesOs Condition="'$(PwshModulesOs)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win</PwshModulesOs>
+    <PwshModulesOs Condition="'$(PwshModulesOs)' == ''">unix</PwshModulesOs>
+    <PwshModulesSrc>$(NuGetPackageRoot)microsoft.powershell.sdk/$(PwshSdkVersion)/contentFiles/any/any/runtimes/$(PwshModulesOs)/lib/net10.0/Modules/</PwshModulesSrc>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(PwshModulesSrc)**/*" Link="Modules/%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+</Project>

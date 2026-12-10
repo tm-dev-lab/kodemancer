@@ -3,7 +3,11 @@
   <ItemGroup>
     <ProjectReference Include="..\Kodemancer.Core\Kodemancer.Core.csproj" />
     <ProjectReference Include="..\Kodemancer.Testing\Kodemancer.Testing.csproj" />
+    <ProjectReference Include="..\Kodemancer.PowerShell\Kodemancer.PowerShell.csproj" />
   </ItemGroup>
+
+  <!-- M1-18c: the shell helper in `shell\` next to kodemancer.exe (build and publish, Windows). -->
+  <Import Project="..\Kodemancer.Shell\ShellHelper.targets" />
 
   <ItemGroup>
     <InternalsVisibleTo Include="Kodemancer.Cli.Tests" />

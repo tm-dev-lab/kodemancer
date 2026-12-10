@@ -11,6 +11,9 @@ public sealed record ShellGateRequest(string Text, string WorkingDirectory, stri
 {
     /// <summary>File test for program lookup; defaults to <see cref="ProgramResolver.IsExecutableFile"/>.</summary>
     public Func<string, bool>? IsExecutable { get; init; }
+
+    /// <summary>File test for a <c>&lt;name&gt;.ps1</c> on PATH (review F-01); defaults to <see cref="File.Exists(string)"/>.</summary>
+    public Func<string, bool>? FileExists { get; init; }
 }
 
 internal enum FindingKind

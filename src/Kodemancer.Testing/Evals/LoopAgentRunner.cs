@@ -6,6 +6,7 @@ using Kodemancer.Core.Permissions;
 using Kodemancer.Core.Tools;
 using Kodemancer.Core.Tools.Commands;
 using Kodemancer.Core.Tools.Files;
+using Kodemancer.PowerShell;
 
 namespace Kodemancer.Testing.Evals;
 
@@ -77,7 +78,10 @@ public sealed class LoopAgentRunner : IAgentRunner
             new InMemoryPolicyStore(CommandPolicy.Empty),
             new DenyingApprovalBroker(),
             new RecordingEventSink(),
-            () => new ApprovalContext("eval", run, AgentRole.Developer) { ProofCommands = proof });
+            () => new ApprovalContext("eval", run, AgentRole.Developer) { ProofCommands = proof })
+        {
+            ShellParser = ShellParser.Instance,
+        };
         var tools = FileTools.All().Append(new RunCommandTool(CommandRunners.ForCurrentOs(), gate,
             new RunCommandOptions
             {

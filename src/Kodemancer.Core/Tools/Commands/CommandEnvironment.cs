@@ -92,7 +92,26 @@ public static class CommandEnvironment
         {
             env[k] = v;
         }
+        if (env.Keys.FirstOrDefault(k => comparer.Equals(k, "PATH")) is { } pathKey)
+        {
+            env[pathKey] = SearchablePath(env[pathKey], windows);
+        }
         return env;
+    }
+
+    /// <summary>
+    /// Review F-02 (fail closed, one place): keeps only the PATH entries that name a directory whatever the current
+    /// location (<see cref="ProgramResolver.SearchableDirectory"/>). PowerShell searches a relative entry such as
+    /// <c>.</c> or <c>node_modules\.bin</c> (and a rooted <c>\bin</c>) against the session's location, so a file the
+    /// model wrote there would run in place of the program the gate checked. The gate resolves against this same built
+    /// environment, so both search the same directories.
+    /// </summary>
+    public static string SearchablePath(string path, bool windows)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var separator = windows ? ';' : ':';
+        // The normalized directories (trimmed, unquoted), exactly what the gate searches, so both read PATH the same way.
+        return string.Join(separator, path.Split(separator).Select(e => ProgramResolver.SearchableDirectory(e, windows)).OfType<string>());
     }
 
     /// <summary>Value of <paramref name="name"/> in a built environment, matching case-insensitively on Windows.</summary>

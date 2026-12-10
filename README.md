@@ -31,7 +31,9 @@ kodemancer key set <connection> | key list | key remove <connection>   [--config
 ```
 
 - `run` runs the Developer agent in the repository with the real file tools, `run_command` behind the
-  permission gate, and the model of the tier (default `standard`). Progress lines go to stderr, the final
+  permission gate, and the model of the tier (default `standard`). `run_command` takes a PowerShell 7 line,
+  checked part by part and run by Kodemancer's own PowerShell 7.6 in the `shell` folder next to
+  `kodemancer.exe` (Windows only; elsewhere it reports `shell_unavailable`). Progress lines go to stderr, the final
   answer to stdout. Commands that need approval are asked on the console (`o` once, `r` for this run,
   `a` always, `d` deny; a prompt waits for your answer, and Ctrl+C denies it). A path outside the repository or
   a git or search option outside the whitelist is asked with the reason and offers only `o` or `d`; it never

@@ -19,6 +19,11 @@ public sealed class ToolResolverTests : IDisposable
         new ToolProbe(["ln", "-3"], ["--version"], "windows"),
     ]);
 
+    /// <summary>M1-18c: a proof command ran: through the shell helper on Windows; elsewhere past the gate to the coded "no helper" error.</summary>
+    private static bool ProofRan(string result) => OperatingSystem.IsWindows()
+        ? result.StartsWith("exit: 0", StringComparison.Ordinal)
+        : result.StartsWith("error: shell_unavailable: ", StringComparison.Ordinal);
+
     private static ProbeRunner Machine(Dictionary<string, (int, string)?> answers, List<string>? calls = null) => (exe, args) =>
     {
         var key = string.Join(' ', args.Prepend(exe));
@@ -174,7 +179,7 @@ public sealed class ToolResolverTests : IDisposable
         await new LoopAgentRunner().RunAsync("t", workspace, backend, [proof], CancellationToken.None);
 
         string Result(int request) => backend.Requests[request].Messages[^1].Parts.OfType<ToolResultPart>().Single().Content;
-        Assert.False(Result(1).StartsWith("error: command not permitted", StringComparison.Ordinal), Result(1));
+        Assert.True(ProofRan(Result(1)), Result(1));
         Assert.StartsWith("error: command not permitted", Result(2), StringComparison.Ordinal);
     }
 
@@ -192,8 +197,8 @@ public sealed class ToolResolverTests : IDisposable
         await new LoopAgentRunner().RunAsync("t", workspace, backend, ["dotnet --version", "dotnet --list-sdks"], CancellationToken.None);
 
         string Result(int request) => backend.Requests[request].Messages[^1].Parts.OfType<ToolResultPart>().Single().Content;
-        Assert.False(Result(1).StartsWith("error: command not permitted", StringComparison.Ordinal), Result(1));
-        Assert.False(Result(2).StartsWith("error: command not permitted", StringComparison.Ordinal), Result(2));
+        Assert.True(ProofRan(Result(1)), Result(1));
+        Assert.True(ProofRan(Result(2)), Result(2));
         Assert.StartsWith("error: command not permitted", Result(3), StringComparison.Ordinal);
     }
 }

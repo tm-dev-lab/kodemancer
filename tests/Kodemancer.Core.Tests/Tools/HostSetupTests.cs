@@ -3,6 +3,7 @@ using Kodemancer.Core.Agents;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Permissions;
 using Kodemancer.Core.Tests.Agents;
+using Kodemancer.Core.Tests.Tools.Commands;
 using Kodemancer.Core.Tests.Tools.Files;
 using Kodemancer.Core.Tools;
 using Kodemancer.Core.Tools.Commands;
@@ -98,7 +99,7 @@ public sealed class HostSetupTests
     {
         using var ws = new TempWorkspace();
         var runner = new FailingRunner(ElevationGuidance.StartFailure("echo", "elevation", 740));
-        var reg = new ToolRegistry([new RunCommandTool(runner, AllowAllCommandGate.Instance)]);
+        var reg = new ToolRegistry([new RunCommandTool(runner, ShellKit.Gate, ShellKit.Options())]);
         var r = await reg.ExecuteAsync("run_command", """{"command":"echo x"}""", ws.Context, CancellationToken.None);
         Assert.True(r.IsError);
         Assert.False(r.PermissionDenied);
@@ -109,7 +110,7 @@ public sealed class HostSetupTests
     public async Task Execute_GateRefusal_IsPlainErrorNotDenial_LTP058_LTP018()
     {
         using var ws = new TempWorkspace();
-        var reg = new ToolRegistry([new RunCommandTool(new FailingRunner("unused"), new RefusingGate())]);
+        var reg = new ToolRegistry([new RunCommandTool(new FailingRunner("unused"), new RefusingGate(), ShellKit.Options())]);
         var r = await reg.ExecuteAsync("run_command", """{"command":"echo x"}""", ws.Context, CancellationToken.None);
         Assert.True(r.IsError);
         Assert.False(r.PermissionDenied);
@@ -137,6 +138,9 @@ public sealed class HostSetupTests
     private sealed class RefusingGate : ICommandGate
     {
         public ValueTask<CommandGateDecision> CheckAsync(CommandGateRequest request, CancellationToken ct) =>
+            ValueTask.FromResult(CommandGateDecision.Refuse(ProgramRules.PrivilegeRefusal));
+
+        public ValueTask<CommandGateDecision> CheckShellAsync(Core.Permissions.Shell.ShellGateRequest request, CancellationToken ct) =>
             ValueTask.FromResult(CommandGateDecision.Refuse(ProgramRules.PrivilegeRefusal));
     }
 }

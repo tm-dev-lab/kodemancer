@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Kodemancer.Core\Kodemancer.Core.csproj" />
+    <!-- M1-18c: run_command lines are parsed by the gate (the PowerShell 7.6 parser). -->
+    <ProjectReference Include="..\Kodemancer.PowerShell\Kodemancer.PowerShell.csproj" />
   </ItemGroup>
 
 </Project>

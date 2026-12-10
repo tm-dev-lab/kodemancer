@@ -39,7 +39,7 @@ public partial class ProjectSettingsTests
 
         Assert.Equal(0, code);
         Assert.DoesNotContain("approval needed", box.Err.ToString(), StringComparison.Ordinal);
-        Assert.False(CommandResult(fake).IsError, CommandResult(fake).Content);
+        Assert.True(CliSandbox.Ran(CommandResult(fake)), CommandResult(fake).Content);
     }
 
     [Fact]

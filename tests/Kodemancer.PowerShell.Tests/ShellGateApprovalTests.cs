@@ -177,6 +177,21 @@ public sealed class ShellGateApprovalTests
         Assert.Equal("npm run build && Get-ChildItem src", announced.Command);
     }
 
+    [Fact]
+    public async Task CheckShellAsync_Allow_CarriesTheHashOfTheCheckedPlan_DenyDoesNot_M1_18c()
+    {
+        using var f = new ShellGateFixture(Policy(PermissionMode.FullAuto));
+        const string text = "npm run build && Get-ChildItem src";
+        var allowed = await f.Check(text);
+        Assert.True(allowed.Allowed);
+        Assert.Equal(Core.Permissions.Shell.ShellPlanHash.Compute(ShellParser.Parse(text).Value), allowed.PlanHash);
+        var denied = await f.Check("curl x");
+        Assert.False(denied.Allowed);
+        Assert.Null(denied.PlanHash);
+        var asked = await f.Check("Remove-Item x"); // the human (here: no answer) denies
+        Assert.Null(asked.PlanHash);
+    }
+
     [Theory]
     [InlineData("Remove-Item x")] // writers always ask in M1-18b
     [InlineData("iex 'x'")] // never auto (LTP-070)

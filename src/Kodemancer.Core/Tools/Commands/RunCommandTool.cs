@@ -1,7 +1,10 @@
 using System.Collections;
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using Kodemancer.Core.Models;
+using Kodemancer.Core.Permissions.Shell;
+using Kodemancer.Core.Tools.Commands.Helper;
 using Kodemancer.Core.Tools.Files;
 
 namespace Kodemancer.Core.Tools.Commands;
@@ -18,8 +21,8 @@ public sealed record RunCommandOptions
     /// <summary>LTP-063 caps; a project override may only lower them (<see cref="ResourceLimits.Lower"/>).</summary>
     public ResourceLimits Limits { get; init; } = ResourceLimits.ForThisMachine();
 
-    /// <summary>Direct by default; PowerShell only when the host app opts in.</summary>
-    public CommandHost Host { get; init; } = CommandHost.Direct;
+    /// <summary>M1-18c: where the PowerShell 7 shell helper is; tests and hosts may point elsewhere.</summary>
+    public ShellHelperLocator ShellHelper { get; init; } = ShellHelperLocator.Default;
 
     /// <summary>Where per-command temp folders are made; defaults to the system temp folder.</summary>
     public string? TempRoot { get; init; }
@@ -40,11 +43,22 @@ public sealed record RunCommandOptions
 }
 
 /// <summary>
-/// <c>run_command</c>: tokenize (LTP-053), check and resolve (LTP-054), ask the gate (M1-06 seam),
-/// then run in a fresh temp folder with the explicit environment and limits (LTP-059..LTP-065).
+/// <c>run_command</c> (M1-18c): a PowerShell 7 line. The gate parses it into a <see cref="ShellPlan"/> and checks every
+/// part (M1-18b); approval wait time is outside the time limit (LTP-059). The line then runs in Kodemancer's own
+/// PowerShell 7.6 helper, started like any command: fresh temp folder, explicit environment, NUL stdin, Job Object with
+/// the LTP-063 caps and whole-tree kill (LTP-059..LTP-065). The helper re-parses the text and refuses a plan whose hash
+/// differs from the gate's. A working directory inside <c>.git</c> is refused before the gate (LTP-041).
 /// </summary>
 public sealed class RunCommandTool : ITool
 {
+    /// <summary>What the model reads: PowerShell 7 syntax with a short crib (M1-18a spike facts). Kept short; tested.</summary>
+    public const string Description =
+        "Run a PowerShell 7 command line in the workspace (Kodemancer's own PowerShell 7.6: no profile, built-in modules only). "
+        + "Use PowerShell syntax, not bash or cmd. Pipes, redirects, `;`, `&&` and `||` between commands work; each part is checked "
+        + "and may ask the user. Crib: `$env:X='v'; cmd` (not `X=v cmd`); `Remove-Item -Recurse -Force dir` (not `rm -rf`); "
+        + "`cmd; if (-not $?) { exit 1 }` (not `cmd || exit 1`, which fails). Exit status: `exit N`, else the last command's "
+        + "(a program's own code). Keep paths inside the workspace. Output: exit status, stdout, stderr (long output keeps its start and end).";
+
     private readonly ICommandRunner _runner;
     private readonly ICommandGate _gate;
     private readonly RunCommandOptions _options;
@@ -64,12 +78,10 @@ public sealed class RunCommandTool : ITool
 
     public ToolDefinition Definition { get; } = new(
         "run_command",
-        "Run a program in the workspace without a shell. The command is split on whitespace; quotes group words; "
-        + "there are no pipes, redirections, variables or globbing. Keep paths in arguments inside the workspace; a path outside it asks the user first. "
-        + "Output is the exit status, stdout and stderr (long output keeps its start and end).",
+        Description,
         ToolArgs.Schema("""
         {"type":"object","additionalProperties":false,"required":["command"],"properties":{
-          "command":{"type":"string","description":"Program and arguments, e.g. `dotnet test` or `git status`."},
+          "command":{"type":"string","description":"A PowerShell 7 command line, e.g. `dotnet test` or `git log --oneline | Select-Object -First 5`."},
           "cwd":{"type":"string","description":"Working directory relative to the workspace root. Defaults to '.'."},
           "timeout_s":{"type":"integer","minimum":1,"description":"Time limit in seconds; capped by the configuration."}}}
         """));
@@ -80,14 +92,9 @@ public sealed class RunCommandTool : ITool
         var command = ToolArgs.Text(args, "command", required: true, out var err);
         var cwdArg = err is null ? ToolArgs.Text(args, "cwd", required: false, out err) : null;
         var timeoutS = err is null ? ToolArgs.PositiveInt(args, "timeout_s", out err) : null;
-        if (err is not null)
+        if (err is not null || command is null)
         {
-            return ToolOutput.Error(err);
-        }
-        var tokens = CommandTokenizer.Tokenize(command);
-        if (!tokens.TryGetValue(out var tokenList))
-        {
-            return ToolOutput.Error(tokens.Error);
+            return ToolOutput.Error(err ?? "command is required");
         }
         var cwd = ctx.Sandbox.Resolve(cwdArg ?? ".");
         if (!cwd.TryGetValue(out var cwdPath))
@@ -98,49 +105,66 @@ public sealed class RunCommandTool : ITool
         {
             return ToolOutput.Error($"cwd `{cwdPath.Relative}` is not a directory");
         }
+        if (WorkingDirectoryRules.Check(ctx.Sandbox.Root, cwdPath) is { } cwdError)
+        {
+            return ToolOutput.Error(cwdError);
+        }
         var windows = OperatingSystem.IsWindows();
         var tempDir = Path.Combine(_options.TempRoot ?? Path.GetTempPath(), "km-cmd-" + Guid.NewGuid().ToString("N"));
         var env = CommandEnvironment.Build(
             _options.HostEnvironment ?? Environment.GetEnvironmentVariables(), tempDir, windows, _options.ExtraEnvironment, _options.ScrubVariables);
-        var prepared = CommandPreparer.Prepare(tokenList, _options.Host, ctx.Sandbox.Root, cwdPath.Real, env, windows);
-        if (!prepared.TryGetValue(out var cmd))
-        {
-            return ToolOutput.Error(prepared.Error);
-        }
-        var decision = await _gate.CheckAsync(new CommandGateRequest(cmd, cwdPath.Relative, command, ctx.Sandbox.Root), ct).ConfigureAwait(false);
+        var request = new ShellGateRequest(command, cwdPath.Relative, ctx.Sandbox.Root, env);
+        var decision = await _gate.CheckShellAsync(request, ct).ConfigureAwait(false);
         if (!decision.Allowed)
         {
-            // LTP-018: a counted denial, except the LTP-058 elevation guidance (Kodemancer override).
+            // LTP-018: a counted denial, except the LTP-058 elevation guidance and structural refusals.
             return decision.IsDenial
                 ? ToolOutput.Denied("command not permitted: " + (decision.Reason ?? "denied"))
                 : ToolOutput.Error("command not run: " + (decision.Reason ?? "refused"));
+        }
+        if (decision.PlanHash is not { } planHash || !ShellPlanHash.IsWellFormed(planHash))
+        {
+            return ToolOutput.Error("command not run: the permission check returned no plan to run (fail closed)");
+        }
+        // After the gate, so approvals behave the same where the helper is missing.
+        var helper = _options.ShellHelper.Locate();
+        if (!helper.TryGetValue(out var helperPath))
+        {
+            return ToolOutput.Error(helper.Error);
         }
         var timeout = timeoutS is { } s ? TimeSpan.FromSeconds(s) : _options.DefaultTimeout;
         if (timeout > _options.MaxTimeout)
         {
             timeout = _options.MaxTimeout;
         }
+        var commandFile = Path.Combine(tempDir, ShellHelperProtocol.CommandFileName);
         try
         {
             Directory.CreateDirectory(tempDir);
+            File.WriteAllText(commandFile, command, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            DeleteTemp(tempDir);
             return ToolOutput.Error($"could not create the command's temp folder: {ex.Message}");
         }
         try
         {
-            var spec = new CommandSpec(cmd.Program, cmd.Arguments, cwdPath.Real, env)
+            var nonce = ShellHelperProtocol.NewNonce();
+            var spec = new CommandSpec(helperPath, ShellHelperProtocol.Arguments(commandFile, planHash, nonce), cwdPath.Real, env)
             {
                 Timeout = timeout,
                 Limits = _options.Limits,
                 OnProgress = _options.OnProgress,
                 HeartbeatInterval = _options.HeartbeatInterval,
-                IsBatchFile = cmd.IsShellWrapper,
             };
             var result = await _runner.RunAsync(spec, ct).ConfigureAwait(false);
-            return result.Termination == CommandTermination.StartFailed
-                ? ToolOutput.Error(result.StartError ?? "the command could not be started")
+            if (result.Termination == CommandTermination.StartFailed)
+            {
+                return ToolOutput.Error(result.StartError ?? "the command could not be started");
+            }
+            return ShellHelperProtocol.RefusalOf(result, nonce) is { } refusal
+                ? ToolOutput.Error($"{ShellHelperProtocol.Code(refusal.Refusal)}: {refusal.Message}")
                 : ToolOutput.Ok(CommandOutputFormatter.Format(result));
         }
         finally
@@ -153,7 +177,10 @@ public sealed class RunCommandTool : ITool
     {
         try
         {
-            Directory.Delete(dir, recursive: true);
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

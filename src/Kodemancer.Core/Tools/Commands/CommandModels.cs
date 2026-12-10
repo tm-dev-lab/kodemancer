@@ -30,16 +30,6 @@ public enum LimitEvidence
     OutputMarkers,
 }
 
-/// <summary>How the command tokens are run (LTP-053; PowerShell only when explicitly asked).</summary>
-public enum CommandHost
-{
-    /// <summary>The program is started directly, with the arguments as a vector. The default.</summary>
-    Direct,
-
-    /// <summary>The tokens run through <c>pwsh</c>/<c>powershell -NoProfile -NonInteractive</c>, each argument a literal.</summary>
-    PowerShell,
-}
-
 /// <summary>Live progress for a heartbeat (LTP-065). <see cref="LastLine"/> is a complete, control-stripped line or null.</summary>
 public sealed record CommandProgress(long BytesCaptured, string? LastLine, TimeSpan Elapsed, TimeSpan Limit);
 
