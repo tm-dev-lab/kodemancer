@@ -461,7 +461,9 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   approve the plan, then it runs.", "waits for its turn on the Board") and drop the interim `kodemancer deliver`
   hint. Approvals and Needs-you items stay M3-10's; this task only makes the run real and its states honest.
   Feed the Board's and the session's run cap from one source (M3-24 follow-up c). Simulated model only in tests and
-  scenes. Tier complex, Win CI. Deps M3-07, M3-14, M3-15, M3-24. Before M3-10. Est. 500.
+  scenes. The shell passes the app's live catalog as `ProjectSessionOptions.Catalog` (`SessionModels.DefaultCatalog`
+  stops reading only the snapshot), from the local copy or snapshot when the fetch has not landed; this closes
+  M3-27's box. Tier complex, Win CI. Deps M3-07, M3-14, M3-15, M3-24. Before M3-10. Est. 500.
 
 ## Open decisions (owner)
 
