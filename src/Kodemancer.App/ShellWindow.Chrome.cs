@@ -3,6 +3,7 @@ using Kodemancer.App.Platform;
 using Kodemancer.Presentation.Shell;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
@@ -14,6 +15,7 @@ namespace Kodemancer.App;
 /// <summary>
 /// The window's chrome: the app-drawn title bar and caption colours, the theme on the root (Mica follows the root's
 /// theme, M3-01), Mica Alt with a solid fallback (and solid in screenshot mode), the window size and the scene report.
+/// M3-24: the title bar's Pause is a passthrough region, so a click reaches the button instead of dragging the window.
 /// </summary>
 public sealed partial class ShellWindow
 {
@@ -22,6 +24,7 @@ public sealed partial class ShellWindow
     private string _backdrop = "solid";
     private string _activation = "none";
     private SizeInt32? _clientTarget;
+    private RectInt32? _pauseRegion;
 
     private void SetUpChrome()
     {
@@ -54,6 +57,10 @@ public sealed partial class ShellWindow
             }
         };
         UpdateCaptionInset();
+        // After every layout pass (a resize, the caption inset, the chip's width, DPI, the button shown or hidden move it
+        // without resizing it); the region is set again only when its physical bounds changed.
+        PauseButton.LayoutUpdated += (_, _) => UpdatePauseRegion();
+        PauseButton.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => UpdatePauseRegion());
         // Mica draws only while the window is active; the report says which state a capture saw (M3-01).
         Activated += (_, e) =>
         {
@@ -132,6 +139,30 @@ public sealed partial class ShellWindow
             CaptionInset.Width = new GridLength(inset + 8);
     }
 
+    /// <summary>
+    /// The Pause button's bounds, in physical pixels, as the title bar's one passthrough region (WinUI 3 makes the whole bar
+    /// a drag region with <c>SetTitleBar</c>); no region while the button is hidden or not laid out yet.
+    /// </summary>
+    private void UpdatePauseRegion()
+    {
+        RectInt32? region = null;
+        if (PauseButton.Visibility == Visibility.Visible && PauseButton.ActualWidth > 0 && PauseButton.XamlRoot is { } root)
+        {
+            var scale = root.RasterizationScale;
+            var bounds = PauseButton.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, PauseButton.ActualWidth, PauseButton.ActualHeight));
+            region = new RectInt32((int)Math.Round(bounds.X * scale), (int)Math.Round(bounds.Y * scale),
+                (int)Math.Round(bounds.Width * scale), (int)Math.Round(bounds.Height * scale));
+        }
+        if (region == _pauseRegion)
+            return;
+        _pauseRegion = region;
+        var source = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
+        if (region is { } rect)
+            source.SetRegionRects(NonClientRegionKind.Passthrough, [rect]);
+        else
+            source.ClearRegionRects(NonClientRegionKind.Passthrough);
+    }
+
     /// <summary>The caption buttons take the token colours of the root's theme (they are drawn by Windows, not XAML).</summary>
     private void ApplyCaptionColors()
     {
@@ -187,7 +218,10 @@ public sealed partial class ShellWindow
             Nav.IsPaneOpen && Nav.DisplayMode == Microsoft.UI.Xaml.Controls.NavigationViewDisplayMode.Expanded ? "expanded" : "rail",
             _activation,
             ViewModel.Board.Digest,
-            ViewModel.Board.ModeWord).Write(file);
+            ViewModel.Board.ModeWord,
+            ViewModel.PauseWord,
+            ViewModel.Board.NoticeWord,
+            ViewModel.Board.ParkedWord).Write(file);
     }
 
     [LibraryImport("user32.dll")]

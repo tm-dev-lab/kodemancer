@@ -3,6 +3,8 @@
   M3-05: the window. A 40 px title bar drawn by the app (mark, "Kodemancer", the project, the branch, the status chip),
   the navigation (Conversation, Board, Review; Needs you and Settings at the foot; a 48 px rail when narrow, S9) and the
   page host. S3b opens in the overlay. Mica Alt behind the chrome, the content pane on its own fill (frame 2).
+  M3-24 (gap3): the chip starts with "Autonomous" when the feature runs on its own, its bar turns amber from 80% of a set
+  limit, and the one Pause for the project sits beside it on every page (a passthrough region of the title bar, Chrome.cs).
 -->
 <Window
     x:Class="Kodemancer.App.ShellWindow"
@@ -40,31 +42,71 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- Status chip (frame 2, S4, S5, S7). -->
-            <Border x:Name="Chip" Grid.Column="2" Height="28" Padding="10,0,10,0" CornerRadius="4" BorderThickness="1" VerticalAlignment="Center"
-                    Background="{ThemeResource KmSurfaceBrush}" BorderBrush="{ThemeResource KmBorderBrush}"
-                    Visibility="{x:Bind views:Ui.ChipVisible(ViewModel.Chip.Kind), Mode=OneWay}"
-                    AutomationProperties.Name="{x:Bind ViewModel.Chip.AutomationName, Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmSuccessBrush}"
-                             Visibility="{x:Bind views:Ui.ChipLive(ViewModel.Chip.Kind), Mode=OneWay}" />
-                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmErrorBrush}"
-                             Visibility="{x:Bind views:Ui.ChipError(ViewModel.Chip.Kind), Mode=OneWay}" />
-                    <ProgressRing Width="12" Height="12" MinWidth="12" MinHeight="12" VerticalAlignment="Center"
-                                  Foreground="{ThemeResource KmBrandBrush}" AutomationProperties.AccessibilityView="Raw"
-                                  Visibility="{x:Bind views:Ui.ChipSpinner(ViewModel.Chip.Kind), Mode=OneWay}" />
-                    <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" VerticalAlignment="Center"
-                               Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind ViewModel.Chip.Text, Mode=OneWay}" />
-                    <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"
-                               Foreground="{ThemeResource KmTextBrush}" Text="{x:Bind ViewModel.Chip.Spend, Mode=OneWay}"
-                               Visibility="{x:Bind views:Ui.ShowIfText(ViewModel.Chip.Spend), Mode=OneWay}" />
-                    <Grid Width="72" Height="4" VerticalAlignment="Center" CornerRadius="2" Background="{ThemeResource KmBorderBrush}"
-                          Visibility="{x:Bind views:Ui.ShowIf(ViewModel.Chip.Fraction), Mode=OneWay}">
-                        <Border HorizontalAlignment="Left" CornerRadius="2" Background="{ThemeResource KmBrandBrush}"
-                                Width="{x:Bind views:Ui.BarWidth(ViewModel.Chip.Fraction, 72.0), Mode=OneWay}" />
-                    </Grid>
-                </StackPanel>
-            </Border>
+            <!-- Status chip (frame 2, S4, S5, S7) and the Pause beside it, in one panel: a hidden Pause leaves no gap. -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <Border x:Name="Chip" Height="28" Padding="10,0,10,0" CornerRadius="4" BorderThickness="1" VerticalAlignment="Center"
+                        Background="{ThemeResource KmSurfaceBrush}" BorderBrush="{ThemeResource KmBorderBrush}"
+                        Visibility="{x:Bind views:Ui.ChipVisible(ViewModel.Chip.Kind), Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <!-- "✦ Autonomous" in the accent, then a rule (gap3, recommendation 8). Read with the state word below. -->
+                        <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind views:Ui.Show(ViewModel.Chip.Autonomous), Mode=OneWay}">
+                            <Viewbox Width="12" Height="12" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                                <Canvas Width="20" Height="20">
+                                    <Path StrokeThickness="1.6" StrokeLineJoin="Round" Stroke="{ThemeResource KmBrandBrush}" Data="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6z" />
+                                    <Path StrokeThickness="1.6" StrokeLineJoin="Round" Stroke="{ThemeResource KmBrandBrush}" Data="M15.5 13.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind shell:BoardText.Autonomous}" AutomationProperties.AccessibilityView="Raw" />
+                            <Border Width="1" Height="14" VerticalAlignment="Center" Background="{ThemeResource KmBorderBrush}" />
+                        </StackPanel>
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmSuccessBrush}"
+                                 Visibility="{x:Bind views:Ui.ChipLive(ViewModel.Chip.Kind), Mode=OneWay}" />
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmErrorBrush}"
+                                 Visibility="{x:Bind views:Ui.ChipError(ViewModel.Chip.Kind), Mode=OneWay}" />
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmTextMutedBrush}"
+                                 Visibility="{x:Bind views:Ui.ChipPaused(ViewModel.Chip.Kind), Mode=OneWay}" />
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmInfoBrush}"
+                                 Visibility="{x:Bind views:Ui.ChipPausing(ViewModel.Chip.Kind), Mode=OneWay}" />
+                        <ProgressRing Width="12" Height="12" MinWidth="12" MinHeight="12" VerticalAlignment="Center"
+                                      Foreground="{ThemeResource KmBrandBrush}" AutomationProperties.AccessibilityView="Raw"
+                                      Visibility="{x:Bind views:Ui.ChipSpinner(ViewModel.Chip.Kind), Mode=OneWay}" />
+                        <!-- The chip's name is on its state word (a TextBlock has a peer; a Border has none), a polite live region raised
+                             only when the name really changes (ShellWindow.xaml.cs). -->
+                        <TextBlock x:Name="ChipState" FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind ViewModel.Chip.Text, Mode=OneWay}"
+                                   AutomationProperties.Name="{x:Bind ViewModel.Chip.AutomationName, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"
+                                   Foreground="{ThemeResource KmTextBrush}" Text="{x:Bind ViewModel.Chip.Spend, Mode=OneWay}"
+                                   Visibility="{x:Bind views:Ui.ShowIfText(ViewModel.Chip.Spend), Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" />
+                        <Grid Width="72" Height="4" VerticalAlignment="Center" CornerRadius="2" Background="{ThemeResource KmBorderBrush}"
+                              Visibility="{x:Bind views:Ui.ShowIf(ViewModel.Chip.Fraction), Mode=OneWay}">
+                            <Border HorizontalAlignment="Left" CornerRadius="2" Background="{ThemeResource KmBrandBrush}"
+                                    Width="{x:Bind views:Ui.BarWidth(ViewModel.Chip.Fraction, 72.0), Mode=OneWay}"
+                                    Visibility="{x:Bind views:Ui.BarBrand(ViewModel.Chip.Warn, ViewModel.Chip.Kind), Mode=OneWay}" />
+                            <Border HorizontalAlignment="Left" CornerRadius="2" Background="{ThemeResource KmWarningBrush}"
+                                    Width="{x:Bind views:Ui.BarWidth(ViewModel.Chip.Fraction, 72.0), Mode=OneWay}"
+                                    Visibility="{x:Bind views:Ui.BarWarn(ViewModel.Chip.Warn, ViewModel.Chip.Kind), Mode=OneWay}" />
+                            <Border HorizontalAlignment="Left" CornerRadius="2" Background="{ThemeResource KmTextMutedBrush}"
+                                    Width="{x:Bind views:Ui.BarWidth(ViewModel.Chip.Fraction, 72.0), Mode=OneWay}"
+                                    Visibility="{x:Bind views:Ui.BarMuted(ViewModel.Chip.Kind), Mode=OneWay}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- The one Pause (gap3, recommendations 1, 4, 5): quiet, never accent, shown whenever something runs or is paused.
+                     Ctrl+Shift+P (ShellWindow.Keys.cs). Its bounds are a passthrough region of the title bar (Chrome.cs). -->
+                <Button x:Name="PauseButton" Style="{StaticResource KmButtonStyle}" Height="28" MinHeight="0" Padding="10,0,12,0"
+                        VerticalAlignment="Center" Command="{x:Bind ViewModel.TogglePauseCommand}"
+                        Visibility="{x:Bind views:Ui.Show(ViewModel.Pause.IsVisible), Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind ViewModel.Pause.Name, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.Pause.ToolTip, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="{x:Bind views:Ui.PauseGlyph(ViewModel.Pause.State), Mode=OneWay}" />
+                        <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" Text="{x:Bind ViewModel.Pause.Text, Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
 
         <NavigationView x:Name="Nav" Grid.Row="1"

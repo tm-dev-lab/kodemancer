@@ -49,10 +49,16 @@ public sealed partial class BoardHostViewModel : ObservableObject
     private readonly Action _newFeature;
     private string? _root;
 
-    public BoardHostViewModel(ILauncher launcher, Action newFeature, AutonomyConsentViewModel? consent = null)
+    /// <param name="resume">M3-24: the banner's Resume, the same act as the title bar's (the shell owns the one Pause).</param>
+    /// <param name="raise">M3-24: the raise-the-limit flyout (the 80% notice and a stopped feature's row).</param>
+    public BoardHostViewModel(ILauncher launcher, Action newFeature, AutonomyConsentViewModel? consent = null, Action? resume = null,
+        RaiseLimitViewModel? raise = null)
     {
         _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
         _newFeature = newFeature ?? throw new ArgumentNullException(nameof(newFeature));
+        _resume = resume ?? (() => { });
+        Raise = raise ?? new RaiseLimitViewModel(TimeProvider.System, RaiseLimitViewModel.Continue);
+        Raise.Raised += () => Notice = null; // the new limit warns again at its own 80%
         Consent = consent ?? new AutonomyConsentViewModel(new SystemProcessRunner(), TimeProvider.System);
         Consent.Closed += OnConsentClosed;
         Consent.PropertyChanged += (_, e) =>
@@ -172,7 +178,8 @@ public sealed partial class BoardHostViewModel : ObservableObject
     private void ApplyContent(ProjectSnapshot? snapshot, bool laneReadable, DateTimeOffset now)
     {
         var active = laneReadable ? snapshot?.Active : null;
-        Lane.Apply(active is null ? null : BoardDisplay.Lane(active));
+        var paused = snapshot?.Paused == true;
+        Lane.Apply(active is null ? null : BoardDisplay.Lane(active, paused));
         IsAutonomous = Lane.HasLane && Lane.Display.Autonomous;
         // The dialog is about one feature: another feature (or none) on the lane closes it unanswered.
         if (Consent.IsOpen && (!Lane.HasLane || Lane.Display.SpecId != Consent.SpecId))
@@ -181,7 +188,8 @@ public sealed partial class BoardHostViewModel : ObservableObject
         NoFeatureBody = snapshot is null ? string.Empty : BoardDisplay.NoFeatureBody(snapshot.Queue);
         ShowLists = snapshot is not null;
         Queue = snapshot is null ? [] : BoardDisplay.Queue(snapshot.Queue);
-        QueueCaption = BoardDisplay.QueueCaption(active);
+        ApplyAutonomy(snapshot, active);
+        QueueCaption = BoardDisplay.QueueCaption(active, paused, Parked.Count > 0);
         Ideas = snapshot is null ? [] : BoardDisplay.Ideas(snapshot.Ideas, now);
         Digest = Lane.Digest;
     }

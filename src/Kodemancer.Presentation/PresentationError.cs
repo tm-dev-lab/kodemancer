@@ -29,4 +29,10 @@ public static class PresentationCodes
 
     /// <summary>A reload threw; the error state shows it and the last good snapshot stays.</summary>
     public const string ReloadFailed = "reload_failed";
+
+    /// <summary>
+    /// M3-24 review F-02: a raise found the feature's recorded limit not below the new one (none, or changed since the flyout
+    /// opened); nothing was saved, so a raise never lowers or adds a limit.
+    /// </summary>
+    public const string LimitNotRaised = "limit_not_raised";
 }

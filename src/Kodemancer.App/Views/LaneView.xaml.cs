@@ -156,6 +156,9 @@ public sealed partial class LaneView : UserControl
         return (top, bottom + 8);
     }
 
+    /// <summary>M3-24 UI part B: the 80% notice under the cards (gap3/SpendingWarning), in the slot kept for Needs-you panels.</summary>
+    internal void ShowInSlot(UIElement panel) => NeedsYouSlot.Children.Add(panel);
+
     /// <summary>Focus back on the switch's selected segment once the dialog has closed.</summary>
     internal void FocusSwitch() =>
         (ViewModel.IsAutonomous ? AutonomousButton : GuidedButton).Focus(FocusState.Programmatic);

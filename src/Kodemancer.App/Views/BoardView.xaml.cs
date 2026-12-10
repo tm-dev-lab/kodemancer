@@ -9,7 +9,8 @@ namespace Kodemancer.App.Views;
 
 /// <summary>
 /// The Board page host: the shell states (M3-05), the lane, In line and Ideas (M3-06), and (M3-24) the modal layer of the
-/// Autonomous consent dialog: shown when the dialog opens, the lane's header band left lit, closed with the S10 exit.
+/// Autonomous consent dialog: shown when the dialog opens, the lane's header band left lit, closed with the S10 exit; and
+/// (M3-24 UI part B) the paused banner, the 80% notice, "Stopped, waits for you" and their shared raise flyout.
 /// </summary>
 public sealed partial class BoardView : UserControl
 {
@@ -30,6 +31,11 @@ public sealed partial class BoardView : UserControl
         FillColumns(SkeletonColumns);
         _lane = new LaneView(viewModel, motion);
         LaneHost.Children.Add(_lane);
+        // M3-24 UI part B: one raise flyout for the 80% notice (in the lane's Needs-you slot) and the stopped rows.
+        var raise = new RaiseLimitFlyout(viewModel.Raise, motion);
+        _lane.ShowInSlot(new SpendNoticeView(viewModel, raise, motion));
+        PausedHost.Children.Add(new PausedBanner(viewModel, motion));
+        StoppedHost.Children.Add(new StoppedView(viewModel, raise));
         _consent = new AutonomyConsentDialog(viewModel.Consent);
         DialogHost.Content = _consent;
         viewModel.Consent.PropertyChanged += OnConsentChanged;

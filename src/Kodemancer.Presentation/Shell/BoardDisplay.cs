@@ -27,6 +27,9 @@ public enum RunningTone
     Waiting,
     Stuck,
     Stopped,
+
+    /// <summary>M3-24 (gap3/Paused): "Paused at a safe point · nothing is lost", muted with the pause glyph.</summary>
+    Paused,
 }
 
 /// <summary>
@@ -81,6 +84,18 @@ public sealed record LaneDisplay(
 
     /// <summary>The cap the run was given, if any (the consent dialog's prefill).</summary>
     public decimal? LimitUsd { get; init; }
+
+    /// <summary>M3-24 review F-02: the raise flyout's figures (<see cref="AutonomyDisplay.RaiseFor"/>); null when no raise can take effect.</summary>
+    public RaiseFigures? Raise { get; init; }
+
+    /// <summary>
+    /// M3-24 (gap3/AutonomousRunning): the run line's muted second part, "Runs on its own; you are asked only if it cannot go
+    /// on", while an Autonomous feature runs; null otherwise.
+    /// </summary>
+    public string? RunNote { get; init; }
+
+    /// <summary>M3-24 (gap3/SpendingWarning): the spend reached 80% of a set limit, so the lane's bar is amber.</summary>
+    public bool Warn { get; init; }
 }
 
 /// <summary>
@@ -101,12 +116,15 @@ public sealed record IdeaRow(string Title, string Added);
 /// </summary>
 public static class BoardDisplay
 {
-    public static LaneDisplay Lane(LaneView lane)
+    /// <param name="paused">M3-24: the project's one Pause is on (the run line and the card in flight say so).</param>
+    public static LaneDisplay Lane(LaneView lane, bool paused = false)
     {
         ArgumentNullException.ThrowIfNull(lane);
-        var cards = lane.Cards.Select((c, i) => Card(c, i)).ToList();
+        var (running, tone) = Running(lane, paused);
+        // M3-24 (gap3/Paused): the task that was being built shows its try with "work kept"; resuming continues that try.
+        var kept = tone == RunningTone.Paused ? lane.Running?.TaskId : null;
+        var cards = lane.Cards.Select((c, i) => Card(c, i, c.TaskId == kept)).ToList();
         var progress = lane.Total > 0 ? (double)lane.Delivered / lane.Total : 0;
-        var (running, tone) = Running(lane);
         var limit = lane.Spend.CapUsd is { } c ? BoardText.Usd(c) : null;
         var fraction = lane.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : (double?)null;
         return new LaneDisplay(lane.SpecId, lane.Title, BoardText.Delivered(lane.Delivered, lane.Total), progress, running, tone,
@@ -115,8 +133,14 @@ public static class BoardDisplay
             Autonomous = lane.Consent is not null,
             SpentUsd = lane.Spend.Usd,
             LimitUsd = lane.Spend.CapUsd,
+            Raise = AutonomyDisplay.RaiseFor(lane),
+            RunNote = lane.Consent is not null && tone == RunningTone.Working ? AutonomyText.RunsOnItsOwn : null,
+            Warn = Warns(lane.Spend.Fraction),
         };
     }
+
+    /// <summary>M3-24 (gap3/SpendingWarning): both spend bars turn amber from 80% of a set limit (no limit: no bar, no warning).</summary>
+    public static bool Warns(double? fraction) => fraction >= 0.8;
 
     /// <summary>
     /// The task in flight and any task that waits for you are full; the rest stay one line (slice S8). A NEEDS_YOU or
@@ -124,7 +148,8 @@ public static class BoardDisplay
     /// M3-24: a task with decisions taken alone is full too, so its "Decided alone · N" chip shows in every column (a
     /// delivered one included: the decisions stay true after delivery); the chip sits beside any badge.
     /// </summary>
-    public static CardDisplay Card(TaskCard card, int order)
+    /// <param name="kept">M3-24: the task in flight when everything was paused; its footer adds "work kept" (gap3/Paused).</param>
+    public static CardDisplay Card(TaskCard card, int order, bool kept = false)
     {
         ArgumentNullException.ThrowIfNull(card);
         var (badge, tone) = card.Badge switch
@@ -141,6 +166,8 @@ public static class BoardDisplay
         var footer = card.Badge == CardBadge.Blocked && card.Rejections > 0 ? BoardText.TurnedDown(card.Rejections)
             : card.Attempt > 0 ? BoardText.Try(card.Attempt)
             : null;
+        if (kept)
+            footer = footer is null ? AutonomyText.WorkKept : ShellText.Join([footer, AutonomyText.WorkKept]);
         var spend = card.Usd > 0 ? BoardText.Usd(card.Usd) : null;
         return new CardDisplay(card.TaskId, (int)card.Column, order, CardSize.Full, card.Title, badge, tone, footer, spend)
         {
@@ -153,9 +180,12 @@ public static class BoardDisplay
     /// The lane's running line: "Working on: …" while the run lock is live (<c>gap1/CloseRunning</c>), "Waiting for you: …"
     /// (frame 2), "Stuck on … · waiting for you" (frame 5), or a stopped run's plain words; none before the first task starts.
     /// </summary>
-    public static (string? Text, RunningTone Tone) Running(LaneView lane)
+    public static (string? Text, RunningTone Tone) Running(LaneView lane, bool paused = false)
     {
         ArgumentNullException.ThrowIfNull(lane);
+        // M3-24 (gap3/Paused): stopped by the Pause, not stuck and not waiting: "Paused at a safe point · nothing is lost".
+        if (paused && lane.Running?.Kind is null or RunningKind.Stopped)
+            return (AutonomyText.PausedLine, RunningTone.Paused);
         if (lane.Running is not { } line)
             return (null, RunningTone.None);
         var task = line.TaskId is { } id ? lane.Cards.FirstOrDefault(c => c.TaskId == id) : null;
@@ -201,8 +231,14 @@ public static class BoardDisplay
         return ideas.Select(i => new IdeaRow(i.Title, BoardText.IdeaAdded(i.Date, now))).ToList();
     }
 
-    /// <summary>The caption beside "In line": frame 5's while the feature is stuck, frame 2's while one is active, else S6's.</summary>
-    public static string QueueCaption(LaneView? lane) => lane is null ? ShellText.QueueOneAtATime
+    /// <summary>
+    /// The caption beside "In line": M3-24's while everything is paused (gap3/Paused) or while a feature that stopped on its own
+    /// waits above (gap3/Parked); frame 5's while the feature is stuck, frame 2's while one is active, else S6's.
+    /// </summary>
+    public static string QueueCaption(LaneView? lane, bool paused = false, bool stopped = false) =>
+        paused ? BoardText.InLinePaused
+        : stopped ? BoardText.InLineWithStopped
+        : lane is null ? ShellText.QueueOneAtATime
         : lane.Running?.Kind == RunningKind.Blocked ? BoardText.InLineStuck
         : BoardText.InLineRunning;
 

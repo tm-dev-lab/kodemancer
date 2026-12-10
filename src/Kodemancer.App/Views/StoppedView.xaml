@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-24 UI part B (gap3/Parked): "Stopped, waits for you", between the active lane and In line. One row per feature an
+  Autonomous run parked: the feature by its name, the reason in one line and its one action. "Raise the limit" opens the
+  shared flyout ("Raise to $X and continue"); "See what's stuck" (M3-10) and "Set up your computer" (M3-11) are drawn
+  disabled until their panels exist. A row is a Border (no automation peer), so it carries no name: Narrator reads its
+  texts in order and the button names its feature.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.StoppedView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:shell="using:Kodemancer.Presentation.Shell">
+
+    <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:AutonomyText.StoppedTitle}" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind shell:AutonomyText.StoppedCaption}" />
+        </StackPanel>
+        <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Parked, Mode=OneWay}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="shell:ParkedRow">
+                    <Grid>
+                        <Border Padding="14,8,12,8" MinHeight="52" CornerRadius="6" BorderThickness="1" Background="{ThemeResource KmSurfaceBrush}"
+                                BorderBrush="{ThemeResource KmBorderBrush}">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <!-- Why it stopped, as an icon: a coin (the limit), the stuck triangle, the wait. Not read: the reason says it. -->
+                                <Grid Width="18" Height="18" VerticalAlignment="Center" Visibility="{x:Bind local:Ui.ParkedBudget(Tone)}">
+                                    <Ellipse StrokeThickness="1.5" Stroke="{ThemeResource KmWarningBrush}" />
+                                    <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{ThemeResource KmWarningBrush}" Text="$" AutomationProperties.AccessibilityView="Raw" />
+                                </Grid>
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="15" Glyph="&#xE7BA;" Foreground="{ThemeResource KmErrorBrush}" VerticalAlignment="Center"
+                                          Visibility="{x:Bind local:Ui.ParkedStuck(Tone)}" />
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="15" Glyph="&#xE7BA;" Foreground="{ThemeResource KmWarningBrush}" VerticalAlignment="Center"
+                                          Visibility="{x:Bind local:Ui.ParkedWaiting(Tone)}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="NoWrap"
+                                           VerticalAlignment="Center" Text="{x:Bind Title}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" Text="{x:Bind Reason}" />
+                                <Button Grid.Column="3" Style="{StaticResource KmPrimaryButtonStyle}" VerticalAlignment="Center" Click="OnAction"
+                                        IsEnabled="{x:Bind ActionEnabled}" Visibility="{x:Bind local:Ui.Show(HasAction)}"
+                                        Content="{x:Bind local:Ui.Text(Action)}" AutomationProperties.Name="{x:Bind ActionName}" />
+                            </Grid>
+                        </Border>
+                        <!-- The edge: amber while it waits for you, red when stuck (frame 5's Stuck); quiet once answered. -->
+                        <Border CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmWarningBrush}" IsHitTestVisible="False"
+                                Visibility="{x:Bind local:Ui.ParkedWarnEdge(Tone, HasAction)}" />
+                        <Border CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmErrorBrush}" IsHitTestVisible="False"
+                                Visibility="{x:Bind local:Ui.ParkedStuck(Tone)}" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

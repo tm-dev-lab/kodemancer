@@ -28,6 +28,12 @@ public enum ChipKind
     Spinner,
     Live,
     Error,
+
+    /// <summary>M3-24 (gap3/Paused): the one Pause is on and nothing runs (grey dot).</summary>
+    Paused,
+
+    /// <summary>M3-24: the Pause is on and the live run finishes its current step (info dot).</summary>
+    Pausing,
 }
 
 /// <summary>The title bar's status chip (frame 2 and S4, S5, S7): text, the spend against the cap, a bar.</summary>
@@ -35,8 +41,14 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
 {
     public static readonly TitleChip None = new(ChipKind.Hidden, string.Empty, null, null);
 
-    /// <summary>What Narrator reads (a polite live region).</summary>
-    public string AutomationName => Spend is null ? Text : Text + ", " + Spend;
+    /// <summary>M3-24 (gap3, recommendation 8): the active feature runs Autonomous; the chip starts with "✦ Autonomous".</summary>
+    public bool Autonomous { get; init; }
+
+    /// <summary>M3-24 (gap3/SpendingWarning): the spend reached 80% of a set limit; the bar turns amber (no limit: no bar).</summary>
+    public bool Warn { get; init; }
+
+    /// <summary>What Narrator reads (a polite live region): "Autonomous, Building, $4.68 / $15.00".</summary>
+    public string AutomationName => string.Join(", ", new[] { Autonomous ? BoardText.Autonomous : null, Text, Spend }.OfType<string>());
 
     public static TitleChip For(ProjectView? project)
     {
@@ -53,8 +65,14 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
                 : ShellText.Usd(lane.Spend.Usd);
             var fraction = lane.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : (double?)null;
             // No feature number on the main path (Simple first): the frames' chip says only the state.
-            var kind = lane.Running?.Kind == RunningKind.Blocked ? ChipKind.Error : ChipKind.Live;
-            return new(kind, StateWord(lane), spend, fraction);
+            var running = lane.Running?.Kind == RunningKind.Running;
+            var (kind, word) = snapshot.Paused ? (running ? ChipKind.Pausing : ChipKind.Paused, running ? ShellText.Pausing : ShellText.Paused)
+                : (lane.Running?.Kind == RunningKind.Blocked ? ChipKind.Error : ChipKind.Live, StateWord(lane));
+            return new(kind, word, spend, fraction)
+            {
+                Autonomous = lane.Consent is not null,
+                Warn = BoardDisplay.Warns(lane.Spend.Fraction),
+            };
         }
         return project.StateProblem is { } problem
             ? new(ChipKind.Error, ShellText.CantBeRead(problem.SpecId), null, null)
@@ -142,7 +160,8 @@ public sealed record NeedsYouSummary(NeedsYouTone Tone, string Text, int Count)
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.Active is { } lane && lane.SpecId == specId)
             return lane.Title;
-        return snapshot.Queue.FirstOrDefault(q => q.SpecId == specId)?.Title ?? specId;
+        return snapshot.Parked.FirstOrDefault(p => p.Lane.SpecId == specId)?.Lane.Title // M3-24: a feature that stopped on its own
+            ?? snapshot.Queue.FirstOrDefault(q => q.SpecId == specId)?.Title ?? specId;
     }
 }
 
@@ -159,12 +178,16 @@ public static class BoardHeader
         if (!s.HasDeliveryFolder)
             return ShellText.Join([project.Name, "no feature yet"]);
         var parts = new List<string> { project.Name };
-        if (s.Active is not null)
+        if (s.Paused)
+            parts.Add(BoardText.HeaderPaused); // M3-24 (gap3/Paused): in place of "1 being built"
+        else if (s.Active is not null)
             parts.Add("1 being built"); // frame 5 says it of a stuck feature too
+        if (s.Parked.Count > 0)
+            parts.Add(AutonomyText.StoppedCount(s.Parked.Count)); // M3-24 (gap3/Parked)
         var unreadable = s.Problems.Select(p => p.SpecId).Distinct(StringComparer.Ordinal).Count();
         if (unreadable > 0)
             parts.Add(unreadable == 1 ? "1 feature can't be read" : $"{unreadable.ToString(CultureInfo.InvariantCulture)} features can't be read");
-        if (s.Active is null && unreadable == 0)
+        if (s.Active is null && unreadable == 0 && !s.Paused && s.Parked.Count == 0)
             parts.Add("no active feature");
         if (s.Queue.Count > 0)
             parts.Add(s.Queue.Count.ToString(CultureInfo.InvariantCulture) + " in line");

@@ -85,7 +85,8 @@ public sealed partial class ProjectSession
             return null;
         if (!parked && (!new StateStore(_paths).Load(spec).TryGetValue(out var s) || s.State is not { Status: SpecStatus.Completed }))
             return null;
-        var next = QueueOrder.NextApproved(_paths, _options.Probe);
+        // Review F-01: an answered stopped feature is judged with the cap its next run would get (the session's own settings).
+        var next = QueueOrder.NextApproved(_paths, _options.Probe, id => _options.Settings(id).MaxUsd);
         if (next.TryGetValue(out var id))
             return id;
         Log(next.Error.Code, new IOException(next.Error.Detail), spec);

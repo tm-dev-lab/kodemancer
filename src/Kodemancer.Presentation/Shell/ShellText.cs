@@ -96,6 +96,10 @@ public static class ShellText
     public const string Building = "Building";
     public const string Stopped = "Stopped";
 
+    // M3-24 (gap3/Paused): the chip's words while the one Pause is on.
+    public const string Paused = "Paused";
+    public const string Pausing = "Pausing…";
+
     // Settings (no frame yet: the switch the M3-05 task names; M3-15 draws the page).
     public const string ReduceMotion = "Reduce motion";
     public const string ReduceMotionBody = "Fades replace movement. Windows' Animation effects setting does the same when it is off.";

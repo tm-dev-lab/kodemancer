@@ -69,6 +69,46 @@ public static class Ui
 
     public static Visibility ChipError(ChipKind kind) => Show(kind == ChipKind.Error);
 
+    /// <summary>M3-24 (gap3/Paused): the chip's grey dot once paused, its info dot while the current step finishes.</summary>
+    public static Visibility ChipPaused(ChipKind kind) => Show(kind == ChipKind.Paused);
+
+    public static Visibility ChipPausing(ChipKind kind) => Show(kind == ChipKind.Pausing);
+
+    /// <summary>The spend bar's fill: the brand colour, amber from 80% (gap3/SpendingWarning), grey while paused.</summary>
+    public static Visibility BarBrand(bool warn, ChipKind kind) => Show(!warn && kind is not (ChipKind.Paused or ChipKind.Pausing));
+
+    public static Visibility BarWarn(bool warn, ChipKind kind) => Show(warn && kind is not (ChipKind.Paused or ChipKind.Pausing));
+
+    public static Visibility BarMuted(ChipKind kind) => Show(kind is ChipKind.Paused or ChipKind.Pausing);
+
+    /// <summary>The lane's spend bar: the brand colour, amber from 80%.</summary>
+    public static Visibility LaneBarBrand(bool warn) => Show(!warn);
+
+    public static Visibility LaneBarWarn(bool warn) => Show(warn);
+
+    /// <summary>The title bar Pause's glyph: pause, a clock while the current step finishes, play to resume (Segoe Fluent Icons).</summary>
+    public static string PauseGlyph(PauseState state) => state switch
+    {
+        PauseState.Pausing => "\uE823",
+        PauseState.Resume => "\uE768",
+        _ => "\uE769",
+    };
+
+    public static Visibility RunningPaused(RunningTone tone) => Show(tone == RunningTone.Paused);
+
+    /// <summary>The paused banner's area: the banner, or the line saying a pause or resume was not saved.</summary>
+    public static Visibility PausedArea(bool paused, PresentationError? problem) => Show(paused || problem is not null);
+
+    // M3-24 (gap3/Parked): a stopped row's icon and edge by why it stopped.
+    public static Visibility ParkedBudget(ParkedTone tone) => Show(tone == ParkedTone.Budget);
+
+    public static Visibility ParkedStuck(ParkedTone tone) => Show(tone == ParkedTone.Stuck);
+
+    public static Visibility ParkedWaiting(ParkedTone tone) => Show(tone == ParkedTone.Waiting);
+
+    /// <summary>The amber edge of a row that still waits for the user (an answered row goes quiet).</summary>
+    public static Visibility ParkedWarnEdge(ParkedTone tone, bool hasAction) => Show(hasAction && tone != ParkedTone.Stuck);
+
     public static Visibility HasCount(int count) => Show(count > 0);
 
     public static string Count(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);

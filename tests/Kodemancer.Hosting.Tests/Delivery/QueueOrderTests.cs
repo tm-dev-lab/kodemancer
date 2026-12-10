@@ -157,6 +157,103 @@ public sealed class QueueOrderTests : IDisposable
         Assert.Null(ProjectGate.FindActive(Paths).Value);
     }
 
+    private void Park(string id, DeliveryTaskStatus task)
+    {
+        var store = new StateStore(Paths);
+        var current = store.Load(id).Value;
+        var state = current.State! with
+        {
+            Parked = new Core.Delivery.Autonomy.FeaturePark(RunnerCodes.SpecBudget, "T1", DateTimeOffset.UnixEpoch),
+            Tasks = [new TaskState { TaskId = "T1", Status = task }],
+        };
+        Assert.True(store.Save(state, current.Hash).IsSuccess);
+    }
+
+    [Fact]
+    public void NextApproved_ParkedFeatureAnswered_GoesFirst_M3_24UiB()
+    {
+        Feature("001", SpecStatus.Draft, approved: true);
+        Feature("002", SpecStatus.InProgress, approved: true, task: DeliveryTaskStatus.NeedsYou);
+        Park("002", DeliveryTaskStatus.NeedsYou);
+
+        Assert.Equal("001", QueueOrder.NextApproved(Paths).Value); // still waiting: the queue goes on past it
+
+        Park("002", DeliveryTaskStatus.InProgress); // the budget wait was continued after the limit was raised
+        Assert.True(QueueOrder.Answered(Paths, new StateStore(Paths).Load("002").Value.State!));
+        Assert.Equal("002", QueueOrder.NextApproved(Paths).Value); // "Limit raised · goes on next", ahead of 001
+        Assert.Null(ProjectGate.FindActive(Paths).Value); // still parked: it holds no slot until its run starts
+    }
+
+    /// <summary>
+    /// The final verification's budget stop (<c>FinalVerification.VerifyAsync</c>): spec_budget with no task, every task DONE,
+    /// no final verdict saved. Nothing waits on a task, so only the limit tells whether it was answered.
+    /// </summary>
+    private void ParkAtFinalVerificationBudget(string id, decimal spentUsd)
+    {
+        Feature(id, SpecStatus.InProgress, approved: true, task: DeliveryTaskStatus.Done);
+        var store = new StateStore(Paths);
+        var current = store.Load(id).Value;
+        var parked = current.State! with { Parked = new Core.Delivery.Autonomy.FeaturePark(RunnerCodes.SpecBudget, null, DateTimeOffset.UnixEpoch) };
+        Assert.True(store.Save(parked, current.Hash).IsSuccess);
+        Assert.True(SpendLog.Append(Paths.SpendFile(id), new SpendEntry(DateTimeOffset.UnixEpoch, id, "T1", "executor", "c", "m", 1, 1, spentUsd)).IsSuccess);
+    }
+
+    private void Consent(string id, decimal? limit) =>
+        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Feature, id, "Ana", DateTimeOffset.UnixEpoch, limit)).IsSuccess);
+
+    [Fact]
+    public void NextApproved_FinalVerificationBudgetPark_NotAnswered_IsSkipped_ReviewF01()
+    {
+        ParkAtFinalVerificationBudget("002", 15.02m);
+        Consent("002", 15m);
+
+        var state = new StateStore(Paths).Load("002").Value.State!;
+        Assert.False(QueueOrder.Answered(Paths, state)); // no one answered: its limit is still reached
+        Assert.Null(QueueOrder.NextApproved(Paths).Value); // alone in the queue it is not chosen again (the loop of review F-01)
+
+        Feature("001", SpecStatus.Draft, approved: true);
+        Assert.Equal("001", QueueOrder.NextApproved(Paths).Value); // the queue goes on past it
+    }
+
+    [Fact]
+    public void NextApproved_FinalVerificationBudgetPark_LimitRaised_GoesFirst_ReviewF01()
+    {
+        Feature("001", SpecStatus.Draft, approved: true);
+        ParkAtFinalVerificationBudget("002", 15.02m);
+        Consent("002", 20m); // the human raised its limit
+
+        Assert.True(QueueOrder.Answered(Paths, new StateStore(Paths).Load("002").Value.State!));
+        Assert.Equal("002", QueueOrder.NextApproved(Paths).Value); // "Limit raised · goes on next", ahead of 001
+        // The run's own cap still binds: the raise changes nothing, so it is not answered.
+        Assert.Equal("001", QueueOrder.NextApproved(Paths, null, _ => 15m).Value);
+        Assert.Equal("002", QueueOrder.NextApproved(Paths, null, _ => 25m).Value); // a cap above the spend: it goes on (at $20)
+    }
+
+    [Fact]
+    public void Answered_ParkWithoutATaskAndNotABudgetStop_IsNeverInferred_ReviewF01()
+    {
+        Feature("002", SpecStatus.InProgress, approved: true, task: DeliveryTaskStatus.Done);
+        var store = new StateStore(Paths);
+        var current = store.Load("002").Value;
+        var state = current.State! with { Parked = new Core.Delivery.Autonomy.FeaturePark("integration_failed", null, DateTimeOffset.UnixEpoch) };
+        Assert.True(store.Save(state, current.Hash).IsSuccess);
+
+        Assert.False(QueueOrder.Answered(Paths, state));
+    }
+
+    [Fact]
+    public void Answered_UnreadableSpendOrConsent_FailsClosed_ReviewF01()
+    {
+        ParkAtFinalVerificationBudget("002", 1m);
+        Consent("002", 20m);
+        var state = new StateStore(Paths).Load("002").Value.State!;
+        Assert.True(QueueOrder.Answered(Paths, state));
+
+        File.WriteAllText(AutonomyConsents.FilePath(Paths), "not json");
+
+        Assert.False(QueueOrder.Answered(Paths, state));
+    }
+
     [Fact]
     public void QueueFile_IsNotTakenForASpecState()
     {

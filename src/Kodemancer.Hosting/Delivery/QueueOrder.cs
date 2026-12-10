@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Kodemancer.Core.Agents;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Core.Models;
@@ -122,9 +123,12 @@ public static class QueueOrder
     /// <summary>
     /// The feature that starts by itself next, or null. Any active feature (running, BLOCKED or waiting for the human) holds
     /// the queue (owner decision, 2026-12-10), except one an Autonomous run parked (M3-24 (7)); otherwise the first approved
-    /// feature in queue order that is not completed and not parked.
+    /// feature in queue order that is not completed and not parked. M3-24 UI part B (owner, gap3 recommendation 7): a parked
+    /// feature the human has answered (<see cref="Answered"/>) goes first, "Limit raised · goes on next"; it waited for the
+    /// active one, so it starts once that one is delivered or parked.
     /// </summary>
-    public static Result<string?, DeliveryError> NextApproved(DeliveryPaths paths, IProcessProbe? probe = null)
+    /// <param name="runCap">The run's own spending cap for a feature (the session's settings, not on disk); null for none.</param>
+    public static Result<string?, DeliveryError> NextApproved(DeliveryPaths paths, IProcessProbe? probe = null, Func<string, decimal?>? runCap = null)
     {
         var active = ProjectGate.FindActive(paths, null, probe);
         if (!active.TryGetValue(out var found))
@@ -135,13 +139,60 @@ public static class QueueOrder
         if (!ordered.TryGetValue(out var read))
             return ordered.Error;
         var store = new StateStore(paths);
+        string? first = null, answered = null;
         foreach (var id in read.Order)
         {
-            // M3-24 (7): a feature an Autonomous run parked waits in Needs you; the queue goes on past it.
-            if (store.Load(id).TryGetValue(out var s) && s.State is { Approval: not null, Status: not SpecStatus.Completed } st && !ProjectGate.IsParked(st))
-                return id;
+            if (!store.Load(id).TryGetValue(out var s) || s.State is not { Approval: not null, Status: not SpecStatus.Completed } st)
+                continue;
+            // M3-24 (7): a feature an Autonomous run parked waits in Needs you; the queue goes on past it, until it is answered.
+            if (!ProjectGate.IsParked(st))
+                first ??= id;
+            else if (answered is null && Answered(paths, st, runCap?.Invoke(id)))
+                answered = id;
         }
-        return Result.Ok<string?, DeliveryError>(null);
+        return Result.Ok<string?, DeliveryError>(answered ?? first);
+    }
+
+    /// <summary>
+    /// M3-24 UI part B (review F-01): a parked feature the human has really answered, so it goes on next. Nothing may still
+    /// wait (no task NEEDS_YOU or BLOCKED, no proposed final fix), and there must be positive evidence of the answer:
+    /// <list type="bullet">
+    /// <item>A <c>spec_budget</c> park: the limit its next run will use (<see cref="AutonomyConsents.EffectiveCap"/> of
+    /// <paramref name="runCap"/> and the consent that covers the feature) is no longer reached by what it spent (the engine's own
+    /// <see cref="SpendCaps.Reached"/>). This covers the final verification's budget stop, which leaves no task waiting:
+    /// without this check the feature would be "answered" at once and run again and again. An unreadable spend log is not
+    /// answered (fail closed).</item>
+    /// <item>Any other park: it named a task, and that task no longer waits. A park with no task is never answered by
+    /// inference; its next run starts by hand.</item>
+    /// </list>
+    /// The park mark itself clears when its next run starts, and a new park needs a new answer, so a run of an answered
+    /// feature can never be chosen again without one.
+    /// </summary>
+    /// <param name="runCap">The run's own cap for this feature (a run setting, not on disk); null for none.</param>
+    public static bool Answered(DeliveryPaths paths, SpecState state, decimal? runCap = null)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(state);
+        if (state.Parked is not { } park || !ProjectGate.IsParked(state)
+            || state.Tasks.Any(t => t.Status is DeliveryTaskStatus.NeedsYou or DeliveryTaskStatus.Blocked)
+            || state.Final?.Status == FinalVerificationStatus.FixProposed)
+            return false;
+        if (park.Code == RunnerCodes.SpecBudget)
+            return LimitAllows(paths, state.SpecId, runCap);
+        return park.TaskId is { } task && state.Tasks.Any(t => string.Equals(t.TaskId, task, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Whether the feature's next run would start under its limit: none set, or above what it spent. The consent read is the
+    /// one covering the feature (its own, else the project's), as <c>DeliveryService.Allowed</c> reads it; an unreadable file fails closed.
+    /// </summary>
+    private static bool LimitAllows(DeliveryPaths paths, string specId, decimal? runCap)
+    {
+        if (!AutonomyConsents.For(paths, specId).TryGetValue(out var consent))
+            return false; // an unreadable consent file: not answered (fail closed)
+        if (AutonomyConsents.EffectiveCap(runCap, consent) is not { } cap)
+            return true;
+        return SpendLog.Read(paths.SpendFile(specId)).TryGetValue(out var spent) && !SpendCaps.Reached(new RunBudget(MaxUsd: cap), spent.Spec);
     }
 
     private static bool IsIdea(DeliveryPaths paths, string id)

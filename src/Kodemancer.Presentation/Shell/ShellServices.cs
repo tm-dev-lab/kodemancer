@@ -1,10 +1,15 @@
 using Kodemancer.Core.Binding;
+using Kodemancer.Core.Delivery;
 using Kodemancer.Hosting;
+using Kodemancer.Hosting.Delivery;
 using Kodemancer.Presentation.Board;
 using Kodemancer.Presentation.Session;
 using Kodemancer.Presentation.Watch;
 
 namespace Kodemancer.Presentation.Shell;
+
+/// <summary>Writes or removes the pause file; the coded failure, or null.</summary>
+public delegate DeliveryError? PauseWrite(DeliveryPaths paths, bool pause, DateTimeOffset now);
 
 /// <summary>Everything the shell's view models use from outside, so tests swap each for a fake.</summary>
 public sealed record ShellServices(
@@ -18,6 +23,12 @@ public sealed record ShellServices(
     string DataDir,
     Func<string, SnapshotOptions, BoardFeed> Feeds)
 {
+    /// <summary>M3-24 UI part B: answers a stopped feature's spending-limit wait after its limit is raised (tests: a fake).</summary>
+    public ContinueWait ContinueWait { get; init; } = RaiseLimitViewModel.Continue;
+
+    /// <summary>M3-24 UI part B: writes (true) or removes (false) the project's pause file (tests: a failing write).</summary>
+    public PauseWrite PauseWrite { get; init; } = (paths, pause, now) => pause ? ProjectPause.Pause(paths, now) : ProjectPause.Resume(paths);
+
     /// <summary>The real feed: <see cref="ProjectSnapshotReader"/> and the file system, debounced (M3-04).</summary>
     public static BoardFeed RealFeed(string root, SnapshotOptions options) => BoardFeed.ForProject(root, options);
 }

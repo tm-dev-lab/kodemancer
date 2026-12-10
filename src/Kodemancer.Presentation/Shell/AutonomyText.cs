@@ -81,4 +81,100 @@ public static class AutonomyText
     /// <summary>What Narrator reads for the chip: "Decided alone 2 times" / "Decided alone once".</summary>
     public static string DecidedAloneName(int count) =>
         count == 1 ? "Decided alone once" : "Decided alone " + count.ToString(CultureInfo.InvariantCulture) + " times";
+
+    // M3-24 UI part B (gap3/AutonomousRunning): the run line's second part, said once while an Autonomous feature runs.
+    public const string RunsOnItsOwn = "Runs on its own; you are asked only if it cannot go on";
+
+    // The one Pause, in the title bar on every page (gap3/Paused inset): its three states, Narrator names and tooltips.
+    public const string Pause = "Pause";
+    public const string Pausing = "Pausing…";
+    public const string Resume = "Resume";
+    public const string PauseAll = "Pause all work";
+    public const string ResumeAll = "Resume all work";
+    public const string PausingName = "Pausing all work: the current step finishes first";
+    public const string Shortcut = " (Ctrl+Shift+P)";
+
+    // The paused banner on the Board and the lane's paused words (gap3/Paused).
+    public const string PausedTitle = "Everything is paused";
+    public const string PausedBody = "Kodemancer stopped at a safe point. Work in progress is kept, and nothing new starts until you resume. A run started from the command line also stops at its next safe point.";
+    public const string PausedLine = "Paused at a safe point · nothing is lost";
+    public const string WorkKept = "work kept";
+
+    // Pause or Resume could not be saved (no frame): plain words, the code beside.
+    public const string PauseNotSaved = "Pause could not be saved, so work goes on.";
+    public const string ResumeNotSaved = "Resume could not be saved, so everything stays paused.";
+
+    // The 80% notice (gap3/SpendingWarning): only on the Board, only with a limit set.
+    public const string RaiseTheLimit = "Raise the limit";
+    public const string GotIt = "Got it";
+    public const string CloseNotice = "Close the notice";
+
+    // The raise-the-limit flyout (gap3/SpendingWarning, the Escalations A pattern).
+    public const string NewLimit = "New limit";
+    public const string PlusFive = "+$5";
+    public const string PlusTen = "+$10";
+    public const string PlusFiveName = "Add $5 to the new limit";
+    public const string PlusTenName = "Add $10 to the new limit";
+    public const string RaiseNotSaved = "The new limit could not be saved.";
+    public const string RaiseNotContinued = "The new limit is saved, but the feature could not be set to go on.";
+
+    /// <summary>The flyout of the feature being built: a new consent stops the current run at its next safe point (review F-05).</summary>
+    public const string RaiseWhileRunning = "The current run stops at its next safe point, and the next run uses the new limit.";
+
+    /// <summary>The flyout of a stopped feature: it goes on next, after the feature being built (owner, gap3 recommendation 7).</summary>
+    public const string RaiseWhileStopped = "It goes on next, once the feature being built is done.";
+
+    /// <summary>
+    /// Review F-02: the limit in force came with the app's start (<c>--spend-cap</c>), not with the yes to Autonomous, so a raise
+    /// here could not change it. Said in the 80% notice, which then offers no raise.
+    /// </summary>
+    public const string LimitSetAtOpen = "This limit was set when Kodemancer was opened, so it cannot be raised here.";
+
+    /// <summary>The same, as a part of a stopped row's reason line (its "Raise the limit" is then off).</summary>
+    public const string LimitSetAtOpenShort = "the limit was set when Kodemancer was opened";
+
+    /// <summary>The saved limit changed after the flyout opened (another window, the command line): nothing was saved.</summary>
+    public const string RaiseChangedElsewhere = "The limit was changed somewhere else, so nothing was saved. Close this and open it again.";
+
+    // A feature that stopped on its own (gap3/Parked).
+    public const string StoppedTitle = "Stopped, waits for you";
+    public const string StoppedCaption = "It stopped on its own and kept its work. The next feature in line started.";
+    public const string StillStuck = "A task is still stuck after the AI rewrote it";
+    public const string NeedsComputerStep = "A step on your computer needs you";
+    public const string SeeWhatsStuck = "See what's stuck";
+    public const string SetUpComputer = "Set up your computer";
+    public const string WorkSoFarKept = "the work so far is kept";
+    public const string LimitRaisedGoesOnNext = "Limit raised · goes on next";
+    public const string AnsweredGoesOnNext = "Answered · goes on next";
+
+    /// <summary>"Export invoices as CSV has used 80% of its $15.00 spending limit".</summary>
+    public static string NoticeTitle(string feature, string limit) => feature + " has used 80% of its " + limit + " spending limit";
+
+    /// <summary>What happens next, in one sentence (gap3/SpendingWarning).</summary>
+    public static string NoticeBody(string limit) =>
+        "It keeps going. If it reaches " + limit + ", it stops at a safe point, keeps its work and waits for you, and the next feature in line starts.";
+
+    public static string RaiseTitle(string feature) => "Raise the limit for " + feature;
+
+    /// <summary>"$12.04 spent so far. Your yes to Autonomous is saved again with the new limit and the date."</summary>
+    public static string RaiseNote(string spent) =>
+        spent + " spent so far. Your yes to Autonomous is saved again with the new limit and the date.";
+
+    /// <summary>The flyout's one primary: "Raise to $20.00", or "Raise to $20.00 and continue" for a stopped feature.</summary>
+    public static string RaiseTo(string limit, bool andContinue) => "Raise to " + limit + (andContinue ? " and continue" : string.Empty);
+
+    /// <summary>Review F-02: above the app's own limit a raise would promise more than the run will use.</summary>
+    public static string LimitAboveOpenLimit(string limit) => "The new limit can be at most " + limit + ", the limit set when Kodemancer was opened.";
+
+    /// <summary>A stopped row's button name for Narrator: "Raise the limit for Export invoices as CSV".</summary>
+    public static string ActionFor(string action, string feature) => action + " for " + feature;
+
+    /// <summary>A raise must raise: "The new limit must be above $15.00."</summary>
+    public static string LimitNotAboveCurrent(string limit) => "The new limit must be above " + limit + ".";
+
+    /// <summary>"Reached its $15.00 spending limit" (or without the amount when no limit is recorded any more).</summary>
+    public static string ReachedLimit(string? limit) => limit is null ? "Reached its spending limit" : "Reached its " + limit + " spending limit";
+
+    /// <summary>The header's count: "1 stopped".</summary>
+    public static string StoppedCount(int count) => count.ToString(CultureInfo.InvariantCulture) + " stopped";
 }

@@ -43,7 +43,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Start = new StartViewModel(new StartActions(() => OpenProjectCommand.ExecuteAsync(null), OpenPathAsync,
             () => Navigate(ShellPage.Settings)), services);
         Board = new BoardHostViewModel(services.Launcher, () => Navigate(ShellPage.Conversation),
-            new AutonomyConsentViewModel(services.Processes, services.Time));
+            new AutonomyConsentViewModel(services.Processes, services.Time), () => TogglePauseCommand.Execute(null),
+            new RaiseLimitViewModel(services.Time, services.ContinueWait));
         Board.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(BoardHostViewModel.ConsentScene))
@@ -54,6 +55,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         };
         Chip = TitleChip.None;
         NeedsYou = NeedsYouSummary.Nothing;
+        Pause = PauseControl.Hidden;
     }
 
     public StartViewModel Start { get; }
@@ -201,6 +203,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void Show(ProjectView? project)
     {
         Project = project;
+        Pause = PauseControl.For(project);
         Chip = TitleChip.For(project);
         NeedsYou = NeedsYouSummary.For(project);
         Board.Apply(project, _skeleton, _services.Time.GetLocalNow());

@@ -68,6 +68,21 @@ internal sealed class SceneWorld : IDisposable
     }
 
     /// <summary>
+    /// M3-24 UI part B: the scene's run ends, as a run that stopped at its safe point: every lock this scene holds is released
+    /// (a scene holds one), and <paramref name="specId"/>'s lock file is gone.
+    /// </summary>
+    public void EndRun(string project, string specId)
+    {
+        var path = Path.Combine(project, ".kodemancer", "state", specId + ".lock");
+        foreach (var held in _locks.ToList())
+        {
+            held.Dispose();
+            _locks.Remove(held);
+        }
+        Assert.False(File.Exists(path), $"run lock still there: {path}");
+    }
+
+    /// <summary>
     /// Replaces a project file with a fixture layer's copy the way the CLI saves state: a temporary file beside it, then
     /// a rename over the old one.
     /// </summary>

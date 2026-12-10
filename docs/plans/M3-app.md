@@ -385,7 +385,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   plan the first feature. Nothing is locked: a project opens and its Board reads without a model;
   "Analyze project" and planning are disabled with the reason and a "Connect a model" action until
   a connection tests green. The intake mockups (M3-00b) draw this, including the disabled state.
-- [ ] **M3-24** Autonomous is autonomous (owner, 2026-12-10; Core + Hosting + Presentation, Linux; the
+- [x] **M3-24** Autonomous is autonomous (owner, 2026-12-10; Core + Hosting + Presentation, Linux; the
   consent dialog with its M3-00b mockup on Win CI). In Autonomous mode nothing waits for a person; every
   decision taken alone is recorded in the task's receipt and shown on its card:
   (0) turning Autonomous on (project or feature) shows a consent dialog the user accepts: what runs alone,
@@ -1156,6 +1156,95 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     Testing 83, Hosting 94, Shell 14). The UI-test project builds on Linux; the changed App code-behind (`BoardView`, `LaneView`,
     `AutonomyConsentDialog`, `Motion`, `Ui`, `SceneReport`) compiled against Windows App SDK 2.7.2 with stubs for the
     XAML-generated fields. XAML compile, the scenes, Narrator and the motion stay Windows CI and owner checks.
+- 2026-12-10: M3-24 UI part B written (Hosting + Presentation + App; not yet reviewed; box not ticked). Scope: the
+  approved gap3 frames (AutonomousRunning, SpendingWarning, Paused, Parked, AutonomousRunningLight) and the owner's eight
+  recommendations.
+  - Pause (recommendations 1, 4, 5): one quiet button beside the title bar chip on every page (`PauseControl`: hidden,
+    "Pause", "Pausing…" disabled, "Resume"; Narrator "Pause all work" / "Resume all work"; tooltip with Ctrl+Shift+P),
+    shown whenever something runs or the project is paused, in any mode. It writes or removes Hosting's
+    `state/project.pause.json` (`ProjectPause`, through `ShellServices.PauseWrite`), which every run (the CLI's
+    included) reads at its next safe point (F-05). The app hosts no run yet (the shell owns no `ProjectSession`), so the
+    file is the whole act and the state comes back from the snapshot (`ProjectSnapshot.Paused` and the run lock: Pausing
+    while the lock is live, Resume once it is released). The button is the title bar's one passthrough region
+    (`InputNonClientPointerSource.SetRegionRects`, recomputed on its size, the window size, DPI and visibility).
+    Ctrl+Shift+P is free in the S11 keymap and acts even while a dialog is open. The Board shows "Everything is paused"
+    with Resume as its one primary (the title bar's stays quiet); a failed save is a plain line with the code on the Board
+    only. A pause is never a Needs-you item.
+  - Paused states: chip "Paused" (grey dot, grey bar) / "Pausing…" (info dot); run line "Paused at a safe point · nothing
+    is lost"; the paused task's card "Second try · work kept"; In line "Nothing starts while everything is paused. The
+    order is kept."; header "invoicer · paused · 2 in line".
+  - Running (recommendation 8): the chip starts with "✦ Autonomous" in the accent and a rule; the run line adds "Runs on
+    its own; you are asked only if it cannot go on". The chip's Narrator name ("Autonomous, Building, $4.68 / $15.00")
+    moved from the Border (no peer) to its state TextBlock, a polite live region raised only when the name changes.
+  - 80% notice (recommendations 2, 3): in the lane's Needs-you slot, Board only; the chip's and the lane's bars turn amber
+    from 80% of a set limit everywhere; no limit, no bar, no notice. Derived from the snapshot with the engine's rule
+    (`AutonomyDisplay.Notice`: a feature consent, a limit, 80% to below 100%), plus `BoardHostViewModel.OnDelivery` for
+    `SpendLimitWarning` once a hosted session is wired in. "Got it" and × close it for that limit (a raised limit warns
+    again at its own 80%). "Raise the limit" opens a flyout (`RaiseLimitViewModel`): new limit prefilled at the limit
+    plus $5, +$5 / +$10, "Raise to $X"; it saves the feature consent again with the same person, the date and the new
+    limit, in one sentence and no second dialog ("The current run stops at its next safe point, and the next run uses the
+    new limit."). A raise must be above the current limit; no covering consent is `autonomy_consent_missing`.
+  - Parked (recommendations 5, 7): `ProjectGate.HoldsSlot` keeps a parked feature out of Active and the queue;
+    `ProjectSnapshot.Parked` lists it, shown as "Stopped, waits for you" between the lane and In line. Budget: "Reached
+    its $15.00 spending limit · 4 of 5 delivered · the work so far is kept" with "Raise the limit"; its flyout reads "Raise
+    to $X and continue" and also answers the budget wait (`DeliveryService.Unblock … continue`, as the CLI), so the row
+    reads "Limit raised · goes on next" and Needs you empties. `QueueOrder.NextApproved` now prefers an answered parked
+    feature (no task waiting or blocked, no proposed fix), so it goes on next once the active one is done (one feature at
+    a time). Stuck: "A task is still stuck after the AI rewrote it" with "See what's stuck"; administrator step: "Set up
+    your computer"; other waits: "Waiting for you: …". Those two buttons are drawn disabled until M3-10's stuck panel
+    and M3-11's setup exist (decided simply, as the queue rows' Open waits for M3-14). Header "1 stopped"; In line
+    "A feature that stops on its own waits above; the others go on in this order."
+  - Recommendation 6: `AutonomyConsents.FollowConsent` already runs the next feature Guided when the consent covers only
+    the parked one; a Linux test pins it.
+  - Fixture layers `invoicer-autonomous` (012's consent at $15.00), `invoicer-spend-80` ($12.04 spent),
+    `invoicer-parked` (012 stopped at $15.02 waiting on T03's budget; 011 running at $0.42 of its $10.00 consent), read
+    by the real reader in Linux tests.
+  - UI scenes: `autonomous-running-dark-1440x900`, `autonomous-running-light-1440x900`, `spending-warning-dark-1440x900`,
+    `paused-dark-1440x900` (Pause in the title bar writes the pause file, Pausing… while the run is live, then the chip
+    reads Paused once the lock is released; after the capture Resume removes the file), `parked-dark-1440x900`. The scene
+    report gains `pause`, `notice` and `parked`.
+  - Deviations from the frames: the flyout's cost-to-finish estimate, the queue rows' estimates and the card's status
+    word ("● Building", "Paused") are not drawn (nothing estimates cost or shows a card status yet); "Started by itself
+    when <feature> stopped" is not drawn (nothing records why a run started); the spending-warning capture shows the notice
+    without the flyout open (a popup may not be in a PrintWindow capture); the frame insets are annotations.
+  - Linux checks: `scripts/test.sh` green, 3998 tests (Core 2979, Presentation 374, PowerShell 291, Cli 162, Hosting 95,
+    Testing 83, Shell 14). The UI-test project builds on Linux; all App code-behind compiled against Windows App SDK
+    2.7.2 with stubs for the XAML-generated fields. XAML compile, the scenes, the title bar hit testing, Narrator and
+    the motion stay Windows CI and owner checks.
+- 2026-12-10: M3-24 UI part B review fixes (F-01, F-02 and two notes; box not ticked).
+  - F-01 (High): `QueueOrder.Answered` treated the final verification's budget stop (spec_budget, no task, every task DONE)
+    as answered at once, so `NextApproved` chose it again after every park (an endless loop) and the row read "Limit raised
+    · goes on next". Now an answer needs evidence: a spec_budget park counts as answered only when the limit its next run
+    will use (`AutonomyConsents.EffectiveCap` of the run's own cap and the covering consent) is no longer reached by its
+    spend (`SpendCaps.Reached`, the engine's rule; an unreadable spend log or consent file fails closed); any other park
+    must have named a task that no longer waits; a park with no task is never inferred. `NextApproved` takes the run cap
+    per feature (the session passes its own settings' `MaxUsd`), and the Board reader passes the same cap, so the row and
+    the queue read one rule. Tests: QueueOrder (final-verification park skipped, preferred once raised, a binding run cap,
+    a no-task park, fail closed), a session test that parks 022 at its final verification and ends after one run
+    (red before the fix: the session never ended), and a Board test of that park: the row keeps "Raise the limit" (no
+    task to continue), and once raised reads "Limit raised · goes on next".
+  - F-02 (High): the flyout raised from the limit shown (the smaller of the run's cap and the consent's) and saved it as
+    the consent's limit, which could lower the consent, add a limit it never had, or change nothing. Now `SpendView`
+    carries the run's own cap (`RunCapUsd`), `AutonomyDisplay.RaiseFor` gives the consent's own limit and the run cap
+    (`RaiseFigures`) only when the consent binds (its limit set and below the run cap or no run cap), and the flyout
+    validates against them: above the consent's limit, at most the run cap ("The new limit can be at most $25.00, the
+    limit set when Kodemancer was opened."), prefill never above it. `Raise` reads the feature's own consent again and
+    refuses (`limit_not_raised`, "The limit was changed somewhere else, so nothing was saved. …") unless its recorded
+    limit is set and below the new one. When the run cap binds, no raise is offered: the 80% notice hides "Raise the
+    limit" and adds "This limit was set when Kodemancer was opened, so it cannot be raised here."; the stopped row keeps
+    its button disabled and says "the limit was set when Kodemancer was opened" right after the limit. The autonomy scenes (running, spending
+    warning, paused, parked) no longer launch with `--spend-cap 15`: each feature's consent is the limit, so the parked
+    scene's raise really takes effect. Tests: run cap below the consent, a consent without a limit plus a run cap, a run
+    cap equal to the consent (the old parked scene), a binding consent raised up to the run cap, a limit changed
+    elsewhere, the prefill.
+  - Notes: the stopped row's Narrator name uses `AutonomyText.ActionFor`; the header's "paused" is `BoardText.HeaderPaused`.
+  - Side effects: the limit rule covers every spec_budget park, so a `continue` without a raise no longer reads "goes on
+    next"; a raise needs the feature's own consent (a feature parked under a project consent only keeps a disabled
+    "Raise the limit"); a budget stop under a cap the app does not know (a command-line run's own) with no consent limit
+    reads as answered, since no limit known to the app is in force.
+  - Linux checks: `scripts/test.sh` green, 4011 tests (Core 2979, Presentation 383, PowerShell 291, Cli 162, Hosting 99,
+    Testing 83, Shell 14). The XAML change (the notice's Raise button visibility) and the four scenes launched without
+    `--spend-cap` stay Windows CI checks.
 
 ## Decision Log
 
@@ -1376,6 +1465,28 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   (CLI, app, every mode; per task and per feature). The limit is a feature the user turns on only if they want,
   as in comparable tools. Screens show the spend alone when no limit is set (no "/ limit", no bar); the mockups'
   "$15.00" limits are example values, not defaults. Planner estimates may still be shown as an estimate.
+- 2026-12-10 (M3-24 UI part B): the app's Pause writes and removes `state/project.pause.json` itself (Hosting's
+  `ProjectPause`): the shell hosts no `ProjectSession` yet, and every run, the CLI's included, already reads that file
+  at its next safe point, so one file is the one Pause for the project. The state shown comes back from the snapshot
+  (pause file plus run lock). A hosted session (M3-07 in the shell) needs no other path.
+- 2026-12-10 (M3-24 UI part B, recommendation 7): `QueueOrder.NextApproved` now prefers a parked feature whose wait is
+  answered (no task waiting or blocked, no proposed final fix) over the first approved one, so "Limit raised · goes on
+  next" is true: the stopped feature goes on as soon as the active one is done, one feature at a time. Raising a stopped
+  feature's limit answers its budget wait with `unblock … continue`, as the CLI does.
+- 2026-12-10 (M3-24 UI part B review F-01, supersedes the recommendation 7 line above on what "answered" means): a
+  parked feature goes first only on evidence of a real answer, derived from files and the run's cap, with no new state
+  written: a spec_budget park once the limit its next run will use is above its spend; any other park once the task it
+  named no longer waits; never a park with no task otherwise. Chosen over an explicit "answered" mark because the limit is
+  what lets the run go on (a mark set while the run cap still binds would loop again), and a new park always needs a new
+  answer. The queue and the Board's row call the same `QueueOrder.Answered` with the same run cap.
+- 2026-12-10 (M3-24 UI part B review F-02, simple first): a raise saves the feature's consent, so it is offered only when
+  that consent's own limit binds, and it raises from that recorded limit up to the run's own cap. When the cap the app was
+  opened with binds (`--spend-cap`, a launch setting the user cannot change in the app), no flyout opens: the notice
+  hides "Raise the limit" and the stopped row keeps it disabled, each with one plain sentence why. The gap3 frames draw
+  the raise only for a consent limit; a flyout that cannot save would be a dead end.
+- 2026-12-10 (M3-24 UI part B, recommendation 5, decided simply): a stopped row's "See what's stuck" (M3-10's stuck
+  panel) and "Set up your computer" (M3-11) are drawn disabled until those panels exist, as the queue rows' Open waits
+  for M3-14; only "Raise the limit" acts now.
 ## Surprises
 
 - 2026-12-10 (M3-01): the CI research entry held on build (plain `dotnet build`, Windows App SDK 2.x) and on the

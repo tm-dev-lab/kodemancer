@@ -40,7 +40,8 @@ internal static class LaneProjection
         var consent = AutonomyConsents.ForFeature(paths, specId);
         var cap = AutonomyConsents.EffectiveCap(capUsd, consent); // review F-02: the limit the run will use
         var spendView = new SpendView(usd, cap, cap is > 0m ? (double)(usd / cap.Value) : null,
-            summary.Spec.InputTokens + summary.Spec.OutputTokens, summary.SkippedLines);
+            summary.Spec.InputTokens + summary.Spec.OutputTokens, summary.SkippedLines)
+        { RunCapUsd = capUsd };
         var tokens = summary.PerModel.OrderBy(m => m.Key, StringComparer.Ordinal)
             .Select(m => new ModelTokens(m.Key, m.Value.InputTokens + m.Value.OutputTokens, m.Value.Usd)).ToList();
         return new LaneView(specId, folder.Spec.Title, state.Status, ProjectGate.Activity(state, running), cards, delivered, cards.Count,

@@ -262,6 +262,48 @@ public sealed class ProjectSessionAutonomyTests : IDisposable
         Assert.False(_box.AnyLockLive());
     }
 
+    /// <summary>
+    /// Review F-01: the final verification's budget stop parks the feature with no task waiting. Nobody answered it, so the
+    /// session must not take it as answered and run it again and again (an endless loop that starved the queue). Once its
+    /// limit is raised it is answered and goes on next.
+    /// </summary>
+    [Fact]
+    public async Task Start_FinalVerificationStopsAtTheLimit_ParkedOnceNotRunAgainUntilAnswered_ReviewF01()
+    {
+        _box.Approve("022");
+        Assert.True(AutonomyConsents.Record(_box.Paths, new AutonomyConsent(ConsentScope.Feature, "022", "Ana", Now, 1m)).IsSuccess);
+        var spent = false;
+        _box.Override = request =>
+        {
+            // While T1 is reviewed the feature's spend passes its $1.00 limit: T1 still finishes, the final verification stops.
+            if (!spent && FakeKey.From(request) is { Role: FakeRole.Reviewer, TaskId: "T1" })
+            {
+                spent = true;
+                Assert.True(SpendLog.Append(_box.Paths.SpendFile("022"), new SpendEntry(Now, "022", "T1", "reviewer", "c", "m", 1, 1, 5m)).IsSuccess);
+            }
+            return null;
+        };
+        await using var session = _box.Session(_ui, spec => new DeliverySettings(spec) { FinalVerification = true });
+        var seen = new SessionRecorder(session, _ui);
+
+        session.Start("022");
+        // Bounded: before the fix this never ended (the parked feature was chosen again after every park).
+        await session.Completion.WaitAsync(TimeSpan.FromSeconds(60));
+        _ui.Drain();
+
+        var state = _box.State("022");
+        Assert.Equal((RunnerCodes.SpecBudget, (string?)null), (state.Parked?.Code, state.Parked?.TaskId));
+        Assert.All(state.Tasks, t => Assert.Equal(DeliveryTaskStatus.Done, t.Status)); // no task waits
+        Assert.Equal([SessionPhase.Opening, SessionPhase.Running, SessionPhase.Idle], seen.Phases); // one run, not again and again
+        Assert.Equal((RunEnd.NeedsYou, RunnerCodes.SpecBudget), (session.Status.LastReport?.End, session.Status.LastReport?.Code));
+        Assert.False(_box.AnyLockLive());
+        Assert.Null(QueueOrder.NextApproved(_box.Paths).Value);
+
+        // A real answer: the limit raised above what it spent. It goes on next.
+        Assert.True(AutonomyConsents.Record(_box.Paths, new AutonomyConsent(ConsentScope.Feature, "022", "Ana", Now.AddMinutes(1), 50m)).IsSuccess);
+        Assert.Equal("022", QueueOrder.NextApproved(_box.Paths).Value);
+    }
+
     [Fact]
     public async Task CliDeliver_PausedMidRun_StopsAtTheNextSafePointWithItsCode_F05()
     {

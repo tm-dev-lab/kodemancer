@@ -31,6 +31,10 @@ public sealed partial class AppXamlTests
         ["BoardListsView.xaml"] = typeof(BoardHostViewModel),
         ["CardView.xaml"] = typeof(CardViewModel),
         ["AutonomyConsentDialog.xaml"] = typeof(AutonomyConsentViewModel),
+        ["PausedBanner.xaml"] = typeof(BoardHostViewModel),
+        ["SpendNoticeView.xaml"] = typeof(BoardHostViewModel),
+        ["StoppedView.xaml"] = typeof(BoardHostViewModel),
+        ["RaiseLimitPanel.xaml"] = typeof(RaiseLimitViewModel),
     };
 
     /// <summary>The static classes whose members the XAML binds (<c>shell:ShellText.Board</c>).</summary>

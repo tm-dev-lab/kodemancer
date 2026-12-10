@@ -22,6 +22,7 @@ public sealed partial class ShellWindow : Window
     private readonly CreateGitDialog _dialog;
     private bool _syncingNav;
     private readonly MotionGate _motion;
+    private string? _chipName;
 
     public ShellWindow(LaunchOptions options)
     {
@@ -91,6 +92,10 @@ public sealed partial class ShellWindow : Window
                 break;
             case nameof(ShellViewModel.Chip):
                 Appear(Chip, MotionMoment.TitleBarChip);
+                AnnounceChip();
+                break;
+            case nameof(ShellViewModel.Pause):
+                WriteReport();
                 break;
             case nameof(ShellViewModel.Preferences):
                 _motion.Reduced = MotionCatalog.IsReduced(Motion.SystemAnimationsEnabled, ViewModel.Preferences.ReducedMotion);
@@ -119,8 +124,27 @@ public sealed partial class ShellWindow : Window
     {
         if (e.PropertyName is nameof(BoardHostViewModel.State))
             Appear(_board, MotionMoment.LoadingToContent);
-        if (e.PropertyName is nameof(BoardHostViewModel.Digest) or nameof(BoardHostViewModel.IsAutonomous))
-            WriteReport(); // the harness waits for a reload (a card moved) or the switch's mode while the scene word stays
+        if (e.PropertyName is nameof(BoardHostViewModel.Digest) or nameof(BoardHostViewModel.IsAutonomous)
+            or nameof(BoardHostViewModel.Notice) or nameof(BoardHostViewModel.Parked))
+            WriteReport(); // the harness waits for a reload (a card moved), the switch's mode, the notice or the stopped rows
+    }
+
+    /// <summary>
+    /// The chip's state word is a polite live region (Pausing… to Paused, Building to Waiting for you): raised only when what
+    /// Narrator reads really changed, not on every reload that rebuilds the same chip.
+    /// </summary>
+    private void AnnounceChip()
+    {
+        var name = ViewModel.Chip.AutomationName;
+        if (string.Equals(name, _chipName, StringComparison.Ordinal))
+            return;
+        var first = _chipName is null;
+        _chipName = name;
+        if (first)
+            return;
+        var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(ChipState)
+                   ?? Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(ChipState);
+        peer?.RaiseAutomationEvent(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.LiveRegionChanged);
     }
 
     /// <summary>Puts the page in the host, selects its navigation item and plays the page motion (premium bar 6).</summary>

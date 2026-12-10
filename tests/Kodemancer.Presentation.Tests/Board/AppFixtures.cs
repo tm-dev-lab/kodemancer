@@ -19,6 +19,19 @@ internal static class AppFixtures
     /// </summary>
     public static FixtureRepo DecidedAlone() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-decided-alone"));
 
+    /// <summary>M3-24 UI part B (gap3/AutonomousRunning): frame 2's running 012 with its own consent ($15.00).</summary>
+    public static FixtureRepo Autonomous() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-live"), Layer("invoicer-autonomous"));
+
+    /// <summary>M3-24 UI part B (gap3/SpendingWarning): the Autonomous 012 at $12.04 of its $15.00 limit.</summary>
+    public static FixtureRepo Spend80() =>
+        FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-live"), Layer("invoicer-autonomous"), Layer("invoicer-spend-80"));
+
+    /// <summary>
+    /// M3-24 UI part B (gap3/Parked): 012 stopped at its $15.00 limit (T03 waits on the budget, $15.02 spent), and 011, with its own
+    /// consent ($10.00), runs next (its lock names PID 4242).
+    /// </summary>
+    public static FixtureRepo Parked() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-parked"));
+
     /// <summary>Specs, the queued 011, the planning 013 and the idea; 012 is planned but not approved.</summary>
     public static FixtureRepo Base() => FixtureRepo.Build(Layer("invoicer"));
 

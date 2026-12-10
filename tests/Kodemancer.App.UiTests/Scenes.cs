@@ -10,7 +10,7 @@ namespace Kodemancer.App.UiTests;
 /// then asserts: the client size, a non-blank capture, and a name on every focusable element. Scenes are independent:
 /// own data folder, own projects, own app process.
 /// </summary>
-public sealed class Scenes
+public sealed partial class Scenes
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse(AppSession.Now, System.Globalization.CultureInfo.InvariantCulture);
 
@@ -238,11 +238,13 @@ public sealed class Scenes
         return path;
     }
 
-    /// <summary>One scene: world, launch, optional steps, wait, capture, then the checks.</summary>
+    /// <summary>One scene: world, launch, optional steps, wait, capture, then the steps after it and the checks.</summary>
     private static void Run(string screen, string state, Launch launch, string scene, Func<SceneWorld, Launch>? arrange = null,
-        Action<AppSession>? act = null, string? before = null, Action<SceneWorld>? check = null, Action<AppSession>? settle = null)
+        Action<AppSession>? act = null, string? before = null, Action<SceneWorld>? check = null, Action<AppSession>? settle = null,
+        Action<AppSession>? after = null)
     {
-        var name = $"{screen}-{state}-{launch.Theme}-{launch.Size}";
+        // An empty state leaves its part out (M3-24: "paused-dark-1440x900").
+        var name = string.Join('-', new[] { screen, state, launch.Theme, launch.Size }.Where(part => part.Length > 0));
         using var world = new SceneWorld(name);
         var actual = arrange?.Invoke(world) ?? launch;
         using var app = AppSession.Start(actual, world.DataDir);
@@ -268,6 +270,7 @@ public sealed class Scenes
         Assert.Equal(launch.Theme == "light" ? "Light" : "Dark", report.GetProperty("actualTheme").GetString());
         Assert.Equal("solid-screenshot", report.GetProperty("backdrop").GetString());
         Assert.True(unnamed.Count == 0, $"{name}: focusable elements without a name: {string.Join("; ", unnamed)}");
+        after?.Invoke(app); // a step after the capture (M3-24: Resume once the paused board is captured)
         check?.Invoke(world);
     }
 

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "spec_id": "011",
+  "status": "IN_PROGRESS",
+  "approval": {
+    "approved_at": "2026-12-09T16:40:00+00:00",
+    "approved_by": "Owner",
+    "spec_hash": "57a860ed452f488bb4b7111f965e516f79e0448d12b731c46b1c6fa0221dad96"
+  },
+  "tasks": [
+    {
+      "task_id": "T01",
+      "status": "IN_PROGRESS",
+      "phase": "EXECUTING",
+      "attempt_log": [
+        {
+          "number": 1,
+          "tier": "NORMAL",
+          "model": "gpt-5",
+          "started_at": "2026-12-10T14:00:00+00:00"
+        }
+      ],
+      "approval_hash": "c6193c6fa23f3db1ec465d063bc90f3a8ac96cf569a3ac77a8131cb878f785c9"
+    },
+    {
+      "task_id": "T02",
+      "status": "TODO",
+      "approval_hash": "6b54b697d0328d8d1621149ed69fe64408d28bf7e5321de76944c77ee0ec3c20"
+    },
+    {
+      "task_id": "T03",
+      "status": "TODO",
+      "approval_hash": "4c6d293688a209ae77436a674030a250f3bd25163cfdfab2f9adb3377871a6f1"
+    },
+    {
+      "task_id": "T04",
+      "status": "TODO",
+      "approval_hash": "cdb6bfb18cd835258ce1c2c8a0bd53f466b1f0916f378eef4b37228d81be1811"
+    },
+    {
+      "task_id": "T05",
+      "status": "TODO",
+      "approval_hash": "b9639f45c8742b25d4387eb6cf9124faf2e14698df46e6370ab4593ae0335183"
+    }
+  ],
+  "base_branch": "main",
+  "delivering": true
+}

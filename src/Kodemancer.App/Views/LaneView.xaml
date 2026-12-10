@@ -117,7 +117,12 @@
                                 <Grid Width="64" Height="4" VerticalAlignment="Center" CornerRadius="2" Background="{ThemeResource KmBorderBrush}"
                                       Visibility="{x:Bind local:Ui.ShowIf(ViewModel.Lane.Display.SpendFraction), Mode=OneWay}">
                                     <Border HorizontalAlignment="Left" CornerRadius="2" Background="{ThemeResource KmBrandBrush}"
-                                            Width="{x:Bind local:Ui.BarWidth(ViewModel.Lane.Display.SpendFraction, 64.0), Mode=OneWay}" />
+                                            Width="{x:Bind local:Ui.BarWidth(ViewModel.Lane.Display.SpendFraction, 64.0), Mode=OneWay}"
+                                            Visibility="{x:Bind local:Ui.LaneBarBrand(ViewModel.Lane.Display.Warn), Mode=OneWay}" />
+                                    <!-- Amber from 80% of a set limit (gap3/SpendingWarning). -->
+                                    <Border HorizontalAlignment="Left" CornerRadius="2" Background="{ThemeResource KmWarningBrush}"
+                                            Width="{x:Bind local:Ui.BarWidth(ViewModel.Lane.Display.SpendFraction, 64.0), Mode=OneWay}"
+                                            Visibility="{x:Bind local:Ui.LaneBarWarn(ViewModel.Lane.Display.Warn), Mode=OneWay}" />
                                 </Grid>
                             </StackPanel>
                         </Grid>
@@ -146,6 +151,16 @@
                             <TextBlock Style="{StaticResource KmCaptionTextStyle}"
                                        Visibility="{x:Bind local:Ui.RunningStopped(ViewModel.Lane.Display.RunningTone), Mode=OneWay}"
                                        Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
+                            <!-- Paused (gap3/Paused): the pause mark in grey, the line in the text colour. -->
+                            <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind local:Ui.RunningPaused(ViewModel.Lane.Display.RunningTone), Mode=OneWay}">
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="&#xE769;" Foreground="{ThemeResource KmTextMutedBrush}" VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}"
+                                           Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
+                            </StackPanel>
+                            <!-- Autonomous (gap3, recommendation 8): "Runs on its own; you are asked only if it cannot go on". -->
+                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.RunNote), Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.RunNote), Mode=OneWay}"
+                                       Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.RunNote), Mode=OneWay}" />
                         </StackPanel>
                         <!-- Guided could not be saved (no frame): plain words, the code beside. -->
                         <StackPanel Orientation="Horizontal" Spacing="10" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.ModeProblem), Mode=OneWay}">
@@ -156,7 +171,7 @@
                     </StackPanel>
                     <Grid x:Name="HeaderColumns" ColumnSpacing="8" Padding="0,0,0,6" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource KmBorderBrush}" />
                     <local:LanePanel x:Name="Cards" />
-                    <!-- Reserved for the Needs-you panels (M3-10): an approval, a stuck task. Nothing actionable here yet. -->
+                    <!-- Reserved for the Needs-you panels (M3-10): an approval, a stuck task. M3-24 UI part B puts the 80% notice here. -->
                     <Grid x:Name="NeedsYouSlot" />
                 </StackPanel>
             </Border>

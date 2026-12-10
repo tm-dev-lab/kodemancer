@@ -30,6 +30,15 @@ public static class BoardText
     // In line (frames 2 and 5) and ideas.
     public const string InLineRunning = "One feature is built at a time; the next starts when the current one is delivered.";
     public const string InLineStuck = "The next feature waits until this one is delivered.";
+
+    /// <summary>M3-24 (gap3/Paused): the header's word in place of "1 being built": "invoicer · paused · 2 in line".</summary>
+    public const string HeaderPaused = "paused";
+
+    /// <summary>M3-24 (gap3/Paused): In line while everything is paused.</summary>
+    public const string InLinePaused = "Nothing starts while everything is paused. The order is kept.";
+
+    /// <summary>M3-24 (gap3/Parked): In line while a feature that stopped on its own waits above.</summary>
+    public const string InLineWithStopped = "A feature that stops on its own waits above; the others go on in this order.";
     public const string PlanApprovedStartsNext = "Plan approved · starts next";
     public const string PlanApproved = "Plan approved";
     public const string PlanNotApproved = "Plan not approved yet";

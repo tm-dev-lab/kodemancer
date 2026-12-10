@@ -22,7 +22,24 @@ public sealed record ProjectSnapshot(
     IReadOnlyList<QueueItem> Queue,
     IReadOnlyList<IdeaItem> Ideas,
     IReadOnlyList<NeedsYouItem> NeedsYou,
-    IReadOnlyList<SpecProblem> Problems);
+    IReadOnlyList<SpecProblem> Problems)
+{
+    /// <summary>M3-24 (9): the project's one Pause is on (<c>state/project.pause.json</c>; an unreadable file counts as paused).</summary>
+    public bool Paused { get; init; }
+
+    /// <summary>
+    /// M3-24 (7): features an Autonomous run parked ("Stopped, waits for you"), in spec order. They hold no slot, so they are
+    /// neither <see cref="Active"/> nor in <see cref="Queue"/>; what they wait for is still in <see cref="NeedsYou"/>.
+    /// </summary>
+    public IReadOnlyList<ParkedFeature> Parked { get; init; } = [];
+}
+
+/// <summary>
+/// M3-24 (7): a feature parked by an Autonomous run: its lane read as for the active one (delivered, total, spend and limit),
+/// the engine's park record, and whether the human has answered it since (it then goes on next, <c>QueueOrder.Answered</c>).
+/// </summary>
+/// <param name="Wait">What the parked task waits for (NEEDS_YOU), or null for a BLOCKED task.</param>
+public sealed record ParkedFeature(LaneView Lane, Core.Delivery.Autonomy.FeaturePark Park, NeedsYouKind? Wait, bool Answered);
 
 /// <summary>The active feature's lane.</summary>
 /// <param name="Delivered">Cards in <see cref="BoardColumn.Delivered"/> ("n of m delivered").</param>
@@ -97,7 +114,14 @@ public sealed record RunningLine(RunningKind Kind, string? TaskId, int Attempt, 
 /// <param name="CapUsd">The feature's spend cap when the caller knows it (a run setting, not on disk).</param>
 /// <param name="Fraction">Spend over cap, not clamped; null without a cap.</param>
 /// <param name="SkippedLines">Unreadable <c>spend.jsonl</c> lines (a line cut by a crash).</param>
-public sealed record SpendView(decimal Usd, decimal? CapUsd, double? Fraction, long Tokens, int SkippedLines);
+public sealed record SpendView(decimal Usd, decimal? CapUsd, double? Fraction, long Tokens, int SkippedLines)
+{
+    /// <summary>
+    /// M3-24 review F-02: the run's own cap (the launch's, a run setting), apart from <see cref="CapUsd"/>, the limit the run
+    /// uses (the smaller of this and the consent's). A raise of the consent changes nothing while this one binds.
+    /// </summary>
+    public decimal? RunCapUsd { get; init; }
+}
 
 /// <summary>Input plus output tokens of one model across the feature, ordered by model name.</summary>
 public sealed record ModelTokens(string Model, long Tokens, decimal Usd);

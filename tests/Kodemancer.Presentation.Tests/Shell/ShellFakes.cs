@@ -143,8 +143,8 @@ internal sealed class ShellHarness : IDisposable
         return feed;
     }
 
-    public ShellViewModel Shell(LaunchOptions? options = null, AppPreferences? preferences = null) =>
-        new(Services, options ?? LaunchOptions.Default, preferences ?? new AppPreferences());
+    public ShellViewModel Shell(LaunchOptions? options = null, AppPreferences? preferences = null, ShellServices? services = null) =>
+        new(services ?? Services, options ?? LaunchOptions.Default, preferences ?? new AppPreferences());
 
     public void Dispose()
     {

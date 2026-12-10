@@ -59,7 +59,8 @@ public static class ProjectSnapshotReader
         var problems = new List<SpecProblem>();
         var specs = SpecIds(paths).Select(id => Load(paths, id, problems)).OfType<SpecRead>().ToList();
         var ideas = specs.Where(s => s.Header is { IsIdea: true }).Select(s => new IdeaItem(s.SpecId, s.Header!.Title, s.Header.Date)).ToList();
-        var actives = specs.Where(s => s.Folder is not null && s.State is { } st && ProjectGate.IsActive(st))
+        // M3-24 (7): a parked feature holds no slot: it is drawn in its own section, never as the active lane.
+        var actives = specs.Where(s => s.Folder is not null && s.State is { } st && ProjectGate.HoldsSlot(st))
             .Select(s => (Spec: s, Running: RunLock.IsLive(paths.LockFile(s.SpecId), options.Probe)))
             .OrderByDescending(a => a.Running).ThenBy(a => a.Spec.SpecId, StringComparer.Ordinal).ToList();
         LaneView? lane = null;
@@ -72,8 +73,24 @@ public static class ProjectSnapshotReader
         if (persisted.Problem is { } qp)
             problems.Add(new SpecProblem("", paths.QueueFile, qp.Code, qp.Detail));
         var queue = Queue(specs, actives.Count > 0 ? actives[0].Spec.SpecId : null, persisted.Order);
-        return new ProjectSnapshot(name, branch, true, lane, queue, ideas, NeedsYou(specs), problems);
+        return new ProjectSnapshot(name, branch, true, lane, queue, ideas, NeedsYou(specs), problems)
+        {
+            Paused = ProjectPause.IsPaused(paths),
+            Parked = Parked(git, paths, specs, options.CapUsd),
+        };
     }
+
+    /// <summary>M3-24 (7): the parked features, in spec order, each with its lane (a parked feature is never running).</summary>
+    private static List<ParkedFeature> Parked(GitRepository git, DeliveryPaths paths, IReadOnlyList<SpecRead> specs, decimal? capUsd) =>
+        specs.Where(s => s.Folder is not null && s.State is { } st && ProjectGate.IsParked(st))
+            .Select(s =>
+            {
+                var state = s.State!;
+                var task = state.Tasks.FirstOrDefault(t => t.TaskId == state.Parked!.TaskId);
+                var wait = task is { Status: DeliveryTaskStatus.NeedsYou, NeedsYou: [.., var last] } ? last.Kind : (NeedsYouKind?)null;
+                return new ParkedFeature(LaneProjection.Build(git, paths, s.Folder!, state, running: false, capUsd), state.Parked!, wait,
+                    QueueOrder.Answered(paths, state, capUsd)); // review F-01: the queue's own rule, with the same run cap
+            }).ToList();
 
     /// <summary>Spec folders and planner progress files with valid ids, in ordinal order.</summary>
     private static IEnumerable<string> SpecIds(DeliveryPaths paths)
@@ -141,7 +158,8 @@ public static class ProjectSnapshotReader
         var order = QueueOrder.Reconcile(persisted, specs.Select(s => s.SpecId));
         foreach (var s in order.Select(id => byId[id]).Where(s => s.Header is not { IsIdea: true } && s.SpecId != activeId))
         {
-            if (s.State?.Status == SpecStatus.Completed || s.Folder?.Spec.Status == SpecStatus.Completed)
+            if (s.State?.Status == SpecStatus.Completed || s.Folder?.Spec.Status == SpecStatus.Completed
+                || (s.Folder is not null && s.State is { } parked && ProjectGate.IsParked(parked))) // M3-24: drawn as stopped
                 continue;
             var status = s.State is { } st && ProjectGate.IsActive(st) ? QueueStatus.Active
                 : s.State?.Approval is not null ? QueueStatus.Approved
