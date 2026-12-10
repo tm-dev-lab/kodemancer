@@ -1,0 +1,243 @@
+# M2: Delivery with proof
+
+Living plan (ExecPlan style). Update Progress, Decision Log and Surprises as work happens.
+
+## Purpose
+
+Turn the M1 core into the delivery engine of BLUEPRINT §4: a spec with tasks stored as readable
+files under `.kodemancer/`, one worktree per task, proof commands run by the app, an independent
+reviewer, a squash integration gated in code, a receipt per task, and an idempotent resume after a
+killed process. Headless (CLI); no UI (M3, mockups first). Git is embedded through LibGit2Sharp
+(BLUEPRINT §3), introduced by M2-01.
+
+Exit criterion (BLUEPRINT §8): delivers a 5-task spec unattended and survives a killed process
+mid-run. CI proves it with the scripted fake provider on Linux and windows-latest (M2-14); the
+owner runs it once with real models (M2-21).
+
+Starting point (2026-12-10): M1-18b/M1-18c (shell) open, M1 exit eval not run. M2-00..M2-04 can
+start now; M2-07 uses whatever shell M1 ships; M2-14 needs M1 closed.
+
+Size (principle 5): shipped code is about 24.7k raw lines (about 19.3k non-blank, non-comment)
+before M2. M2 budget: about 6.5k non-blank lines (about 5.3k on the exit path, 1.2k in the tail).
+Counting method and v1 target: owner decision O1. A task that exceeds its estimate by 30% stops for
+a decision.
+
+Not in M2: media slots, lessons and AGENTS.md updates (RPL-056/057), model-based recovery (Q12),
+arbitration (Q10), finding recurrence triggers and executor-run reuse (Q14), renumbering
+(DLV-012), parallel tasks, push/PR.
+
+## Tasks
+
+Tier: `mechanical` → executor-mechanical, `normal` → executor, `complex` → executor-complex.
+Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
+
+### Exit path
+
+- [ ] **M2-00** Size report: `scripts/loc.sh` prints non-blank, non-comment lines per shipped
+  project (no `obj`/`bin`); CI prints it, no gate. Tier mechanical. Deps none.
+- [ ] **M2-01** LibGit2Sharp spike (throwaway, `ci/M2-01`, Linux + Win CI): worktree add/attach/
+  remove incl. Windows file locks and retry; in-memory squash (`ObjectDatabase.MergeCommits` →
+  tree → single-parent commit, no hooks, no signing); ref advance with old-tip check; autocrlf and
+  `.gitattributes`, long paths; nested `.git`; filter drivers and fsmonitor never run; native
+  binaries for win-x64/arm64 and publish size; `*.lock` left by a killed call. Numbers in the
+  Decision Log; stop and ask on failure. Tier complex. Rules DLV-085, 087, 089; ch03 q3, q4.
+- [ ] **M2-02** Git core (`Core/Git`): open by explicit path ignoring `GIT_DIR`-style variables
+  (DLV-087); validate ids and refs (DLV-007); per-commit identity fallback (DLV-084); broad staging
+  through exactly one function, lock-tested (DLV-086); detach nested repos, never stage gitlinks
+  (DLV-085); byte-exact rename-aware status (DLV-088); find the integration commit by exact prefix
+  across history, reverts excluded (DLV-001/002); in-memory squash into an unreferenced candidate;
+  tree compare excluding `.kodemancer/` (DLV-062); ref advance only from the expected tip. Tier
+  complex. Deps M2-01. Est. 600.
+- [ ] **M2-03** Worktree lifecycle: location `<local data>/Kodemancer/worktrees/<repo-hash>/<spec>/
+  <task>`; task branch `kodemancer-task/<spec>/<task>`, integration branch `kodemancer/<spec>`
+  (distinct prefixes: Git cannot hold `a/b` and `a/b/c`); create, attach or refuse (DLV-021); a
+  dirty worktree is never removed (DLV-025); orphan removal confined to the app's root (DLV-026);
+  cleanup failure never undoes DONE (DLV-027); worktree then branch (DLV-028); `core.autocrlf=false`,
+  `.gitattributes` honoured, long paths (DLV-089); stale `*.lock` cleared only in app-owned git dirs
+  after the run lock proves the old process dead. Tier complex, Win CI. Deps M2-02. Est. 400.
+- [ ] **M2-04** Spec, task and state files: spec = Markdown + YAML front matter (id, title,
+  status) with Context, Approach, Assumptions, Global Acceptance Criteria (RPL-015/016, no test
+  command fields); task (agent-written): `id`, `title`, `depends_on`, `scope` globs, `tier`,
+  `skills`, `proof` (list of commands), `covers`, body with Objective and numbered criteria
+  (RPL-017/018); orchestrator state agents never write: `.kodemancer/state/<spec>.json` (status,
+  attempts, tier per attempt, tested/reviewed/rejected SHAs, findings, block code and class
+  DLV-008/009, needs-you records, approval hash per task file); `spend.jsonl` appended per model
+  call; atomic writes with compare-before-write (DLV-005/006); run lock (PID + start time);
+  `.kodemancer/.gitignore` for `state/` and logs; receipt model (§6, DLV-090). YamlDotNet (MIT) for
+  front matter. Tier normal. Deps none. Est. 550.
+- [ ] **M2-05** Plan checks and approval: topological order with natural-id ties (DLV-010);
+  missing deps and cycles, cycle members only (DLV-011); 6+ criteria = `too_large` (RPL-018); scope
+  cites and coverage are warnings (RPL-030/031, DLV-091); scope never covers `.kodemancer/` or
+  `.git/`; every task has at least one proof entry that is one command, not denied by the built-in
+  list. Autonomy (§4.1): Guided/Supervised wait for `approve`; Autonomous self-approves unless the
+  planner has an open question, a threshold is exceeded, or a proof command would not be Allow.
+  Approval creates the integration branch and commits spec and tasks there. Tier normal. Deps
+  M2-02, M2-04. Est. 350.
+- [ ] **M2-06** Proof runner: each entry exactly as written, through the command preparation path
+  and the Job Object runner, in the task worktree; per-command timeout (600 s default), 64 KiB tail
+  (DLV-032); evidence bound to the tested SHA and a hash of the proof list (DLV-031), redacted
+  (DLV-048); failure signature = exit code, timeout, failed entry index, normalized lines (DLV-034);
+  max 3 cycles, same failure twice → BLOCKED (DLV-033/035); silent pass warns (DLV-040); one flaky
+  rerun per attempt, recorded, reviewer must acknowledge (DLV-037); unresolvable/unspawnable
+  program = Environmental `missing_program` (DLV-039, Windows signals). Tier normal, Win CI. Deps
+  M2-04. Est. 400.
+- [ ] **M2-07** Executor session: brief (objective, criteria, scope, proof list, task skills 2 KiB
+  each, open findings, last failure tail, progress block after interruption; RPL-003, RPL-022);
+  scope write gate on `IWriteGate` (outside scope → refused with a hint to submit `needs_scope`);
+  `submit_result` (RPL-004: per-criterion status and evidence, finding answers fixed/test_added/
+  contested as data, warnings, summary, typed `needs_scope` and `question`); at most 2 re-asks on
+  structural gaps (RPL-020 a-c via `IFinalCheck`); the app commits leftovers after verifying
+  worktree and branch (DLV-022); per-task budget from persisted spend; `host_setup_needed`,
+  `needs_scope`, `question` and pending approvals park the task as Needs you, not an attempt;
+  `ask_architect` removed; command settings keyed by the main repo, sandbox root = worktree; prompt
+  ≤ 60 lines, tested (RPL-060). Tier complex. Deps M2-03, M2-04, M2-06. Est. 600.
+- [ ] **M2-08** Verdict contract (pure): strict JSON (RPL-006 without arbitration fields), one
+  repair request (RPL-005); invalid: APPROVED with a HIGH, CHANGES_REQUESTED without findings,
+  duplicate ids, HIGH without `failure_scenario` (DLV-051); every non-manual criterion met
+  (DLV-052, RPL-044, RPL-048); low confidence never blocks (DLV-053); findings list by id kept or
+  closed; one demotion (finding on a file outside the diff → observation); `weakens_checks` raises
+  the §4.1 escalation; flaky pass must be acknowledged. Tier normal. Deps M2-04. Est. 300.
+- [ ] **M2-09** Reviewer session: facts assembled by the app (DLV-050): criteria, `base...HEAD`
+  diff within a budget (smallest files first, omitted listed), each proof entry as `$ cmd` plus the
+  app's output (RPL-042), executor claims labelled as claims, open findings, other tasks out of
+  scope (RPL-043); read-only tools plus `diff_file`, no `run_command` (LTP-039; O3); cross-lab
+  through `TierResolver`; cited evidence paths checked against the reviewed tree with one re-ask,
+  still invalid = unverified = not met (DLV-055, RPL-038). Tier complex. Deps M2-02, M2-06, M2-08.
+  Est. 400.
+- [ ] **M2-10** Integration service: side-effect-free guards (APPROVED and `reviewed_sha` == HEAD,
+  else back to IN_REVIEW; clean worktree; branch exists); persist INTEGRATING first (DLV-004/067);
+  candidate squash `feat(<spec>): <task> - <title>` with the receipt in its tree (DLV-063, O4); tree
+  minus `.kodemancer/` equal to the tested tree → reuse evidence (DLV-062), else rerun the proof in a
+  scratch worktree of the candidate and on failure discard and BLOCK `base_tests_failed` (Q15,
+  replaces DLV-064); advance the ref only from the expected tip; DONE after that; then cleanup; the
+  only path to integration (DLV-066), never cancelled mid-way (DLV-068). Tier complex. Deps M2-02,
+  M2-03, M2-06. Est. 450.
+- [ ] **M2-11** Delivery runner (state machine, ch03 §1.2 minus model recovery): one task at a time
+  in topological order, stop at the first BLOCKED or report Stalled (DLV-013, DLV-003); test cycles
+  inside an attempt; attempts counted on rejection only, max 3 (DLV-070); tier escalation as a
+  policy parameter, default BLUEPRINT §4 (O2); rejection on the same HEAD → BLOCKED `stalled`
+  (DLV-057); interrupted session → new session, not a review (RPL-022); task and spec budget caps
+  escalate; Supervised waits before integration; BLOCKED carries facts and 1-4 code-generated
+  options (Q12), resumed by `unblock`. Tier complex. Deps M2-05, M2-07, M2-09, M2-10. Est. 500.
+- [ ] **M2-12** Reconciler and resume: pure (state, Git view) → actions, deterministic and
+  idempotent (DLV-080/081); INTEGRATING without commit stays and rechecks every guard (ch03 q1);
+  DONE without commit → reintegrate (DLV-001); IN_PROGRESS → commit WIP, new session with progress
+  block; orphan sweep; fail closed without a base (DLV-082); stale run lock and git `*.lock`; named
+  crash-point seam for tests. Tier complex. Deps M2-11. Est. 350.
+- [ ] **M2-13** CLI delivery commands: `plan` (stub until M2-16, reads a hand-written spec folder),
+  `approve`, `deliver` (reconcile then run; re-running = resume), `status`, `unblock <spec> <task>
+  --option <id>`, `accept` (Supervised), `receipt`, `report` (code-generated from receipts: cost,
+  pending; RPL-011 facts); exit code 11 "needs you"; one JSONL log per task session; README and
+  `--help`. Tier normal. Deps M2-11, M2-12. Est. 450.
+- [ ] **M2-14** Scripted exit eval (CI): keyed fake backend answering from (role, task, attempt,
+  cycle), correct after restart; fixture repo and 5-task spec with dependencies (one proof failure
+  once, one rejection once, then pass), proofs from data via `{tool:<id>}` (principle 8); asserts 5
+  DONE, one `feat(...)` per task, receipts consistent with Git, no leftover worktrees/branches,
+  spend recorded. Kill tests: (a) in-process crash at every named checkpoint → `deliver` → same end
+  state; (b) real kill of a test-only host at seeded random times on Linux and windows-latest until
+  COMPLETED, final tree equal to an uninterrupted run, receipts equal apart from timestamps. Tier
+  complex, Win CI. Deps M2-13, M1 closed. Est. 250 (Testing).
+- [ ] **M2-15** Host-setup resume (Decision Log M1 Q2): the parked task waits;
+  `kodemancer setup-done <spec> <task>` refreshes the environment from the registry (HKCU/HKLM
+  `Environment`), runs the verify command non-elevated, resumes the same attempt; nothing counted.
+  Tier normal, Win CI. Deps M2-11. Est. 150.
+
+### Tail (off the exit path; Nants-only parts behind a flag and measured)
+
+- [ ] **M2-16** Planner (triage and spec): Deep tier, read-only tools plus `write_plan` (only
+  under `.kodemancer/specs/<id>/` and proposed skill files); at most 4 questions with options and a
+  recommendation, answered interactively or with `--decide` (RPL-033); state snapshot per turn
+  (RPL-036); one in-turn correction from plan checks (RPL-030); README rule as one prompt line
+  (Q18); proof chosen per task (principle 9); prompt ≤ 60 lines. Tier complex. Deps M2-05. Est. 450.
+- [ ] **M2-17** One plan-review pass (Q11): reviewer `issues` JSON (RPL-007 kinds, max 8) shown at
+  approval, no rounds; flag, default off until M2-21 shows a gain. Tier normal. Deps M2-16. Est. 150.
+- [ ] **M2-18** Final verification (O5): rerun every proof list on the integration tip in a scratch
+  worktree; reviewer judges global criteria with the evidence check; failure → one `final_fix` task
+  confirmed by a human; second failure → complete with the failure reported (DLV-095, RPL-045);
+  flag. Tier normal. Deps M2-11, M2-09. Est. 300.
+- [ ] **M2-19** Deliver to the user's branch (O4): at COMPLETED fast-forward the user's base branch
+  only if it has not moved and the checkout is clean, else leave the branch and say so; never
+  touches a dirty checkout. Tier normal, Win CI. Deps M2-13. Est. 150.
+- [ ] **M2-20** Plan and docs sync: rulebook ch03/ch04 notes, BLUEPRINT wording after O1-O5. Tier
+  mechanical. Deps owner answers.
+- [ ] **M2-21** Real-model exit run (owner): plan a 5-task spec on a sample repo, approve,
+  `deliver`; kill the process tree mid-executor, mid-review and mid-integration, `deliver` again;
+  record cost, receipts, reruns, loop extras on/off (M1 Q6), M2-17/M2-18 on/off. Deps M2-14, M2-16.
+
+## Open decisions (owner)
+
+- **O1 Line budget (principle 5).** ~24.7k raw lines (~19.3k non-blank) before M2; M2 adds ~6.5k;
+  M3 to come. (a) count non-blank, non-comment shipped lines and raise the v1 target to ~35k;
+  (b) keep 25k raw and cut (providers, Nants-only loop extras after the M1 eval); (c) 25k as a soft
+  guide, reported per milestone. Recommended (a).
+- **O2 Tier escalation (Q13, DLV-071).** (a) every rejection (BLUEPRINT today); (b) from the 2nd
+  rejection or a test-gate block, reset to the planned tier when the human resumes; (c) never.
+  Recommended (b). M2-11 makes it a policy parameter.
+- **O3 May the reviewer run commands?** (a) read-only; the app's proof output is the evidence;
+  reword §4.1; (b) may run the task's proof commands only. Recommended (a); M2-09 implements (a).
+- **O4 Where delivery lands (ch03 q2).** (a) integrate into `kodemancer/<spec>` (not checked out);
+  at COMPLETED fast-forward the user's base if unmoved and clean, else leave the branch; (b) into the
+  checked-out branch, updating the checkout per task; (c) leave the spec branch for the user to
+  merge. Also: spec, tasks and receipts committed or untracked. Recommended (a) with committed
+  receipts. Only M2-19 depends on it.
+- **O5 Final verification (Q17, DLV-095).** (a) keep, fix task always human-confirmed, flag,
+  measured in M2-21; (b) automatic fix task in Autonomous; (c) drop for v1. Recommended (a).
+
+## Progress
+
+- 2026-12-10: plan written (drafted by a planning agent from the BLUEPRINT, the rulebook, the
+  market audit and the M1 Decision Log; reviewed by the orchestrator).
+
+## Decision Log
+
+- 2026-12-10 (market check, `docs/research/nants-market-audit.md`): the items below follow the
+  audit's recommendation without asking; each simplifies Nants-only machinery or matches the
+  BLUEPRINT and the ch03 Dropped list. The owner may veto.
+- Q9: no live `ask_architect`; the executor ends with typed `needs_scope` or `question`, which parks
+  the task for the human in every mode (BLUEPRINT §4.1 already escalates scope changes).
+- Q10 (resolves RPL-041 vs ch03 Dropped): no arbitration; contested answers go to the reviewer as
+  data; 3rd rejection → BLOCKED → human.
+- Q11 (resolves RPL-034): no consensus rounds; at most one review pass (M2-17), flag, measured.
+- Q12 (resolves RPL-009 vs DLV-072): no model recovery in M2; BLOCKED goes to the human with facts
+  and 1-4 code-generated options (retry with a note, retry one tier up, revise and re-approve,
+  abandon).
+- Q14: kept silent-pass warning, visible flaky pass acknowledged by the reviewer, missing program as
+  Environmental (Windows signals instead of 126/127), finding list by id, one demotion; dropped
+  executor-run reuse (DLV-038/044), recurrence trigger (DLV-077), `&&` step index (proof entry index
+  replaces it), convergence demotions (DLV-056 b-d).
+- Q15 (ch03 q3): no rollback; the squash is an unreferenced candidate, base proof in a scratch
+  worktree only when the tree differs from the tested one; failure discards the candidate. Depends
+  on M2-01.
+- Q18: README only for greenfield projects or repos without run instructions; one planner prompt
+  line, no code check (principle 2).
+- LTP-039: the reviewer keeps no `run_command`; the app runs the proof (O3 for the §4.1 wording).
+- ch03 q1: INTEGRATING without its commit stays INTEGRATING and rechecks every guard.
+- ch03 q4: worktrees outside the repo in local app data (like Cursor's `~/.cursor/worktrees`):
+  away from the user's tree, search and indexers; short Windows paths.
+- ch03 q6: at most 3 test cycles per attempt (Aider `max_reflections = 3`) plus same-failure-twice.
+- ch03 q11: worktrees pin `core.autocrlf=false` and honour `.gitattributes` (DLV-089).
+- DLV-012/RPL-035: no renumbering; ids stable, the CLI shows execution order.
+- DLV-005: compare-before-write kept; an agent-written task file edited after approval parks that
+  task as `external_edit` until re-approved.
+- Proof (principles 8/9): one entry = one command, run exactly as written through the command
+  preparation path (direct spawn, Job Object); entries with shell operators fail the plan check;
+  the proof list is the receipt's test command; nothing stored per project.
+- Unattended approvals: in `deliver`, an ask prompts on an interactive terminal and waits; without
+  a terminal the task parks as Needs you with the exact command (not a denial, not an attempt); the
+  next `deliver` starts a new session with a progress block. `run`/`eval` keep "non-interactive
+  denies at once".
+- State and Git: spec, tasks and receipts committed (O4 decides where); volatile state, logs and
+  spend ignored; the integration SHA comes from Git, never stored in the receipt inside it; spend
+  appended per model call so caps survive a kill.
+- Reports in M2 are code-generated from receipts (RPL-011 facts); a model narrative waits for
+  measured value.
+- Fake provider for resume: keyed by (role, task, attempt, cycle); `FakeScript` is a turn cursor.
+
+## Surprises
+
+- Shipped code is already near the principle-5 target before M2 (see O1).
+- `FakeScript` replays turns in order and cannot drive a resumed run; M2-14 adds a keyed fake.
+
+## Outcomes
+
+(filled at the end of the milestone)
