@@ -16,12 +16,16 @@ public static class CliApp
                           [--loop-off <extra>]...
           kodemancer models [--provider <id>]
           kodemancer config check [--config <file>]
+          kodemancer key set <connection> | key list | key remove <connection>   [--config <file>]
           kodemancer --help | --version
 
         Config: JSON (see docs/config.sample.json). Default location: Windows %APPDATA%\Kodemancer\config.json,
         else $XDG_CONFIG_HOME/kodemancer/config.json or ~/.config/kodemancer/config.json. A config inside the
-        target repository is refused. Keys are never in the file: keyRef is env:NAME or credman:NAME (Windows
-        Credential Manager, generic credential).
+        target repository is refused. Keys are never in the file: they live only in Windows Credential Manager.
+        key set <connection>: asks for the key with hidden input (a redirected stdin gives one line) and stores it as
+        the generic credential Kodemancer/<connection>; key list: each connection's target and set/missing (never
+        values); key remove <connection>: deletes it. A connection needs no keyRef (default credman:Kodemancer/<id>);
+        keyRef "none" marks a keyless local server; an explicit credman:TARGET is read as written.
         Session logs (JSONL, secrets redacted): %LOCALAPPDATA%\Kodemancer\sessions or ~/.local/share/kodemancer/sessions.
         run --proof "<command>" (repeatable): the run's proof commands; each exact command runs without a prompt.
         Progress goes to stderr; the final answer goes to stdout. Ctrl+C stops the run.
@@ -51,6 +55,9 @@ public static class CliApp
                 CliCommand.Eval => await EvalCommand.ExecuteAsync(cli, host, ct).ConfigureAwait(false),
                 CliCommand.Models => ModelsCommand.Execute(cli, host),
                 CliCommand.ConfigCheck => ConfigCheckCommand.Execute(cli, host),
+                CliCommand.KeySet => KeyCommand.Set(cli, host),
+                CliCommand.KeyList => KeyCommand.List(cli, host),
+                CliCommand.KeyRemove => KeyCommand.Remove(cli, host),
                 _ => ExitCodes.Usage,
             };
         }
@@ -107,7 +114,8 @@ public static class CliApp
         var s = error.Subject;
         return error.Code switch
         {
-            "key_env_missing" or "credman_unsupported" or "credman_missing" => "missing key: " + KeyResolver.Describe(error),
+            "credman_unsupported" or "credman_missing" or "credman_failed" => "missing key: " + KeyResolver.Describe(error),
+            "key_env_removed" => $"key_env_removed: connection {s} uses an env: keyRef, which is no longer supported (keys live only in Windows Credential Manager); remove its keyRef and run `kodemancer key set {s}`",
             "key_unavailable" => $"missing key: the key of connection {s} cannot be read (run `kodemancer config check`)",
             "config_not_found" => $"no config file at {s} (pass --config <file> or create it; see docs/config.sample.json)",
             "config_in_repo" => $"refusing the config file {s}: it is inside the target repository, and keys must never live in the repo",
@@ -117,9 +125,17 @@ public static class CliApp
             "lab_unknown" => $"lab_unknown: the lab of connection {s} is unknown, so cross-lab review cannot be checked; set \"lab\" on the connection",
             "review_same_lab" => $"review_same_lab: no review tier has a lab different from the executor's ({s})",
             "lab_invalid" => $"lab_invalid: connection {s} has a lab outside the known set",
-            "invalid_key_ref" => $"invalid_key_ref: connection {s} must use keyRef env:NAME or credman:NAME",
+            "invalid_connection_id" => $"invalid_connection_id: connection id {Printable(s)} cannot name a Windows Credential Manager target (control characters, or longer than {ModelConfigLoader.MaxTargetChars - ModelConfigLoader.DefaultTarget(string.Empty).Length} characters); rename the connection",
+            "invalid_key_ref" => $"invalid_key_ref: connection {s} must omit keyRef (default credman:Kodemancer/{s}), or use credman:TARGET or none",
             "tier_unbound" => $"tier_unbound: tier {s} is not configured",
             _ => s is null ? $"config error: {error.Code}" : $"config error: {error.Code} ({s})",
         };
+    }
+
+    /// <summary>An id fit for one terminal line: control characters escaped, long ids cut.</summary>
+    private static string Printable(string? id)
+    {
+        var text = string.Concat((id ?? string.Empty).Select(ch => char.IsControl(ch) ? $"\\u{(int)ch:x4}" : ch.ToString()));
+        return text.Length > 64 ? text[..64] + "..." : text;
     }
 }

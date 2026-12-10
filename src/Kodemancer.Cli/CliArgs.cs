@@ -14,6 +14,9 @@ public enum CliCommand
     Eval,
     Models,
     ConfigCheck,
+    KeySet,
+    KeyList,
+    KeyRemove,
 }
 
 /// <summary>Parsed command line. Options a command does not take are rejected by the parser.</summary>
@@ -40,6 +43,9 @@ public sealed record CliArgs(CliCommand Command)
 
     public string? Provider { get; init; }
 
+    /// <summary><c>key set|remove &lt;connection&gt;</c>: the connection id.</summary>
+    public string? Connection { get; init; }
+
     /// <summary><c>run --proof</c>, repeatable: the run's proof commands (BLUEPRINT principle 9, LTP-074 a).</summary>
     public IReadOnlyList<string> Proof { get; init; } = [];
 
@@ -56,6 +62,9 @@ public static class CliArgsParser
         [CliCommand.Eval] = ["--tier", "--scenario", "--scenarios-dir", "--max-steps", "--config", "--loop-off"],
         [CliCommand.Models] = ["--provider"],
         [CliCommand.ConfigCheck] = ["--config"],
+        [CliCommand.KeySet] = ["--config"],
+        [CliCommand.KeyList] = ["--config"],
+        [CliCommand.KeyRemove] = ["--config"],
     };
 
     public static Result<CliArgs, string> Parse(IReadOnlyList<string> args)
@@ -89,6 +98,21 @@ public static class CliArgsParser
                 }
                 rest.RemoveAt(0);
                 command = CliCommand.ConfigCheck;
+                break;
+            case "key":
+                CliCommand? sub = rest.Count == 0 ? null : rest[0] switch
+                {
+                    "set" => CliCommand.KeySet,
+                    "list" => CliCommand.KeyList,
+                    "remove" => CliCommand.KeyRemove,
+                    _ => null,
+                };
+                if (sub is null)
+                {
+                    return Fail("expected `key set <connection>`, `key list` or `key remove <connection>`");
+                }
+                rest.RemoveAt(0);
+                command = sub.Value;
                 break;
             default:
                 return Fail($"unknown command `{args[0]}`");
@@ -174,6 +198,14 @@ public static class CliArgsParser
                 return Fail("`run` needs --repo <path>");
             }
             parsed = parsed with { Task = positional[0] };
+        }
+        else if (command is CliCommand.KeySet or CliCommand.KeyRemove)
+        {
+            if (positional.Count != 1 || string.IsNullOrWhiteSpace(positional[0]))
+            {
+                return Fail("`key set` and `key remove` take exactly one connection id");
+            }
+            parsed = parsed with { Connection = positional[0] };
         }
         else if (positional.Count > 0)
         {

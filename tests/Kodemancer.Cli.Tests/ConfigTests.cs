@@ -89,75 +89,47 @@ public class ConfigTests
     }
 
     [Fact]
-    public void Resolve_EnvKey_ReturnsTheSecret()
+    public void Resolve_DefaultTarget_ReadsKodemancerSlashConnection_M119()
     {
         using var box = new CliSandbox();
-        box.Env["KM_TEST_ANTHROPIC"] = CliSandbox.FakeKey;
+        box.SetKey("claude", "  " + CliSandbox.FakeKey + "\n");
 
-        Assert.Equal(CliSandbox.FakeKey, new KeyResolver(box.Host()).Resolve("env:KM_TEST_ANTHROPIC").Value.Reveal());
+        Assert.Equal(CliSandbox.FakeKey, new KeyResolver(box.Host()).Resolve("credman:Kodemancer/claude", "claude").Value.Reveal());
     }
 
     [Fact]
-    public void EnvVariables_AllConnections_EnvRefsOnly_M116()
+    public void Resolve_ExplicitCredmanTarget_IsReadAsWritten_M119()
     {
-        // M1-16: every env: key variable of every connection (not only the resolved tier); credman: and no key are ignored.
-        var config = Kodemancer.Core.Binding.ModelConfigLoader.Parse(
-            """
-            {
-              "connections": [
-                { "id": "a", "protocol": "anthropic", "keyRef": "env:OPENROUTER" },
-                { "id": "b", "protocol": "responses", "baseUrl": "https://api.openai.com/v1", "keyRef": "credman:openai" },
-                { "id": "c", "protocol": "chat", "baseUrl": "http://localhost:11434/v1" },
-                { "id": "d", "protocol": "chat", "baseUrl": "https://example.invalid/v1", "keyRef": "env:KM_SPARE" }
-              ],
-              "tiers": { "standard": { "connection": "a", "model": "m" } }
-            }
-            """).Value;
+        using var box = new CliSandbox();
+        box.Keys.Write("Kodemancer.Claude", CliSandbox.FakeKey);
+        var keys = new KeyResolver(box.Host());
 
-        Assert.Equal(["OPENROUTER", "KM_SPARE"], KeyResolver.EnvVariables(config));
+        Assert.Equal(CliSandbox.FakeKey, keys.Resolve("credman:Kodemancer.Claude", "claude").Value.Reveal());
+        Assert.Equal(new BindingError("credman_missing", "claude"), keys.Resolve("credman:Other", "claude").Error);
     }
 
     [Fact]
-    public void Resolve_MissingEnvVar_IsTypedAndNamesTheVariable()
+    public void Resolve_NoCredentialStore_IsCredmanUnsupported()
     {
         using var box = new CliSandbox();
 
-        Assert.Equal(new BindingError("key_env_missing", "KM_NOPE"), new KeyResolver(box.Host()).Resolve("env:KM_NOPE").Error);
+        Assert.Equal(new BindingError("credman_unsupported", "claude"),
+            new KeyResolver(box.Host(noCredentialStore: true)).Resolve("credman:Kodemancer/claude", "claude").Error);
     }
 
     [Fact]
-    public void Resolve_CredmanOffWindows_IsCredmanUnsupported()
+    public async Task ConfigCheck_EnvKeyRef_ExitsTwoNamingTheConnectionNotTheVariable_M119()
     {
         using var box = new CliSandbox();
+        box.WriteConfig(CliSandbox.AnthropicConfig.Replace("\"protocol\": \"anthropic\"", "\"protocol\": \"anthropic\", \"keyRef\": \"env:KM_SECRET_VARNAME\"", StringComparison.Ordinal));
 
-        Assert.Equal(new BindingError("credman_unsupported", "Kodemancer.Claude"), new KeyResolver(box.Host()).Resolve("credman:Kodemancer.Claude").Error);
-    }
+        var code = await CliApp.RunAsync(["config", "check"], box.Host(), CancellationToken.None);
 
-    [Fact]
-    public void Resolve_CredmanOnWindows_ReadsThroughTheCredentialReader()
-    {
-        using var box = new CliSandbox();
-        var host = box.Host(windows: true);
-        host = new CliHost
-        {
-            Out = host.Out, Err = host.Err, Input = host.Input, GetEnv = host.GetEnv, IsWindows = true,
-            ReadCredential = name => name == "Kodemancer.Claude" ? CliSandbox.FakeKey : null,
-        };
-        var keys = new KeyResolver(host);
-
-        Assert.Equal(CliSandbox.FakeKey, keys.Resolve("credman:Kodemancer.Claude").Value.Reveal());
-        Assert.Equal("credman_missing", keys.Resolve("credman:Other").Error.Code);
-    }
-
-    [Fact]
-    public void ReadGeneric_OffWindows_ReturnsNull()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Null(CredentialManager.ReadGeneric("Kodemancer.Test." + Guid.NewGuid().ToString("N"))); // no such credential
-            return;
-        }
-        Assert.Null(CredentialManager.ReadGeneric("anything"));
+        var all = box.Out.ToString() + box.Err.ToString();
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("key_env_removed: connection claude", all, StringComparison.Ordinal);
+        Assert.Contains("kodemancer key set claude", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("KM_SECRET_VARNAME", all, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -165,31 +137,31 @@ public class ConfigTests
     {
         using var box = new CliSandbox();
         box.WriteConfig(CliSandbox.AnthropicConfig);
-        box.Env["KM_TEST_ANTHROPIC"] = CliSandbox.FakeKey;
-        box.Env["KM_TEST_OPENAI"] = CliSandbox.FakeKey + "o";
+        box.SetKey("claude", CliSandbox.FakeKey);
+        box.SetKey("openai", CliSandbox.FakeKey + "o");
 
         var code = await CliApp.RunAsync(["config", "check"], box.Host(), CancellationToken.None);
 
         var all = box.Out.ToString() + box.Err.ToString();
         Assert.Equal(0, code);
         Assert.DoesNotContain(CliSandbox.FakeKey, all, StringComparison.Ordinal);
-        Assert.Contains("key available (env:KM_TEST_ANTHROPIC)", all, StringComparison.Ordinal);
+        Assert.Contains("key available (credman:Kodemancer/claude)", all, StringComparison.Ordinal);
         Assert.Contains("standard: claude/claude-sonnet-4-5, lab anthropic", all, StringComparison.Ordinal);
         Assert.Contains("reviewer (executor standard, different lab required): fast openai/gpt-5-mini", all, StringComparison.Ordinal);
         Assert.Contains("config OK", all, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task ConfigCheck_MissingKey_ExitsTwoAndNamesTheVariable()
+    public async Task ConfigCheck_MissingKey_ExitsTwoNamingTheConnectionAndKeySet_M119()
     {
         using var box = new CliSandbox();
         box.WriteConfig(CliSandbox.AnthropicConfig);
-        box.Env["KM_TEST_ANTHROPIC"] = CliSandbox.FakeKey;
+        box.SetKey("claude", CliSandbox.FakeKey);
 
         var code = await CliApp.RunAsync(["config", "check"], box.Host(), CancellationToken.None);
 
         Assert.Equal(ExitCodes.Usage, code);
-        Assert.Contains("environment variable KM_TEST_OPENAI is not set", box.Out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("no key stored for connection openai; run `kodemancer key set openai`", box.Out.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(CliSandbox.FakeKey, box.Out.ToString() + box.Err.ToString(), StringComparison.Ordinal);
     }
 

@@ -45,7 +45,7 @@ public class EvalCommandTests
     {
         var box = new CliSandbox();
         box.WriteConfig(CliSandbox.AnthropicConfig);
-        box.Env["KM_TEST_ANTHROPIC"] = CliSandbox.FakeKey;
+        box.SetKey("claude", CliSandbox.FakeKey);
         var dir = Directory.CreateDirectory(Path.Combine(box.Root, "scenarios")).FullName;
         foreach (var (name, json) in scenarios)
         {
@@ -87,52 +87,6 @@ public class EvalCommandTests
 
         Assert.Equal(ExitCodes.Done, code);
         Assert.Contains("loop extras off: alternation, final-check", box.Out.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Eval_CommandsNeverSeeTheProviderKeyVariable_EvenWithoutASecretWord_M116()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return; // printenv is the probe here; the scrub itself is OS-independent (CommandEnvironment.Build)
-        }
-        // The keyRef names a variable whose name looks harmless; only the exact-name scrub keeps it from commands.
-        var keyVar = "KM_ROUTER_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
-        var control = "KM_PLAIN_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
-        const string Scenario =
-            """
-            {
-              "id": "003-env",
-              "requires": ["agent-loop"],
-              "proof": ["printenv"],
-              "prompt": "Show the environment",
-              "turns": [ { "text": "done" } ],
-              "checks": [ { "kind": "file_contains", "path": "a.txt", "text": "x" } ]
-            }
-            """;
-        using var box = Box(("003.json", Scenario));
-        box.WriteConfig(CliSandbox.AnthropicConfig.Replace("env:KM_TEST_ANTHROPIC", "env:" + keyVar, StringComparison.Ordinal));
-        box.Env[keyVar] = CliSandbox.FakeKey;
-        var model = new FakeModelBackend([
-            ScriptedTurn.FromToolCalls([Call("run_command", new { command = "printenv" })]),
-            ScriptedTurn.FromText("done"),
-        ]);
-        Environment.SetEnvironmentVariable(keyVar, CliSandbox.FakeKey);
-        Environment.SetEnvironmentVariable(control, "visible");
-        try
-        {
-            await CliApp.RunAsync(Eval(box), box.Host(backend: () => model), CancellationToken.None);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(keyVar, null);
-            Environment.SetEnvironmentVariable(control, null);
-        }
-
-        var result = model.Requests[1].Messages[^1].Parts.OfType<Kodemancer.Core.Models.ToolResultPart>().Single();
-        Assert.False(result.IsError, result.Content);
-        Assert.Contains(control + "=visible", result.Content, StringComparison.Ordinal);
-        Assert.DoesNotContain(keyVar + "=", result.Content, StringComparison.Ordinal);
     }
 
     [Fact]

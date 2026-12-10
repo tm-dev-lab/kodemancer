@@ -18,7 +18,8 @@ public enum Tier
 
 /// <summary>
 /// A user-configured connection: wire protocol, base URL and a reference to its key (never the key).
-/// <see cref="KeyRef"/> is <c>env:NAME</c> or <c>credman:NAME</c>; the CLI (M1-13) resolves it.
+/// <see cref="KeyRef"/> is <c>credman:TARGET</c> (Windows Credential Manager, M1-19) or null for a keyless
+/// connection; the CLI resolves it.
 /// </summary>
 public sealed record ConnectionConfig(string Id, ProtocolFamily Protocol, string? BaseUrl, string? KeyRef)
 {

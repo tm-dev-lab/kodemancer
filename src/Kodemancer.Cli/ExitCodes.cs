@@ -22,7 +22,7 @@ public static class ExitCodes
         Exit codes:
           0  done (final answer; eval: at least one scenario passed and none failed)
           1  unexpected internal error
-          2  usage or config error (arguments, config file, key, pricing_unknown, lab_unknown)
+          2  usage or config error (arguments, config file, missing or env: key, pricing_unknown, lab_unknown)
           3  step ceiling reached (steps_exhausted)
           4  budget cap reached (budget)
           5  provider failed or broke the protocol (provider_error, port_error)

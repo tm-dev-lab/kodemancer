@@ -10,7 +10,7 @@ public class ModelConfigLoaderTests
         {
           // comments are allowed
           "connections": [
-            { "id": "claude", "protocol": "anthropic", "keyRef": "env:ANTHROPIC_API_KEY", "thinking": "budget" },
+            { "id": "claude", "protocol": "anthropic", "thinking": "budget" },
             { "id": "openai", "protocol": "responses", "baseUrl": "https://api.openai.com/v1", "keyRef": "credman:openai" },
             { "id": "local", "protocol": "chat", "baseUrl": "http://localhost:11434/v1", "lab": "qwen", "unknown": true }
           ],
@@ -32,7 +32,7 @@ public class ModelConfigLoaderTests
         var claude = config.Connection("claude")!;
         Assert.Equal(ProtocolFamily.AnthropicMessages, claude.Protocol);
         Assert.Equal(AnthropicThinkingStyle.Budget, claude.Thinking);
-        Assert.Equal("env:ANTHROPIC_API_KEY", claude.KeyRef);
+        Assert.Equal("credman:Kodemancer/claude", claude.KeyRef); // M1-19: no keyRef means the default target
         Assert.Equal(new TierBinding("claude", "claude-opus-4-5", Effort.High), config.Tiers[Tier.Deep]);
         Assert.Null(config.Tiers[Tier.Fast].Effort);
         Assert.Equal(Tier.Standard, config.Review.Tier);
@@ -68,6 +68,77 @@ public class ModelConfigLoaderTests
         var result = ModelConfigLoader.Parse($$$"""{"connections":[{"id":"a","protocol":"chat","keyRef":"{{{key}}}"}],"tiers":{}}""");
 
         Assert.Equal(new BindingError("invalid_key_ref", "a"), result.Error);
+    }
+
+    [Fact]
+    public void Parse_EnvKeyRef_IsKeyEnvRemovedNamingTheConnectionOnly_M119()
+    {
+        var result = ModelConfigLoader.Parse("""{"connections":[{"id":"router","protocol":"chat","keyRef":"env:SECRET_VAR"}],"tiers":{}}""");
+
+        Assert.Equal(new BindingError("key_env_removed", "router"), result.Error);
+    }
+
+    [Fact]
+    public void Parse_KeyRefNoneAndExplicitTarget_AreKept_M119()
+    {
+        var config = ModelConfigLoader.Parse(
+            """{"connections":[{"id":"local","protocol":"chat","keyRef":"none"},{"id":"b","protocol":"chat","keyRef":"credman:My.Target"}],"tiers":{}}""").Value;
+
+        Assert.Null(config.Connection("local")!.KeyRef);
+        Assert.Equal("credman:My.Target", config.Connection("b")!.KeyRef);
+    }
+
+    [Theory]
+    [InlineData("Claude Opus")]
+    [InlineData("openrouter:claude")]
+    [InlineData("caf\u00e9 (eu)")]
+    public void Parse_NoKeyRefIdOutsideKeyRefCharset_GetsTheDefaultTarget_M119(string id)
+    {
+        var json = $$$"""{"connections":[{"id":"{{{id}}}","protocol":"chat"}],"tiers":{}}""";
+
+        var config = ModelConfigLoader.Parse(json).Value;
+
+        Assert.Equal("credman:Kodemancer/" + id, config.Connections[0].KeyRef);
+        Assert.Equal("credman:" + ModelConfigLoader.DefaultTarget(id), config.Connections[0].KeyRef);
+    }
+
+    [Fact]
+    public void Parse_NoKeyRefLongIdWithinCredentialManagerLimit_GetsTheDefaultTarget_M119()
+    {
+        var id = new string('a', 200);
+
+        var config = ModelConfigLoader.Parse($$$"""{"connections":[{"id":"{{{id}}}","protocol":"chat"}],"tiers":{}}""").Value;
+
+        Assert.Equal("credman:Kodemancer/" + id, config.Connections[0].KeyRef);
+    }
+
+    [Theory]
+    [InlineData(@"a\u0001b")]
+    [InlineData(@"tab\there")]
+    public void Parse_NoKeyRefIdWithControlCharacter_IsInvalidConnectionId_M119(string escapedId)
+    {
+        var result = ModelConfigLoader.Parse($$$"""{"connections":[{"id":"{{{escapedId}}}","protocol":"chat"}],"tiers":{}}""");
+
+        Assert.Equal("invalid_connection_id", result.Error.Code);
+        Assert.Equal(System.Text.RegularExpressions.Regex.Unescape(escapedId), result.Error.Subject);
+    }
+
+    [Fact]
+    public void Parse_NoKeyRefIdOverCredentialManagerTargetLimit_IsInvalidConnectionId_M119()
+    {
+        var id = new string('a', ModelConfigLoader.MaxTargetChars - ModelConfigLoader.DefaultTarget(string.Empty).Length + 1);
+
+        var result = ModelConfigLoader.Parse($$$"""{"connections":[{"id":"{{{id}}}","protocol":"chat"}],"tiers":{}}""");
+
+        Assert.Equal(new BindingError("invalid_connection_id", id), result.Error);
+    }
+
+    [Fact]
+    public void Parse_ExplicitKeyRefWithSpace_IsStillInvalidKeyRef_M119()
+    {
+        var result = ModelConfigLoader.Parse("""{"connections":[{"id":"Claude Opus","protocol":"chat","keyRef":"credman:My Target"}],"tiers":{}}""");
+
+        Assert.Equal(new BindingError("invalid_key_ref", "Claude Opus"), result.Error);
     }
 
     [Theory]

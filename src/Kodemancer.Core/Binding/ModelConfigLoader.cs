@@ -10,9 +10,9 @@ namespace Kodemancer.Core.Binding;
 /// <code>
 /// {
 ///   "connections": [
-///     { "id": "claude", "protocol": "anthropic", "keyRef": "env:ANTHROPIC_API_KEY", "thinking": "adaptive" },
-///     { "id": "openai", "protocol": "responses", "baseUrl": "https://api.openai.com/v1", "keyRef": "env:OPENAI_API_KEY" },
-///     { "id": "local", "protocol": "chat", "baseUrl": "http://localhost:11434/v1", "catalogProvider": "ollama", "lab": "qwen" }
+///     { "id": "claude", "protocol": "anthropic", "thinking": "adaptive" },
+///     { "id": "openai", "protocol": "responses", "baseUrl": "https://api.openai.com/v1" },
+///     { "id": "local", "protocol": "chat", "baseUrl": "http://localhost:11434/v1", "catalogProvider": "ollama", "lab": "qwen", "keyRef": "none" }
 ///   ],
 ///   "tiers": {
 ///     "deep": { "connection": "claude", "model": "claude-opus-4-5", "effort": "high" },
@@ -22,8 +22,12 @@ namespace Kodemancer.Core.Binding;
 ///   "review": { "tier": "standard", "requireDifferentLab": true, "fallbacks": ["deep"] }
 /// }
 /// </code>
-/// Protocols: <c>chat</c>, <c>responses</c>, <c>anthropic</c>, <c>gemini</c>. A key is never in the file: only a
-/// reference (<c>env:NAME</c> or <c>credman:NAME</c>); anything else is rejected so a pasted key fails loudly.
+/// Protocols: <c>chat</c>, <c>responses</c>, <c>anthropic</c>, <c>gemini</c>. A key is never in the file (M1-19: keys
+/// live only in Windows Credential Manager). <c>keyRef</c> is optional: absent, it is
+/// <c>credman:Kodemancer/&lt;id&gt;</c> (what <c>kodemancer key set</c> writes) for any id Credential Manager can name
+/// (an id that cannot, with a control character or too long, is <c>invalid_connection_id</c>); <c>none</c> marks a keyless connection
+/// (a local server); an explicit <c>credman:TARGET</c> is kept. A removed <c>env:</c> reference is
+/// <c>key_env_removed</c> naming the connection; anything else is rejected so a pasted key fails loudly.
 /// An optional connection <c>lab</c> is normalized to the canonical set (<see cref="ModelLabs"/>; <c>qwen</c> becomes
 /// <c>alibaba</c>); a value outside it is <c>lab_invalid</c> naming the connection.
 /// </summary>
@@ -89,9 +93,26 @@ public static class ModelConfigLoader
                 return new BindingError("unknown_protocol", id);
             }
             var keyRef = Text(c, "keyRef");
-            if (keyRef is not null && !ValidKeyRef(keyRef))
+            if (keyRef is not null && keyRef.StartsWith("env:", StringComparison.Ordinal))
             {
-                return new BindingError("invalid_key_ref", id); // the value is never echoed
+                return new BindingError("key_env_removed", id); // M1-19; the variable is never echoed
+            }
+            if (keyRef is null)
+            {
+                // Built from the id, so only Credential Manager's own limits apply, not the keyRef charset (M1-19).
+                if (!ValidTarget(DefaultTarget(id)))
+                {
+                    return new BindingError("invalid_connection_id", id);
+                }
+                keyRef = DefaultKeyRef(id);
+            }
+            else if (keyRef == "none")
+            {
+                keyRef = null;
+            }
+            else if (!ValidKeyRef(keyRef))
+            {
+                return new BindingError("invalid_key_ref", id); // only a user-written keyRef; the value is never echoed
             }
             var thinking = AnthropicThinkingStyle.Adaptive;
             if (Text(c, "thinking") is { } style && (!Enum.TryParse(style, ignoreCase: true, out thinking) || !Enum.IsDefined(thinking)))
@@ -205,7 +226,24 @@ public static class ModelConfigLoader
         _ => null,
     };
 
-    /// <summary><c>env:NAME</c> or <c>credman:NAME</c>, NAME of letters, digits, <c>_ . -</c> (1..128 chars).</summary>
+    /// <summary>The Credential Manager target <c>kodemancer key set</c> writes for a connection (M1-19).</summary>
+    public static string DefaultTarget(string connectionId) => "Kodemancer/" + connectionId;
+
+    /// <summary>The key reference of a connection that names none.</summary>
+    public static string DefaultKeyRef(string connectionId) => "credman:" + DefaultTarget(connectionId);
+
+    /// <summary>CRED_MAX_GENERIC_TARGET_NAME_LENGTH: the longest generic credential target Credential Manager accepts.</summary>
+    public const int MaxTargetChars = 32767;
+
+    /// <summary>
+    /// What Credential Manager itself accepts as a generic target: 1..<see cref="MaxTargetChars"/> chars, no control
+    /// characters. Applies to the default target built from a connection id; a user-written keyRef is held to
+    /// <see cref="ValidKeyRef"/>.
+    /// </summary>
+    public static bool ValidTarget(string target) =>
+        target.Length is > 0 and <= MaxTargetChars && !target.Any(char.IsControl);
+
+    /// <summary>A user-written <c>credman:NAME</c>, NAME of letters, digits, <c>_ . - /</c> (1..128 chars).</summary>
     public static bool ValidKeyRef(string keyRef)
     {
         var colon = keyRef.IndexOf(':', StringComparison.Ordinal);
@@ -215,8 +253,8 @@ public static class ModelConfigLoader
         }
         var scheme = keyRef[..colon];
         var name = keyRef[(colon + 1)..];
-        return scheme is "env" or "credman"
+        return scheme is "credman"
             && name.Length is > 0 and <= 128
-            && name.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '_' or '.' or '-');
+            && name.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '_' or '.' or '-' or '/');
     }
 }

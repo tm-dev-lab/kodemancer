@@ -18,7 +18,7 @@ public sealed class ModelBinder
         ArgumentNullException.ThrowIfNull(host);
         _config = config;
         _keys = new KeyResolver(host);
-        _resolver = new TierResolver(config, catalog, r => _keys.Resolve(r).TryGetValue(out var k) ? k : null, CliHost.Services(onNotice));
+        _resolver = new TierResolver(config, catalog, r => _keys.Resolve(r, r).TryGetValue(out var k) ? k : null, CliHost.Services(onNotice));
     }
 
     public TierResolver Resolver => _resolver;
@@ -31,7 +31,7 @@ public sealed class ModelBinder
         {
             return null;
         }
-        var key = _keys.Resolve(keyRef);
+        var key = _keys.Resolve(keyRef, connection.Id);
         return key.IsSuccess ? null : key.Error;
     }
 

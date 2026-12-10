@@ -14,7 +14,7 @@ public class RunCommandTests
     {
         var box = new CliSandbox();
         box.WriteConfig(CliSandbox.AnthropicConfig);
-        box.Env["KM_TEST_ANTHROPIC"] = CliSandbox.FakeKey;
+        box.SetKey("claude", CliSandbox.FakeKey);
         return box;
     }
 
@@ -161,15 +161,15 @@ public class RunCommandTests
     }
 
     [Fact]
-    public async Task Run_MissingKeyEnvVar_ExitsTwoWithATypedMessage()
+    public async Task Run_MissingKey_ExitsTwoNamingTheConnectionAndKeySet_M119()
     {
         using var box = Box();
-        box.Env.Remove("KM_TEST_ANTHROPIC");
+        box.Keys.Delete("Kodemancer/claude");
 
         var code = await CliApp.RunAsync(Run(box, "t"), box.Host(backend: () => CommandThenDone()), CancellationToken.None);
 
         Assert.Equal(ExitCodes.Usage, code);
-        Assert.Contains("missing key: environment variable KM_TEST_ANTHROPIC is not set", box.Err.ToString(), StringComparison.Ordinal);
+        Assert.Contains("missing key: no key stored for connection claude; run `kodemancer key set claude`", box.Err.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public class RunCommandTests
     {
         using var box = new CliSandbox();
         box.WriteConfig("""
-            {"connections":[{"id":"local","protocol":"chat","baseUrl":"http://localhost:11434/v1","lab":"qwen"}],
+            {"connections":[{"id":"local","protocol":"chat","baseUrl":"http://localhost:11434/v1","lab":"qwen","keyRef":"none"}],
              "tiers":{"standard":{"connection":"local","model":"not-in-catalog"}}}
             """);
 
@@ -228,7 +228,7 @@ public class RunCommandTests
         using var box = new CliSandbox();
         box.WriteConfig(CliSandbox.AnthropicConfig);
         var key = "plain" + Guid.NewGuid().ToString("N"); // no provider prefix: only the exact-match registry catches it
-        box.Env["KM_TEST_ANTHROPIC"] = key;
+        box.SetKey("claude", key);
         var fake = new FakeModelBackend([
             ScriptedTurn.FromToolCalls([Call("write_file", new { path = "k.txt", content = key })]),
             ScriptedTurn.FromText("done"),

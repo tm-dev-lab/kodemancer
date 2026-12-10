@@ -69,7 +69,6 @@ public static class RunCommand
             .Append(new RunCommandTool(CommandRunners.ForCurrentOs(), gate, new RunCommandOptions
             {
                 // M1-16: the variables holding the configured provider keys never reach a command, whatever their name.
-                ScrubVariables = KeyResolver.EnvVariables(file.Config),
             }))
             .Append(new RequestHostSetupTool())
             .Select(t => (ITool)new ObservedTool(t, observer));

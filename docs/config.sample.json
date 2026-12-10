@@ -1,15 +1,16 @@
 {
   "connections": [
-    { "id": "claude", "protocol": "anthropic", "keyRef": "credman:Kodemancer.Anthropic", "thinking": "adaptive" },
-    { "id": "openai", "protocol": "responses", "baseUrl": "https://api.openai.com/v1", "keyRef": "env:OPENAI_API_KEY" },
-    { "id": "gemini", "protocol": "gemini", "keyRef": "env:GEMINI_API_KEY" },
-    { "id": "deepseek", "protocol": "chat", "baseUrl": "https://api.deepseek.com/v1", "keyRef": "env:DEEPSEEK_API_KEY" },
-    { "id": "local", "protocol": "chat", "baseUrl": "http://localhost:11434/v1", "catalogProvider": "ollama", "lab": "qwen" }
+    { "id": "claude", "protocol": "anthropic", "thinking": "adaptive" },
+    { "id": "openai", "protocol": "responses", "baseUrl": "https://api.openai.com/v1" },
+    { "id": "gemini", "protocol": "gemini" },
+    { "id": "deepseek", "protocol": "chat", "baseUrl": "https://api.deepseek.com/v1" },
+    { "id": "local", "protocol": "chat", "baseUrl": "http://localhost:11434/v1", "catalogProvider": "ollama", "lab": "qwen", "keyRef": "none" }
   ],
   "tiers": {
     "deep": { "connection": "claude", "model": "claude-opus-4-5", "effort": "high" },
     "standard": { "connection": "openai", "model": "gpt-5", "effort": "medium" },
     "fast": { "connection": "gemini", "model": "gemini-2.5-flash" }
   },
-  "review": { "tier": "deep", "requireDifferentLab": true, "fallbacks": ["fast"] }
+  "review": { "tier": "deep", "requireDifferentLab": true, "fallbacks": ["fast"] },
+  "_keys": "No keys here. Store each with `kodemancer key set <connection id>` (Windows Credential Manager, target Kodemancer/<id>); keyRef none marks a keyless local server."
 }

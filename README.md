@@ -27,6 +27,7 @@ kodemancer run "<task>" --repo <path> [--tier deep|standard|fast] [--mode ask|al
 kodemancer eval [--tier ...] [--scenario <id>] [--scenarios-dir <dir>] [--max-steps N] [--config <file>]
 kodemancer models [--provider <id>]
 kodemancer config check [--config <file>]
+kodemancer key set <connection> | key list | key remove <connection>   [--config <file>]
 ```
 
 - `run` runs the Developer agent in the repository with the real file tools, `run_command` behind the
@@ -54,12 +55,19 @@ kodemancer config check [--config <file>]
   is unverified.
 - `config check` validates the config, shows whether each connection's key is available (never the key),
   and resolves each tier and the reviewer (cross-lab rule).
+- `key set <connection>` asks for the connection's key with hidden input (with stdin redirected it reads one
+  line, for scripts), trims it, refuses an empty one and stores it in Windows Credential Manager as the
+  generic credential `Kodemancer/<connection>` (local machine, never roams). `key list` prints each
+  connection's target and `set` or `missing`, never a value. `key remove <connection>` deletes it. An unknown
+  connection exits 2.
 
 **Config.** JSON, shape in [`docs/config.sample.json`](docs/config.sample.json). Default location:
 Windows `%APPDATA%\Kodemancer\config.json`; elsewhere `$XDG_CONFIG_HOME/kodemancer/config.json` or
 `~/.config/kodemancer/config.json`. A config inside the target repository is refused. Keys are never in
-the file: `keyRef` is `env:NAME` (environment variable) or `credman:NAME` (Windows Credential Manager,
-generic credential; on other systems it is an error). Per-project command settings (allowed/denied
+the file and never in environment variables: they live only in Windows Credential Manager, written by
+`kodemancer key set`. A connection needs no `keyRef` (default `credman:Kodemancer/<id>`); `"keyRef": "none"`
+marks a keyless local server; an explicit `credman:TARGET` is read as written. An `env:` keyRef is refused
+(`key_env_removed`, exit 2) naming the connection and `kodemancer key set <connection>`. Per-project command settings (allowed/denied
 commands, "always" decisions) are kept in `<config dir>/projects/<hash>.commands.json`.
 
 **Session log.** One JSONL file per run (one line per model call, response, usage, tool call, tool result,
@@ -86,10 +94,9 @@ keys resolved for the run) under `%LOCALAPPDATA%\Kodemancer\sessions\` or `~/.lo
 ### Windows quick start with real keys
 
 1. Build: `dotnet build Kodemancer.slnx -c Release` (the CLI is `src\Kodemancer.Cli\bin\Release\net10.0\kodemancer.exe`).
-2. Store keys in Credential Manager: `cmdkey /generic:Kodemancer.Anthropic /user:kodemancer /pass:<key>`
-   (or set an environment variable such as `setx OPENAI_API_KEY <key>` and open a new terminal).
-3. Copy `docs\config.sample.json` to `%APPDATA%\Kodemancer\config.json`, keep the connections you have keys
+2. Copy `docs\config.sample.json` to `%APPDATA%\Kodemancer\config.json`, keep the connections you have keys
    for and point the tiers at them.
+3. Store each key: `kodemancer key set claude` (and so on per connection; `kodemancer key list` shows which are set).
 4. `kodemancer config check` until it says `config OK`.
 5. `kodemancer run "Add a --verbose flag to the CLI" --repo C:\src\myproject --max-usd 2`
 6. Install the tools the scenarios declare (their `tools` blocks; scenarios 005-010 probe for Python 3).

@@ -52,9 +52,7 @@ public static class EvalCommand
         IModelBackend backend = new ObservedBackend(host.BackendOverride?.Invoke(model) ?? model.Backend, observer);
         var runner = new LoopAgentRunner(cli.MaxSteps ?? 30, backend,
             // M1-17 (Q6): --loop-off switches named Nants-only extras off for this eval run.
-            o => (ModelBinder.Options(model, o, null).TryGetValue(out var applied) ? applied : o with { Model = model.Model }) with { Extras = cli.LoopExtras },
-            // M1-16: the configured key variables never reach an agent command, whatever their name.
-            scrubVariables: KeyResolver.EnvVariables(file.Config));
+            o => (ModelBinder.Options(model, o, null).TryGetValue(out var applied) ? applied : o with { Model = model.Model }) with { Extras = cli.LoopExtras });
         host.Err.WriteLine($"kodemancer eval: {selected.Count} scenario(s) on {model.ConnectionId}/{model.Model} ({cli.Tier})");
         foreach (var tool in selected.SelectMany(s => s.Tools).DistinctBy(t => (t.Id, t.Display, t.TriedText)))
         {

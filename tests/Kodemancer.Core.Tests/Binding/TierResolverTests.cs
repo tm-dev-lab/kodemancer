@@ -209,8 +209,8 @@ public sealed class TierResolverTests : IDisposable
     {
         // The catalog lists both as lab alibaba; the router prefix "qwen/" is never read as a lab.
         var config = Config("""
-            {"connections":[{"id":"dashscope","protocol":"chat","baseUrl":"https://dashscope-intl.aliyuncs.com/compatible-mode/v1","keyRef":"env:Q"},
-                            {"id":"router","protocol":"chat","baseUrl":"https://openrouter.ai/api/v1","keyRef":"env:R"}],
+            {"connections":[{"id":"dashscope","protocol":"chat","baseUrl":"https://dashscope-intl.aliyuncs.com/compatible-mode/v1","keyRef":"credman:X"},
+                            {"id":"router","protocol":"chat","baseUrl":"https://openrouter.ai/api/v1","keyRef":"credman:X"}],
              "tiers":{"standard":{"connection":"dashscope","model":"qwen3-coder-plus"},"deep":{"connection":"router","model":"qwen/qwen3-coder"}},
              "review":{"tier":"deep","requireDifferentLab":true,"fallbacks":[]}}
             """);
@@ -225,7 +225,7 @@ public sealed class TierResolverTests : IDisposable
     {
         var config = Config("""
             {"connections":[{"id":"local","protocol":"chat","baseUrl":"http://localhost:11434/v1"},
-                            {"id":"qwen","protocol":"chat","baseUrl":"https://dashscope-intl.aliyuncs.com/compatible-mode/v1","keyRef":"env:Q"}],
+                            {"id":"qwen","protocol":"chat","baseUrl":"https://dashscope-intl.aliyuncs.com/compatible-mode/v1","keyRef":"credman:X"}],
              "tiers":{"standard":{"connection":"qwen","model":"qwen3-coder-plus"},"fast":{"connection":"local","model":"qwen2.5-coder:32b"}},
              "review":{"tier":"fast","requireDifferentLab":true,"fallbacks":[]}}
             """);
@@ -238,7 +238,7 @@ public sealed class TierResolverTests : IDisposable
     {
         var config = Config("""
             {"connections":[{"id":"local","protocol":"chat","baseUrl":"http://localhost:11434/v1"},
-                            {"id":"claude","protocol":"anthropic","keyRef":"env:A"}],
+                            {"id":"claude","protocol":"anthropic","keyRef":"credman:X"}],
              "tiers":{"standard":{"connection":"claude","model":"claude-opus-4-5"},"fast":{"connection":"local","model":"my-finetune:7b"}},
              "review":{"tier":"fast","requireDifferentLab":true,"fallbacks":[]}}
             """);
@@ -254,7 +254,7 @@ public sealed class TierResolverTests : IDisposable
     {
         var config = Config("""
             {"connections":[{"id":"local","protocol":"chat","baseUrl":"http://localhost:11434/v1","lab":"qwen"},
-                            {"id":"claude","protocol":"anthropic","keyRef":"env:A"}],
+                            {"id":"claude","protocol":"anthropic","keyRef":"credman:X"}],
              "tiers":{"standard":{"connection":"claude","model":"claude-opus-4-5"},"fast":{"connection":"local","model":"my-finetune:7b"}},
              "review":{"tier":"fast","requireDifferentLab":true,"fallbacks":[]}}
             """);
@@ -285,8 +285,8 @@ public sealed class TierResolverTests : IDisposable
     {
         var config = Config("""
             {"connections":[{"id":"x","protocol":"chat","baseUrl":"https://x.example.test/v1"},
-                            {"id":"oai","protocol":"responses","baseUrl":"https://api.openai.com/v1","keyRef":"env:O"},
-                            {"id":"claude","protocol":"anthropic","keyRef":"env:A"}],
+                            {"id":"oai","protocol":"responses","baseUrl":"https://api.openai.com/v1","keyRef":"credman:X"},
+                            {"id":"claude","protocol":"anthropic","keyRef":"credman:X"}],
              "tiers":{"standard":{"connection":"oai","model":"gpt-5"},"fast":{"connection":"x","model":"m"},"deep":{"connection":"claude","model":"claude-opus-4-5"}},
              "review":{"tier":"fast","requireDifferentLab":true,"fallbacks":["deep"]}}
             """);

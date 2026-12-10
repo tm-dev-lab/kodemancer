@@ -23,6 +23,27 @@ internal sealed class ScriptedInput(bool interactive, params string[] lines) : I
         Reads++;
         return Task.FromResult(_lines.TryDequeue(out var line) ? line : null);
     }
+
+    /// <summary>Times the hidden-input path (M1-19 <c>key set</c>) was used.</summary>
+    public int SecretReads { get; private set; }
+
+    public string? ReadSecret()
+    {
+        SecretReads++;
+        return _lines.TryDequeue(out var line) ? line : null;
+    }
+}
+
+/// <summary>In-memory Windows Credential Manager (M1-19): targets to secrets.</summary>
+internal sealed class FakeCredentialStore : ICredentialStore
+{
+    public Dictionary<string, string> Items { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public string? Read(string target) => Items.GetValueOrDefault(target);
+
+    public void Write(string target, string secret) => Items[target] = secret;
+
+    public bool Delete(string target) => Items.Remove(target);
 }
 
 /// <summary>
@@ -52,6 +73,8 @@ internal sealed class TypedInput : IConsoleInput
         OnPrompt?.Invoke(Reads, Type);
         return _buffer.ReadAfterAsync(notBefore, timeout, ct);
     }
+
+    public string? ReadSecret() => null;
 }
 
 /// <summary>
@@ -78,6 +101,12 @@ internal sealed class CliSandbox : IDisposable
 
     public Dictionary<string, string> Env { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The fake Credential Manager every host of this sandbox uses (M1-19).</summary>
+    public FakeCredentialStore Keys { get; } = new();
+
+    /// <summary>Stores a key under the default target of a connection, like <c>kodemancer key set</c>.</summary>
+    public void SetKey(string connection, string key) => Keys.Write("Kodemancer/" + connection, key);
+
     public StringWriter Out { get; } = new();
 
     public StringWriter Err { get; } = new();
@@ -99,8 +128,8 @@ internal sealed class CliSandbox : IDisposable
         """
         {
           "connections": [
-            { "id": "claude", "protocol": "anthropic", "keyRef": "env:KM_TEST_ANTHROPIC" },
-            { "id": "openai", "protocol": "responses", "baseUrl": "https://api.openai.com/v1", "keyRef": "env:KM_TEST_OPENAI" }
+            { "id": "claude", "protocol": "anthropic" },
+            { "id": "openai", "protocol": "responses", "baseUrl": "https://api.openai.com/v1" }
           ],
           "tiers": {
             "standard": { "connection": "claude", "model": "claude-sonnet-4-5" },
@@ -111,8 +140,9 @@ internal sealed class CliSandbox : IDisposable
         """;
 
     public CliHost Host(IConsoleInput? input = null, Func<IModelBackend>? backend = null, bool windows = false,
-        TimeSpan? approvalTimeout = null, ToolResolver? tools = null, bool waitForApprovals = false) => new()
+        TimeSpan? approvalTimeout = null, ToolResolver? tools = null, bool waitForApprovals = false, bool noCredentialStore = false) => new()
     {
+        Credentials = noCredentialStore ? null : Keys,
         Out = Out,
         Err = Err,
         Input = input ?? new ScriptedInput(false),

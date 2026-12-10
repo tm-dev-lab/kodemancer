@@ -21,8 +21,8 @@ public sealed class CliHost
 
     public bool IsWindows { get; init; } = OperatingSystem.IsWindows();
 
-    /// <summary>Reads a Windows Credential Manager generic credential; null when none (non-Windows hosts never call it).</summary>
-    public Func<string, string?>? ReadCredential { get; init; }
+    /// <summary>Windows Credential Manager (M1-19: the only key store). Null off Windows: key commands and key resolution are unsupported.</summary>
+    public ICredentialStore? Credentials { get; init; }
 
     /// <summary>Replaces the resolved backend (tests: the fake provider; no network, no real key).</summary>
     public Func<ResolvedModel, IModelBackend>? BackendOverride { get; init; }
@@ -44,7 +44,7 @@ public sealed class CliHost
         Err = Console.Error,
         Input = new SystemConsoleInput(),
         GetEnv = Environment.GetEnvironmentVariable,
-        ReadCredential = OperatingSystem.IsWindows() ? CredentialManager.ReadGeneric : null,
+        Credentials = OperatingSystem.IsWindows() ? new WindowsCredentialStore() : null,
     };
 
     /// <summary>The HTTP client of real backends: no redirects (PRV common layer).</summary>

@@ -60,7 +60,7 @@ public static class ConfigCheckCommand
         foreach (var c in config.Connections)
         {
             var problem = binder.KeyProblem(c);
-            var key = c.KeyRef is null ? "no key (none configured)" : problem is null ? $"key available ({c.KeyRef})" : $"KEY MISSING ({c.KeyRef}): {KeyResolver.Describe(problem)}";
+            var key = c.KeyRef is null ? "no key (keyRef none)" : problem is null ? $"key available ({c.KeyRef})" : $"KEY MISSING ({c.KeyRef}): {KeyResolver.Describe(problem)}";
             ok &= problem is null;
             host.Out.WriteLine($"  {c.Id}: {c.Protocol}, {c.BaseUrl ?? "default URL"}, {key}");
         }

@@ -104,47 +104,42 @@ public static class CliPaths
     private static string? NonEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
 }
 
-/// <summary>Resolves <c>env:NAME</c> and <c>credman:NAME</c> key references. Errors name the reference, never a key.</summary>
+/// <summary>
+/// Resolves <c>credman:TARGET</c> key references through <see cref="CliHost.Credentials"/> (M1-19: keys live only in
+/// Windows Credential Manager). Errors name the connection, never a key.
+/// </summary>
 public sealed class KeyResolver(CliHost host)
 {
-    public Result<SecretValue, BindingError> Resolve(string keyRef)
+    /// <summary>The Credential Manager target of a key reference, or null when it is not <c>credman:</c>.</summary>
+    public static string? Target(string keyRef)
     {
         ArgumentNullException.ThrowIfNull(keyRef);
-        if (!ModelConfigLoader.ValidKeyRef(keyRef))
-        {
-            return new BindingError("invalid_key_ref");
-        }
-        var colon = keyRef.IndexOf(':', StringComparison.Ordinal);
-        var scheme = keyRef[..colon];
-        var name = keyRef[(colon + 1)..];
-        if (scheme == "env")
-        {
-            var value = host.GetEnv(name);
-            return string.IsNullOrWhiteSpace(value) ? new BindingError("key_env_missing", name) : Found(value);
-        }
-        if (!host.IsWindows || host.ReadCredential is null)
-        {
-            return new BindingError("credman_unsupported", name);
-        }
-        var stored = host.ReadCredential(name);
-        return string.IsNullOrWhiteSpace(stored) ? new BindingError("credman_missing", name) : Found(stored);
+        return keyRef.StartsWith("credman:", StringComparison.Ordinal) ? keyRef["credman:".Length..] : null;
     }
 
-    /// <summary>
-    /// M1-16: the variable names behind every <c>env:</c> key reference of every connection. Each entry point that
-    /// runs agent commands with resolved keys (<c>run</c>, <c>eval</c>) drops them from the child environment,
-    /// whatever their name (the generic secret-name filter cannot see <c>env:OPENROUTER</c>).
-    /// </summary>
-    public static IReadOnlyList<string> EnvVariables(ModelConfig config)
+    public Result<SecretValue, BindingError> Resolve(string keyRef, string connectionId)
     {
-        ArgumentNullException.ThrowIfNull(config);
-        return config.Connections
-            .Select(c => c.KeyRef)
-            .OfType<string>()
-            .Where(r => r.StartsWith("env:", StringComparison.Ordinal))
-            .Select(r => r[4..])
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
+        ArgumentNullException.ThrowIfNull(keyRef);
+        // The loader already held user-written keyRefs to ValidKeyRef; the default target from the id only to
+        // Credential Manager's limits, so the same check here keeps every loaded keyRef resolvable (M1-19).
+        if (Target(keyRef) is not { } target || !ModelConfigLoader.ValidTarget(target))
+        {
+            return new BindingError("invalid_key_ref", connectionId);
+        }
+        if (host.Credentials is not { } store)
+        {
+            return new BindingError("credman_unsupported", connectionId);
+        }
+        string? stored;
+        try
+        {
+            stored = store.Read(target);
+        }
+        catch (CredentialStoreException e)
+        {
+            return new BindingError("credman_failed", $"{connectionId} (Win32 error {e.Error})");
+        }
+        return string.IsNullOrWhiteSpace(stored) ? new BindingError("credman_missing", connectionId) : Found(stored);
     }
 
     /// <summary>A resolved key is registered for exact-match redaction for the rest of the process (LTP-077).</summary>
@@ -156,13 +151,17 @@ public sealed class KeyResolver(CliHost host)
     }
 
     /// <summary>Plain-language reason for a key error (names only).</summary>
-    public static string Describe(BindingError error) => error.Code switch
+    public static string Describe(BindingError error)
     {
-        "key_env_missing" => $"environment variable {error.Subject} is not set",
-        "credman_unsupported" => $"credman:{error.Subject} needs Windows Credential Manager (this is not Windows); use env:NAME",
-        "credman_missing" => $"no generic credential named {error.Subject} in Windows Credential Manager",
-        _ => error.Code,
-    };
+        ArgumentNullException.ThrowIfNull(error);
+        return error.Code switch
+        {
+            "credman_unsupported" => $"the key of connection {error.Subject} lives in Windows Credential Manager, and this is not Windows",
+            "credman_missing" => $"no key stored for connection {error.Subject}; run `kodemancer key set {error.Subject}`",
+            "credman_failed" => $"Windows Credential Manager could not be read for connection {error.Subject}",
+            _ => error.Code,
+        };
+    }
 }
 
 /// <summary>Finds, refuses and parses the config file.</summary>

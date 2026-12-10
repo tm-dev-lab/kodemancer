@@ -15,7 +15,7 @@ public partial class ProjectSettingsTests
     {
         var box = new CliSandbox();
         box.WriteConfig(CliSandbox.AnthropicConfig);
-        box.Env["KM_TEST_ANTHROPIC"] = CliSandbox.FakeKey;
+        box.SetKey("claude", CliSandbox.FakeKey);
         return box;
     }
 

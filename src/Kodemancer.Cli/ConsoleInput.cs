@@ -17,6 +17,12 @@ public interface IConsoleInput
 
     /// <summary>The next line typed after this call, or null on timeout, end of input or cancellation.</summary>
     Task<string?> ReadLineAsync(TimeSpan timeout, CancellationToken ct);
+
+    /// <summary>
+    /// M1-19 `key set`: a secret typed without echo (interactive), or one line of a redirected stdin (scripting).
+    /// Null at end of input.
+    /// </summary>
+    string? ReadSecret();
 }
 
 /// <summary>
@@ -87,6 +93,36 @@ internal sealed class SystemConsoleInput : IConsoleInput
 
     public Task<string?> ReadLineAsync(TimeSpan timeout, CancellationToken ct) =>
         _lines.Value.ReadAfterAsync(Stopwatch.GetTimestamp(), timeout, ct);
+
+    public string? ReadSecret()
+    {
+        if (Console.IsInputRedirected)
+        {
+            return Console.In.ReadLine();
+        }
+        var typed = new System.Text.StringBuilder();
+        while (true)
+        {
+            var key = Console.ReadKey(intercept: true); // no echo
+            if (key.Key == ConsoleKey.Enter)
+            {
+                Console.Error.WriteLine();
+                return typed.ToString();
+            }
+            if (key.Key == ConsoleKey.Backspace)
+            {
+                if (typed.Length > 0)
+                {
+                    typed.Length--;
+                }
+                continue;
+            }
+            if (!char.IsControl(key.KeyChar))
+            {
+                typed.Append(key.KeyChar);
+            }
+        }
+    }
 
     private static StampedLineBuffer StartPump()
     {
