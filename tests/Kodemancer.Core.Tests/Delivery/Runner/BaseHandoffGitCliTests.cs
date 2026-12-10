@@ -43,7 +43,7 @@ public sealed class BaseHandoffGitCliTests : IDisposable
     /// <summary>The base <paramref name="branch"/> checked out with the spec folder untracked, and the integration branch one task ahead.</summary>
     private void Build(string branch, string ignore)
     {
-        var start = GitFixture.Commit(_repo, new Dictionary<string, string> { ["a.txt"] = "a\n" }, "init", [], "refs/heads/" + branch);
+        var start = GitFixture.Commit(_repo, new Dictionary<string, string> { ["a.txt"] = "a\n", ["b.txt"] = "b\n" }, "init", [], "refs/heads/" + branch);
         _repo.Refs.UpdateTarget("HEAD", "refs/heads/" + branch);
         Commands.Checkout(_repo, _repo.Branches[branch], new CheckoutOptions { CheckoutModifiers = CheckoutModifiers.Force });
         var paths = new DeliveryPaths(Root);
@@ -59,6 +59,7 @@ public sealed class BaseHandoffGitCliTests : IDisposable
         _tip = GitFixture.Commit(_repo, new Dictionary<string, string>
         {
             ["a.txt"] = "done\n",
+            ["b.txt"] = "b\n",
             [".kodemancer/specs/s1/spec.md"] = "# s1\n",
             [".kodemancer/specs/s1/tasks/T1.md"] = "---\nid: T1\n---\nDo it.\n",
             [".kodemancer/specs/s1/receipts/T1.json"] = "{}\n",
@@ -77,9 +78,11 @@ public sealed class BaseHandoffGitCliTests : IDisposable
     [Fact]
     public void PrintedCommand_BaseCheckedOutWithSpecFolderUntracked_FastForwardsBase_F01()
     {
+        // A tracked change the fast-forward does not touch: M2-25 leaves the checkout alone, git's own ff-only still works.
         Build("main", DeliveryPaths.GitIgnoreContent);
+        File.WriteAllText(Path.Combine(Root, "b.txt"), "mine\n");
         var h = Handoff("main");
-        Assert.Equal(HandoffCodes.BaseCheckedOut, h.Code);
+        Assert.Equal(HandoffCodes.CheckoutDirty, h.Code);
         Assert.Equal(Root, h.RunIn);
 
         if (Shell(h.RunIn!, Printed(h)) is not { } run)
@@ -87,8 +90,29 @@ public sealed class BaseHandoffGitCliTests : IDisposable
         Assert.True(run.Exit == 0, run.Output);
         Assert.Equal(_tip, Tip("main"));
         Assert.Equal("done\n", File.ReadAllText(Path.Combine(Root, "a.txt")));
+        Assert.Equal("mine\n", File.ReadAllText(Path.Combine(Root, "b.txt")));
         Assert.Equal(SpecMd, File.ReadAllBytes(new DeliveryPaths(Root).SpecFile(Spec)));
         Assert.True(File.Exists(Path.Combine(Root, ".kodemancer", "specs", "s1", "receipts", "T1.json")));
+    }
+
+    [Fact]
+    public void Handoff_CleanBaseCheckedOutWithSpecFolderUntracked_AdvancesItLikeGit_M2_25()
+    {
+        // The app's real layout: the planner's spec copies sit ignored where the tip commits identical files. They are not
+        // in the way (M2-19 F-01 rule), so the checked-out base advances and git sees a clean checkout at the tip.
+        Build("main", DeliveryPaths.GitIgnoreContent);
+        var h = Handoff("main");
+        Assert.Equal(HandoffCodes.AdvancedCheckout, h.Code);
+        Assert.Equal(_tip, Tip("main"));
+        Assert.Equal("done\n", File.ReadAllText(Path.Combine(Root, "a.txt")));
+        Assert.Equal(SpecMd, File.ReadAllBytes(new DeliveryPaths(Root).SpecFile(Spec)));
+        Assert.Equal("{}\n", File.ReadAllText(Path.Combine(Root, ".kodemancer", "specs", "s1", "receipts", "T1.json")));
+
+        if (Shell(Root, "git status --porcelain") is not { } status)
+            return;
+        Assert.Equal(0, status.Exit);
+        // Only the app's untracked .gitignore may show; every committed path is clean.
+        Assert.All(status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries), l => Assert.StartsWith("?? .kodemancer/", l, StringComparison.Ordinal));
     }
 
     [Fact]

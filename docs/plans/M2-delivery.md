@@ -179,7 +179,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 - [x] **M2-24** Escalation policy per O2: default `TierEscalation.FromSecondRejection` (a test-gate
   block counts as a rejection); when the human resumes a BLOCKED task, the tier resets to the
   planned tier. Tier normal. Deps M2-11. Est. 60.
-- [ ] **M2-25** Advance a checked-out base (O4): when the user's base branch is checked out, has not
+- [x] **M2-25** Advance a checked-out base (O4): when the user's base branch is checked out, has not
   moved, and the checkout is clean (no tracked changes, no untracked or ignored files the
   fast-forward would overwrite), fast-forward it and update the working tree; any doubt → keep the
   printed command (M2-19). Never overwrite a user file. Tier complex, Win CI. Deps M2-19. Est. 200.
@@ -242,6 +242,15 @@ Answered by the owner on 2026-12-10 (see Decision Log):
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-25 done after one review round plus a requested hardening round. A checked-out
+  base is fast-forwarded only after every check passes (HEAD symbolic at the expected tip; no
+  gitlink, sparse checkout, index.lock, filter or working-tree-encoding attribute, including
+  core.attributesFile; no in-progress operation; no assume-unchanged, skip-worktree or intent-to-add
+  entry; no tracked change; nothing untracked or ignored in the way, file/folder clashes included),
+  then a safe path-limited checkout, then the CAS ref move; any doubt keeps the M2-19 printed
+  command. The index flags are read by a native helper at the libgit2 1.8 struct offsets (pinned
+  native build name). Follow-ups: wrap that helper in GitBoundary; a test that pins the native
+  version; `$XDG_CONFIG_HOME/git/attributes` is not read.
 - 2026-12-10: M2-26 done in one review round. Autonomous mode confirms the proposed final fix through
   the human's own path (one atomic save), delivers it and verifies once more in the same `deliver`
   (at most two passes); `ConfirmedBy` (human/mode) in state, receipt, status and report. Windows CI

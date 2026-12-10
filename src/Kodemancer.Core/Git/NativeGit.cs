@@ -26,6 +26,8 @@ public static partial class NativeGit
         "git_libgit2_init", "git_repository_open", "git_repository_free", "git_repository_set_ident", "git_error_last",
         "git_reference_create_matching", "git_reference_free",
         "git_worktree_lookup", "git_worktree_validate", "git_worktree_prune", "git_worktree_free",
+        "git_repository_index", "git_index_entrycount", "git_index_get_byindex", "git_index_free",
+        "git_repository_config_snapshot", "git_config_get_path", "git_buf_dispose", "git_config_free",
     ];
 
     private static readonly Lazy<int> Init = new(git_libgit2_init);
@@ -96,6 +98,67 @@ public static partial class NativeGit
             }
         });
         return (code, valid, message);
+    }
+
+    /// <summary>
+    /// M2-25: the first index entry flagged assume-unchanged (<c>GIT_INDEX_ENTRY_VALID</c>), skip-worktree or intent-to-add,
+    /// which LibGit2Sharp does not show in full, and <c>core.attributesFile</c> (path-expanded) read natively from a config
+    /// snapshot of the checkout at <paramref name="workDir"/> (never LibGit2Sharp's config view: M2-01 trap).
+    /// </summary>
+    internal static (int Code, string? Flagged, string? AttributesFile, string Message) IndexFlagsAndAttributes(string workDir)
+    {
+        string? flagged = null, attributes = null;
+        var (code, message) = WithRepository(workDir, repo =>
+        {
+            var rc = git_repository_index(out var index, repo);
+            if (rc != Ok)
+                return (rc, LastError());
+            try
+            {
+                var count = git_index_entrycount(index);
+                for (nuint i = 0; i < count && flagged is null; i++)
+                {
+                    // git_index_entry (libgit2 1.8, SHA-1): two git_index_time (8 bytes each), six uint32, a 20-byte oid,
+                    // then uint16 flags at 60, uint16 flags_extended at 62, the path pointer at 64.
+                    var entry = git_index_get_byindex(index, i);
+                    if (entry == IntPtr.Zero)
+                        continue;
+                    var flags = (ushort)Marshal.ReadInt16(entry, 60);
+                    var extended = (ushort)Marshal.ReadInt16(entry, 62);
+                    if ((flags & 0x8000) != 0 || (extended & (0x4000 | 0x2000)) != 0)
+                        flagged = Marshal.PtrToStringUTF8(Marshal.ReadIntPtr(entry, 64)) ?? "";
+                }
+            }
+            finally
+            {
+                git_index_free(index);
+            }
+            rc = git_repository_config_snapshot(out var config, repo);
+            if (rc != Ok)
+                return (rc, LastError());
+            try
+            {
+                var buf = new GitBuf();
+                rc = git_config_get_path(ref buf, config, "core.attributesFile");
+                if (rc == Ok)
+                    attributes = Marshal.PtrToStringUTF8(buf.Ptr);
+                git_buf_dispose(ref buf);
+                return rc is Ok or ENotFound ? (Ok, "ok") : (rc, LastError());
+            }
+            finally
+            {
+                git_config_free(config);
+            }
+        });
+        return (code, flagged, attributes, message);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GitBuf
+    {
+        public IntPtr Ptr;
+        public nuint Reserved;
+        public nuint Size;
     }
 
     private static (int Code, string Message) WithRepository(string gitDir, Func<IntPtr, (int, string)> op)
@@ -179,4 +242,28 @@ public static partial class NativeGit
 
     [LibraryImport(LibraryName)]
     private static partial void git_worktree_free(IntPtr worktree);
+
+    [LibraryImport(LibraryName)]
+    private static partial int git_repository_index(out IntPtr index, IntPtr repo);
+
+    [LibraryImport(LibraryName)]
+    private static partial nuint git_index_entrycount(IntPtr index);
+
+    [LibraryImport(LibraryName)]
+    private static partial IntPtr git_index_get_byindex(IntPtr index, nuint n);
+
+    [LibraryImport(LibraryName)]
+    private static partial void git_index_free(IntPtr index);
+
+    [LibraryImport(LibraryName)]
+    private static partial int git_repository_config_snapshot(out IntPtr config, IntPtr repo);
+
+    [LibraryImport(LibraryName, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int git_config_get_path(ref GitBuf buf, IntPtr config, string name);
+
+    [LibraryImport(LibraryName)]
+    private static partial void git_buf_dispose(ref GitBuf buf);
+
+    [LibraryImport(LibraryName)]
+    private static partial void git_config_free(IntPtr config);
 }

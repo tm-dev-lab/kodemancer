@@ -15,6 +15,12 @@ public static class HandoffCodes
     public const string BaseUnknown = "base_unknown";
     public const string FilesInTheWay = "checkout_files_in_the_way";
     public const string GitFailed = "handoff_git_failed";
+
+    /// <summary>M2-25: the base was checked out and clean; its files and its ref were fast-forwarded.</summary>
+    public const string AdvancedCheckout = "advanced_checkout";
+
+    /// <summary>M2-25: the safe checkout stopped before the ref moved; nothing of the user's was overwritten.</summary>
+    public const string CheckoutFailed = "checkout_failed";
 }
 
 /// <summary>
@@ -28,7 +34,7 @@ public sealed record HandoffState(string Code, string Detail, string? Command, D
 
     public string? RunIn { get; init; }
 
-    public bool IsDelivered => Code == HandoffCodes.Delivered;
+    public bool IsDelivered => Code is HandoffCodes.Delivered or HandoffCodes.AdvancedCheckout;
 
     /// <summary>The detail plus, when there is one, where to run the command; the command alone sits in backticks.</summary>
     public string Advice => Command is null ? Detail : $"{Detail}; run in {RunIn}: `{Command}`";
@@ -41,7 +47,8 @@ public sealed record HandoffState(string Code, string Detail, string? Command, D
 /// <c>.kodemancer/</c>, no untracked file sits where the tip adds one, and the branch is in use nowhere (checked out,
 /// rebased or bisected in any worktree: moving it would leave that checkout behind). Otherwise nothing is touched and a
 /// coded outcome says why, with a command that switches to the base first and names the folder to run it in. Never
-/// forces, never rewrites. Crash-safe: a base already at the tip is delivered.
+/// forces, never rewrites. Crash-safe: a base already at the tip is delivered. M2-25 (O4): a base simply checked out
+/// (not rebased or bisected) is advanced too, files and ref, when that checkout is safe to update (see <c>Advance</c>).
 /// </summary>
 public static class BaseHandoff
 {
@@ -94,7 +101,7 @@ public static class BaseHandoff
         if (!facts.FastForward)
             return Out(HandoffCodes.NotFastForward, Then($"{integration} does not descend from {baseBranch} at {current[..8]}; left as is"), command, runIn);
         if (used is not null)
-            return Out(HandoffCodes.BaseCheckedOut, Then($"{baseBranch} is checked out in {runIn}, so kodemancer does not update its files; left as is"), command, runIn);
+            return Advance(new(main, specId, baseBranch, current, tip, runIn, identity, command), Out, Then);
         var status = GitStatus.Read(main);
         if (!status.TryGetValue(out var changes))
             return Out(HandoffCodes.GitFailed, status.Error.Detail, null);
@@ -108,6 +115,72 @@ public static class BaseHandoff
         var merge = Command(baseBranch, integration, fastForward: false);
         var raced = $"{baseBranch} moved during delivery; left as is";
         return Out(HandoffCodes.BaseMoved, merge is null ? raced + NoCommand(baseBranch, integration, false) : raced, merge);
+    }
+
+    private sealed record AdvanceContext(GitRepository Main, string SpecId, string BaseBranch, string Current, string Tip, string RunIn,
+        GitIdentity Identity, string? Command);
+
+    /// <summary>
+    /// M2-25 (O4): the base is checked out in <see cref="AdvanceContext.RunIn"/>, unmoved, and the tip descends from it. Order,
+    /// so no user data is lost: every check first (HEAD still names the base at its tip, no operation in progress, no
+    /// tracked change, nothing untracked or ignored where the diff writes), then a safe checkout of the changed paths
+    /// (working tree and index), then the ref CAS from the old tip. HEAD names the base, so the CAS moves HEAD too, onto an
+    /// index that already holds the new tree. Any doubt keeps M2-19's printed command. A failure after the checkout started
+    /// is reported as it is, never rolled back by force.
+    /// </summary>
+    private static HandoffState Advance(AdvanceContext c, Func<string, string, string?, string?, HandoffState> Out, Func<string, string> Then)
+    {
+        var integration = WorktreeLayout.IntegrationBranch(c.SpecId);
+        var baseRef = "refs/heads/" + c.BaseBranch;
+        HandoffState LeftAsIs(string why) =>
+            Out(HandoffCodes.BaseCheckedOut, Then($"{c.BaseBranch} is checked out in {c.RunIn} and {why}, so kodemancer does not update its files; left as is"), c.Command, c.RunIn);
+        var opened = GitRepository.Open(c.RunIn);
+        if (!opened.TryGetValue(out var checkout))
+            return LeftAsIs($"that checkout cannot be opened ({opened.Error.Detail})");
+        using (checkout)
+        {
+            var read = GitCheckoutAdvance.Check(checkout, baseRef, c.Current, c.Tip);
+            if (!read.TryGetValue(out var check))
+                return LeftAsIs($"its files cannot be checked ({read.Error.Detail})");
+            if (check.Doubt is { } doubt)
+                return LeftAsIs(doubt switch
+                {
+                    AdvanceDoubt.HeadElsewhere => $"its HEAD no longer names {c.BaseBranch} at {c.Current[..8]}",
+                    AdvanceDoubt.Submodule => $"{integration} changes a submodule",
+                    AdvanceDoubt.IndexLocked => "its index is locked by another git command",
+                    AdvanceDoubt.Filter => "the repository uses a filter or working-tree-encoding attribute (such as Git LFS) that only git itself applies",
+                    AdvanceDoubt.IndexFlags => "some of its index entries are marked assume-unchanged, skip-worktree or intent-to-add",
+                    _ => "it is a sparse checkout",
+                });
+            if (check.Operation is { } op)
+                return Out(HandoffCodes.BaseCheckedOut,
+                    Then($"a {op} is in progress in {c.RunIn}; {c.BaseBranch} left as is: once that is over, bring in {integration} there"), c.Command, c.RunIn);
+            if (check.TrackedChanges > 0)
+                return Out(HandoffCodes.CheckoutDirty,
+                    Then($"{c.BaseBranch} is checked out in {c.RunIn} with {check.TrackedChanges} uncommitted change(s) to tracked files; left as is: commit or stash them first"),
+                    c.Command, c.RunIn);
+            if (check.InTheWay.Count > 0)
+                return Out(HandoffCodes.FilesInTheWay,
+                    Then($"{check.InTheWay.Count} untracked or ignored item(s) in {c.RunIn} sit where {integration} writes "
+                    + $"({string.Join(", ", check.InTheWay.Take(3))}{(check.InTheWay.Count > 3 ? ", ..." : "")}); {c.BaseBranch} left as is: move them out of the checkout first"),
+                    c.Command, c.RunIn);
+            // Applied: a rerun after a stop between the checkout and the ref move; the files are already there.
+            var applied = check.Applied ? Result.Ok<int, GitError>(0) : GitCheckoutAdvance.Apply(checkout, c.Tip, check.Paths);
+            if (!applied.IsSuccess)
+                return Out(HandoffCodes.CheckoutFailed,
+                    Then($"updating the files of {c.BaseBranch} in {c.RunIn} stopped ({applied.Error.Detail}); {c.BaseBranch} not moved. The safe checkout "
+                    + "writes over no change of yours, but some files may already match the new tip: check git status there before you bring it in"),
+                    c.Command, c.RunIn);
+        }
+        var moved = GitRefs.AdvanceFromExpected(c.Main, baseRef, c.Current, c.Tip, $"kodemancer: deliver {c.SpecId} (fast-forward, checkout updated)", c.Identity);
+        if (moved.IsSuccess)
+            return Out(HandoffCodes.AdvancedCheckout, $"{c.BaseBranch} fast-forwarded {c.Current[..8]} -> {c.Tip[..8]} and its files in {c.RunIn} updated", null, null);
+        var stuck = $"the files in {c.RunIn} now match {integration} at {c.Tip[..8]}, but {c.BaseBranch} could not be moved ({moved.Error.Detail}); "
+            + "nothing was overwritten: git status there shows the difference";
+        // The base moved meanwhile: the files are ahead of a branch that went elsewhere, and no single command fits that state.
+        return moved.Error.Code == GitCodes.BaseMoved
+            ? Out(HandoffCodes.BaseMoved, stuck, null, null)
+            : Out(HandoffCodes.GitFailed, Then(stuck + $"; once it can be, bring in {integration} there"), c.Command, c.RunIn);
     }
 
     /// <summary>

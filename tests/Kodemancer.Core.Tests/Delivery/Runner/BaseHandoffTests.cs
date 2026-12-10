@@ -85,8 +85,10 @@ public sealed class BaseHandoffTests : IDisposable
     }
 
     [Fact]
-    public void Run_BaseCheckedOut_LeavesBranchAndSaysMergeFfOnly()
+    public void Run_BaseCheckedOutMidMerge_LeavesBranchAndSaysMergeFfOnly()
     {
+        // M2-25 advances a clean checked-out base; a merge in progress there keeps M2-19's printed command.
+        File.WriteAllText(Path.Combine(_repo.Info.Path, "MERGE_HEAD"), _start.Sha + "\n");
         var h = Run();
         Assert.Equal(HandoffCodes.BaseCheckedOut, h.Code);
         Assert.Equal(Cmd(fastForward: true), h.Command);
@@ -332,6 +334,7 @@ public sealed class BaseHandoffTests : IDisposable
         // The base is checked out: the user must merge, but no command with the name in it is printed.
         _repo.Refs.Add("refs/heads/" + name, _start.Id);
         _repo.Refs.UpdateTarget("HEAD", "refs/heads/" + name);
+        File.WriteAllText(Path.Combine(_repo.Info.Path, "MERGE_HEAD"), _start.Sha + "\n"); // not safe to advance (M2-25)
         var h = Run(branch: name);
         Assert.Equal(HandoffCodes.BaseCheckedOut, h.Code);
         Assert.Null(h.Command);
