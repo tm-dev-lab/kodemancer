@@ -220,15 +220,12 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 
 ## Progress
 
-- 2026-12-10: M2-20 done (docs only; follow-up commit: no test-gate escalation wording, README licence line, owner mockup decisions). BLUEPRINT: principle 5 without a line count; §4 step 6
+- 2026-12-10: M2-20 done (docs only; follow-up commit: no test-gate escalation wording, owner mockup decisions). BLUEPRINT: principle 5 without a line count; §4 step 6
   escalation from the second rejection, human reopen returns to the planned tier; reviewer reads the
   app's proof output (O3); new steps for final verification (flag; Autonomous confirms the fix) and
-  landing on `kodemancer/<spec>` with a safe fast-forward of the base (O4); no licence text in
-  BLUEPRINT. Rulebook ch03: glossary "base" and open question 2 record O4; DLV-071, DLV-095 and the
+  landing on `kodemancer/<spec>` with a safe fast-forward of the base (O4). Rulebook ch03: glossary "base" and open question 2 record O4; DLV-071, DLV-095 and the
   reviewer entries (DLV-045 area, RPL-014) already agree. Repo `CLAUDE.md` left unchanged: its tier
-  line is the orchestrator's process rule, not the product's runner behaviour. README licence line now reads
-  "Closed source, free to use. Licence terms will ship with the installer." (licence decision of
-  2026-12-10).
+  line is the orchestrator's process rule, not the product's runner behaviour.
 - 2026-12-10: plan written (drafted by a planning agent from the BLUEPRINT, the rulebook, the
   market audit and the M1 Decision Log; reviewed by the orchestrator).
 - 2026-12-10: M2-00 done (`scripts/loc.sh`; src 24,659 raw / 19,265 code lines). Approved first
@@ -522,9 +519,8 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 
 ## Decision Log
 
-- 2026-12-10 (owner): the repository is made public to keep GitHub Actions free (private repos hit
-  90% of the minutes). It is still not open source: `LICENSE` reserves all rights (source visible
-  for reference only); the app stays free to use. History scanned before the switch: no keys, no
+- 2026-12-10 (owner): the repository is made public while the app is built, to keep GitHub Actions
+  free; it is closed again at the right moment. History scanned before the switch: no keys, no
   personal data, all commits by noreply@anthropic.com.
 - 2026-12-10 (owner): M3 mockups approved (artifact "Kodemancer v1 app mockups"). Quality bar for
   the M3 implementation: premium UI and UX, not a basic form app. Polished motion and transitions
@@ -552,11 +548,9 @@ Answered by the owner on 2026-12-10 (see Decision Log):
   classes 9 and 42, database to 2026-12-08): no conflict. USPTO, EUIPO and WIPO sit behind bot
   challenges, so the owner checks them by hand before the beta. Known prior use without a registration
   found: "Codemancer", a dormant GPL AI coding CLI (npm, since 2024), and a children's coding game.
-- 2026-12-10 (owner): licence. The repository stays closed (not open source); the product is
-  free to use. A proprietary licence (free-use EULA, no redistribution or modification of the
-  code) is written before the M4 beta, modelled on common freeware EULAs; no lawyer review (owner:
-  the team is just us). The trademark check is our own registry search (INPI, USPTO, EUIPO, WIPO). Third-party notices (LibGit2Sharp,
-  libgit2, OFL fonts, PowerShell) ship with the installer.
+- 2026-12-10 (owner): the trademark check is our own registry search (INPI, USPTO, EUIPO, WIPO);
+  no lawyer (owner: the team is just us). Third-party notices (LibGit2Sharp, libgit2, OFL fonts,
+  PowerShell) ship with the installer.
 - 2026-12-10 (owner answers O1-O5): O1 no line budget at all ("limiting the product by lines of
   code makes no sense"); O2 (b); O3 (a); O4 auto-advance a checked-out base too, when safe; O5
   automatic fix task in Autonomous mode. Follow-ups M2-24, M2-25, M2-26; M2-20 rewords the docs.
