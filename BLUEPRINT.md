@@ -142,6 +142,13 @@ independent review, approved SHA equals delivered SHA) are what make delivery sa
   performs in their own admin terminal; the app then refreshes the environment, runs the verify
   command and resumes the task. Only that task waits; it is not a denial or a failed attempt.
 
+In **Autonomous** mode, three of these are resolved without stopping, and each decision is recorded
+in the task's receipt (owner, 2026-12-10): a change outside the allowed scope is accepted when the
+reviewer approves the task; a BLOCKED task is rewritten once by the planner and gets one more attempt
+before it escalates; a blocking question from the agent is answered with the most conservative option.
+Budget, weakened checks, dangerous or unlisted commands (per the permission setting) and administrator
+steps escalate in every mode.
+
 **Command permissions** (what agents run on the machine), per project:
 - Ask: every command beyond reading files asks first.
 - **Allowlist** (default): commands on the project's list run alone; others ask. Triage proposes
