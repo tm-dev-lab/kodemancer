@@ -27,8 +27,13 @@ public sealed partial class ProjectSession
         {
             if (spec is null)
                 (spec, error) = ActiveSpec();
-            if (spec is not null && error is null)
+            while (spec is not null && error is null)
+            {
                 (report, error) = await RunSpecAsync(spec, ct).ConfigureAwait(false);
+                if (error is not null || ct.IsCancellationRequested || NextQueued(spec, report) is not { } next || !Continue(next))
+                    break;
+                spec = next;
+            }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -63,6 +68,25 @@ public sealed partial class ProjectSession
                 found.SpecId));
         }
         return (found.SpecId, null);
+    }
+
+    /// <summary>
+    /// M3-08: after <paramref name="spec"/> reached COMPLETED and its hand-off was delivered, the next approved feature in
+    /// queue order, or null. A hand-off that was not delivered holds the queue (the user has to bring the work in first; the
+    /// finished feature's report stays as the session's last report). An active feature (BLOCKED, waiting for the human,
+    /// another run) holds it too. A queue that cannot be read starts nothing and is logged.
+    /// </summary>
+    private string? NextQueued(string spec, RunReport? report)
+    {
+        if (report is not { End: RunEnd.Completed, Handoff.IsDelivered: true })
+            return null;
+        if (!new StateStore(_paths).Load(spec).TryGetValue(out var s) || s.State is not { Status: SpecStatus.Completed })
+            return null;
+        var next = QueueOrder.NextApproved(_paths, _options.Probe);
+        if (next.TryGetValue(out var id))
+            return id;
+        Log(next.Error.Code, new IOException(next.Error.Detail), spec);
+        return null;
     }
 
     private async Task<(RunReport? Report, SessionError? Error)> RunSpecAsync(string spec, CancellationToken ct)

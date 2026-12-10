@@ -232,6 +232,18 @@ public sealed partial class ProjectSession : IAsyncDisposable
         }
     }
 
+    /// <summary>M3-08: the queue starts <paramref name="next"/> on the same background task; false when a close is pending (nothing starts).</summary>
+    private bool Continue(string next)
+    {
+        lock (_gate)
+        {
+            if (_status.Phase != SessionPhase.Running)
+                return false;
+            Set(_status with { Phase = SessionPhase.Opening, SpecId = next });
+            return true;
+        }
+    }
+
     /// <summary>The run is over: Closed when the window asked to close (the dialog has nothing left to wait for), else Idle.</summary>
     private void End(string? specId, RunReport? report, SessionError? error)
     {

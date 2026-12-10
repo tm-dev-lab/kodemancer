@@ -50,6 +50,13 @@ public sealed class DeliveryPaths
     /// <summary>M2-16 planner progress (RPL-036), resumed by the next planning session.</summary>
     public string PlannerFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".planner.json");
 
+    /// <summary>
+    /// M3-08: the persisted queue order (<c>state/project.queue.json</c>). Dotted like <c>project.runlock</c>: spec ids
+    /// cannot contain a dot (<see cref="DeliveryIds"/>), so no spec's state file can be this file, and state listings
+    /// that keep only valid ids skip it (review F-01: <c>queue.json</c> collided with a spec named <c>queue</c>).
+    /// </summary>
+    public string QueueFile => Path.Combine(StateDir, "project.queue.json");
+
     public string LockFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".lock");
 
     /// <summary>

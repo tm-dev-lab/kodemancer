@@ -68,7 +68,10 @@ public static class ProjectSnapshotReader
             var (spec, running) = actives[0];
             lane = LaneProjection.Build(git, paths, spec.Folder!, spec.State!, running, options.CapUsd);
         }
-        var queue = Queue(specs, actives.Count > 0 ? actives[0].Spec.SpecId : null);
+        var persisted = QueueOrder.Load(paths);
+        if (persisted.Problem is { } qp)
+            problems.Add(new SpecProblem("", paths.QueueFile, qp.Code, qp.Detail));
+        var queue = Queue(specs, actives.Count > 0 ? actives[0].Spec.SpecId : null, persisted.Order);
         return new ProjectSnapshot(name, branch, true, lane, queue, ideas, NeedsYou(specs), problems);
     }
 
@@ -130,11 +133,13 @@ public static class ProjectSnapshotReader
         return new SpecRead(id, folder, state.Value.State, planner.Value, header);
     }
 
-    /// <summary>Every feature that is not the active one, not an idea and not completed; by spec id until M3-08's queue order.</summary>
-    private static List<QueueItem> Queue(IReadOnlyList<SpecRead> specs, string? activeId)
+    /// <summary>Every feature that is not the active one, not an idea and not completed, in the persisted queue order (M3-08), new ones by spec id.</summary>
+    private static List<QueueItem> Queue(IReadOnlyList<SpecRead> specs, string? activeId, IReadOnlyList<string> persisted)
     {
         var items = new List<QueueItem>();
-        foreach (var s in specs.Where(s => s.Header is not { IsIdea: true } && s.SpecId != activeId))
+        var byId = specs.ToDictionary(s => s.SpecId, StringComparer.Ordinal);
+        var order = QueueOrder.Reconcile(persisted, specs.Select(s => s.SpecId));
+        foreach (var s in order.Select(id => byId[id]).Where(s => s.Header is not { IsIdea: true } && s.SpecId != activeId))
         {
             if (s.State?.Status == SpecStatus.Completed || s.Folder?.Spec.Status == SpecStatus.Completed)
                 continue;

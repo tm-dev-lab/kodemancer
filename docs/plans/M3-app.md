@@ -222,12 +222,28 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   close-while-running dialog of M3-00b); every exception surfaced as a coded error state and
   logged, never swallowed. Tier complex. Deps M2-29, M3-02, M3-03, M3-04; the dialog's view also
   M3-00b and M3-05. Est. 500.
-- [ ] **M3-08** Queue and ideas (Hosting + Presentation, Linux): queue order persisted in
-  `.kodemancer/state/queue.json` (ignored by Git, like all state); Move up; an approved feature
+- [x] **M3-08** Queue and ideas (Hosting + Presentation, Linux): queue order persisted in
+  `.kodemancer/state/project.queue.json` (ignored by Git, like all state); Move up; an approved feature
   waits, the next approved one starts by itself when the active one reaches COMPLETED (after the
   hand-off of M2-19/25), a BLOCKED or needs-you feature holds the queue (owner decisions,
   2026-12-10); an idea is a spec folder with status `IDEA` (title, date) that planning turns into
   a draft. Tier normal. Deps M3-07. Est. 300.
+  - Notes (executor): `QueueOrder` (Hosting) owns `state/project.queue.json` (atomic write; missing or
+    corrupt reads as spec order, corrupt with `queue_unreadable`); membership comes from disk (not
+    ideas, not COMPLETED), persisted ids reconciled (unknown dropped, new appended by spec id).
+    `ProjectSession` chains the next approved feature on the same background task and launch path
+    (`RunSpecAsync`, the runner's locks) once the state says COMPLETED and the hand-off was delivered;
+    any active feature (BLOCKED, needs-you, another run) holds it; a pending close stops the chain. A
+    finished feature whose hand-off was not delivered (`IsDelivered` false: base moved, dirty checkout,
+    files in the way, ...) also holds it (orchestrator decision on a review note): nothing else starts,
+    and its report stays as `Status.LastReport` so the user sees why. Known limitation: during a chain
+    `Status.LastReport` and `Status.Error` reflect only the last spec run; earlier features' reports are
+    in their state and logs, not in the session status. `IdeaService`:
+    `Create` writes an IDEA spec.md (next numeric id, UTC date); `ToDraft` is the transition only
+    (planner progress with the title as request, IDEA spec.md removed); running the planner is
+    later. Surprise: `ProjectGate.FindActive` and the planner snapshot list every valid-id
+    `state/*.json` as a spec state, so a plain `queue.json` read as spec "queue" (review F-01); the
+    file is `project.queue.json` instead (see the Decision Log), which no listing takes for a spec.
 - [ ] **M3-09** Live cost (Presentation, Linux, Win CI for the chip): incremental tail of
   `spend.jsonl` (partial last line, file rotation, a skipped bad line counted); title-bar chip and
   lane spend update within one second of a model call; tokens per model; per-task spend on cards;
@@ -537,7 +553,7 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   `SpecDocument.Parse` asks for sections) and `ProjectGate.Activity` made public. Judgment calls: the cap and the autonomy
   mode are run settings (`deliver --max-usd`, `--autonomy`), not on disk, so the cap is a `SnapshotOptions` input and the mode
   is left to the app; the idea format (status `IDEA`, `title`, `date`) is read here and written by M3-08; queue order is by
-  spec id until M3-08's `queue.json`; queue status: plan approved (state with an approval), planning (planner in Planning or
+  spec id until M3-08's `project.queue.json`; queue status: plan approved (state with an approval), planning (planner in Planning or
   AwaitingAnswers, or no spec.md yet; title from the planner's request), awaiting approval (a spec.md the planner checked,
   still DRAFT on disk because approval hashes it); planner questions count on the queue item, not in needs-you, as frame 2
   draws "1 needs you" with 013's two questions open (M3-10 decides); the fixtures carry no `.kodemancer/.gitignore` (it would
@@ -728,6 +744,12 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   not run" (M2 plan, 2026-12-10 mockup review).
 - 2026-12-10 (planner): minimum OS follows BLUEPRINT §3 (Windows 10 and 11, x64 and ARM64). Mica on
   Windows 11 only, with the solid fallback elsewhere. M3 CI builds x64 and arm64 and runs x64.
+- 2026-12-10 (M3-08, review F-01): the queue order lives in `state/project.queue.json`, not
+  `state/queue.json`. A spec id `queue` is valid, so its state file was the queue file (and `Queue` too on a
+  case-insensitive file system): the gate skipped that spec when looking for the active feature, saving the
+  order overwrote its state, and its state read as `queue_unreadable`. Spec ids cannot contain a dot, so a
+  dotted name can never collide and needs no reserved name; same convention as `project.runlock`. Not chosen:
+  reserving `queue` in the state listings only (the id stayed valid, so the collision remained).
 
 ## Surprises
 

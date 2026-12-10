@@ -1,0 +1,75 @@
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Hosting.Delivery;
+using Kodemancer.Presentation.Session;
+
+namespace Kodemancer.Presentation.Tests.Session;
+
+/// <summary>M3-08: when the active feature reaches COMPLETED, the next approved one in queue order starts on the same launch path.</summary>
+public sealed class ProjectSessionQueueTests : IDisposable
+{
+    private readonly SessionSandbox _box = new();
+    private readonly QueuedDispatcher _ui = new();
+
+    public void Dispose() => _box.Dispose();
+
+    [Fact]
+    public async Task Start_ActiveCompletes_NextApprovedStartsByItself()
+    {
+        _box.Approve("021");
+        _box.Approve("022");
+        await using var session = _box.Session(_ui);
+        var seen = new SessionRecorder(session, _ui);
+
+        Assert.True(session.Start("021").IsSuccess);
+        await session.Completion;
+        _ui.Drain();
+
+        Assert.Equal(SpecStatus.Completed, _box.State("021").Status);
+        Assert.Equal(SpecStatus.Completed, _box.State("022").Status);
+        Assert.Equal([SessionPhase.Opening, SessionPhase.Running, SessionPhase.Opening, SessionPhase.Running, SessionPhase.Idle], seen.Phases);
+        Assert.Equal("022", seen.Last!.SpecId);
+        Assert.Equal(RunEnd.Completed, seen.Last.LastReport!.End);
+        Assert.Null(seen.Last.Error);
+    }
+
+    [Fact]
+    public async Task Start_NoOtherApproved_StaysIdleAndTheRestStaysQueued()
+    {
+        _box.Approve("022");
+        await using var session = _box.Session(_ui);
+
+        Assert.True(session.Start("022").IsSuccess);
+        await session.Completion;
+        _ui.Drain();
+
+        Assert.Equal(SessionPhase.Idle, session.Status.Phase);
+        Assert.Equal("022", session.Status.SpecId);
+        Assert.Equal(["021"], QueueOrder.Order(_box.Paths).Value.Order); // never approved: it waits
+    }
+
+    [Fact]
+    public async Task Start_HandoffNotDelivered_HoldsTheQueueAndKeepsTheReport()
+    {
+        _box.Approve("021");
+        _box.Approve("022");
+        _box.Repo.Write("README.md", "# notes\nthe user's own edit, not committed\n"); // a dirty checkout: the hand-off leaves the base as is
+        var waiting = File.ReadAllBytes(_box.Paths.StateFile("022"));
+        await using var session = _box.Session(_ui);
+        var seen = new SessionRecorder(session, _ui);
+
+        Assert.True(session.Start("021").IsSuccess);
+        await session.Completion;
+        _ui.Drain();
+
+        Assert.Equal(SpecStatus.Completed, _box.State("021").Status);
+        Assert.False(_box.State("021").Handoff!.IsDelivered);
+        Assert.Equal(waiting, File.ReadAllBytes(_box.Paths.StateFile("022"))); // 022 never started
+        Assert.Equal([SessionPhase.Opening, SessionPhase.Running, SessionPhase.Idle], seen.Phases);
+        Assert.Equal("021", seen.Last!.SpecId);
+        Assert.Equal(RunEnd.Completed, seen.Last.LastReport!.End);
+        Assert.False(seen.Last.LastReport.Handoff!.IsDelivered);
+        Assert.Null(seen.Last.Error);
+        Assert.Contains("022", QueueOrder.Order(_box.Paths).Value.Order); // still queued, visible
+    }
+}

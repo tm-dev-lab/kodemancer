@@ -13,7 +13,7 @@ namespace Kodemancer.Presentation.Board;
 /// <param name="HasDeliveryFolder">False for a repository without <c>.kodemancer</c> (first run: the app's empty state).</param>
 /// <param name="Active">The feature holding the project's delivery slot (M2-29), or null.</param>
 /// <param name="NeedsYou">What waits for the human across the project (the navigation's count).</param>
-/// <param name="Problems">Specs that could not be read at all, with their coded error.</param>
+/// <param name="Problems">Specs that could not be read at all, with their coded error; an unreadable queue file has an empty spec id.</param>
 public sealed record ProjectSnapshot(
     string ProjectName,
     string? Branch,
@@ -105,7 +105,7 @@ public enum QueueStatus
     Active,
 }
 
-/// <summary>A feature waiting its turn. Order is by spec id until M3-08 persists the queue order.</summary>
+/// <summary>A feature waiting its turn, in the persisted queue order (M3-08: <c>state/project.queue.json</c>, new features appended by spec id).</summary>
 /// <param name="Title">The spec's title, or the planner's request while no spec is written yet.</param>
 /// <param name="PlannerQuestions">Open questions from the planner (RPL-033).</param>
 public sealed record QueueItem(int Position, string SpecId, string Title, QueueStatus Status, int TaskCount, int PlannerQuestions);
