@@ -93,7 +93,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   `needs_scope`, `question` and pending approvals park the task as Needs you, not an attempt;
   `ask_architect` removed; command settings keyed by the main repo, sandbox root = worktree; prompt
   ≤ 60 lines, tested (RPL-060). Tier complex. Deps M2-03, M2-04, M2-06. Est. 600.
-- [ ] **M2-08** Verdict contract (pure): strict JSON (RPL-006 without arbitration fields), one
+- [x] **M2-08** Verdict contract (pure): strict JSON (RPL-006 without arbitration fields), one
   repair request (RPL-005); invalid: APPROVED with a HIGH, CHANGES_REQUESTED without findings,
   duplicate ids, HIGH without `failure_scenario` (DLV-051); every non-manual criterion met
   (DLV-052, RPL-044, RPL-048); low confidence never blocks (DLV-053); findings list by id kept or
@@ -214,6 +214,11 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   +624 code lines. Windows CI green. Noted for M2-03: moving a nested `.git` cannot cross volumes
   (repo on `D:`, worktrees under `%LOCALAPPDATA%` on `C:`): add a copy-then-delete fallback or
   choose worktree locations on the repo's volume.
+- 2026-12-10: M2-08 done after one review round (same complex executor). `Delivery/Review`:
+  strict verdict parser (unknown, duplicate and mistyped fields all coded, one repair), contract
+  validation and evaluation (criteria, open findings, demotion, observations, `weakens_checks`,
+  flaky acknowledgement). Round 1 fixed a fail-open (low-confidence HIGH converted to APPROVED)
+  and duplicate JSON keys. src ~476 code lines, tests 113.
 
 ## Decision Log
 

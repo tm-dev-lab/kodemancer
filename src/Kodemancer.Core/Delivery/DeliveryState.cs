@@ -33,6 +33,9 @@ public enum FindingStatus
 {
     Open,
     Resolved,
+
+    /// <summary>Recorded but never blocking (DLV-053, out of the diff); kept so its id is never reused (DLV-054).</summary>
+    Observation,
 }
 
 /// <summary>Why a task waits for the human without counting an attempt (BLUEPRINT §4.1).</summary>
