@@ -33,7 +33,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 
 ### Exit path
 
-- [ ] **M2-00** Size report: `scripts/loc.sh` prints non-blank, non-comment lines per shipped
+- [x] **M2-00** Size report: `scripts/loc.sh` prints non-blank, non-comment lines per shipped
   project (no `obj`/`bin`); CI prints it, no gate. Tier mechanical. Deps none.
 - [ ] **M2-01** LibGit2Sharp spike (throwaway, `ci/M2-01`, Linux + Win CI): worktree add/attach/
   remove incl. Windows file locks and retry; in-memory squash (`ObjectDatabase.MergeCommits` →
@@ -187,6 +187,8 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 
 - 2026-12-10: plan written (drafted by a planning agent from the BLUEPRINT, the rulebook, the
   market audit and the M1 Decision Log; reviewed by the orchestrator).
+- 2026-12-10: M2-00 done (`scripts/loc.sh`; src 24,659 raw / 19,265 code lines). Approved first
+  review.
 
 ## Decision Log
 

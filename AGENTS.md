@@ -23,6 +23,7 @@ build in CI on `windows-latest`.
 
 - Build: `dotnet build Kodemancer.slnx`
 - Tests: `scripts/test.sh` (all) or `scripts/test.sh --filter "FullyQualifiedName~Providers"`
+- Size report: `scripts/loc.sh` (raw and code lines per `src/` project; `--tests` adds `tests/`).
 - Never call `dotnet test` directly: tests create temp folders and the script cleans them.
 
 ## Conventions

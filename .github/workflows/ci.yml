@@ -25,3 +25,7 @@ jobs:
       - name: Test
         shell: bash
         run: scripts/test.sh -c Release --no-build --logger "console;verbosity=normal"
+      - name: Size report
+        if: runner.os == 'Linux'
+        shell: bash
+        run: scripts/loc.sh --tests
