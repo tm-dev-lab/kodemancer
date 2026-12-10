@@ -145,6 +145,93 @@ public static class CommandShape
         }
     }
 
+    /// <summary>
+    /// M2-06 review F-01: the switch that makes this one command (not its wrapper suffixes) run code given on its own
+    /// command line, or null. Stricter than the inspection in <see cref="Expand"/>, for callers that refuse rather than
+    /// look inside: cmd <c>/c</c>, <c>/k</c>, <c>/r</c> in any case, attached (<c>/cdir</c>) or chained (<c>/s/c</c>);
+    /// a shell's short option cluster holding <c>c</c> (<c>-c</c>, <c>-lc</c>, <c>-ec</c>; fish <c>-C</c> and
+    /// <c>--command</c> too) before its first operand, skipping the value of an <c>o</c>/<c>O</c> cluster
+    /// (<c>-euo pipefail -c</c>), so <c>bash scripts/test.sh -c Release</c> passes; and every PowerShell parameter that runs code or a script
+    /// (<see cref="PowerShellCodeParameter"/>).
+    /// </summary>
+    public static string? InlineCodeSwitch(IReadOnlyList<string> tokens)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        if (tokens.Count == 0)
+        {
+            return null;
+        }
+        var name = PlainName(tokens[0]);
+        if (name == "cmd")
+        {
+            return tokens.Skip(1).FirstOrDefault(t => t.StartsWith('/')
+                && t.Split('/', StringSplitOptions.RemoveEmptyEntries).Any(s => char.ToLowerInvariant(s[0]) is 'c' or 'k' or 'r'));
+        }
+        if (name is "powershell" or "pwsh")
+        {
+            return tokens.Skip(1).FirstOrDefault(PowerShellCodeParameter);
+        }
+        if (!Shells.Contains(name))
+        {
+            return null;
+        }
+        for (var i = 1; i < tokens.Count; i++)
+        {
+            var t = tokens[i];
+            if (t == "--" || t.Length < 2 || t[0] is not ('-' or '+'))
+            {
+                return null; // The first operand (a script) ends the shell's options.
+            }
+            if (t.StartsWith("--", StringComparison.Ordinal))
+            {
+                if (t[2..].StartsWith('c') || t.StartsWith("--init-command", StringComparison.Ordinal))
+                {
+                    return t; // fish `--command`, `--init-command`.
+                }
+                if (t is "--rcfile" or "--init-file")
+                {
+                    i++;
+                }
+                continue;
+            }
+            if (t[0] == '-' && (t.Contains('c', StringComparison.Ordinal) || (name == "fish" && t.Contains('C', StringComparison.Ordinal))))
+            {
+                return t;
+            }
+            if (t.Contains('o', StringComparison.Ordinal) || t.Contains('O', StringComparison.Ordinal))
+            {
+                i++; // `-o pipefail`, `-euo pipefail`: the cluster's option takes the next token as its value.
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A PowerShell parameter that runs code or a script: <c>-Command</c>, <c>-CommandWithArgs</c>/<c>-cwa</c>,
+    /// <c>-EncodedCommand</c>/<c>-e</c>/<c>-ec</c> and <c>-File</c>, by any prefix PowerShell accepts, led by
+    /// <c>-</c>, <c>--</c>, <c>/</c> or a Unicode dash, with an attached <c>:value</c>.
+    /// </summary>
+    public static bool PowerShellCodeParameter(string token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        var t = token.ToLowerInvariant();
+        var lead = 0;
+        while (lead < t.Length && lead < 2 && t[lead] is '-' or '/' or '\u2013' or '\u2014' or '\u2015')
+        {
+            lead++;
+        }
+        if (lead == 0)
+        {
+            return false;
+        }
+        var colon = t.IndexOf(':', lead);
+        var flag = colon > 0 ? t[lead..colon] : t[lead..];
+        return flag.Length > 0 && (flag is "cwa" or "e" or "ec"
+            || "commandwithargs".StartsWith(flag, StringComparison.Ordinal)
+            || "encodedcommand".StartsWith(flag, StringComparison.Ordinal)
+            || "file".StartsWith(flag, StringComparison.Ordinal));
+    }
+
     private static string? InlineCode(string name, IReadOnlyList<string> tokens)
     {
         for (var i = 1; i < tokens.Count; i++)

@@ -1,0 +1,87 @@
+using Kodemancer.Core.Permissions;
+
+namespace Kodemancer.Core.Delivery.Proof;
+
+/// <summary>
+/// Decision Log "Proof (principles 8/9)": one proof entry is one command, spawned directly with no shell. An unquoted
+/// <c>;</c>, <c>|</c>, <c>&amp;</c>, <c>&lt;</c>, <c>&gt;</c>, backtick or line break would need a shell to mean what
+/// the author meant, so the entry is a plan error (M2-05) and the runner refuses it. Quotes follow
+/// <see cref="Tools.Commands.CommandTokenizer"/> (single and double, no escapes): <c>"a|b"</c> is an ordinary argument.
+/// The token checks close what quoting leaves open (M2-06 review F-01): proof entries come from agent-written task files,
+/// are self-approved in Autonomous mode and rerun by integration and final verification without a plan check, so the
+/// runner enforces them itself. Pure; M2-05 reuses all three.
+/// </summary>
+public static class ProofEntryCheck
+{
+    private static readonly char[] Operators = [';', '|', '&', '<', '>', '`', '\n', '\r'];
+
+    /// <summary>The first unquoted shell operator in <paramref name="entry"/> (<c>&amp;&amp;</c> and <c>||</c> whole), or null.</summary>
+    public static string? ShellOperator(string entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        char? quote = null;
+        for (var i = 0; i < entry.Length; i++)
+        {
+            var c = entry[i];
+            if (quote is { } q)
+            {
+                if (c == q)
+                {
+                    quote = null;
+                }
+                continue;
+            }
+            if (c is '"' or '\'')
+            {
+                quote = c;
+                continue;
+            }
+            if (Array.IndexOf(Operators, c) < 0)
+            {
+                continue;
+            }
+            if (c is '\n' or '\r')
+            {
+                return "line break";
+            }
+            return i + 1 < entry.Length && entry[i + 1] == c && c is '&' or '|' ? new string(c, 2) : c.ToString();
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The hard denials of the permission layer (M1-18b <see cref="CommandEvaluator.HardCheck"/>): privilege programs
+    /// (LTP-058), encoded PowerShell (LTP-069) and the built-in plus <paramref name="policy"/> denied patterns (LTP-068),
+    /// over every wrapper expansion. The reason, or null. Guidance (<c>sudo</c>) is a refusal here too.
+    /// </summary>
+    public static string? DeniedCommand(IReadOnlyList<string> tokens, CommandPolicy? policy = null) =>
+        CommandEvaluator.HardCheck(tokens, policy ?? CommandPolicy.Empty) is { } hit ? hit.Reason ?? "the command is denied" : null;
+
+    /// <summary>
+    /// Inline shell code: a shell, cmd or PowerShell given code on its command line hides a whole script (operators
+    /// included) inside one quoted argument, so it is refused, behind wrappers too (<c>env bash -c "a; b"</c>,
+    /// <c>timeout 5 sh -c ...</c>). See <see cref="CommandShape.InlineCodeSwitch"/>. Decision: every PowerShell entry with
+    /// any argument is refused as well, <c>pwsh -File script.ps1</c> and the positional forms included
+    /// (<c>powershell "..."</c> is <c>-Command</c>, <c>pwsh x.ps1</c> is <c>-File</c>): PowerShell scripts run through
+    /// <c>run_command</c> with a human, never as proof. Interpreters (<c>python -m pytest</c>, <c>npx</c>,
+    /// <c>dotnet run</c>) and worktree scripts (<c>./scripts/test.sh</c>) are ordinary proofs and pass.
+    /// </summary>
+    public static string? ShellWrapper(IReadOnlyList<string> tokens)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        foreach (var cmd in CommandShape.Expand(tokens, out _))
+        {
+            var program = CommandShape.PlainName(cmd[0]);
+            var flag = CommandShape.InlineCodeSwitch(cmd);
+            if (flag is null && program is "powershell" or "pwsh" && cmd.Count > 1)
+            {
+                flag = cmd[1]; // Any argument: a positional path (`pwsh /ws/x.ps1`) is `-File`, quoted text `-Command`.
+            }
+            if (flag is not null)
+            {
+                return $"`{program}` runs the code or script in `{flag}`";
+            }
+        }
+        return null;
+    }
+}

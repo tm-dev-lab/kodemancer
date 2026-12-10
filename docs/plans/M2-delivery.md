@@ -75,7 +75,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   planner has an open question, a threshold is exceeded, or a proof command would not be Allow.
   Approval creates the integration branch and commits spec and tasks there. Tier normal. Deps
   M2-02, M2-04. Est. 350.
-- [ ] **M2-06** Proof runner: each entry exactly as written, through the command preparation path
+- [x] **M2-06** Proof runner: each entry exactly as written, through the command preparation path
   and the Job Object runner, in the task worktree; per-command timeout (600 s default), 64 KiB tail
   (DLV-032); evidence bound to the tested SHA and a hash of the proof list (DLV-031), redacted
   (DLV-048); failure signature = exit code, timeout, failed entry index, normalized lines (DLV-034);
@@ -165,6 +165,13 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 - [ ] **M2-21** Real-model exit run (owner): plan a 5-task spec on a sample repo, approve,
   `deliver`; kill the process tree mid-executor, mid-review and mid-integration, `deliver` again;
   record cost, receipts, reruns, loop extras on/off (M1 Q6), M2-17/M2-18 on/off. Deps M2-14, M2-16.
+- [ ] **M2-22** Command-check hardening (follow-up from M2-06 review; Core/Permissions and
+  Tools/Commands): cap `CommandShape.Expand` (wrapper count and expansion count; over the cap the
+  command is refused, never approved: `env` x150 did not finish in 200 s); refuse
+  `git -c alias.*=!…`, `wsl` without `-e`/`--exec` and `conhost <cmd>` as inline-shell wrappers;
+  deny a force push through a `+refspec`; mask the credential after `Authorization: Basic`;
+  have `HeadTailBuffer` return the real head/tail cut positions so `DropCutLines` cannot be fooled
+  by a forged marker. Tier complex. Deps M2-06. Before M2-05 reuses `ProofEntryCheck`.
 
 ## Open decisions (owner)
 
@@ -214,6 +221,17 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   +624 code lines. Windows CI green. Noted for M2-03: moving a nested `.git` cannot cross volumes
   (repo on `D:`, worktrees under `%LOCALAPPDATA%` on `C:`): add a copy-then-delete fallback or
   choose worktree locations on the repo's volume.
+- 2026-12-10: M2-06 done after one review round (complex fix agent). `Delivery/Proof`: each proof
+  entry runs exactly as written through the command preparation path; refused before program
+  resolution when it hits a hard denial (`denied_command`) or carries inline shell code
+  (`shell_wrapper`, every `CommandShape.Expand` form; any `pwsh`/`powershell` with arguments);
+  optional project deny list; partial lines at capture cuts dropped before redaction; every text
+  redacted through one fail-closed helper (regex timeout → `Unredactable`); `SecretAssignment`
+  linear (keyword-anchored, 64-char name cap); failure signature normalizes ports. Review round 1:
+  F-01 wrappers/denials ran, F-02 a secret split at the cut leaked, F-03 regex backtracking and an
+  escaping timeout. Accepted limits: interpreter inline code (`python -c`), `find -exec sh -c`,
+  `busybox sh -c`, `env -S`; names over 64 chars before `=` unmasked. Round 2 notes became M2-22.
+  Windows CI green.
 - 2026-12-10: M2-08 done after one review round (same complex executor). `Delivery/Review`:
   strict verdict parser (unknown, duplicate and mistyped fields all coded, one repair), contract
   validation and evaluation (criteria, open findings, demotion, observations, `weakens_checks`,

@@ -23,6 +23,9 @@ public static partial class SecretRedactor
     /// <summary>Registered values shorter than this are ignored (too likely to match ordinary text).</summary>
     public const int MinRegisteredLength = 8;
 
+    /// <summary>Characters of a secret-looking name kept after its keyword (<c>token_for_ci</c>); see <see cref="SecretAssignment"/>.</summary>
+    public const int MaxNameTail = 64;
+
     private static readonly ConcurrentDictionary<string, byte> Registered = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -95,6 +98,12 @@ public static partial class SecretRedactor
     [GeneratedRegex(@"(://[^/\s:@]+:)[^@\s/]+@", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex UrlCredentials();
 
-    [GeneratedRegex(@"(?i)(\b[A-Za-z0-9_\-]*(?:password|passwd|secret|token|api[_\-]?key|apikey|access[_\-]?key|private[_\-]?key|auth)[A-Za-z0-9_\-]*\s*[=:]\s*)(?!\[REDACTED\])[^\s""']+", RegexOptions.CultureInvariant, 1000)]
+    /// <summary>
+    /// The secret-looking name followed by <c>=</c> or <c>:</c>. M2-06 review F-03: linear time. The match starts at
+    /// the keyword (a name prefix like <c>MY_</c> is left as unmatched text, so the output is the same) and the rest of
+    /// the name is at most <see cref="MaxNameTail"/> characters, so each position costs a bounded amount of work; the
+    /// former <c>\b[...]*keyword[...]*</c> form backtracked quadratically on long <c>a-a-a-</c> or base64url runs.
+    /// </summary>
+    [GeneratedRegex(@"(?i)((?:password|passwd|secret|token|api[_\-]?key|apikey|access[_\-]?key|private[_\-]?key|auth)[A-Za-z0-9_\-]{0,64}\s*[=:]\s*)(?!\[REDACTED\])[^\s""']+", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex SecretAssignment();
 }
