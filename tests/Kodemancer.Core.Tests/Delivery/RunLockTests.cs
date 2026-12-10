@@ -34,6 +34,7 @@ public sealed class RunLockTests : IDisposable
     {
         var r = RunLock.Acquire(LockPath, Probe(10));
         Assert.True(r.IsSuccess);
+        Assert.Null(r.Value.Takeover); // no stale-lock proof without a takeover (M2-03)
         Assert.Contains("\"pid\":10", File.ReadAllText(LockPath), StringComparison.Ordinal);
         r.Value.Dispose();
         Assert.False(File.Exists(LockPath));
@@ -55,6 +56,7 @@ public sealed class RunLockTests : IDisposable
         _live.TryRemove(10, out _);
         var r = RunLock.Acquire(LockPath, Probe(11));
         Assert.True(r.IsSuccess);
+        Assert.Equal("M2", r.Value.Takeover?.SpecId); // proof for clearing stale Git locks (M2-03)
         Assert.Contains("\"pid\":11", File.ReadAllText(LockPath), StringComparison.Ordinal);
         stale.Dispose(); // Not ours any more: must not remove the new owner's lock.
         Assert.True(File.Exists(LockPath));

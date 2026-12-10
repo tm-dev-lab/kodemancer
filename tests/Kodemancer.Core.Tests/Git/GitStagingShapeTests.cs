@@ -132,7 +132,7 @@ public sealed class GitStagingShapeTests : IDisposable
         Directory.CreateSymbolicLink(Full("a"), elsewhere);
         var detachRoot = Path.Combine(RepoPath, ".git", GitStaging.DetachFolder);
 
-        var error = GitStaging.Detach(RepoPath, "a/gen/", detachRoot);
+        var error = GitStaging.Detach(RepoPath, "a/gen/", detachRoot, Directory.Move);
 
         Assert.NotNull(error);
         Assert.Equal(GitCodes.NestedRepoDetachFailed, error.Code);

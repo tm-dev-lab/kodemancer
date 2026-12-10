@@ -50,7 +50,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   across history, reverts excluded (DLV-001/002); in-memory squash into an unreferenced candidate;
   tree compare excluding `.kodemancer/` (DLV-062); ref advance only from the expected tip. Tier
   complex. Deps M2-01. Est. 600.
-- [ ] **M2-03** Worktree lifecycle: location `<local data>/Kodemancer/worktrees/<repo-hash>/<spec>/
+- [x] **M2-03** Worktree lifecycle: location `<local data>/Kodemancer/worktrees/<repo-hash>/<spec>/
   <task>`; task branch `kodemancer-task/<spec>/<task>`, integration branch `kodemancer/<spec>`
   (distinct prefixes: Git cannot hold `a/b` and `a/b/c`); create, attach or refuse (DLV-021); a
   dirty worktree is never removed (DLV-025); orphan removal confined to the app's root (DLV-026);
@@ -221,6 +221,17 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   +624 code lines. Windows CI green. Noted for M2-03: moving a nested `.git` cannot cross volumes
   (repo on `D:`, worktrees under `%LOCALAPPDATA%` on `C:`): add a copy-then-delete fallback or
   choose worktree locations on the repo's volume.
+- 2026-12-10: M2-03 done, approved first round (one Windows-only fixture fix). `Git/Worktrees`:
+  worktrees under `<local data>/Kodemancer/worktrees/<repo-hash>/`, create/attach/refuse (DLV-021),
+  pins in `config.worktree` plus a second checkout, `unsupported_repo_config` for a local
+  `core.worktree`/`core.bare`, kill-safe `<task>.removing` marker, remove (dirty check DLV-025,
+  prune → folder → branch, `cleanup_incomplete`), orphan sweep (only marked orphans deleted, only
+  admin entries inside the app root pruned), stale-lock clearing only with a `StaleRunTakeover`
+  proof from `RunLock`, cross-volume copy-verify-delete fallback. +532 code lines (estimate 400,
+  accepted under the 1.5x factor). Windows CI green, including a >300-char worktree path.
+  Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
+  when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
+  DONE, never a block.
 - 2026-12-10: M2-06 done after one review round (complex fix agent). `Delivery/Proof`: each proof
   entry runs exactly as written through the command preparation path; refused before program
   resolution when it hits a hard denial (`denied_command`) or carries inline shell code
@@ -331,6 +342,12 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   letters, digits, `-`, `_`, max 64 (stricter than DLV-007, keeps state file names unambiguous).
 
 ## Surprises
+
+- M2-03: the app's long-path pin lands in `config.worktree` after `Worktrees.Add` has done its
+  first checkout. Windows CI proves long paths when the user's repository already sets
+  `core.longpaths` (it must, to check them out at all); a repository whose deep paths exist only on
+  the task branch and lacks the setting could still fail at Add. Fix if it shows up: native add
+  without checkout, then pin, then checkout.
 
 - Shipped code is already near the principle-5 target before M2 (see O1).
 - `FakeScript` replays turns in order and cannot drive a resumed run; M2-14 adds a keyed fake.

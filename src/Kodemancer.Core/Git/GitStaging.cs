@@ -36,7 +36,10 @@ public static class GitStaging
     /// Stages every change in <paramref name="workingDirectory"/>. Nested <c>.git</c> folders are moved under
     /// <c>&lt;Git dir&gt;/kodemancer-nested/</c>: derived from the repository, so they can never become content.
     /// </summary>
-    public static Result<StageResult, GitError> StageAll(string workingDirectory)
+    public static Result<StageResult, GitError> StageAll(string workingDirectory) => StageAll(workingDirectory, Directory.Move);
+
+    /// <summary><paramref name="moveDirectory"/> is injectable so tests can force the cross-volume fallback (<see cref="CrossVolumeMove"/>).</summary>
+    internal static Result<StageResult, GitError> StageAll(string workingDirectory, Action<string, string> moveDirectory)
     {
         // A private Repository: if anything fails, the in-memory index is dropped with it, never written.
         var opened = GitRepository.Open(workingDirectory);
@@ -46,11 +49,11 @@ public static class GitStaging
         {
             if (repo.WorkingDirectory is not { } root)
                 return new GitError(GitCodes.InvalidArgument, "a bare repository has no working directory");
-            return GitBoundary.Run(() => Stage(repo.Repo, root, Path.Combine(repo.GitDir, DetachFolder)));
+            return GitBoundary.Run(() => Stage(repo.Repo, root, Path.Combine(repo.GitDir, DetachFolder), moveDirectory));
         }
     }
 
-    private static Result<StageResult, GitError> Stage(Repository repo, string root, string detachRoot)
+    private static Result<StageResult, GitError> Stage(Repository repo, string root, string detachRoot, Action<string, string> moveDirectory)
     {
         // DLV-085 b: detaching a level can reveal the next one (gen/.git hides gen/vendor/.git), so repeat.
         var detached = new List<string>();
@@ -66,7 +69,7 @@ public static class GitStaging
                 return new GitError(GitCodes.NestedRepoDetachFailed, $"nested repositories deeper than {MaxDetachRounds} levels", nested);
             foreach (var folder in nested)
             {
-                if (Detach(root, folder, detachRoot) is { } failure)
+                if (Detach(root, folder, detachRoot, moveDirectory) is { } failure)
                     return failure;
                 detached.Add(folder);
             }
@@ -123,7 +126,7 @@ public static class GitStaging
     }
 
     /// <summary>Moves <c>&lt;folder&gt;/.git</c> under <paramref name="detachRoot"/>, refusing any link on the way (DLV-085 b/c).</summary>
-    internal static GitError? Detach(string root, string folder, string detachRoot)
+    internal static GitError? Detach(string root, string folder, string detachRoot, Action<string, string> moveDirectory)
     {
         var current = Path.TrimEndingDirectorySeparator(root);
         foreach (var part in folder.TrimEnd('/').Split('/'))
@@ -144,7 +147,7 @@ public static class GitStaging
                 target = Path.Combine(detachRoot, $"{name}~{n}");
             Directory.CreateDirectory(detachRoot);
             if (Directory.Exists(dotGit))
-                Directory.Move(dotGit, target);
+                CrossVolumeMove.Move(dotGit, target, moveDirectory); // copy-then-delete across volumes
             else if (File.Exists(dotGit))
                 File.Move(dotGit, target); // a gitfile (`gitdir: ...`), as a linked worktree or submodule has
             else

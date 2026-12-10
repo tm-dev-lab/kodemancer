@@ -52,11 +52,15 @@ public sealed class RunLock : IDisposable
     private readonly byte[] _content;
     private bool _released;
 
-    private RunLock(string path, byte[] content)
+    private RunLock(string path, byte[] content, bool tookOver)
     {
         _path = path;
         _content = content;
+        Takeover = tookOver ? new StaleRunTakeover(path) : null;
     }
+
+    /// <summary>Set when this lock replaced one whose holder was dead (or its PID reused): proof for M2-03's stale <c>*.lock</c> clearing.</summary>
+    public StaleRunTakeover? Takeover { get; }
 
     /// <summary>The nonce makes every lock's bytes unique, so "is it still the lock I judged" is a byte compare.</summary>
     private sealed record LockInfo(int Pid, DateTimeOffset StartedAt, string Nonce);
@@ -74,11 +78,12 @@ public sealed class RunLock : IDisposable
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            var tookOver = false;
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 if (TryCreate(path, content))
                 {
-                    return new RunLock(path, content);
+                    return new RunLock(path, content, tookOver);
                 }
                 if (ReadOrNull(path) is not { } existing)
                 {
@@ -88,10 +93,11 @@ public sealed class RunLock : IDisposable
                 {
                     return new DeliveryError(DeliveryCodes.LockHeld, $"another delivery run (PID {pid}) holds this spec");
                 }
-                if (!RemoveStale(path, existing, content))
+                if (!RemoveStale(path, existing, content, out var removed))
                 {
                     return new DeliveryError(DeliveryCodes.LockHeld, "another delivery run is taking over this spec");
                 }
+                tookOver |= removed;
             }
             return new DeliveryError(DeliveryCodes.LockHeld, "another delivery run took over this spec");
         }
@@ -190,8 +196,9 @@ public sealed class RunLock : IDisposable
     /// delete scheme without the marker let a slow contender remove a fresh lock (two winners in the race test).
     /// A marker left by a crash is abandoned after <see cref="MarkerTimeout"/>. False when another contender holds it.
     /// </summary>
-    private static bool RemoveStale(string path, byte[] judged, byte[] content)
+    private static bool RemoveStale(string path, byte[] judged, byte[] content, out bool removed)
     {
+        removed = false;
         var marker = path + ".takeover";
         if (File.Exists(marker) && DateTime.UtcNow - File.GetLastWriteTimeUtc(marker) > MarkerTimeout)
         {
@@ -206,6 +213,7 @@ public sealed class RunLock : IDisposable
             if (ReadOrNull(path) is { } now && now.AsSpan().SequenceEqual(judged))
             {
                 File.Delete(path);
+                removed = true;
             }
             return true;
         }
@@ -226,4 +234,22 @@ public sealed class RunLock : IDisposable
             return null; // Empty or cut lock: a crash while creating it, or a write in progress.
         }
     }
+}
+
+/// <summary>
+/// Proof that a run lock was taken over from a dead process (M2-03): only <see cref="RunLock"/> mints it, so Git
+/// <c>*.lock</c> files left by that process may be cleared in app-owned git dirs of <see cref="SpecId"/>.
+/// </summary>
+public sealed class StaleRunTakeover
+{
+    internal StaleRunTakeover(string lockPath)
+    {
+        LockPath = Path.GetFullPath(lockPath);
+        SpecId = Path.GetFileNameWithoutExtension(LockPath);
+    }
+
+    public string LockPath { get; }
+
+    /// <summary>The spec whose run lock was taken over (<c>&lt;spec&gt;.lock</c>).</summary>
+    public string SpecId { get; }
 }
