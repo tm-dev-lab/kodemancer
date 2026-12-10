@@ -1,0 +1,191 @@
+name: app
+
+# M3-01 spike: the WinUI 3 app on windows-latest. Builds Kodemancer.Windows.slnx for x64 (arm64 too, non-blocking),
+# publishes the self-contained app (x64, then arm64 non-blocking), tries to raise the display mode, launches the app
+# under FlaUI (UIA3) and uploads the spike report and captures as `m3-01-spike-<sha>`. The repository is public, so
+# the artifact carries no binlogs and no process dumps. ci.yml's Linux/Windows test matrix is unchanged; M3-05 turns
+# this into the `app` job of the plan.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'ci/M3-*']
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      SPIKE_OUT: ${{ github.workspace }}\out\m3-01
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Runner session
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:SPIKE_OUT, out\logs | Out-Null
+          $info = [ordered]@{
+            os = "$((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version)"
+            userInteractive = [Environment]::UserInteractive
+            sessionId = (Get-Process -Id $PID).SessionId
+            user = [Environment]::UserName
+            video = @(Get-CimInstance Win32_VideoController | ForEach-Object { "$($_.Name): $($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)" })
+            dotnet = "$(dotnet --version)"
+            # The system theme Mica follows when the window's root content does not set one (1 = light, 0 = dark).
+            theme = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction SilentlyContinue |
+              Select-Object AppsUseLightTheme, SystemUsesLightTheme, EnableTransparency
+          }
+          $info | ConvertTo-Json | Tee-Object -FilePath (Join-Path $env:SPIKE_OUT 'runner.json')
+
+      - name: Build x64 (Kodemancer.Windows.slnx)
+        shell: pwsh
+        run: |
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          dotnet build Kodemancer.Windows.slnx -c Release -p:Platform=x64 2>&1 | Tee-Object -FilePath out/logs/build-x64.txt
+          if ($LASTEXITCODE -ne 0) { throw "dotnet build exited $LASTEXITCODE" }
+          Write-Host "build x64: $([int]$sw.Elapsed.TotalSeconds) s"
+
+      - name: Build arm64 (Kodemancer.Windows.slnx, non-blocking)
+        id: arm64
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          dotnet build Kodemancer.Windows.slnx -c Release -p:Platform=ARM64 2>&1 | Tee-Object -FilePath out/logs/build-arm64.txt
+          if ($LASTEXITCODE -ne 0) { throw "dotnet build (ARM64) exited $LASTEXITCODE" }
+          Get-ChildItem src/Kodemancer.App/bin -Recurse -Filter Kodemancer.App.exe | Where-Object FullName -match 'arm64' | ForEach-Object { Write-Host $_.FullName }
+
+      - name: Publish x64 (self-contained, size)
+        id: publish
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          dotnet publish src/Kodemancer.App/Kodemancer.App.csproj -c Release -p:Platform=x64 -o out/publish-x64 2>&1 | Tee-Object -FilePath out/logs/publish-x64.txt
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited $LASTEXITCODE" }
+          $files = Get-ChildItem out/publish-x64 -Recurse -File
+          $publish = [ordered]@{
+            files = $files.Count
+            sizeMB = [math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 1)
+            exe = Test-Path out/publish-x64/Kodemancer.App.exe
+            pri = @($files | Where-Object Extension -eq '.pri' | ForEach-Object Name)
+          }
+          $publish | ConvertTo-Json | Tee-Object -FilePath (Join-Path $env:SPIKE_OUT 'publish.json')
+
+      # Smoke: the published app starts and its probes write app-report.json (a second, separate cold start).
+      - name: Smoke - published app starts (non-blocking)
+        id: smoke
+        if: steps.publish.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:SPIKE_OUT 'publish-smoke'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath out/publish-x64/Kodemancer.App.exe -ArgumentList '--out', "`"$dir`"" -PassThru
+          while (-not (Test-Path (Join-Path $dir 'app-report.json')) -and -not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt 60) { Start-Sleep -Milliseconds 100 }
+          $ms = [int]$sw.Elapsed.TotalMilliseconds
+          $exited = $p.HasExited
+          if (-not $exited) { Stop-Process -Id $p.Id -Force }
+          Write-Host "published app: report after $ms ms, exited early: $exited"
+          if (-not (Test-Path (Join-Path $dir 'app-report.json'))) { throw 'the published app wrote no app-report.json' }
+
+      # The UI test drives the build output, so a publish problem cannot block the launch proof.
+      - name: Pick the exe under test
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem src/Kodemancer.App/bin -Recurse -Filter Kodemancer.App.exe | Where-Object FullName -match 'x64' | Select-Object -First 1).FullName
+          if (-not $exe) { throw 'Kodemancer.App.exe not found under src/Kodemancer.App/bin' }
+          Write-Host "app under test: $exe"
+          Add-Content -Path $env:GITHUB_ENV -Value "KODEMANCER_APP_EXE=$exe"
+
+      - name: Display mode (raise for 1440 x 900, non-blocking)
+        id: display
+        continue-on-error: true
+        shell: pwsh
+        run: tests/Kodemancer.App.UiTests/display-mode.ps1 -OutDir $env:SPIKE_OUT
+
+      # Direct `dotnet test` (scripts/test.sh stays Linux-solution only until M3-05); TEMP points at a per-run folder
+      # under the runner's temp, removed afterwards, which is what scripts/test.sh does on Linux.
+      # The test shell-executes the app and kills it in finally; the step timeout is the backstop for a stuck run
+      # (the first CI run hung 43 minutes after "Test Run Failed" while a leftover app held the test host's pipes).
+      # No dumps in the public artifact: the hang blame writes none, and the results directory lives under the
+      # runner's temp, outside the uploaded paths; only the .trx files are copied into the artifact afterwards.
+      - name: UI test (FlaUI UIA3)
+        timeout-minutes: 15
+        shell: pwsh
+        env:
+          KODEMANCER_SPIKE_OUT: ${{ env.SPIKE_OUT }}
+        run: |
+          $tmp = Join-Path $env:RUNNER_TEMP 'kodemancer-test'
+          $results = Join-Path $env:RUNNER_TEMP 'kodemancer-testresults'
+          New-Item -ItemType Directory -Force $tmp, $results | Out-Null
+          $env:TEMP = $tmp; $env:TMP = $tmp
+          dotnet test Kodemancer.Windows.slnx -c Release -p:Platform=x64 --no-build --logger "console;verbosity=normal" --logger trx --blame-hang-timeout 5m --blame-hang-dump-type none --results-directory "$results" 2>&1 | Tee-Object -FilePath out/logs/test.txt
+          $code = $LASTEXITCODE
+          $trx = @(Get-ChildItem $results -Recurse -File -Filter *.trx -ErrorAction SilentlyContinue)
+          if ($trx.Count -gt 0) {
+            $trxDir = Join-Path $env:SPIKE_OUT 'testresults'
+            New-Item -ItemType Directory -Force $trxDir | Out-Null
+            $trx | Copy-Item -Destination $trxDir
+          }
+          Remove-Item -Recurse -Force $tmp, $results -ErrorAction SilentlyContinue
+          if ($code -ne 0) { throw "dotnet test exited $code" }
+
+      # After the UI test, so a restore and build for another runtime cannot disturb the launch proof.
+      - name: Publish arm64 (self-contained, size, non-blocking)
+        id: publish_arm64
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          dotnet publish src/Kodemancer.App/Kodemancer.App.csproj -c Release -p:Platform=ARM64 -o out/publish-arm64 2>&1 | Tee-Object -FilePath out/logs/publish-arm64.txt
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish (ARM64) exited $LASTEXITCODE" }
+          $files = Get-ChildItem out/publish-arm64 -Recurse -File
+          $publish = [ordered]@{
+            files = $files.Count
+            sizeMB = [math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 1)
+            exe = Test-Path out/publish-arm64/Kodemancer.App.exe
+            pri = @($files | Where-Object Extension -eq '.pri' | ForEach-Object Name)
+          }
+          $publish | ConvertTo-Json | Tee-Object -FilePath (Join-Path $env:SPIKE_OUT 'publish-arm64.json')
+
+      - name: Stop a leftover app
+        if: always()
+        shell: pwsh
+        run: Get-Process Kodemancer.App -ErrorAction SilentlyContinue | Stop-Process -Force
+
+      - name: Report
+        if: always()
+        shell: pwsh
+        run: |
+          Write-Host "arm64 build: ${{ steps.arm64.outcome }}; publish x64: ${{ steps.publish.outcome }}; published smoke: ${{ steps.smoke.outcome }}; display mode: ${{ steps.display.outcome }}; publish arm64: ${{ steps.publish_arm64.outcome }}"
+          Get-ChildItem $env:SPIKE_OUT -Recurse -File -ErrorAction SilentlyContinue | Format-Table Name, Length -AutoSize | Out-String -Width 200 | Write-Host
+          foreach ($f in 'runner.json', 'publish.json', 'publish-arm64.json', 'display-mode.json', 'app-report.json', 'uia-report.json', 'app-crash.txt') {
+            $p = Join-Path $env:SPIKE_OUT $f
+            if (Test-Path $p) { Write-Host "=== $f"; Get-Content $p -Raw | Write-Host }
+          }
+          # A crash at launch leaves its trace in the Application event log (.NET Runtime, Application Error).
+          $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = (Get-Date).AddHours(-1) } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Windows Error Reporting' } |
+            Select-Object -First 10 TimeCreated, ProviderName, Id, Message
+          if ($events) {
+            $events | Format-List | Out-String -Width 300 | Tee-Object -FilePath (Join-Path $env:SPIKE_OUT 'eventlog.txt') | Write-Host
+          }
+          $md = Join-Path $env:SPIKE_OUT 'report.md'
+          if (Test-Path $md) { Get-Content $md -Raw | Add-Content -Path $env:GITHUB_STEP_SUMMARY }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m3-01-spike-${{ github.sha }}
+          path: |
+            out/m3-01
+            out/logs
+          retention-days: 7
+          if-no-files-found: warn

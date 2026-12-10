@@ -131,7 +131,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   close-while-running dialog (M3-07); empty, loading and error variants and the motion storyboard
   of frames 1, 3, 4, 6, 7 and 8. Runs in parallel with the slice. Tier design (orchestrator).
   Deps M3-00a.
-- [ ] **M3-01** WinUI 3 CI spike (throwaway, `ci/M3-01`, Win CI). Prove on `windows-latest`,
+- [x] **M3-01** WinUI 3 CI spike (throwaway, `ci/M3-01`, Win CI). Prove on `windows-latest`,
   numbers in the Decision Log, stop and ask on failure: (a) an unpackaged, self-contained WinUI 3
   app on .NET 10 with the current stable Windows App SDK (1.8.x or 2.x; record which) builds with
   `dotnet build`/`publish` for x64 and arm64, no Visual Studio, no MSIX; (b) it launches on the
@@ -190,7 +190,15 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   Motion: page navigation with the Fluent entrance transition (Appear, 180 ms, 6 px rise), the nav
   selection indicator slides, chips update by cross-fade, the first-run panel Appears.
   `tests/Kodemancer.App.UiTests` with FlaUI, a scene runner that
-  opens fixture repos from M3-04 and the capture path chosen in M3-01, writing
+  opens fixture repos from M3-04 and the capture path chosen in M3-01 (display raised to 1920 x 1080, 1440 x 900
+  client area, PrintWindow cropped to the client rectangle, settled states only; M3-01 proved PrintWindow for a
+  window half off screen, but Windows clamped a 2576 px window to 1940 px on the 1920 px desktop and no wider
+  display mode is offered, so for the Premium bar's 2560 px width the app either accepts a larger window in test
+  mode (capture proven) or CI sizes stop at what fits and 2560 px goes to the owner; a screenshot mode that draws the
+  solid `background` token instead of Mica; theme set on the window's root content so the backdrop follows it, with
+  the root's `ActualTheme`, the system theme and the window's activation state recorded in the run's report; the
+  app shell-executed and killed in `finally`, the CI step with a timeout; no process dumps in public artifacts:
+  `--blame-hang-dump-type none` and a results directory outside the uploaded paths), writing
   `screens/<screen>-<state>-<theme>-<size>.png` uploaded as `kodemancer-screens-<sha>`; UIA checks
   that every focusable element has a name. Premium bar 1-9 for the shell. Tier complex, Win CI.
   Deps M3-00a, M3-01, M3-04. Est. 700.
@@ -294,11 +302,14 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
 - [ ] **M3-16** Cross-screen motion, keyboard and accessibility pass (Win CI): the motion catalog
   audited on every screen against the M3-00a and M3-00b storyboards, the keymap complete, a scripted UIA
   walkthrough of every screen in tab order with names (what Narrator reads), high-contrast run,
-  three-size and reduced-motion captures; fixes go to the owning screen's code. Tier complex,
+  three-size and reduced-motion captures (the runner has system animations off, so reduced motion is CI's default;
+  full-motion checks try enabling animations in the job, else they are the owner's); fixes go to the owning
+  screen's code. Tier complex,
   Win CI. Deps M3-10..M3-15. Est. 250.
 - [ ] **M3-17** Windows test package with the app (Win CI): `package.yml` also publishes
   `Kodemancer.App` unpackaged and self-contained for win-x64 into the zip, smoke-launches it
-  (window appears, UIA finds the shell, exits clean); `docs/TESTING-WINDOWS.md` gains the app
+  (window appears, UIA finds the shell, exits clean; the M3-01 spike's app alone published to 234 MB unzipped for x64 (252 MB for arm64),
+  untrimmed); `docs/TESTING-WINDOWS.md` gains the app
   section and the owner's hand-check list (Mica, 150/200% scale, Narrator, high contrast, the UAC
   terminal, close while running). No installer or signing (M4). Tier mechanical, Win CI. Deps
   M3-05, M3-11. Est. 120 (YAML and docs).
@@ -336,6 +347,95 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10: plan written by a planning agent from the BLUEPRINT, the M1/M2 plans and Decision
   Logs, the brand folder, the CI workflows, the solution layout and the eight approved frames of
   the "Kodemancer v1 app mockups" artifact (read directly: frame HTML and canvas notes).
+- 2026-12-10: M3-01 spike written on `ci/M3-01` (Windows App SDK 2.7.2, the current stable line;
+  CommunityToolkit.Mvvm 8.4.2; FlaUI.UIA3 5.0.0). Throwaway code where the plan puts the real thing:
+  `src/Kodemancer.App` (unpackaged, self-contained, `net10.0-windows10.0.26100.0`, real XAML, x:Bind to toolkit
+  partial properties), `tests/Kodemancer.App.UiTests` (FlaUI; finds the exe through `KODEMANCER_APP_EXE`, no project
+  reference), `Kodemancer.Windows.slnx` (x64 and ARM64 platforms; the runtime identifier follows `Platform`, since a
+  solution build cannot take `-r`), and `.github/workflows/app.yml` (`windows-latest`, pushes to `main` and
+  `ci/M3-*`): build x64 through the solution; arm64 (also through the solution), publish and a smoke launch of the
+  published exe as non-blocking steps; a display-mode raise attempt; the UI test against the build output; and the
+  artifact `m3-01-spike-<sha>` (`report.md`, `app-report.json`, `uia-report.json`, `runner.json`, `publish.json`,
+  `display-mode.json`, `eventlog.txt` on a crash, the PNGs, plain-text build and test logs; no binlogs, the repository is public). `Kodemancer.slnx` and `scripts/test.sh`
+  unchanged; Linux build and full suite green. Results in the next entry.
+- 2026-12-10: M3-01 results (`app` workflow; run 48534311403 failed in the test's cleanup, run 48542431107 green on
+  `841a5c0`, run 48545702790 green on `ff5410f` with the review probes). Runner: `windows-latest` = Windows Server 2025 Datacenter 10.0.26100, interactive session 2
+  (`runneradmin`), .NET SDK 10.0.405. Verdicts later M3 tasks can rely on:
+  (a) **Build and publish: proven for x64 and arm64; arm64 execution not tested.** Windows App SDK 2.7.2 (2.x
+  line), unpackaged and self-contained, builds with plain `dotnet build Kodemancer.Windows.slnx -p:Platform=x64`
+  (45-61 s over three runs) and `-p:Platform=ARM64` (23-24 s), 0 warnings with warnings as errors on. `dotnet
+  publish` succeeds for both: x64 520 files, 234.1 MB; arm64 (run 3) 515 files, 252.0 MB; both write the same five
+  PRI files (`Kodemancer.App.pri`, `Microsoft.UI.pri`, `Microsoft.UI.Xaml.Controls.pri`,
+  `Microsoft.Windows.Workloads.pri`, `Microsoft.WindowsAppRuntime.pri`). No Visual Studio, no MSIX. The slnx maps
+  the app to x64/ARM64 and the csproj derives the runtime identifier from `Platform`. The arm64 output was built
+  and published on the x64 runner but never launched; running it is an owner check on ARM64 hardware.
+  (b) **Launch and UIA: proven.** FlaUI (UIA3) finds the main window 445-548 ms after start (process start to the
+  stage's `Loaded` 335-465 ms), finds elements by AutomationId and by Name, reads `AutomationProperties.Name`
+  ("Your name", "Greet"), types with the real keyboard ("Kodemancer"), invokes the button (UIA Invoke) and clicks it
+  with the real mouse; all round trips correct in runs 2 and 3; the window closed cleanly. Synthetic input works in the runner's
+  session, so M3-05 needs no ValuePattern fallback. Start the app with shell-execute (no inherited handles) and
+  kill it in `finally` (run 1's lesson, see Surprises).
+  (c) **Screen: 1024 x 768 by default, raisable.** Hyper-V video at 1024 x 768; `ChangeDisplaySettings` switches
+  it to 1920 x 1080 in a job step (offered modes include 1440 x 900 and 1920 x 1080). After the raise the app
+  gets exactly a 1440 x 900 client area (window 1456 x 939 at 0,0: 8 px side and bottom borders, 31 px caption),
+  96 DPI, scale 1.0. M3-05 keeps the raise step before the UI tests; other scales are an owner check (M3-20).
+  (d) **Capture path for M3-05: PrintWindow cropped to the client area; proven on screen and half off screen,
+  not for a window wider than the desktop.** PrintWindow with `PW_RENDERFULLCONTENT` and FlaUI's window capture
+  both return 1456 x 939 with identical pixel samples, so the window draws fully (backdrop, chrome) at that size.
+  Off screen (run 3, `printWindowMoved`): with the pointer parked outside the window, the window moved to x = -728
+  (its left half, which holds the control pane, off the desktop) gave a PrintWindow image whose identical-pixel
+  share against the on-screen capture is 1 for the whole image and 1 for the off-screen half (rounded to four
+  decimals), so PrintWindow draws the part of the window that is off screen. Not tested: a window covered by
+  another window. Oversize: a resize to 2576 x 939 was clamped by Windows to 1940 x 939 (the 1920 px desktop plus
+  20 px); PrintWindow drew the clamped window (returned true; pane #202020, backdrop #E8E8E8 at x = 1881, which is
+  still on screen), so the 20 px beyond the desktop edge are not separately evidenced. On this runner the widest
+  display mode offered is 1920 px (modes include 1600 x 1200 and 1920 x 1080, nothing wider), so a 2560 px client
+  width cannot be reached by resizing; M3-05 must either make the app accept a larger window (and prove the
+  capture) or cap CI sizes at what fits in 1920 px and leave 2560 px to the owner on hardware. The in-app
+  `RenderTargetBitmap` is not the reference path: with the stage's `ActualSize` and the `XamlRoot` both
+  1440 x 900, the default render returned 1416 x 900 (24 px narrow, in both themes, all three runs), and asking for
+  1440 x 900 explicitly returns 1440 x 900, but those arguments scale the render to fit, so that image is most
+  likely the 1416-wide render stretched by 1.7 %, which is useless for pixel comparison. The 24 px cause is not
+  established; it does not matter for M3 once window capture is the path. `RenderTargetBitmap` stays usable for
+  per-element crops where size is not compared. `winapp ui screenshot` was not needed and not tried.
+  (e) **Mica: supported and applied; whether it renders is still not determined on CI; screenshots use a
+  deterministic backdrop.** `IsSupported()` true, transparency on (`EnableTransparency` 1,
+  `AdvancedEffectsEnabled` true), `MicaBackdrop` (BaseAlt) set without error. The backdrop region sampled #E8E8E8 in
+  every window capture of runs 2 and 3 (on screen, off screen and oversize) while the dark pane sampled #202020
+  (the dark `SolidBackgroundFillColorBaseBrush`). Why light, now measured (run 3): the runner uses the light theme
+  (`AppsUseLightTheme` 1, `SystemUsesLightTheme` 1, `UISettings` background colour #FFFFFF), the application theme
+  is Light, and the window's root content has `RequestedTheme` Default and `ActualTheme` Light; only the stage was
+  set to Dark. So the backdrop was drawn in the root's light theme under a dark child; that `MicaBackdrop` follows
+  the root's theme is the consistent reading, not separately tested with a dark root. Activation: the window was
+  activated once (`CodeActivated` at 119 ms) with no deactivation recorded up to the report, and it was the
+  foreground window immediately before the captures (`foregroundAtCapture` true), so "an inactive window draws the
+  fallback" does not explain #E8E8E8. Still open: whether #E8E8E8 is rendered Mica Alt over the runner's wallpaper
+  or a fallback drawn for another reason (the colour was not checked against a source, and a 20 x 20 average cannot
+  show Mica's texture). Our #0D1015 fallback was not drawn because `MicaBackdrop` was set. For M3: the theme goes on
+  the window's root content so the backdrop follows the app theme; Mica rendering is an owner hand check (M3-17,
+  M3-20); screenshot runs set a screenshot mode that replaces the backdrop with the solid brand `background` token,
+  so captures are deterministic across runners and comparable to the mockups.
+  (f) **Motion: Composition runs, XAML motion is cut short on the runner.** `UISettings.AnimationsEnabled` is
+  false on the runner. A Composition implicit Offset animation took 247-260 ms and the explicit control 250-264 ms
+  for a 240 ms spec, so composition-thread motion runs. A connected animation starts (`TryStart` true) and completes
+  without error, but in 44-48 ms against its 300 ms default (three runs): XAML motion obeys the system setting. CI therefore
+  exercises the reduced-motion path; screenshot runs capture settled states, never mid-motion; full-motion checks
+  are M3-16's (try enabling animations in the job) or the owner's.
+  (g) **Size and cold start.** Publish (self-contained, untrimmed, no ReadyToRun): x64 520 files, 234.1 MB; arm64
+  515 files, 252.0 MB. Cold start to a visible window 445 ms (run 2) and 548 ms (run 3) on the runner for a trivial
+  window (build output, UI test). The published smoke wrote its report 3.04 s (run 1), 3.07 s (run 2) and 3.09 s
+  (run 3) after start. About 2 s of that is the probes' own waiting: 1.4 s of
+  fixed delays in `MainWindow.xaml.cs` (500 + 300 + 300 + 300 ms) and about 0.55 s of measured animations
+  (implicit 247-259 ms, explicit 250 ms, connected 44-48 ms); in run 2's UI test, `Loaded` (376 ms) to probes done
+  (2689 ms) took about 2.3 s, the rest being the captures and the report. So the published app most likely reached
+  `Loaded` in roughly 0.7-0.8 s on its cold start; that is an inference across two launches (published smoke,
+  build-output UI test) with 100 ms polling, not a measurement. M3-21 measures the real Board.
+
+- 2026-12-10: M3-01 review fixes: the UI-test step writes no dumps (`--blame-hang-dump-type none`, results
+  directory under the runner's temp, only `.trx` copied into the artifact); a non-blocking arm64 publish with its
+  size; verdicts (a), (d), (e) and (g) corrected or hedged; recorded-only probes for theme, activation, foreground
+  at capture and PrintWindow off screen and oversize. Run 48545702790 (`ff5410f`) carried them; the results are
+  folded into (a), (d) and (e) above.
 
 ## Decision Log
 
@@ -401,12 +501,42 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10 (planner): the mockups draw the diff without syntax colouring; the app keeps it that
   way (no language list, principle 8). Fixture data that names `npm` and Node.js is test data that
   matches the frames. The product never names a stack.
+- 2026-12-10 (M3-01 decides, from runs 48534311403 and 48542431107): Windows App SDK 2.7.2 (2.x), unpackaged and
+  self-contained, built by plain `dotnet build`/`publish` from `Kodemancer.Windows.slnx`. UI tests: FlaUI (UIA3),
+  app shell-executed and killed in `finally`, step timeout. Screenshots: raise the runner's display to 1920 x 1080,
+  size the window to a 1440 x 900 client area, capture with PrintWindow (`PW_RENDERFULLCONTENT`) cropped to the
+  client rectangle, after motion settles, with a screenshot mode that draws the solid `background` token instead
+  of Mica (PrintWindow proven half off screen; a window wider than the 1920 px desktop was clamped to 1940 px, so
+  2560 px captures are M3-05's to solve or the owner's); not `RenderTargetBitmap` (it came back 1416 x 900) and not `winapp ui screenshot` (not needed). Mica is
+  checked by `IsSupported()` in CI and by the owner on hardware.
 - 2026-12-10 (planner): minimum OS follows BLUEPRINT §3 (Windows 10 and 11, x64 and ARM64). Mica on
   Windows 11 only, with the solid fallback elsewhere. M3 CI builds x64 and arm64 and runs x64.
 
 ## Surprises
 
-(none yet)
+- 2026-12-10 (M3-01): the CI research entry held on build (plain `dotnet build`, Windows App SDK 2.x) and on the
+  1024 x 768 desktop, but the desktop can be raised to 1920 x 1080 per job with `ChangeDisplaySettings`, and
+  synthetic keyboard and mouse input work in the hosted runner's session. Deviations kept in the spike: the UI test
+  runs through a direct `dotnet test` with a per-run `TEMP` (`scripts/test.sh` gains its solution argument in
+  M3-05), and the spike is its own `app.yml` workflow, not yet the `app` job of `ci.yml`.
+- 2026-12-10 (M3-01): a UI-test app started as a child of the test host inherits its stdout/stderr pipes; when it
+  survived a failed test, `dotnet test` printed "Test Run Failed" and then waited 43 minutes. The `Process` handed
+  to FlaUI's `Application.Attach` also threw "No process is associated with this object" in the cleanup. Rule for
+  M3 UI tests: shell-execute the app, keep our own `Process`, find the window by process id and title, kill the
+  process tree in `finally`, and give the CI step a timeout.
+- 2026-12-10 (M3-01): the runner has system animations off. Composition animations still run at full length, but
+  XAML connected animations finish in about 45 ms; CI motion evidence comes from Composition timings and settled
+  captures, not from watching XAML transitions.
+- 2026-12-10 (M3-01): `RenderTargetBitmap` of a 1440 x 900 element returned 1416 x 900 (cause not found), and its
+  size arguments scale rather than crop; window capture is the reference path instead.
+- 2026-12-10 (M3-01): with `RequestedTheme="Dark"` only on a child (the stage), the backdrop came out light
+  (#E8E8E8) under a dark pane. Run 3 measured why the root was light: the runner is in the light theme
+  (`AppsUseLightTheme` 1, system background #FFFFFF) and the root's `ActualTheme` was Light. The window was active
+  and foreground at capture, so inactivity does not explain the colour; whether #E8E8E8 is rendered Mica or a
+  fallback is still not determined on CI.
+- 2026-12-10 (M3-01): Windows clamps a window to about the desktop size: a 2576 px resize on the 1920 px desktop
+  gave 1940 px, and the runner offers no display mode wider than 1920 px, so the Premium bar's 2560 px width is not
+  reachable on CI by resizing alone.
 
 ## Outcomes
 
