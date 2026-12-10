@@ -197,6 +197,7 @@ public static class RunnerCodes
     public const string FinalFailed = "final_verification_failed";
     public const string FinalUnavailable = "final_verification_unavailable";
     public const string FinalFixProposed = "final_fix_proposed";
+    public const string FinalFixConfirmedByMode = "final_fix_confirmed_by_mode";
 }
 
 /// <summary>Points between durable steps where a kill must be resumable (M2-12 and M2-14 enumerate them).</summary>
@@ -206,6 +207,9 @@ public static class RunnerCrashPoints
     public const string AfterExecutorPersisted = "after_executor_persisted";
     public const string AfterProofPersisted = "after_proof_persisted";
     public const string AfterReviewPersisted = "after_review_persisted";
+
+    /// <summary>M2-26: after Autonomous mode saved its confirmation of the fix task, before the fix starts (not in <see cref="All"/>).</summary>
+    public const string AfterFinalFixAutoConfirmed = "after_final_fix_auto_confirmed";
 
     public static readonly IReadOnlyList<string> All = [AfterAttemptStarted, AfterExecutorPersisted, AfterProofPersisted, AfterReviewPersisted];
 }

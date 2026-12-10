@@ -11,7 +11,7 @@ namespace Kodemancer.Core.Delivery.Runner;
 /// <summary>
 /// M2-18 (O5, DLV-095, RPL-045): once every task is DONE, every task's proof reruns on the integration tip in an app-owned
 /// scratch worktree (always removed), then one reviewer pass judges only the spec's global criteria with the evidence check
-/// (DLV-055). A first failure proposes one <c>final_fix</c> task that waits for the human; a failure after it completes the
+/// (DLV-055). A first failure proposes one <c>final_fix</c> task that waits for the human (Autonomous mode confirms it itself, M2-26); a failure after it completes the
 /// spec with the failure reported, never a loop. A verification that cannot run lets completion go ahead with a notice.
 /// Spend is logged against the spec. Results, never exceptions.
 /// </summary>
@@ -56,18 +56,24 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         new("complete_with_failure", UnblockKind.Continue, "Complete the spec now with the failure reported"),
     ];
 
-    /// <summary>Applies the human's answer to a proposed fix (DLV-095: always human-confirmed in O5 a).</summary>
-    public static Result<FinalVerificationState, DeliveryError> Confirm(FinalVerificationState? final, string optionId)
+    /// <summary>Applies the answer to a proposed fix (DLV-095): the human's, or Autonomous mode's own <c>confirm_final_fix</c> (M2-26).</summary>
+    public static Result<FinalVerificationState, DeliveryError> Confirm(FinalVerificationState? final, string optionId,
+        FinalFixConfirmedBy by = FinalFixConfirmedBy.Human)
     {
         if (final is not { Status: FinalVerificationStatus.FixProposed, Fix: not null })
             return new DeliveryError(RunnerCodes.NotWaiting, "no final-fix task waits for confirmation");
         return optionId switch
         {
-            "confirm_final_fix" => final with { Status = FinalVerificationStatus.FixConfirmed },
+            "confirm_final_fix" => final with { Status = FinalVerificationStatus.FixConfirmed, ConfirmedBy = by },
             "complete_with_failure" => final with { Status = FinalVerificationStatus.Failed, Detail = final.Detail + " (the human declined the fix task)" },
             _ => new DeliveryError(RunnerCodes.UnknownOption, $"option '{optionId}' is not one of: {string.Join(", ", FixOptions.Select(o => o.Id))}"),
         };
     }
+
+    /// <summary>M2-26: the line <c>status</c>, <c>report</c> and the run outcome show for a confirmed fix task; null otherwise.</summary>
+    public static string? ConfirmedText(FinalVerificationState final) => final is { Fix: { } fix, ConfirmedBy: { } by }
+        ? $"the final-fix task {fix.Id} was confirmed {(by == FinalFixConfirmedBy.Mode ? "automatically by Autonomous mode" : "by you")}"
+        : null;
 
     private async Task<(FinalVerificationState Verdict, RunReport? Budget)> VerifyAsync()
     {
@@ -186,7 +192,8 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         var notes = final.Status == FinalVerificationStatus.Passed ? [] : new[] { new DeliveryWarning(code, final.Detail) };
         var unmet = final.Unmet.Count > 0 ? "; unmet: " + string.Join(" | ", final.Unmet) : "";
         var pending = final.Pending.Count > 0 ? "; unverified: " + string.Join(" | ", final.Pending) : "";
-        return completed with { Code = code, Detail = $"{completed.Detail}; final verification {final.Status}: {final.Detail}{unmet}{pending}", Warnings = [.. completed.Warnings, .. _warnings, .. notes] };
+        var confirmed = ConfirmedText(final) is { } c ? "; " + c : "";
+        return completed with { Code = code, Detail = $"{completed.Detail}; final verification {final.Status}: {final.Detail}{unmet}{pending}{confirmed}", Warnings = [.. completed.Warnings, .. _warnings, .. notes] };
     }
 
     /// <summary>DLV-048: every stored or reported text (reviewer findings, proof commands) is redacted fail-closed.</summary>
@@ -196,5 +203,5 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
 
     private FinalVerificationState Result(FinalVerificationStatus status, string detail, IReadOnlyList<string> unmet, IReadOnlyList<string> pending) =>
         new(status, Redact(detail), unmet.Select(Redact).ToList(), pending.Select(Redact).ToList(), parts.Options.Clock())
-        { Fix = state.State.Final?.Fix };
+        { Fix = state.State.Final?.Fix, ConfirmedBy = state.State.Final?.ConfirmedBy };
 }

@@ -254,7 +254,8 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
             Proof = _doc.Proof,
             TestedEvidence = _evidence is { } e && e.TestedSha == t.ReviewedSha ? e : null,
             ReceiptPath = $"{DeliveryPaths.FolderName}/specs/{state.SpecId}/receipts/{_doc.Id}.json",
-            BuildReceipt = facts => RunnerReceipt.Build(state.SpecId, _doc, Task, facts, _o.Clock()),
+            BuildReceipt = facts => RunnerReceipt.Build(state.SpecId, _doc, Task, facts, _o.Clock(),
+                state.State.Final is { Fix: { } fix } final && fix.Id == _doc.Id ? final.ConfirmedBy : null),
         };
         var result = await parts.Integrator.IntegrateAsync(request, ct).ConfigureAwait(false);
         if (state.Load() is { } unreadable) // the integration service wrote the state itself

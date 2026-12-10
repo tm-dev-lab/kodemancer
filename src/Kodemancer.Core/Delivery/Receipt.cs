@@ -55,6 +55,9 @@ public sealed record Receipt
 
     public IReadOnlyList<string> Pending { get; init; } = [];
 
+    /// <summary>M2-26: for the <c>final_fix</c> task only, who confirmed it (the human or Autonomous mode).</summary>
+    public FinalFixConfirmedBy? ConfirmedBy { get; init; }
+
     public required DateTimeOffset StartedAt { get; init; }
 
     public required DateTimeOffset CompletedAt { get; init; }

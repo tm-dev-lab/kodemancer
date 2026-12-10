@@ -183,7 +183,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   moved, and the checkout is clean (no tracked changes, no untracked or ignored files the
   fast-forward would overwrite), fast-forward it and update the working tree; any doubt → keep the
   printed command (M2-19). Never overwrite a user file. Tier complex, Win CI. Deps M2-19. Est. 200.
-- [ ] **M2-26** Automatic final fix in Autonomous mode (O5): the `final_fix` task is created and
+- [x] **M2-26** Automatic final fix in Autonomous mode (O5): the `final_fix` task is created and
   delivered without confirmation in Autonomous mode; other modes keep the confirmation; the second
   failure still completes with the failure reported. Tier normal. Deps M2-18. Est. 80.
 
@@ -242,6 +242,10 @@ Answered by the owner on 2026-12-10 (see Decision Log):
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-26 done in one review round. Autonomous mode confirms the proposed final fix through
+  the human's own path (one atomic save), delivers it and verifies once more in the same `deliver`
+  (at most two passes); `ConfirmedBy` (human/mode) in state, receipt, status and report. Windows CI
+  failed once on the M2-23 sharing test (unrelated; rerun green), which led to M2-27.
 - 2026-12-10: M2-24 done in one review round. Default escalation is now from the second rejection;
   a reopen returns to the planned tier (already the case, now tested). Finding: a test-gate block
   never escalates, since running out of test cycles always BLOCKs for the human, so the "or a

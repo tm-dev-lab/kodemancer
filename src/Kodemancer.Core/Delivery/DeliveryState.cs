@@ -110,6 +110,16 @@ public sealed record FinalVerificationState(FinalVerificationStatus Status, stri
     DateTimeOffset At)
 {
     public FinalFixTask? Fix { get; init; }
+
+    /// <summary>M2-26: who confirmed the fix task; null while proposed, declined or never proposed.</summary>
+    public FinalFixConfirmedBy? ConfirmedBy { get; init; }
+}
+
+/// <summary>M2-26 (O5 b): the human (<c>confirm_final_fix</c>) or Autonomous mode, which confirms the fix itself.</summary>
+public enum FinalFixConfirmedBy
+{
+    Human,
+    Mode,
 }
 
 /// <summary>The single <c>final_fix</c> task (DLV-095): next id, union of scopes and proofs, the unmet criteria as acceptance criteria.</summary>

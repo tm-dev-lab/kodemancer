@@ -121,6 +121,8 @@ public static class DeliveryCommands
             if (state.Final is { } final)
             {
                 host.Out.WriteLine($"  final verification: {final.Status}: {R(final.Detail)}");
+                if (DeliveryRunner.FinalFixConfirmedText(final) is { } confirmed)
+                    host.Out.WriteLine($"    {confirmed}");
                 if (final.Status == FinalVerificationStatus.FixProposed)
                     foreach (var o in DeliveryRunner.FinalFixOptions)
                         host.Out.WriteLine($"    unblock {state.SpecId} {final.Fix?.Id} --option {o.Id}: {o.Label}");
@@ -176,6 +178,8 @@ public static class DeliveryCommands
             if (state.Final is { } final)
             {
                 host.Out.WriteLine($"Final verification: {final.Status}: {final.Detail}");
+                if (DeliveryRunner.FinalFixConfirmedText(final) is { } confirmed)
+                    host.Out.WriteLine(confirmed);
                 pending.AddRange(final.Unmet.Select(u => "unmet: " + u).Concat(final.Pending.Select(p => "unverified: " + p)));
             }
             if (state.Handoff is { } handoff)

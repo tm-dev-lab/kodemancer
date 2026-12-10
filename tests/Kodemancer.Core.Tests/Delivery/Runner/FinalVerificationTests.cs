@@ -298,4 +298,102 @@ public sealed class FinalVerificationTests : IDisposable
         Assert.Equal(FinalVerificationStatus.FixConfirmed,
             ReconcileStep.FinalAfterReopen(spec with { Tasks = [.. spec.Tasks, new TaskState { TaskId = "T2" }] })!.Status);
     }
+
+    private static readonly RunnerOptions Autonomous = new() { FinalVerification = true, Mode = AutonomyMode.Autonomous };
+
+    [Fact]
+    public async Task Run_AutonomousFixPasses_CompletesInOneRun_M2_26()
+    {
+        FinalAnswers(NotMet);
+
+        var report = await Run(Autonomous);
+
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.True(RunnerCodes.FinalPassed == report.Code, report.Detail);
+        Assert.Contains("confirmed automatically by Autonomous mode", report.Detail, StringComparison.Ordinal);
+        Assert.Contains(report.Warnings, w => w.Code == RunnerCodes.FinalFixConfirmedByMode);
+        Assert.Equal(DeliveryTaskStatus.Done, _fx.TaskState("T2").Status);
+        Assert.Equal(FinalFixConfirmedBy.Mode, _fx.State().Final!.ConfirmedBy);
+        Assert.Equal(SpecStatus.Completed, _fx.State().Status);
+        Assert.Equal(2, FinalCalls.Count);
+    }
+
+    [Fact]
+    public async Task Run_AutonomousFixFailsAgain_CompletesWithFailureNoLoop_M2_26()
+    {
+        FinalAnswers(NotMet, NotMet, NotMet);
+
+        var report = await Run(Autonomous);
+
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.Equal(RunnerCodes.FinalFailed, report.Code);
+        Assert.Equal(2, FinalCalls.Count);
+        Assert.Single(_fx.State().Tasks, t => t.TaskId != "T1");
+        Assert.Equal(SpecStatus.Completed, _fx.State().Status);
+
+        var executed = _fx.Executor.Calls.Count;
+        var rerun = await Run(Autonomous);
+        Assert.Equal(RunnerCodes.FinalFailed, rerun.Code);
+        Assert.Equal(2, FinalCalls.Count);
+        Assert.Equal(executed, _fx.Executor.Calls.Count);
+    }
+
+    [Theory]
+    [InlineData(AutonomyMode.Guided)]
+    [InlineData(AutonomyMode.Supervised)]
+    public async Task Run_GuidedOrSupervisedFails_StillWaitsForTheHuman_M2_26(AutonomyMode mode)
+    {
+        FinalAnswers(NotMet);
+
+        var options = new RunnerOptions { FinalVerification = true, Mode = mode };
+        var report = await Run(options);
+        if (report.Code == RunnerCodes.Acceptance) // Supervised: T1 waits for its acceptance first
+        {
+            Assert.True(_fx.Runner(options).Unblock(RunnerFixture.Spec, T1, "accept", null).IsSuccess);
+            report = await Run(options);
+        }
+
+        Assert.Equal(RunEnd.NeedsYou, report.End);
+        Assert.Equal(RunnerCodes.FinalFixProposed, report.Code);
+        Assert.Null(_fx.State().Final!.ConfirmedBy);
+        Assert.DoesNotContain(_fx.Executor.Calls, c => c.Request.Brief.Task.Id == "T2");
+    }
+
+    [Fact]
+    public async Task ConfirmFinalFix_Human_RecordsConfirmedByHuman_M2_26()
+    {
+        FinalAnswers(NotMet);
+        await Run();
+
+        var confirmed = _fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
+
+        Assert.Equal(FinalFixConfirmedBy.Human, confirmed.Value.ConfirmedBy);
+        Assert.Contains("confirmed by you", DeliveryRunner.FinalFixConfirmedText(confirmed.Value), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Run_CrashAfterAutoConfirmation_ResumeDeliversFixAndVerifies_M2_26()
+    {
+        FinalAnswers(NotMet);
+        var crashing = Autonomous with
+        {
+            CrashPoint = p =>
+            {
+                if (p == RunnerCrashPoints.AfterFinalFixAutoConfirmed)
+                    throw new InvalidOperationException("simulated kill");
+            },
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run(crashing));
+        Assert.Equal(FinalVerificationStatus.FixConfirmed, _fx.State().Final!.Status);
+        Assert.Equal(FinalFixConfirmedBy.Mode, _fx.State().Final!.ConfirmedBy);
+        Assert.DoesNotContain(_fx.Executor.Calls, c => c.Request.Brief.Task.Id == "T2");
+
+        var report = await Run(Autonomous);
+
+        Assert.True(RunnerCodes.FinalPassed == report.Code, report.Detail);
+        Assert.Equal(DeliveryTaskStatus.Done, _fx.TaskState("T2").Status);
+        Assert.Equal(2, FinalCalls.Count);
+        Assert.Contains("confirmed automatically by Autonomous mode", report.Detail, StringComparison.Ordinal);
+    }
 }

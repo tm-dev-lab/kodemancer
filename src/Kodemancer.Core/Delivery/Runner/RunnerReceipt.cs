@@ -12,7 +12,8 @@ namespace Kodemancer.Core.Delivery.Runner;
 /// </summary>
 internal static class RunnerReceipt
 {
-    public static byte[] Build(string specId, TaskDocument doc, TaskState task, IntegrationFacts facts, DateTimeOffset now)
+    public static byte[] Build(string specId, TaskDocument doc, TaskState task, IntegrationFacts facts, DateTimeOffset now,
+        FinalFixConfirmedBy? confirmedBy = null)
     {
         // DLV-048: the receipt is committed; executor text is redacted fail-closed (proof output already is).
         static string R(string text) => ProofRunner.RedactOrWithhold(SecretRedactor.Redact, text);
@@ -36,6 +37,7 @@ internal static class RunnerReceipt
             Pending = [.. manual, .. (task.LastResult?.Warnings ?? []).Select(R)],
             StartedAt = task.AttemptLog.Count > 0 ? task.AttemptLog[0].StartedAt : now,
             CompletedAt = now,
+            ConfirmedBy = confirmedBy,
         }.ToJson();
     }
 }

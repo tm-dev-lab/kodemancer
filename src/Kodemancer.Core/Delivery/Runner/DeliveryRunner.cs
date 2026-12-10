@@ -50,18 +50,30 @@ public sealed class DeliveryRunner
                 return Stopped(broken, null);
             if (state.State.Tasks.Any(t => t.NeedsYou.Any(n => n.Kind == NeedsYouKind.HostSetup)))
                 _parts.Options.RefreshHostEnvironment?.Invoke(); // Q2: a fresh process still holds the old environment
-            // M2-18: a confirmed final-fix task lives only in the state (added on confirmation); it joins the run last.
-            if (state.State.Final is { Fix: { } fix } && state.State.Tasks.Any(t => t.TaskId == fix.Id) && tasks.All(t => t.Task.Id != fix.Id))
+            RunReport report;
+            // M2-26: at most two passes; the second only after Autonomous mode confirmed the single fix task itself.
+            for (var autoConfirmed = false; ; autoConfirmed = true)
             {
-                tasks = [.. tasks, new RunTask(fix.ToDocument(), fix.Hash(), [])];
-                order = [.. order, fix.Id];
+                // M2-18: a confirmed final-fix task lives only in the state (added on confirmation); it joins the run last.
+                if (state.State.Final is { Fix: { } fix } && state.State.Tasks.Any(t => t.TaskId == fix.Id) && tasks.All(t => t.Task.Id != fix.Id))
+                {
+                    tasks = [.. tasks, new RunTask(fix.ToDocument(), fix.Hash(), [])];
+                    order = [.. order, fix.Id];
+                }
+                // M2-12: Git wins over the disk before anything runs (DLV-001, DLV-080/081).
+                report = ReconcileStep.Run(_parts, state, tasks, order, warnings)
+                    ?? await RunTasksAsync(state, order, tasks.ToDictionary(t => t.Task.Id, StringComparer.Ordinal), warnings, ct).ConfigureAwait(false);
+                report = report with { Warnings = warnings };
+                if (report.End == RunEnd.Completed && _parts.Options.FinalVerification && spec is { GlobalCriteria.Count: > 0 })
+                    report = await new FinalVerification(_parts, state, spec, tasks, order, ct).RunAsync(report).ConfigureAwait(false);
+                if (autoConfirmed || report.Code != RunnerCodes.FinalFixProposed || _parts.Options.Mode != AutonomyMode.Autonomous)
+                    break;
+                warnings = [.. report.Warnings];
+                if (ApplyFixAnswer(state, "confirm_final_fix", FinalFixConfirmedBy.Mode) is { } notConfirmed)
+                    return report with { Warnings = [.. warnings, new DeliveryWarning(notConfirmed.Code, notConfirmed.Detail)] };
+                _parts.Options.CrashPoint?.Invoke(RunnerCrashPoints.AfterFinalFixAutoConfirmed);
+                warnings.Add(new DeliveryWarning(RunnerCodes.FinalFixConfirmedByMode, FinalVerification.ConfirmedText(state.State.Final!)!));
             }
-            // M2-12: Git wins over the disk before anything runs (DLV-001, DLV-080/081).
-            var report = ReconcileStep.Run(_parts, state, tasks, order, warnings)
-                ?? await RunTasksAsync(state, order, tasks.ToDictionary(t => t.Task.Id, StringComparer.Ordinal), warnings, ct).ConfigureAwait(false);
-            report = report with { Warnings = warnings };
-            if (report.End == RunEnd.Completed && _parts.Options.FinalVerification && spec is { GlobalCriteria.Count: > 0 })
-                report = await new FinalVerification(_parts, state, spec, tasks, order, ct).RunAsync(report).ConfigureAwait(false);
             var specStatus = report.End switch
             {
                 RunEnd.Completed => SpecStatus.Completed,
@@ -179,15 +191,23 @@ public sealed class DeliveryRunner
             var state = new RunState(_parts.Store, specId);
             if (state.Load() is { } broken)
                 return broken;
-            var applied = FinalVerification.Confirm(state.State.Final, optionId);
-            if (!applied.TryGetValue(out var final))
-                return applied.Error;
-            var fix = final.Fix!;
-            var addTask = final.Status == FinalVerificationStatus.FixConfirmed && state.State.Tasks.All(t => t.TaskId != fix.Id);
-            // One atomic write: the fix task's state and the confirmation together.
-            var saved = state.SaveFinal(final, addTask ? new TaskState { TaskId = fix.Id, ApprovalHash = fix.Hash() } : null);
-            return saved is { } notSaved ? notSaved : final;
+            return ApplyFixAnswer(state, optionId, FinalFixConfirmedBy.Human) is { } notApplied ? notApplied : state.State.Final!;
         }
+    }
+
+    /// <summary>M2-26: the status and report line for a confirmed fix task (the human or Autonomous mode); null otherwise.</summary>
+    public static string? FinalFixConfirmedText(FinalVerificationState final) => FinalVerification.ConfirmedText(final);
+
+    /// <summary>Confirms or declines the proposed fix, under the run lock the caller holds.</summary>
+    private static DeliveryError? ApplyFixAnswer(RunState state, string optionId, FinalFixConfirmedBy by)
+    {
+        var applied = FinalVerification.Confirm(state.State.Final, optionId, by);
+        if (!applied.TryGetValue(out var final))
+            return applied.Error;
+        var fix = final.Fix!;
+        var addTask = final.Status == FinalVerificationStatus.FixConfirmed && state.State.Tasks.All(t => t.TaskId != fix.Id);
+        // One atomic write: the fix task's state and the confirmation together.
+        return state.SaveFinal(final, addTask ? new TaskState { TaskId = fix.Id, ApprovalHash = fix.Hash() } : null);
     }
 
     private static RunReport Stopped(DeliveryError error, string? taskId) => new(RunEnd.Stopped, error.Code, taskId, error.Detail);
