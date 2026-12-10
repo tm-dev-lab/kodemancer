@@ -11,7 +11,7 @@ namespace Kodemancer.Presentation.Tests.Shell;
 /// </summary>
 public sealed partial class BoardPlainWordsTests
 {
-    public static TheoryData<string> Fixtures => ["live", "blocked", "base"];
+    public static TheoryData<string> Fixtures => ["live", "blocked", "base", "decided-alone"];
 
     [Theory]
     [MemberData(nameof(Fixtures))]
@@ -21,6 +21,7 @@ public sealed partial class BoardPlainWordsTests
         {
             "live" => AppFixtures.Live(),
             "blocked" => AppFixtures.Blocked(),
+            "decided-alone" => AppFixtures.DecidedAlone(),
             _ => AppFixtures.Base(),
         };
         var project = new ProjectView("invoicer", repo.Root, ProjectPhase.Ready, AppFixtures.Read(repo), null);

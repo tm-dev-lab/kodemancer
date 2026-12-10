@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   M3-06: the active feature's lane (frames 2 and 5) and, with no active feature, "No feature is running" (slice S6 in
-  plain words). Read-only: the Guided | Autonomous switch is drawn but does nothing (M3-24); the Needs-you slot under the
-  columns is reserved for M3-10's approval and stuck panels and shows nothing yet. The cards live in one LanePanel, filled
+  plain words). M3-24: the Guided | Autonomous switch is live (Autonomous opens the consent dialog, Guided withdraws the
+  consent at once); the Needs-you slot under the columns is reserved for M3-10's approval and stuck panels. The cards live in one LanePanel, filled
   from code-behind, so a card that changes column keeps its element and slides.
 -->
 <UserControl
@@ -25,6 +25,16 @@
             <Setter Property="TextWrapping" Value="NoWrap" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
+        <!-- One segment of the Guided | Autonomous switch: a quiet button whose selected look is drawn behind it. -->
+        <Style x:Key="LaneSegmentButtonStyle" TargetType="Button" BasedOn="{StaticResource KmButtonStyle}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="10,1,10,1" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FocusVisualMargin" Value="-2" />
+        </Style>
         <Style x:Key="LaneRuleStyle" TargetType="Border">
             <Setter Property="BorderBrush" Value="{ThemeResource KmBorderBrush}" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
@@ -33,9 +43,9 @@
 
     <StackPanel Spacing="16">
         <Grid Visibility="{x:Bind local:Ui.Show(ViewModel.Lane.HasLane), Mode=OneWay}">
-            <Border Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmBackgroundBrush}">
+            <Border x:Name="LaneCard" Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmBackgroundBrush}">
                 <StackPanel Spacing="10">
-                    <StackPanel Spacing="4">
+                    <StackPanel x:Name="LaneHeader" Spacing="4">
                         <!-- Badge, title, mode; the spend at the right (frame 2). -->
                         <Grid ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
@@ -52,19 +62,47 @@
                             <TextBlock Grid.Column="1" Style="{StaticResource KmPageTitleStyle}" FontSize="15" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level2"
                                        Text="{x:Bind ViewModel.Lane.Display.Title, Mode=OneWay}" />
-                            <!-- Guided | Autonomous, drawn read-only (no action until M3-24); the selected word's text carries the name (a Border has no peer). -->
-                            <Border Grid.Column="2" Padding="2" CornerRadius="5" BorderThickness="1" VerticalAlignment="Center" IsHitTestVisible="False"
+                            <!-- Guided | Autonomous (M3-24): two named buttons; the selected one has the brand fill behind it and says
+                                 "Selected" to Narrator (ItemStatus). Supervised lives in Settings, not here. -->
+                            <Border Grid.Column="2" Padding="2" CornerRadius="5" BorderThickness="1" VerticalAlignment="Center"
                                     BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmBackgroundBrush}">
                                 <StackPanel Orientation="Horizontal">
-                                    <Border Padding="10,1,10,1" CornerRadius="3" Background="{ThemeResource KmBrandSubtleBrush}">
-                                        <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" FontWeight="SemiBold" LineHeight="17"
-                                                   Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind shell:BoardText.Guided}"
-                                                   AutomationProperties.Name="{x:Bind shell:BoardText.ModeName}" />
-                                    </Border>
-                                    <Border Padding="10,1,10,1">
-                                        <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" LineHeight="17"
-                                                   Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind shell:BoardText.Autonomous}" />
-                                    </Border>
+                                    <Grid>
+                                        <Border CornerRadius="3" Background="{ThemeResource KmBrandSubtleBrush}"
+                                                Visibility="{x:Bind local:Ui.Hide(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                        <Button x:Name="GuidedButton" Style="{StaticResource LaneSegmentButtonStyle}"
+                                                Command="{x:Bind ViewModel.ChooseGuidedCommand}"
+                                                AutomationProperties.Name="{x:Bind shell:BoardText.Guided}"
+                                                AutomationProperties.ItemStatus="{x:Bind local:Ui.SelectedUnless(ViewModel.IsAutonomous), Mode=OneWay}"
+                                                AutomationProperties.HelpText="{x:Bind ViewModel.ModeName, Mode=OneWay}">
+                                            <Grid>
+                                                <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" FontWeight="SemiBold" LineHeight="17"
+                                                           Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind shell:BoardText.Guided}"
+                                                           Visibility="{x:Bind local:Ui.Hide(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                                <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" LineHeight="17"
+                                                           Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind shell:BoardText.Guided}"
+                                                           Visibility="{x:Bind local:Ui.Show(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                            </Grid>
+                                        </Button>
+                                    </Grid>
+                                    <Grid>
+                                        <Border CornerRadius="3" Background="{ThemeResource KmBrandSubtleBrush}"
+                                                Visibility="{x:Bind local:Ui.Show(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                        <Button x:Name="AutonomousButton" Style="{StaticResource LaneSegmentButtonStyle}"
+                                                Command="{x:Bind ViewModel.ChooseAutonomousCommand}"
+                                                AutomationProperties.Name="{x:Bind shell:BoardText.Autonomous}"
+                                                AutomationProperties.ItemStatus="{x:Bind local:Ui.Selected(ViewModel.IsAutonomous), Mode=OneWay}"
+                                                AutomationProperties.HelpText="{x:Bind ViewModel.ModeName, Mode=OneWay}">
+                                            <Grid>
+                                                <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" FontWeight="SemiBold" LineHeight="17"
+                                                           Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind shell:BoardText.Autonomous}"
+                                                           Visibility="{x:Bind local:Ui.Show(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                                <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" LineHeight="17"
+                                                           Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind shell:BoardText.Autonomous}"
+                                                           Visibility="{x:Bind local:Ui.Hide(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                            </Grid>
+                                        </Button>
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                             <!-- The live region is the "Spent" text: a TextBlock has an automation peer (a StackPanel has none). -->
@@ -108,6 +146,12 @@
                             <TextBlock Style="{StaticResource KmCaptionTextStyle}"
                                        Visibility="{x:Bind local:Ui.RunningStopped(ViewModel.Lane.Display.RunningTone), Mode=OneWay}"
                                        Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
+                        </StackPanel>
+                        <!-- Guided could not be saved (no frame): plain words, the code beside. -->
+                        <StackPanel Orientation="Horizontal" Spacing="10" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.ModeProblem), Mode=OneWay}">
+                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}" TextWrapping="Wrap"
+                                       Text="{x:Bind shell:AutonomyText.NotWithdrawn}" AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind local:Ui.Code(ViewModel.ModeProblem), Mode=OneWay}" />
                         </StackPanel>
                     </StackPanel>
                     <Grid x:Name="HeaderColumns" ColumnSpacing="8" Padding="0,0,0,6" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource KmBorderBrush}" />

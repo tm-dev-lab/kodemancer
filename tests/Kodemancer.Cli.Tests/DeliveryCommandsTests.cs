@@ -327,6 +327,10 @@ public sealed class DeliveryCommandsTests : IDisposable
         Assert.Equal(2, ExitCodes.For(new RunReport(RunEnd.Stopped, AutonomyCodes.Paused, "T2", "")));
 
     [Fact]
+    public void For_RunReport_AutonomyWithdrawnAtASafePoint_ExitsTwo_ReviewF03() =>
+        Assert.Equal(2, ExitCodes.For(new RunReport(RunEnd.Stopped, AutonomyCodes.Withdrawn, "T2", "")));
+
+    [Fact]
     public void For_RunReport_WaitKindDecidesOverTheCode()
     {
         Assert.Equal(10, ExitCodes.For(new RunReport(RunEnd.NeedsYou, RunnerCodes.HostSetupVerifyFailed, "T1", "") { Wait = NeedsYouKind.HostSetup }));

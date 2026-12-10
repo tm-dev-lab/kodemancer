@@ -145,4 +145,137 @@ public sealed class AutonomyConsentTests : IDisposable
 
         Assert.True(ProjectPause.IsPaused(Paths));
     }
+
+    [Fact]
+    public void FollowConsent_FeatureConsent_RunsAutonomousCappedAtTheConsentsLimit()
+    {
+        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, 15m)).IsSuccess);
+
+        var run = AutonomyConsents.FollowConsent(Paths, new DeliverySettings("012"));
+        var other = AutonomyConsents.FollowConsent(Paths, new DeliverySettings("013"));
+
+        Assert.Equal((AutonomyMode.Autonomous, 15m), (run.Autonomy, run.MaxUsd));
+        Assert.Null(other.Autonomy); // another feature stays Guided
+        Assert.True(DeliveryService.Allowed(Paths, run).IsSuccess); // the engine's own check accepts it
+    }
+
+    [Fact]
+    public void FollowConsent_Withdrawn_TheNextRunIsGuided()
+    {
+        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, 15m)).IsSuccess);
+        Assert.Null(AutonomyConsents.Withdraw(Paths, ConsentScope.Feature, "012"));
+
+        var settings = new DeliverySettings("012") { Autonomy = AutonomyMode.Guided };
+
+        Assert.Same(settings, AutonomyConsents.FollowConsent(Paths, settings));
+    }
+
+    [Fact]
+    public void FollowConsent_FeatureConsent_ALowerRunCapStaysAndNeverAboveTheLimit()
+    {
+        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, 15m)).IsSuccess);
+
+        var lower = AutonomyConsents.FollowConsent(Paths, new DeliverySettings("012") { MaxUsd = 4m });
+        var higher = AutonomyConsents.FollowConsent(Paths, new DeliverySettings("012") { MaxUsd = 40m });
+
+        Assert.Equal((AutonomyMode.Autonomous, 4m), (lower.Autonomy, lower.MaxUsd));
+        Assert.Equal((AutonomyMode.Autonomous, 15m), (higher.Autonomy, higher.MaxUsd)); // never above what the user accepted
+        Assert.True(DeliveryService.Allowed(Paths, higher).IsSuccess);
+    }
+
+    [Fact]
+    public void FollowConsent_ProjectConsentAlone_StaysGuidedUntilM3_15_ReviewF04()
+    {
+        // The switch shows only the feature's consent, so the app's run follows only that one.
+        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Project, null, "Ana", Now, 15m)).IsSuccess);
+        var settings = new DeliverySettings("012");
+
+        Assert.Same(settings, AutonomyConsents.FollowConsent(Paths, settings));
+        Assert.Null(AutonomyConsents.ForFeature(Paths, "012"));
+    }
+
+    [Theory]
+    [InlineData(null, null, null)]
+    [InlineData(15.0, null, 15.0)]
+    [InlineData(null, 20.0, 20.0)]
+    [InlineData(15.0, 10.0, 10.0)]
+    [InlineData(5.0, 10.0, 5.0)]
+    public void EffectiveCap_SmallerOfRunCapAndConsentLimit_ReviewF02(double? run, double? limit, double? expected)
+    {
+        var consent = new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, (decimal?)limit);
+
+        Assert.Equal((decimal?)expected, AutonomyConsents.EffectiveCap((decimal?)run, consent));
+        Assert.Equal((decimal?)run, AutonomyConsents.EffectiveCap((decimal?)run, null)); // Guided: the run's cap alone
+    }
+
+    [Fact]
+    public void Holds_WithdrawnOrUnreadable_False_ReviewF03()
+    {
+        var consent = new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, null);
+        Assert.True(AutonomyConsents.Record(Paths, consent).IsSuccess);
+        Assert.True(AutonomyConsents.Holds(Paths, consent));
+
+        Assert.Null(AutonomyConsents.Withdraw(Paths, ConsentScope.Feature, "012"));
+        Assert.False(AutonomyConsents.Holds(Paths, consent));
+
+        Assert.True(AutonomyConsents.Record(Paths, consent).IsSuccess);
+        File.WriteAllText(AutonomyConsents.FilePath(Paths), "not json");
+        Assert.False(AutonomyConsents.Holds(Paths, consent)); // fail closed
+    }
+
+    [Fact]
+    public void FollowConsent_SupervisedOrUnreadableConsent_Unchanged()
+    {
+        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, 15m)).IsSuccess);
+        var supervised = new DeliverySettings("012") { Autonomy = AutonomyMode.Supervised };
+        Assert.Same(supervised, AutonomyConsents.FollowConsent(Paths, supervised));
+
+        File.WriteAllText(AutonomyConsents.FilePath(Paths), "not json");
+        var guided = new DeliverySettings("012");
+        Assert.Same(guided, AutonomyConsents.FollowConsent(Paths, guided)); // fail closed: Guided
+    }
+
+    [Fact]
+    public void FollowConsent_ConsentWithoutALimit_RunsAutonomousWithNoCap()
+    {
+        // Owner, 2026-12-10: no spending limit by default; a consent without one is no cap (not "stop at once").
+        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, null)).IsSuccess);
+
+        var run = AutonomyConsents.FollowConsent(Paths, new DeliverySettings("012"));
+        var capped = AutonomyConsents.FollowConsent(Paths, new DeliverySettings("012") { MaxUsd = 7m });
+
+        Assert.Equal((AutonomyMode.Autonomous, (decimal?)null), (run.Autonomy, run.MaxUsd));
+        Assert.Equal((decimal?)null, DeliveryService.Allowed(Paths, run).Value.MaxUsd);
+        Assert.Equal(7m, DeliveryService.Allowed(Paths, capped).Value.MaxUsd); // the run's explicit cap still applies
+        Assert.Equal(40m, DeliveryService.Allowed(Paths, Autonomous(cap: 40m)).Value.MaxUsd); // nothing accepted to exceed
+    }
+
+    [Fact]
+    public void Record_ZeroLimit_RefusedButNoLimitIsValid()
+    {
+        Assert.Equal(AutonomyCodes.LimitInvalid,
+            AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, 0m)).Error.Code);
+        Assert.Null(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, null)).Value.SpendLimitUsd);
+    }
+
+    [Fact]
+    public void Holds_AcceptedAgain_FalseUnlessTheSameRecord_ReviewF05()
+    {
+        var started = new AutonomyConsent(ConsentScope.Feature, "012", "Ana", new DateTimeOffset(2026, 12, 10, 9, 30, 15, 123, TimeSpan.FromHours(-3)), 15.00m);
+        Assert.True(AutonomyConsents.Record(Paths, started).IsSuccess);
+
+        // The JSON round trip keeps the time (offset and milliseconds) and the decimal limit equal, so an untouched consent holds.
+        Assert.Equal(started, AutonomyConsents.For(Paths, "012").Value);
+        Assert.True(AutonomyConsents.Holds(Paths, started));
+        Assert.True(AutonomyConsents.Holds(Paths, started with { SpendLimitUsd = 15m })); // 15 and 15.00 are one limit
+
+        Assert.True(AutonomyConsents.Record(Paths, started with { SpendLimitUsd = 30m }).IsSuccess);
+        Assert.False(AutonomyConsents.Holds(Paths, started)); // another limit
+
+        Assert.True(AutonomyConsents.Record(Paths, started with { SpendLimitUsd = null }).IsSuccess);
+        Assert.False(AutonomyConsents.Holds(Paths, started)); // no limit now
+
+        Assert.True(AutonomyConsents.Record(Paths, started with { AcceptedAt = started.AcceptedAt.AddMinutes(1) }).IsSuccess);
+        Assert.False(AutonomyConsents.Holds(Paths, started)); // the same limit, accepted again later
+    }
 }

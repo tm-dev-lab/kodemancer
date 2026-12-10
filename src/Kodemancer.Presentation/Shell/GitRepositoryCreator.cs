@@ -64,6 +64,20 @@ public sealed class GitRepositoryCreator(IProcessRunner runner)
 
     private async Task<Result<bool, PresentationError>> CheckIdentityAsync(string folder, CancellationToken ct)
     {
+        var name = await UserNameAsync(runner, folder, ct).ConfigureAwait(false);
+        return name.IsSuccess ? true : name.Error;
+    }
+
+    /// <summary>
+    /// Reads Git's effective identity in <paramref name="folder"/> with <see cref="IdentityQueries"/> only (read-only: the app
+    /// never sets it) and returns <c>user.name</c>; <see cref="ShellCodes.GitIdentityMissing"/> when either key is empty.
+    /// M3-24 reuses it: the Autonomous consent is saved with this name, and the dialog's primary stays off without one.
+    /// </summary>
+    public static async Task<Result<string, PresentationError>> UserNameAsync(IProcessRunner runner, string folder, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(runner);
+        ArgumentException.ThrowIfNullOrEmpty(folder);
+        string? name = null;
         foreach (var query in IdentityQueries)
         {
             var read = await runner.RunAsync(Git, query, folder, ct).ConfigureAwait(false);
@@ -73,8 +87,9 @@ public sealed class GitRepositoryCreator(IProcessRunner runner)
                 return new PresentationError(ShellCodes.GitCanceled, read.Output.Trim());
             if (read.ExitCode != 0 || string.IsNullOrWhiteSpace(read.Output))
                 return new PresentationError(ShellCodes.GitIdentityMissing, $"git {string.Join(' ', query)} found nothing");
+            name ??= read.Output.Trim();
         }
-        return true;
+        return name ?? string.Empty;
     }
 
     private static Result<bool, PresentationError> Outcome(ProcessOutcome? run, string failedCode) => run switch

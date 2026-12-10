@@ -129,6 +129,103 @@ public sealed class ProjectSessionAutonomyTests : IDisposable
     }
 
     [Fact]
+    public async Task Start_FeatureConsentRecorded_TheAppsGuidedRunGoesAutonomous_M3_24()
+    {
+        _box.Approve("021");
+        // The switch recorded this (the app's settings stay Guided; the consent alone makes the run Autonomous).
+        Assert.True(AutonomyConsents.Record(_box.Paths, new AutonomyConsent(ConsentScope.Feature, "021", "Ana", Now, 50m)).IsSuccess);
+        _box.Override = request => FakeKey.From(request) is { Role: FakeRole.Executor, TaskId: "T1" } key
+            && !key.Calls.Contains("run_command")
+            ? SessionSandbox.Call("run_command", new { command = "git push origin main" })
+            : null;
+        await using var session = _box.Session(_ui, spec => new DeliverySettings(spec) { Mode = PermissionMode.Ask });
+        var seen = new SessionRecorder(session, _ui);
+
+        session.Start("021");
+        await session.Completion;
+        _ui.Drain();
+
+        // Ask mode would have asked the human; Autonomous denied the dangerous command alone and the feature finished.
+        Assert.Empty(seen.Permissions.OfType<PermissionRequested>());
+        var state = _box.State("021");
+        Assert.Equal(SpecStatus.Completed, state.Status);
+        Assert.Contains(state.Tasks.Single(t => t.TaskId == "T1").DecidedAlone, d => d.Kind == DecisionKind.CommandDenied);
+    }
+
+    [Fact]
+    public async Task Start_ConsentWithdrawnMidRun_StopsAtTheNextSafePointThenTheNextRunIsGuided_ReviewF03()
+    {
+        _box.Approve("021");
+        Assert.True(AutonomyConsents.Record(_box.Paths, new AutonomyConsent(ConsentScope.Feature, "021", "Ana", Now, null)).IsSuccess);
+        var withdrawn = false;
+        _box.Override = request =>
+        {
+            // The user switches back to Guided while T1's executor works.
+            if (!withdrawn && FakeKey.From(request) is { Role: FakeRole.Executor, TaskId: "T1" })
+            {
+                withdrawn = true;
+                Assert.Null(AutonomyConsents.Withdraw(_box.Paths, ConsentScope.Feature, "021"));
+            }
+            return null;
+        };
+        await using var session = _box.Session(_ui);
+
+        session.Start("021");
+        await session.Completion;
+        _ui.Drain();
+
+        // The session already running was not cut; the review (the next session) did not start Autonomous.
+        var report = session.Status.LastReport;
+        Assert.Equal((RunEnd.Stopped, AutonomyCodes.Withdrawn, "T1"), (report?.End, report?.Code, report?.TaskId));
+        Assert.Null(session.Status.Error); // a plain stop, not a refusal
+        var state = _box.State("021");
+        Assert.Null(state.Parked); // not parked: the feature keeps its place
+        Assert.Equal(DeliveryTaskStatus.InReview, state.Tasks.Single(t => t.TaskId == "T1").Status); // work kept
+        Assert.False(_box.AnyLockLive());
+
+        session.Start("021"); // the next run follows the switch: Guided
+        await session.Completion;
+        _ui.Drain();
+
+        Assert.Equal(SpecStatus.Completed, _box.State("021").Status);
+    }
+
+    [Fact]
+    public async Task Start_ConsentAcceptedAgainMidRun_StopsThenTheRestartUsesTheNewLimit_ReviewF05()
+    {
+        _box.Approve("021");
+        Assert.True(AutonomyConsents.Record(_box.Paths, new AutonomyConsent(ConsentScope.Feature, "021", "Ana", Now, 50m)).IsSuccess);
+        var again = false;
+        _box.Override = request =>
+        {
+            // The user switches to Guided and back on with another limit while T1's executor works.
+            if (!again && FakeKey.From(request) is { Role: FakeRole.Executor, TaskId: "T1" })
+            {
+                again = true;
+                Assert.Null(AutonomyConsents.Withdraw(_box.Paths, ConsentScope.Feature, "021"));
+                Assert.True(AutonomyConsents.Record(_box.Paths, new AutonomyConsent(ConsentScope.Feature, "021", "Ana", Now.AddMinutes(1), 0.000001m)).IsSuccess);
+            }
+            return null;
+        };
+        await using var session = _box.Session(_ui);
+
+        session.Start("021");
+        await session.Completion;
+        _ui.Drain();
+
+        var stopped = session.Status.LastReport;
+        Assert.Equal((RunEnd.Stopped, AutonomyCodes.Withdrawn, "T1"), (stopped?.End, stopped?.Code, stopped?.TaskId));
+
+        session.Start("021"); // the restart runs under the new consent: its tiny limit is the cap now
+        await session.Completion;
+        _ui.Drain();
+
+        var restarted = session.Status.LastReport;
+        Assert.Equal(RunnerCodes.SpecBudget, restarted?.Code);
+        Assert.NotEqual(SpecStatus.Completed, _box.State("021").Status);
+    }
+
+    [Fact]
     public async Task Start_AutonomousFeatureParked_QueueGoesOnWithTheNext_M3_24()
     {
         _box.Approve("021");
@@ -210,6 +307,24 @@ public sealed class ProjectSessionAutonomyTests : IDisposable
         Assert.True(guided.IsSuccess, guided.IsSuccess ? null : guided.Error.Message); // other modes are not concerned
         guided.Value.Dispose();
         Assert.Null(_box.State("021").Parked); // refused before anything ran: nothing parked
+    }
+
+    [Fact]
+    public void Prepare_AutonomousWithAnUnpricedModelAndNoLimit_RunsWithItsSpendUnknown()
+    {
+        // Owner, 2026-12-10: without any cap there is nothing to measure, so prices are not required.
+        _box.Approve("021");
+        Assert.True(AutonomyConsents.Record(_box.Paths, new AutonomyConsent(ConsentScope.Project, null, "Ana", Now, null)).IsSuccess);
+        File.WriteAllText(_box.ConfigPath, File.ReadAllText(_box.ConfigPath).Replace("gpt-5-mini", "house-model-without-prices", StringComparison.Ordinal));
+
+        var uncapped = DeliveryService.Prepare(_box.Host(), _box.Root, new DeliverySettings("021") { Autonomy = AutonomyMode.Autonomous }, _box.ConfigPath,
+            ProjectSessionOptions.DefaultCatalog);
+        var capped = DeliveryService.Prepare(_box.Host(), _box.Root, new DeliverySettings("021") { Autonomy = AutonomyMode.Autonomous, MaxUsd = 5m },
+            _box.ConfigPath, ProjectSessionOptions.DefaultCatalog);
+
+        Assert.True(uncapped.IsSuccess, uncapped.IsSuccess ? null : uncapped.Error.Message);
+        uncapped.Value.Dispose();
+        Assert.Equal(AutonomyCodes.NeedsPricedModel, capped.Error.Code); // an explicit cap needs prices again
     }
 
     [Theory]

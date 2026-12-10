@@ -43,7 +43,7 @@ public static class ExitCodes
             RunEnd.Cancelled => Cancelled,
             // M3-24 F-05: a pause stops the run at a safe point; running again does nothing until the project is resumed.
             RunEnd.Stopped when report.Code is RunnerCodes.PlanInvalid or RunnerCodes.NoRepository or RunnerCodes.AnotherFeatureActive or IntegrationCodes.BaseMissing
-                or AutonomyCodes.Paused => Usage,
+                or AutonomyCodes.Paused or AutonomyCodes.Withdrawn => Usage,
             _ => Internal,
         };
     }

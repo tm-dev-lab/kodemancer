@@ -95,7 +95,10 @@ public sealed partial class ProjectSession
     private async Task<(RunReport? Report, SessionError? Error)> RunSpecAsync(string spec, CancellationToken ct)
     {
         var listeners = new DeliveryListeners { Events = _relay, Human = _broker, Permissions = _permissions };
-        var prepared = DeliveryService.Prepare(_options.Host, Root, _options.Settings(spec), _options.ConfigPath, _options.Catalog, listeners);
+        // M3-24: the switch drives the mode; the consent is read at every run start (a chained feature included), so a consent
+        // withdrawn during a run applies when the next run starts.
+        var settings = AutonomyConsents.FollowConsent(_paths, _options.Settings(spec));
+        var prepared = DeliveryService.Prepare(_options.Host, Root, settings, _options.ConfigPath, _options.Catalog, listeners);
         if (!prepared.TryGetValue(out var delivery)) // M3-24: a coded refusal (paused, no consent) keeps its code
             return (null, new SessionError(prepared.Error.Code == HostingError.Invalid ? SessionCodes.NotReady : prepared.Error.Code, prepared.Error.Message));
         using (delivery)

@@ -49,6 +49,8 @@ public sealed class MotionCatalogTests
     [InlineData(MotionMoment.CardChangesColumn, MotionKind.Slide, 240.0, MotionEasing.Decelerate)]
     [InlineData(MotionMoment.CardReachesDelivered, MotionKind.CrossFade, 240.0, MotionEasing.Decelerate)]
     [InlineData(MotionMoment.ProgressAndSpend, MotionKind.CrossFade, 120.0, MotionEasing.Linear)]
+    [InlineData(MotionMoment.DialogEnters, MotionKind.FadeRise, 180.0, MotionEasing.Decelerate)]
+    [InlineData(MotionMoment.DialogLeaves, MotionKind.CrossFade, 120.0, MotionEasing.Accelerate)]
     public void For_BoardMoments_FollowStoryboardS10(MotionMoment moment, MotionKind kind, double ms, MotionEasing easing)
     {
         var spec = MotionCatalog.For(moment, reduced: false);

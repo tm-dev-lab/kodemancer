@@ -15,6 +15,8 @@ namespace Kodemancer.App.Views;
 /// Composition implicit offset animation (or, reduced, cross-fades in place), a card that reaches Delivered confirms, and
 /// the progress and spend figures cross-fade and are announced. No rule lives here: the moves come from
 /// <see cref="LaneViewModel.Moved"/>, the really changed figures from <see cref="LaneViewModel.FiguresChanged"/>.
+/// M3-24: the Guided | Autonomous switch binds the board's commands; the Board places the consent dialog under the
+/// header band this view reports.
 /// </summary>
 public sealed partial class LaneView : UserControl
 {
@@ -140,6 +142,23 @@ public sealed partial class LaneView : UserControl
         var peer = FrameworkElementAutomationPeer.FromElement(live) ?? FrameworkElementAutomationPeer.CreatePeerForElement(live);
         peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
+
+    /// <summary>
+    /// M3-24: the band the consent dialog leaves lit above the dimmed board (gap2/AutonomousConsent): from the lane card's top
+    /// edge to just under its header (title, switch, progress), in <paramref name="relativeTo"/>'s coordinates; null without a lane.
+    /// </summary>
+    internal (double Top, double Bottom)? HeaderBand(UIElement relativeTo)
+    {
+        if (!ViewModel.Lane.HasLane || !LaneCard.IsLoaded || LaneHeader.ActualHeight <= 0)
+            return null;
+        var top = LaneCard.TransformToVisual(relativeTo).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+        var bottom = LaneHeader.TransformToVisual(relativeTo).TransformPoint(new Windows.Foundation.Point(0, LaneHeader.ActualHeight)).Y;
+        return (top, bottom + 8);
+    }
+
+    /// <summary>Focus back on the switch's selected segment once the dialog has closed.</summary>
+    internal void FocusSwitch() =>
+        (ViewModel.IsAutonomous ? AutonomousButton : GuidedButton).Focus(FocusState.Programmatic);
 
     private Rectangle Slot() => new() { Style = (Style)Resources["LaneSlotStyle"], StrokeDashArray = [4, 3] };
 

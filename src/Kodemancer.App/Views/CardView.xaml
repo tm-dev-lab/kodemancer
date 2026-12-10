@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   M3-06: one task card (frames 2 and 5, slice S8). Compact: one line, with the check when delivered. Full (the task in
-  flight, or one with a badge): the badge, the title, the try and the spend. Focusable so Narrator reads it and the
+  flight, or one with a badge or with decisions taken alone): the "Decided alone · N" info chip at the left (M3-24,
+  gap2/AutonomousConsent inset), the badge at the right, the title, the try and the spend. Focusable so Narrator reads it and the
   keyboard can walk the lane (2 px system focus ring); read-only, no action. The coloured border of a badge is an
   overlay, so the brush always comes from the theme.
 -->
@@ -37,22 +38,44 @@
         <Grid Visibility="{x:Bind local:Ui.Show(ViewModel.Display.IsFull), Mode=OneWay}">
             <Border Padding="10,8,10,8" CornerRadius="6" BorderThickness="1" Background="{ThemeResource KmSurfaceBrush}" BorderBrush="{ThemeResource KmBorderBrush}">
                 <StackPanel Spacing="6">
-                    <Grid HorizontalAlignment="Right" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Display.Badge), Mode=OneWay}">
-                        <Border Padding="6,1,6,1" CornerRadius="4" Background="{ThemeResource KmWarningSubtleBrush}"
-                                Visibility="{x:Bind local:Ui.CardWaiting(ViewModel.Display.Tone), Mode=OneWay}">
-                            <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="11" FontWeight="SemiBold" LineHeight="16"
-                                       Foreground="{ThemeResource KmWarningBrush}" Text="{x:Bind local:Ui.Text(ViewModel.Display.Badge), Mode=OneWay}" />
+                    <Grid ColumnSpacing="6" Visibility="{x:Bind local:Ui.ShowIfAnyText(ViewModel.Display.Badge, ViewModel.Display.DecidedAlone), Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <!-- M3-24: decisions taken alone, an info chip with the sparkle; Narrator reads it in the card's name. -->
+                        <Border Padding="7,1,7,1" CornerRadius="4" HorizontalAlignment="Left" Background="{ThemeResource KmInfoSubtleBrush}"
+                                Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Display.DecidedAlone), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+                                    <Canvas Width="20" Height="20">
+                                        <Path Stroke="{ThemeResource KmInfoBrush}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                                              Data="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6z" />
+                                        <Path Stroke="{ThemeResource KmInfoBrush}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                                              Data="M15.5 13.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="11" FontWeight="SemiBold" LineHeight="16"
+                                           Foreground="{ThemeResource KmInfoBrush}" Text="{x:Bind local:Ui.Text(ViewModel.Display.DecidedAlone), Mode=OneWay}" />
+                            </StackPanel>
                         </Border>
-                        <Border Padding="6,1,6,1" CornerRadius="4" Background="{ThemeResource KmErrorSubtleBrush}"
-                                Visibility="{x:Bind local:Ui.CardStuck(ViewModel.Display.Tone), Mode=OneWay}">
-                            <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="11" FontWeight="SemiBold" LineHeight="16"
-                                       Foreground="{ThemeResource KmErrorBrush}" Text="{x:Bind local:Ui.Text(ViewModel.Display.Badge), Mode=OneWay}" />
-                        </Border>
-                        <Border Padding="6,1,6,1" CornerRadius="4" Background="{ThemeResource KmInfoSubtleBrush}"
-                                Visibility="{x:Bind local:Ui.CardInfo(ViewModel.Display.Tone), Mode=OneWay}">
-                            <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="11" FontWeight="SemiBold" LineHeight="16"
-                                       Foreground="{ThemeResource KmInfoBrush}" Text="{x:Bind local:Ui.Text(ViewModel.Display.Badge), Mode=OneWay}" />
-                        </Border>
+                        <Grid Grid.Column="1" HorizontalAlignment="Right">
+                            <Border Padding="6,1,6,1" CornerRadius="4" Background="{ThemeResource KmWarningSubtleBrush}"
+                                    Visibility="{x:Bind local:Ui.CardWaiting(ViewModel.Display.Tone), Mode=OneWay}">
+                                <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="11" FontWeight="SemiBold" LineHeight="16"
+                                           Foreground="{ThemeResource KmWarningBrush}" Text="{x:Bind local:Ui.Text(ViewModel.Display.Badge), Mode=OneWay}" />
+                            </Border>
+                            <Border Padding="6,1,6,1" CornerRadius="4" Background="{ThemeResource KmErrorSubtleBrush}"
+                                    Visibility="{x:Bind local:Ui.CardStuck(ViewModel.Display.Tone), Mode=OneWay}">
+                                <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="11" FontWeight="SemiBold" LineHeight="16"
+                                           Foreground="{ThemeResource KmErrorBrush}" Text="{x:Bind local:Ui.Text(ViewModel.Display.Badge), Mode=OneWay}" />
+                            </Border>
+                            <Border Padding="6,1,6,1" CornerRadius="4" Background="{ThemeResource KmInfoSubtleBrush}"
+                                    Visibility="{x:Bind local:Ui.CardInfo(ViewModel.Display.Tone), Mode=OneWay}">
+                                <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="11" FontWeight="SemiBold" LineHeight="16"
+                                           Foreground="{ThemeResource KmInfoBrush}" Text="{x:Bind local:Ui.Text(ViewModel.Display.Badge), Mode=OneWay}" />
+                            </Border>
+                        </Grid>
                     </Grid>
                     <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="13" FontWeight="SemiBold" LineHeight="17"
                                Foreground="{ThemeResource KmTextBrush}" TextWrapping="Wrap" Text="{x:Bind ViewModel.Display.Title, Mode=OneWay}" />

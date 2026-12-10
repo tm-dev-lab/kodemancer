@@ -15,7 +15,6 @@ public static class BoardText
     public const string ActiveFeature = "Active feature";
     public const string Guided = "Guided";
     public const string Autonomous = "Autonomous";
-    public const string ModeName = "How this feature runs: Guided";
     public const string Spent = "Spent";
 
     // Card badges (frames 2 and 5; slice S8 for Changes requested, approved as an info badge).

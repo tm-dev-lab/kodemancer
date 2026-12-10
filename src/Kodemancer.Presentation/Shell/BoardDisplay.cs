@@ -40,8 +40,14 @@ public sealed record CardDisplay(string Key, int Column, int Order, CardSize Siz
 
     public bool IsFull => Size == CardSize.Full;
 
-    /// <summary>What Narrator reads: the title, the column, then the badge, the try and the spend.</summary>
-    public string AutomationName => ShellText.Join(new[] { Title, ShellText.Columns[Column], Badge, Footer, Spend }.OfType<string>());
+    /// <summary>M3-24: the info chip "Decided alone · 2" (gap2/AutonomousConsent inset); null when nothing was decided alone.</summary>
+    public string? DecidedAlone { get; init; }
+
+    /// <summary>The chip's words for Narrator ("Decided alone 2 times"); null without a chip.</summary>
+    public string? DecidedAloneName { get; init; }
+
+    /// <summary>What Narrator reads: the title, the column, then the badge, the chip, the try and the spend.</summary>
+    public string AutomationName => ShellText.Join(new[] { Title, ShellText.Columns[Column], Badge, DecidedAloneName, Footer, Spend }.OfType<string>());
 }
 
 /// <summary>The active feature's lane as drawn (frames 2 and 5).</summary>
@@ -66,6 +72,15 @@ public sealed record LaneDisplay(
 
     /// <summary>What Narrator reads for the spend (a polite live region), in words: "Spent $4.68 of the $15.00 spending limit".</summary>
     public string SpendName => BoardText.SpentName(Spent, Limit);
+
+    /// <summary>M3-24: the feature has its own Autonomous consent (the switch reads Autonomous); otherwise Guided.</summary>
+    public bool Autonomous { get; init; }
+
+    /// <summary>The spend so far as a number (the consent dialog's note and its limit check).</summary>
+    public decimal SpentUsd { get; init; }
+
+    /// <summary>The cap the run was given, if any (the consent dialog's prefill).</summary>
+    public decimal? LimitUsd { get; init; }
 }
 
 /// <summary>
@@ -95,12 +110,19 @@ public static class BoardDisplay
         var limit = lane.Spend.CapUsd is { } c ? BoardText.Usd(c) : null;
         var fraction = lane.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : (double?)null;
         return new LaneDisplay(lane.SpecId, lane.Title, BoardText.Delivered(lane.Delivered, lane.Total), progress, running, tone,
-            BoardText.Usd(lane.Spend.Usd), limit, fraction, lane.Running?.Kind == RunningKind.Blocked, cards);
+            BoardText.Usd(lane.Spend.Usd), limit, fraction, lane.Running?.Kind == RunningKind.Blocked, cards)
+        {
+            Autonomous = lane.Consent is not null,
+            SpentUsd = lane.Spend.Usd,
+            LimitUsd = lane.Spend.CapUsd,
+        };
     }
 
     /// <summary>
     /// The task in flight and any task that waits for you are full; the rest stay one line (slice S8). A NEEDS_YOU or
     /// BLOCKED task keeps its column with a badge (M3-04's table); CHANGES_REQUESTED is an info badge (owner, M3-00a).
+    /// M3-24: a task with decisions taken alone is full too, so its "Decided alone · N" chip shows in every column (a
+    /// delivered one included: the decisions stay true after delivery); the chip sits beside any badge.
     /// </summary>
     public static CardDisplay Card(TaskCard card, int order)
     {
@@ -113,13 +135,18 @@ public static class BoardDisplay
             _ => ((string?)null, CardTone.Plain),
         };
         var inFlight = card.Column is BoardColumn.Building or BoardColumn.Testing or BoardColumn.Reviewing;
-        if (!inFlight && badge is null)
+        var alone = card.DecidedAlone > 0;
+        if (!inFlight && badge is null && !alone)
             return new CardDisplay(card.TaskId, (int)card.Column, order, CardSize.Compact, card.Title, null, CardTone.Plain, null, null);
         var footer = card.Badge == CardBadge.Blocked && card.Rejections > 0 ? BoardText.TurnedDown(card.Rejections)
             : card.Attempt > 0 ? BoardText.Try(card.Attempt)
             : null;
         var spend = card.Usd > 0 ? BoardText.Usd(card.Usd) : null;
-        return new CardDisplay(card.TaskId, (int)card.Column, order, CardSize.Full, card.Title, badge, tone, footer, spend);
+        return new CardDisplay(card.TaskId, (int)card.Column, order, CardSize.Full, card.Title, badge, tone, footer, spend)
+        {
+            DecidedAlone = alone ? AutonomyText.DecidedAlone(card.DecidedAlone) : null,
+            DecidedAloneName = alone ? AutonomyText.DecidedAloneName(card.DecidedAlone) : null,
+        };
     }
 
     /// <summary>

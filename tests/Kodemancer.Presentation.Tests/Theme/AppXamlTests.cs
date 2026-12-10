@@ -30,6 +30,7 @@ public sealed partial class AppXamlTests
         ["LaneView.xaml"] = typeof(BoardHostViewModel),
         ["BoardListsView.xaml"] = typeof(BoardHostViewModel),
         ["CardView.xaml"] = typeof(CardViewModel),
+        ["AutonomyConsentDialog.xaml"] = typeof(AutonomyConsentViewModel),
     };
 
     /// <summary>The static classes whose members the XAML binds (<c>shell:ShellText.Board</c>).</summary>
@@ -38,6 +39,7 @@ public sealed partial class AppXamlTests
         ["ShellText"] = typeof(ShellText),
         ["ShellCodes"] = typeof(ShellCodes),
         ["BoardText"] = typeof(BoardText),
+        ["AutonomyText"] = typeof(AutonomyText),
     };
 
     [Fact]
@@ -251,7 +253,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"shell:(ShellText|ShellCodes|BoardText)\.(\w+)")]
+    [GeneratedRegex(@"shell:(ShellText|ShellCodes|BoardText|AutonomyText)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]

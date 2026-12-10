@@ -176,6 +176,23 @@ internal sealed class AppSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// The UIA ItemStatus of the button with this exact name (M3-24: the switch's selected segment says "Selected"); null when
+    /// the button is not there now. One look, no wait: call it inside <see cref="WaitUntil"/>.
+    /// </summary>
+    public string? ItemStatus(string name)
+    {
+        try
+        {
+            var button = Window.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button)));
+            return button?.Properties.ItemStatus.ValueOrDefault ?? (button is null ? null : string.Empty);
+        }
+        catch (Exception ex) when (ex is COMException or FlaUI.Core.Exceptions.PropertyNotSupportedException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Invokes the button with this exact name (the frames' words are the buttons' names).</summary>
     public void Press(string name)
     {

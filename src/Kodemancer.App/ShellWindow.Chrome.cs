@@ -186,7 +186,8 @@ public sealed partial class ShellWindow
             GetDpiForWindow(hwnd),
             Nav.IsPaneOpen && Nav.DisplayMode == Microsoft.UI.Xaml.Controls.NavigationViewDisplayMode.Expanded ? "expanded" : "rail",
             _activation,
-            ViewModel.Board.Digest).Write(file);
+            ViewModel.Board.Digest,
+            ViewModel.Board.ModeWord).Write(file);
     }
 
     [LibraryImport("user32.dll")]

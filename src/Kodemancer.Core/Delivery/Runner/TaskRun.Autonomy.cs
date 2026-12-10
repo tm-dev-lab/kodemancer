@@ -91,13 +91,19 @@ internal sealed partial class TaskRun
     /// before every executor or reviewer session (a task's start, a new attempt, a test-cycle retry, the next session of an
     /// interrupted or answered attempt, a review), never during an integration (DLV-068) nor a session already running (the
     /// app's Pause cancels that one). The run stops with <see cref="AutonomyCodes.Paused"/>; once resumed, the next run goes
-    /// on from the persisted state (a stopped review proves the head again).
+    /// on from the persisted state (a stopped review proves the head again). Review F-03: at the same points, an Autonomous run
+    /// whose consent was withdrawn (the user switched back to Guided) stops with <see cref="AutonomyCodes.Withdrawn"/>, not
+    /// parked, work kept; the next run starts Guided.
     /// </summary>
-    private RunReport? PausedBeforeAttempt()
+    private RunReport? StoppedBeforeAttempt()
     {
-        if (_o.Paused is not { } paused || Task.Status is not (DTS.Todo or DTS.ChangesRequested or DTS.InProgress or DTS.InReview) || !paused())
+        if (Task.Status is not (DTS.Todo or DTS.ChangesRequested or DTS.InProgress or DTS.InReview))
             return null;
-        return Report(RunEnd.Stopped, AutonomyCodes.Paused, "the project is paused; resume it to go on");
+        if (_o.Paused is { } paused && paused())
+            return Report(RunEnd.Stopped, AutonomyCodes.Paused, "the project is paused; resume it to go on");
+        if (Autonomous && _o.AutonomyWithdrawn is { } withdrawn && withdrawn())
+            return Report(RunEnd.Stopped, AutonomyCodes.Withdrawn, "the user switched back to Guided; the next run is Guided");
+        return null;
     }
 
     /// <summary>

@@ -167,6 +167,67 @@ public sealed class Scenes
         });
     }
 
+    /// <summary>
+    /// M3-24 (gap2/AutonomousConsent): Autonomous on the lane's switch opens the consent dialog over the dimmed live board,
+    /// the lane's header left lit; nothing is recorded yet.
+    /// </summary>
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("light")]
+    public void Autonomous_Consent(string theme)
+    {
+        var project = string.Empty;
+        Run("autonomous", "consent", new Launch(theme, 1440, 900), "board:autonomous-consent", world =>
+        {
+            project = Running(world);
+            return new Launch(theme, 1440, 900) { Path = project, SpendCap = 15.00m };
+        }, act: app => app.Press("Autonomous"), before: "board:content",
+            check: _ => Assert.False(File.Exists(ConsentFile(project)), "opening the dialog records nothing"));
+    }
+
+    /// <summary>
+    /// M3-24: "Turn on Autonomous" writes the feature's consent to <c>state/project.autonomy.json</c> with the scene's Git
+    /// name and the limit, closes the dialog, and the switch then reads Autonomous (the report's mode and the button's
+    /// UIA ItemStatus).
+    /// </summary>
+    [Fact]
+    public void Autonomous_Accept_WritesTheConsentAndTheSwitchReadsAutonomous()
+    {
+        var project = string.Empty;
+        Run("autonomous", "accepted", Dark, "board:content", world =>
+        {
+            project = Running(world);
+            return Dark with { Path = project, SpendCap = 15.00m };
+        }, act: app =>
+        {
+            app.Press("Autonomous");
+            app.WaitFor("board:autonomous-consent");
+            app.Press("Turn on Autonomous");
+        }, settle: app =>
+        {
+            app.WaitForReport("mode", "autonomous");
+            app.WaitUntil(() => app.ItemStatus("Autonomous") == "Selected" && app.ItemStatus("Guided") == string.Empty,
+                () => $"the switch reads Autonomous \"{app.ItemStatus("Autonomous")}\", Guided \"{app.ItemStatus("Guided")}\"");
+        }, check: _ =>
+        {
+            var file = ConsentFile(project);
+            Assert.True(File.Exists(file), "accepting writes the consent file");
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+            var consent = Assert.Single(doc.RootElement.GetProperty("consents").EnumerateArray());
+            Assert.Equal(("feature", "012", "Kodemancer Test", 15.00m), (consent.GetProperty("scope").GetString(), consent.GetProperty("spec_id").GetString(),
+                consent.GetProperty("accepted_by").GetString(), consent.GetProperty("spend_limit_usd").GetDecimal()));
+        });
+    }
+
+    /// <summary>M3-24: the "Decided alone · N" chips (gap2/AutonomousConsent inset) on a feature that runs Autonomous.</summary>
+    [Fact]
+    public void Board_DecidedAlone() =>
+        Run("board", "decided-alone", Dark, "board:content",
+            world => Dark with { Path = world.Project("invoicer", "invoicer", "invoicer-decided-alone"), SpendCap = 15.00m },
+            settle: app => app.WaitForReport("mode", "autonomous"));
+
+    private static string ConsentFile(string project) => Path.Combine(project, ".kodemancer", "state", "project.autonomy.json");
+
     private const string T03 = "Stream large exports in pages of 1,000";
 
     /// <summary>The live fixture with its run lock held by a live process (this test host), so the board reads as running.</summary>

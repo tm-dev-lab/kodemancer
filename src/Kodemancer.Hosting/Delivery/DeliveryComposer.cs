@@ -107,6 +107,11 @@ public static class DeliveryComposer
         var reviewer = new LoggedReviewer(t => Bound(host, binder!.Resolver.ResolveReviewer(t)), paths, settings.SpecId);
         // M3-24 F-05: the one Pause stops any run, the CLI's too, at its next safe point.
         var options = Options(settings, host, listeners?.Events) with { Paused = () => ProjectPause.IsPaused(paths) };
+        // M3-24 review F-03/F-05: the consent the run started under, withdrawn, accepted again or unreadable, stops it at the next
+        // safe point. Captured with For (its project fallback is meant for the CLI); app runs only get here with a feature
+        // consent (FollowConsent reads ForFeature), which For returns first.
+        if (autonomous && AutonomyConsents.For(paths, settings.SpecId) is { IsSuccess: true, Value: { } started })
+            options = options with { AutonomyWithdrawn = () => !AutonomyConsents.Holds(paths, started) };
         if (autonomous && binder is not null) // M3-24 (3): the planner's model rewrites a stuck task once
             options = options with { Rewriter = new ModelTaskRewriter(() => resolve(ModelConfig.DefaultTier(AgentFunction.Plan))) };
         return new DeliveryRunner(main, wt, who, executor, proof, reviewer, integration, options);

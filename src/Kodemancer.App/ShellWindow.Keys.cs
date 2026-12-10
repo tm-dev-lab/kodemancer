@@ -6,7 +6,8 @@ namespace Kodemancer.App;
 
 /// <summary>
 /// Keyboard (S11): Ctrl+O open project, Ctrl+1..3 the pages, Ctrl+4 Needs you, Ctrl+, Settings, Ctrl+N new feature,
-/// Alt+Left back, Esc closes the S3b overlay. Tab order follows reading order; focus is never trapped outside a dialog.
+/// Alt+Left back, Esc closes the S3b overlay and the Autonomous consent dialog (M3-24). Tab order follows reading order;
+/// focus is never trapped outside a dialog.
 /// </summary>
 public sealed partial class ShellWindow
 {
@@ -31,6 +32,8 @@ public sealed partial class ShellWindow
         {
             if (ViewModel.Start.IsCreateGitOpen)
                 ViewModel.Start.CloseCreateGitCommand.Execute(null);
+            else if (ViewModel.Board.Consent.IsOpen)
+                ViewModel.Board.Consent.CancelCommand.Execute(null);
         });
         // The accelerators are not tooltips: their keys are shown where the frames draw them (keycaps).
         Root.KeyboardAcceleratorPlacementMode = Microsoft.UI.Xaml.Input.KeyboardAcceleratorPlacementMode.Hidden;
@@ -41,8 +44,8 @@ public sealed partial class ShellWindow
         var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
         accelerator.Invoked += (_, args) =>
         {
-            // While S3b is open only Esc acts; the rest of the window is behind the overlay.
-            if (ViewModel.Start.IsCreateGitOpen && key != VirtualKey.Escape)
+            // While a dialog is open only Esc acts; the rest of the window is behind it.
+            if (ViewModel.IsModalOpen && key != VirtualKey.Escape)
                 return;
             args.Handled = true;
             action();

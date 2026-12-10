@@ -37,12 +37,17 @@ internal static class LaneProjection
             .ToList();
         var delivered = cards.Count(c => c.Column == BoardColumn.Delivered);
         var usd = summary.Spec.Usd;
-        var spendView = new SpendView(usd, capUsd, capUsd is > 0m ? (double)(usd / capUsd.Value) : null,
+        var consent = AutonomyConsents.ForFeature(paths, specId);
+        var cap = AutonomyConsents.EffectiveCap(capUsd, consent); // review F-02: the limit the run will use
+        var spendView = new SpendView(usd, cap, cap is > 0m ? (double)(usd / cap.Value) : null,
             summary.Spec.InputTokens + summary.Spec.OutputTokens, summary.SkippedLines);
         var tokens = summary.PerModel.OrderBy(m => m.Key, StringComparer.Ordinal)
             .Select(m => new ModelTokens(m.Key, m.Value.InputTokens + m.Value.OutputTokens, m.Value.Usd)).ToList();
         return new LaneView(specId, folder.Spec.Title, state.Status, ProjectGate.Activity(state, running), cards, delivered, cards.Count,
-            Line(cards, state, running), spendView, tokens, problems);
+            Line(cards, state, running), spendView, tokens, problems)
+        {
+            Consent = consent, // M3-24: the feature's own (review F-04: the run path follows the same one)
+        };
     }
 
     private static TaskCard Card(TaskDocument doc, TaskState? task, string? commit, SpendSummary spend, List<SpecProblem> problems, string specId)

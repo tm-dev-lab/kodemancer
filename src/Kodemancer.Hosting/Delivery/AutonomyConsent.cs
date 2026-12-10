@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Autonomy;
+using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Git;
 using Kodemancer.Core.Models;
 
@@ -19,7 +20,10 @@ public enum ConsentScope
 /// covers and the spending limit per feature they accepted. Without one, Autonomous is refused (<see cref="AutonomyCodes.ConsentMissing"/>).
 /// </summary>
 /// <param name="SpecId">The feature for <see cref="ConsentScope.Feature"/>; null for the project.</param>
-public sealed record AutonomyConsent(ConsentScope Scope, string? SpecId, string AcceptedBy, DateTimeOffset AcceptedAt, decimal SpendLimitUsd);
+/// <param name="SpendLimitUsd">
+/// The optional spending limit per feature; null is no limit (owner, 2026-12-10: no limit by default, set one only if wanted).
+/// </param>
+public sealed record AutonomyConsent(ConsentScope Scope, string? SpecId, string AcceptedBy, DateTimeOffset AcceptedAt, decimal? SpendLimitUsd);
 
 /// <summary>
 /// M3-24 (0): the recorded consents, in <c>.kodemancer/state/project.autonomy.json</c> (git-ignored like all state; a dotted name
@@ -40,9 +44,9 @@ public static class AutonomyConsents
 
     /// <summary>
     /// The user accepted the dialog: records the consent under the repository's Git identity (as plan approval records who,
-    /// M2-05), replacing an earlier one of the same scope. The limit must be positive: the dialog always shows one.
+    /// M2-05), replacing an earlier one of the same scope. The limit is optional; one that is set must be positive.
     /// </summary>
-    public static Result<AutonomyConsent, DeliveryError> Accept(string repoRoot, ConsentScope scope, string? specId, decimal spendLimitUsd, DateTimeOffset now)
+    public static Result<AutonomyConsent, DeliveryError> Accept(string repoRoot, ConsentScope scope, string? specId, decimal? spendLimitUsd, DateTimeOffset now)
     {
         ArgumentException.ThrowIfNullOrEmpty(repoRoot);
         var opened = GitRepository.Open(repoRoot);
@@ -59,7 +63,7 @@ public static class AutonomyConsents
     {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(consent);
-        if (consent.SpendLimitUsd <= 0)
+        if (consent.SpendLimitUsd is <= 0)
             return new DeliveryError(AutonomyCodes.LimitInvalid, $"the spending limit must be above zero, not {consent.SpendLimitUsd}");
         if ((consent.Scope == ConsentScope.Feature) != (consent.SpecId is not null) || (consent.SpecId is { } id && !DeliveryIds.IsValid(id)))
             return new DeliveryError(DeliveryCodes.InvalidId, "a feature consent names one valid spec id; a project consent names none");
@@ -88,6 +92,48 @@ public static class AutonomyConsents
             return read.Error;
         return Result.Ok<AutonomyConsent?, DeliveryError>(current.Consents.FirstOrDefault(c => Same(c, ConsentScope.Feature, specId))
             ?? current.Consents.FirstOrDefault(c => c.Scope == ConsentScope.Project));
+    }
+
+    /// <summary>
+    /// M3-24: the app's run follows its switch. A run left Guided (or unset) for a spec with its own feature consent runs
+    /// Autonomous, capped by <see cref="EffectiveCap"/>. Review F-04: a project consent alone does not switch an app run
+    /// until M3-15 gives the switch project scope, so the switch never reads Guided while the run is Autonomous. Supervised
+    /// and an explicit choice of Autonomous are kept as given (<see cref="DeliveryService.Allowed(DeliveryPaths, DeliverySettings)"/>
+    /// still checks the latter). No consent, or a file that cannot be read, leaves the run Guided (fail closed). Read at every
+    /// run start: turning Autonomous on during a Guided run applies from the next run.
+    /// </summary>
+    public static DeliverySettings FollowConsent(DeliveryPaths paths, DeliverySettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.Autonomy is not (null or AutonomyMode.Guided) || ForFeature(paths, settings.SpecId) is not { } consent)
+            return settings;
+        return settings with { Autonomy = AutonomyMode.Autonomous, MaxUsd = EffectiveCap(settings.MaxUsd, consent) };
+    }
+
+    /// <summary>The feature's own consent; a project consent, none or an unreadable file is null (fail closed).</summary>
+    public static AutonomyConsent? ForFeature(DeliveryPaths paths, string specId) =>
+        For(paths, specId) is { IsSuccess: true, Value: { Scope: ConsentScope.Feature } consent } ? consent : null;
+
+    /// <summary>
+    /// Review F-02, the one rule for the limit a run uses (the run and the board's lane alike): the smaller of the run's cap
+    /// and the consent's limit; either alone when the other is missing; none when neither is set.
+    /// </summary>
+    public static decimal? EffectiveCap(decimal? runCap, AutonomyConsent? consent) => (runCap, consent?.SpendLimitUsd) switch
+    {
+        ({ } run, { } limit) => Math.Min(run, limit),
+        var (run, limit) => run ?? limit,
+    };
+
+    /// <summary>
+    /// Review F-03: whether <paramref name="consent"/> (the one an Autonomous run started under) is still recorded; false once
+    /// it is withdrawn or the file cannot be read (fail closed). Review F-05: the whole record must match (scope, spec, who,
+    /// when, limit), so a consent accepted again, with another limit or none, also stops the run; the next run uses the new one.
+    /// </summary>
+    public static bool Holds(DeliveryPaths paths, AutonomyConsent consent)
+    {
+        ArgumentNullException.ThrowIfNull(consent);
+        return Read(paths).TryGetValue(out var current) && current.Consents.Contains(consent);
     }
 
     private sealed record Current(IReadOnlyList<AutonomyConsent> Consents, string? Hash);

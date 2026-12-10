@@ -2,7 +2,9 @@
 <!--
   The Board page host: header ("Board", the project line, New feature) and the shell's states: S4 new project, S5
   reading (skeleton after 300 ms), S7 a damaged state file, and a coded error when nothing could be read. M3-06 puts the
-  read-only content in its two hosts: the lane (LaneView) and In line with Ideas (BoardListsView).
+  read-only content in its two hosts: the lane (LaneView) and In line with Ideas (BoardListsView). M3-24: the modal layer
+  of the Autonomous consent dialog covers the page; the scrim leaves the lane's header band lit (gap2/AutonomousConsent),
+  and a transparent shield under it keeps that band from being clicked while the dialog is open.
 -->
 <UserControl
     x:Class="Kodemancer.App.Views.BoardView"
@@ -238,5 +240,15 @@
                 </Border>
             </StackPanel>
         </ScrollViewer>
+
+        <!-- M3-24: the consent dialog's modal layer (shown and placed from code-behind). -->
+        <Grid x:Name="ConsentLayer" Grid.RowSpan="2" Visibility="Collapsed" TabFocusNavigation="Cycle">
+            <Border Background="Transparent" />
+            <Border x:Name="ScrimTop" VerticalAlignment="Top" Background="{ThemeResource KmScrimBrush}" />
+            <Border x:Name="ScrimBottom" Background="{ThemeResource KmScrimBrush}" />
+            <ScrollViewer x:Name="DialogScroller" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                <ContentPresenter x:Name="DialogHost" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="24,0,24,24" />
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </UserControl>

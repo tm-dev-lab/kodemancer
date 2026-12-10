@@ -42,7 +42,16 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Preferences = _saved.With(options);
         Start = new StartViewModel(new StartActions(() => OpenProjectCommand.ExecuteAsync(null), OpenPathAsync,
             () => Navigate(ShellPage.Settings)), services);
-        Board = new BoardHostViewModel(services.Launcher, () => Navigate(ShellPage.Conversation));
+        Board = new BoardHostViewModel(services.Launcher, () => Navigate(ShellPage.Conversation),
+            new AutonomyConsentViewModel(services.Processes, services.Time));
+        Board.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(BoardHostViewModel.ConsentScene))
+            {
+                OnPropertyChanged(nameof(IsModalOpen));
+                OnPropertyChanged(nameof(SceneState));
+            }
+        };
         Chip = TitleChip.None;
         NeedsYou = NeedsYouSummary.Nothing;
     }
@@ -87,6 +96,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public bool HasProject => Project is not null;
 
+    /// <summary>A dialog covers the page (S3b, or M3-24's consent): only Esc acts, and focus stays inside it.</summary>
+    public bool IsModalOpen => Start.IsCreateGitOpen || Board.Consent.IsOpen;
+
     /// <summary>The title bar's second word: the project name, or "No project open" (S1).</summary>
     public string TitleProject => Project?.Name ?? ShellText.NoProjectOpen;
 
@@ -105,6 +117,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             _ => "start:folder-not-found",
         },
         ShellPage.Start => Start.RecentLoaded ? "start" : "start:reading",
+        ShellPage.Board when Board.ConsentScene is { } consent => "board:" + consent,
         ShellPage.Board => Board.State switch
         {
             BoardHostState.Opening => Board.ShowSkeleton ? "board:loading" : "board:opening",
@@ -204,6 +217,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _skeletonTimer = null;
         _skeleton = false;
         Branch = null;
+        Board.CloseDialogs();
         Show(null);
     }
 
@@ -238,6 +252,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void SetPage(ShellPage page, bool remember)
     {
+        if (page != ShellPage.Board)
+            Board.CloseDialogs(); // the consent dialog belongs to the Board; leaving the page closes it unanswered
         if (remember && page != Page)
             _history.Push(Page);
         Page = page;

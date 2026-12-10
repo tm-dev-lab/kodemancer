@@ -119,8 +119,8 @@ public sealed partial class ShellWindow : Window
     {
         if (e.PropertyName is nameof(BoardHostViewModel.State))
             Appear(_board, MotionMoment.LoadingToContent);
-        if (e.PropertyName is nameof(BoardHostViewModel.Digest))
-            WriteReport(); // the harness waits for a reload (a card moved) while the scene word stays board:content
+        if (e.PropertyName is nameof(BoardHostViewModel.Digest) or nameof(BoardHostViewModel.IsAutonomous))
+            WriteReport(); // the harness waits for a reload (a card moved) or the switch's mode while the scene word stays
     }
 
     /// <summary>Puts the page in the host, selects its navigation item and plays the page motion (premium bar 6).</summary>
@@ -206,7 +206,7 @@ public sealed partial class ShellWindow : Window
     /// <summary>Focus on the page's primary action, once the page is laid out (a page just put in the host is not).</summary>
     private void FocusPrimary() => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
     {
-        if (ViewModel.Start.IsCreateGitOpen)
+        if (ViewModel.IsModalOpen)
             return;
         if (ViewModel.Page == ShellPage.Start)
             _start.FocusPrimary();

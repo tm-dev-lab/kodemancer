@@ -15,6 +15,10 @@ public static class Ui
 
     public static Visibility ShowIfText(string? value) => string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>A row shown when either of its two texts is there (the card's chip row: the badge or "Decided alone").</summary>
+    public static Visibility ShowIfAnyText(string? first, string? second) => string.IsNullOrEmpty(first) && string.IsNullOrEmpty(second)
+        ? Visibility.Collapsed : Visibility.Visible;
+
     // x:Bind function arguments take paths and literals, not enum members, so each case has its own function.
     public static Visibility Attention(RecentStatusTone tone) => Show(tone == RecentStatusTone.Attention);
 
@@ -78,6 +82,12 @@ public static class Ui
     public static double BarWidth(double? fraction, double width) => Math.Clamp(fraction ?? 0, 0, 1) * width;
 
     public static string Code(PresentationError? error) => error?.Code ?? string.Empty;
+
+    /// <summary>M3-24: the switch segment's state for Narrator (UIA ItemStatus): "Selected" or nothing.</summary>
+    public static string Selected(bool selected) => selected ? AutonomyText.Selected : string.Empty;
+
+    /// <summary>The Guided segment: selected while the feature is not Autonomous.</summary>
+    public static string SelectedUnless(bool autonomous) => Selected(!autonomous);
 
     public static string Detail(PresentationError? error) => error?.Detail ?? string.Empty;
 }

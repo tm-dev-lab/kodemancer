@@ -58,6 +58,37 @@ internal static class Motion
         Fade(element, MotionCatalog.For(moment, reduced));
     }
 
+    /// <summary>
+    /// M3-24, a dialog leaving (S10's exit): opacity to 0 on the moment's curve, then <paramref name="done"/> (the caller
+    /// collapses the element); the opacity is set back to 1 so the next appearance starts clean.
+    /// </summary>
+    public static void Disappear(UIElement element, MotionMoment moment, bool reduced, Action done)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        ArgumentNullException.ThrowIfNull(done);
+        var spec = MotionCatalog.For(moment, reduced);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (spec.Kind == MotionKind.Instant || spec.Duration <= TimeSpan.Zero)
+        {
+            done();
+            return;
+        }
+        var compositor = visual.Compositor;
+        var (x1, y1, x2, y2) = spec.Bezier;
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0f, 1f);
+        fade.InsertKeyFrame(1f, 0f, compositor.CreateCubicBezierEasingFunction(new Vector2(x1, y1), new Vector2(x2, y2)));
+        fade.Duration = spec.Duration;
+        var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+        visual.StartAnimation("Opacity", fade);
+        batch.End();
+        batch.Completed += (_, _) =>
+        {
+            visual.Opacity = 1;
+            done();
+        };
+    }
+
     private static void Fade(UIElement element, MotionSpec spec)
     {
         var visual = ElementCompositionPreview.GetElementVisual(element);

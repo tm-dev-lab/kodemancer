@@ -136,6 +136,12 @@ public sealed record RunnerOptions
     /// paused project stops at the next safe point in any mode and from any host. Null: never paused. Must not throw.
     /// </summary>
     public Func<bool>? Paused { get; init; }
+
+    /// <summary>
+    /// M3-24 review F-03: whether the user withdrew the consent of an Autonomous run (switched back to Guided); read at the same
+    /// safe points as <see cref="Paused"/>, in Autonomous mode only. Null: never withdrawn. Must not throw.
+    /// </summary>
+    public Func<bool>? AutonomyWithdrawn { get; init; }
 }
 
 /// <summary>One approved task: the parsed file, the SHA-256 of its bytes now (DLV-005) and its skills, read by the caller.</summary>

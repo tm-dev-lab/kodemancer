@@ -13,6 +13,12 @@ internal static class AppFixtures
     /// <summary>Frame 5: 012 not running, T03 delivered, T04 blocked after three rejections.</summary>
     public static FixtureRepo Blocked() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-blocked"));
 
+    /// <summary>
+    /// M3-24: 012 in Autonomous (its own consent, $15.00), not running; T03 delivered after one decision taken alone, T04 in
+    /// review after two (the gap2/AutonomousConsent inset's card).
+    /// </summary>
+    public static FixtureRepo DecidedAlone() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-decided-alone"));
+
     /// <summary>Specs, the queued 011, the planning 013 and the idea; 012 is planned but not approved.</summary>
     public static FixtureRepo Base() => FixtureRepo.Build(Layer("invoicer"));
 

@@ -29,6 +29,15 @@ public enum MotionMoment
 
     /// <summary>"2 of 5 delivered" and the spend figures cross-fade, 120 ms linear; no counting up.</summary>
     ProgressAndSpend,
+
+    /// <summary>
+    /// M3-24: a dialog over the board appears. S10 has no dialog row, so it takes the storyboard's enter: fade in with a 6 px
+    /// rise, 180 ms decelerate (as S3b's dialog does).
+    /// </summary>
+    DialogEnters,
+
+    /// <summary>M3-24: the dialog leaves. S10's exit ("Needs-you panel leaves"): fade out, 120 ms accelerate; no movement.</summary>
+    DialogLeaves,
 }
 
 public enum MotionKind
@@ -99,7 +108,7 @@ public static class MotionCatalog
         }
         return moment switch
         {
-            MotionMoment.PageNavigation or MotionMoment.FirstRunAppear or MotionMoment.EmptyOrErrorState =>
+            MotionMoment.PageNavigation or MotionMoment.FirstRunAppear or MotionMoment.EmptyOrErrorState or MotionMoment.DialogEnters =>
                 new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx),
             MotionMoment.LoadingToContent => new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx, SkeletonDelay),
             MotionMoment.NavigationSelection => new MotionSpec(MotionKind.Slide, ms180, MotionEasing.Decelerate),
@@ -107,6 +116,7 @@ public static class MotionCatalog
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),
             MotionMoment.CardChangesColumn => new MotionSpec(MotionKind.Slide, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
             MotionMoment.CardReachesDelivered => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
+            MotionMoment.DialogLeaves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Accelerate),
             _ => throw new ArgumentOutOfRangeException(nameof(moment), moment, null),
         };
     }

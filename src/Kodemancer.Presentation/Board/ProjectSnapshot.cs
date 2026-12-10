@@ -40,7 +40,15 @@ public sealed record LaneView(
     RunningLine? Running,
     SpendView Spend,
     IReadOnlyList<ModelTokens> TokensPerModel,
-    IReadOnlyList<SpecProblem> Problems);
+    IReadOnlyList<SpecProblem> Problems)
+{
+    /// <summary>
+    /// M3-24: the feature's own Autonomous consent (<c>state/project.autonomy.json</c>), or null. Only a feature-scope consent
+    /// counts here: the lane's switch records and withdraws that scope only (project scope comes with Settings, M3-15). An
+    /// unreadable consent file reads as none (fail closed: Guided), never as a problem, so the lane is still drawn.
+    /// </summary>
+    public Hosting.Delivery.AutonomyConsent? Consent { get; init; }
+}
 
 /// <summary>One task on the lane.</summary>
 /// <param name="Attempt">The number of the latest attempt (0 before the first).</param>

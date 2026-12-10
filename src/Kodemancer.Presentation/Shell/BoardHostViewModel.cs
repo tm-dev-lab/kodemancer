@@ -1,5 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Kodemancer.Core.Delivery;
+using Kodemancer.Hosting.Delivery;
 using Kodemancer.Presentation.Board;
 
 namespace Kodemancer.Presentation.Shell;
@@ -38,10 +40,54 @@ public sealed record StateErrorCard(string SpecId, string Title, string Body, st
 /// M3-05: the Board page host: its header (title, the project line, New feature) and the shell-level states S4, S5 and
 /// S7. M3-06 (vertical slice, read-only): the active lane (<see cref="Lane"/>, updated in place so a card that changes
 /// column can move), "No feature is running", In line and Ideas. No actions here: the approval and stuck panels are M3-10's,
-/// Open on a row is M3-14's.
+/// Open on a row is M3-14's. M3-24 UI part A: the lane's Guided | Autonomous switch is live (<see cref="IsAutonomous"/>,
+/// <see cref="ChooseAutonomousCommand"/>, <see cref="ChooseGuidedCommand"/>) with its consent dialog (<see cref="Consent"/>).
 /// </summary>
-public sealed partial class BoardHostViewModel(ILauncher launcher, Action newFeature) : ObservableObject
+public sealed partial class BoardHostViewModel : ObservableObject
 {
+    private readonly ILauncher _launcher;
+    private readonly Action _newFeature;
+    private string? _root;
+
+    public BoardHostViewModel(ILauncher launcher, Action newFeature, AutonomyConsentViewModel? consent = null)
+    {
+        _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
+        _newFeature = newFeature ?? throw new ArgumentNullException(nameof(newFeature));
+        Consent = consent ?? new AutonomyConsentViewModel(new SystemProcessRunner(), TimeProvider.System);
+        Consent.Closed += OnConsentClosed;
+        Consent.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(AutonomyConsentViewModel.IsOpen) or nameof(AutonomyConsentViewModel.Identity))
+                OnPropertyChanged(nameof(ConsentScene));
+        };
+    }
+
+    /// <summary>The Autonomous consent dialog (M3-24), drawn over the dimmed board with the lane's header lit.</summary>
+    public AutonomyConsentViewModel Consent { get; }
+
+    /// <summary>The switch's selection: the active feature has its own consent (read from the snapshot, or just recorded).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModeName))]
+    public partial bool IsAutonomous { get; private set; }
+
+    /// <summary>The harness's word for the switch (scene report): <c>guided</c>, <c>autonomous</c>, or empty without a lane.</summary>
+    public string ModeWord => !Lane.HasLane ? string.Empty : IsAutonomous ? "autonomous" : "guided";
+
+    /// <summary>Narrator's name for the switch's group: "How this feature runs: Guided".</summary>
+    public string ModeName => AutonomyText.ModeName(IsAutonomous);
+
+    /// <summary>Withdrawing the consent failed (no frame): the plain line under the header, the code beside; null otherwise.</summary>
+    [ObservableProperty]
+    public partial PresentationError? ModeProblem { get; private set; }
+
+    /// <summary>The harness's word for the dialog: null when closed, else <c>autonomous-consent</c> or its identity state.</summary>
+    public string? ConsentScene => !Consent.IsOpen ? null : Consent.Identity switch
+    {
+        IdentityCheck.Checking => "consent-checking",
+        IdentityCheck.Missing => "consent-identity-missing",
+        IdentityCheck.Unreadable => "consent-git-unreadable",
+        _ => "autonomous-consent",
+    };
     [ObservableProperty]
     public partial BoardHostState State { get; private set; } = BoardHostState.Opening;
 
@@ -103,6 +149,7 @@ public sealed partial class BoardHostViewModel(ILauncher launcher, Action newFea
         if (project is null)
             return;
         ProjectName = project.Name;
+        _root = project.Root;
         Subtitle = BoardHeader.Subtitle(project);
         State = project.Phase switch
         {
@@ -126,6 +173,10 @@ public sealed partial class BoardHostViewModel(ILauncher launcher, Action newFea
     {
         var active = laneReadable ? snapshot?.Active : null;
         Lane.Apply(active is null ? null : BoardDisplay.Lane(active));
+        IsAutonomous = Lane.HasLane && Lane.Display.Autonomous;
+        // The dialog is about one feature: another feature (or none) on the lane closes it unanswered.
+        if (Consent.IsOpen && (!Lane.HasLane || Lane.Display.SpecId != Consent.SpecId))
+            Consent.Cancel();
         ShowNoFeature = laneReadable && snapshot is { Active: null };
         NoFeatureBody = snapshot is null ? string.Empty : BoardDisplay.NoFeatureBody(snapshot.Queue);
         ShowLists = snapshot is not null;
@@ -136,12 +187,53 @@ public sealed partial class BoardHostViewModel(ILauncher launcher, Action newFea
     }
 
     [RelayCommand(CanExecute = nameof(CanCreateFeature))]
-    private void NewFeature() => newFeature();
+    private void NewFeature() => _newFeature();
 
     [RelayCommand]
     private void OpenStateFolder()
     {
         if (ErrorCard is { } card)
-            launcher.OpenFolder(card.Folder);
+            _launcher.OpenFolder(card.Folder);
+    }
+
+    /// <summary>Autonomous on the switch: opens the consent dialog for the active feature (nothing changes until it is accepted).</summary>
+    [RelayCommand]
+    private Task ChooseAutonomous()
+    {
+        if (IsAutonomous || Consent.IsOpen || !Lane.HasLane || _root is null)
+            return Task.CompletedTask;
+        ModeProblem = null;
+        return Consent.OpenAsync(_root, Lane.Display);
+    }
+
+    /// <summary>
+    /// Guided on the switch while Autonomous: withdraws the feature's consent at once, no dialog (the frame's "switch back to
+    /// Guided"); work in progress is kept. A failed save keeps Autonomous and says why.
+    /// </summary>
+    [RelayCommand]
+    private void ChooseGuided()
+    {
+        if (!IsAutonomous || !Lane.HasLane || _root is null)
+            return;
+        var withdrawn = AutonomyConsents.Withdraw(new DeliveryPaths(_root), ConsentScope.Feature, Lane.Display.SpecId);
+        if (withdrawn is not null)
+        {
+            ModeProblem = new PresentationError(withdrawn.Code, withdrawn.Detail);
+            return;
+        }
+        ModeProblem = null;
+        IsAutonomous = false;
+    }
+
+    /// <summary>The page is left or the window wants the dialog gone: closes it unanswered.</summary>
+    public void CloseDialogs() => Consent.Cancel();
+
+    private void OnConsentClosed(bool accepted)
+    {
+        if (accepted)
+        {
+            ModeProblem = null;
+            IsAutonomous = true; // the feed reloads the file a moment later and reads the same
+        }
     }
 }

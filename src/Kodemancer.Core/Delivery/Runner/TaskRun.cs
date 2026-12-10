@@ -46,8 +46,8 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         {
             if (ct.IsCancellationRequested)
                 return new RunReport(RunEnd.Cancelled, RunnerCodes.Cancelled, Doc.Id, "cancelled");
-            if (PausedBeforeAttempt() is { } paused) // M3-24 F-05: the one Pause, at the safe point before a session
-                return paused;
+            if (StoppedBeforeAttempt() is { } stopped) // M3-24 F-05 and F-03: Pause or Guided, at the safe point before a session
+                return stopped;
             var step = Task.Status switch
             {
                 DTS.Todo or DTS.ChangesRequested or DTS.InProgress => await ExecuteAsync().ConfigureAwait(false),

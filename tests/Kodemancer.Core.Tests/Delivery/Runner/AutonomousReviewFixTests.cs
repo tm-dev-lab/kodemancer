@@ -175,6 +175,34 @@ public sealed class AutonomousReviewFixTests : IDisposable
         Assert.Equal(2, _fx.Executor.Calls.Count);
     }
 
+    [Theory]
+    [InlineData(AutonomyMode.Autonomous, true)]
+    [InlineData(AutonomyMode.Guided, false)]
+    public async Task Run_ConsentWithdrawnBetweenAttempts_AutonomousStopsAtTheSafePoint_ReviewF03(AutonomyMode mode, bool stops)
+    {
+        var withdrawn = false;
+        _fx.Reviewer.Script.Enqueue(r =>
+        {
+            withdrawn = true; // the user switches back to Guided while the first attempt is reviewed
+            return _fx.Reviewer.Reject(r);
+        });
+        var options = new RunnerOptions { Mode = mode, Clock = () => Now, AutonomyWithdrawn = () => withdrawn };
+
+        var report = await Run(options);
+
+        if (!stops)
+        {
+            Assert.Equal(RunEnd.Completed, report.End); // only an Autonomous run reads it
+            return;
+        }
+        Assert.Equal((RunEnd.Stopped, AutonomyCodes.Withdrawn), (report.End, report.Code));
+        Assert.Single(_fx.Executor.Calls); // the next attempt did not start
+        Assert.Equal(DeliveryTaskStatus.ChangesRequested, _fx.TaskState("T1").Status); // work kept
+        Assert.Null(report.Parked); // a stop, not a park
+        Assert.Null(_fx.State().Parked);
+        Assert.Equal(RunEnd.Completed, (await Run(options with { Mode = AutonomyMode.Guided })).End); // the next run, Guided
+    }
+
     [Fact]
     public async Task Run_PausedBeforeTheFirstTask_NothingStarts_F05()
     {

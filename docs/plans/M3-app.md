@@ -1018,6 +1018,83 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   other tier types are ignored, a malformed context tier makes the cost invalid. Tests: prices and limits per id,
   a known spend, the Haiku tier, `--max-usd` binding without `pricing_unknown`.
 
+- 2026-12-10: M3-24 UI part A written (Presentation + App; not yet reviewed; box not ticked). Scope: the live
+  Guided | Autonomous switch, the consent dialog (gap2/AutonomousConsent) and the "Decided alone · N" chip.
+  - Switch: the snapshot carries the feature's own consent (`LaneView.Consent`, read by `LaneProjection` through
+    `AutonomyConsents.For`, feature scope only; a project consent, none or an unreadable file reads Guided and is never a
+    `SpecProblem`, so S7 does not hide the lane). `BoardHostViewModel.IsAutonomous` follows it; the feed already watches
+    `state/`, so a recorded or withdrawn consent comes back on the next reload. The segments are two named buttons with
+    UIA ItemStatus "Selected" (Narrator) and the help text "How this feature runs: …". Autonomous opens the dialog;
+    Guided while Autonomous withdraws the feature's consent at once (no dialog), with a plain line and the code if the
+    save fails (fail closed: Autonomous stays). M3-06 follow-up (b) is done.
+  - Dialog (`AutonomyConsentViewModel`, `AutonomyText`, `AutonomyConsentDialog`): the frame's title, intro naming the
+    feature, five rows with the frame's icons (XAML paths from the mockup's SVG), the spending limit field, the two lines
+    and the footer. "To stop" names Pause "at the top of the window" (owner, gap3: Pause lives in the title bar). The
+    limit is optional: prefilled with the run's cap when there is one, else empty, which records no limit. A typed limit
+    takes "$15", "15.00", "$1,000.50" (a comma only as a strict thousands group, review F-01: "15,50" or "1,5" is an
+    error, never 1550 or 15); anything else, at most $0, more than two decimals or not above the money already spent is a
+    plain inline error (info tone) and the primary is off. "Turn on
+    Autonomous" records the feature consent through `AutonomyConsents.Record` with who = Git's `user.name` read by M3-05's
+    read-only queries (`GitRepositoryCreator.UserNameAsync`, shared now), when = the clock, the typed limit. Not through
+    `AutonomyConsents.Accept`: it reads the identity through LibGit2Sharp and falls back to "Kodemancer", so it would
+    record a name the user never set (and ignores the UI tests' `GIT_CONFIG_GLOBAL`). Without a Git name the primary stays
+    off with M3-05's words and the two `git config` lines (never set by the app); Git not startable shows its code. A
+    failed save keeps the dialog open with the code. The dialog closes unanswered when the lane shows another feature (or
+    none), the page changes or the project closes.
+  - Modal: the Board hosts its own layer (`BoardView.ConsentLayer`): the scrim above and below the lane's header band
+    (`LaneView.HeaderBand`), a transparent shield so the lit switch cannot be clicked, `TabFocusNavigation="Cycle"`.
+    `ShellViewModel.IsModalOpen` (S3b or the consent) gates the accelerators and the page focus; Esc cancels (window
+    accelerator and the dialog's own KeyDown); Enter in the limit field is the primary, once a key was released inside the
+    dialog (review N-4: a held Enter never accepts); focus starts in the limit field and returns to the switch. The
+    dialog's name is on the control with its own peer (a named dialog window, review N-7). Scene words `board:autonomous-consent`, `board:consent-checking`,
+    `board:consent-identity-missing`, `board:consent-git-unreadable`; the scene report gains `mode`
+    (`guided`/`autonomous`).
+  - Motion: S10 has no dialog row, so `DialogEnters` takes the storyboard's enter (fade, 6 px rise, 180 ms decelerate,
+    as S3b) and `DialogLeaves` its exit (fade out, 120 ms accelerate, `Motion.Disappear`, then the layer collapses);
+    reduced: 100 ms cross-fade; none in screenshot mode.
+  - Chip: `CardDisplay.DecidedAlone` ("Decided alone · 2", info tone, the frame's sparkle) at the left of the card's top
+    row, beside any badge; Narrator reads "Decided alone 2 times" in the card's name, after the column. A task with
+    decisions is a full card in every column, a delivered one included (else a compact card would drop the chip).
+  - Fixture layer `tests/fixtures/app/invoicer-decided-alone` (012 with its own consent; T03 delivered with one decision,
+    T04 in review with two, $0.88), read by the real reader in a Linux test.
+  - UI scenes: `autonomous-consent-dark-1440x900`, `autonomous-consent-light-1440x900` (live board, the dialog open,
+    nothing recorded), `autonomous-accepted-dark-1440x900` (accepting writes `state/project.autonomy.json` with scope
+    feature, 012, "Kodemancer Test", 15.00; the report's mode and the button's ItemStatus read Autonomous),
+    `board-decided-alone-dark-1440x900`.
+  - Deviations from the frame: the dialog is centred in the content pane under the lit band (the frame puts it left of
+    centre to leave room for the inset, which is an annotation); the inset's "Reviewing" status on the card is not drawn
+    (the card has no status line today); the receipt's "Decided alone" section is Review's (M3-12).
+  - Choices the frame leaves open: the switch reads feature-scope consent only (a project consent alone reads Guided);
+    a typed limit must be above the money already spent; the limit is optional (owner, see the Decision Log): the field
+    starts with the run's cap when there is one, else empty ("No limit"), the helper says "Optional. Leave empty for no
+    limit…", and Accept with an empty field records a consent without a limit; a card with decisions is Full in every
+    column, Delivered included; the dialog records
+    through `AutonomyConsents.Record` with the git CLI identity (the M3-05 check) because `Accept` reads LibGit2Sharp
+    config and falls back to "Kodemancer"; one extra UI scene, `autonomous-accepted-dark-1440x900`, proves the write.
+  - Not done here (part B and later): Pause, the Autonomous badge, the 80% warning, parked and paused states, project
+    scope.
+  - Consent drives the run: `ProjectSession` passes every run's settings (a chained feature included) through
+    `AutonomyConsents.FollowConsent`. A run left Guided for a spec with its own feature consent runs Autonomous, capped by
+    `AutonomyConsents.EffectiveCap` (the smaller of the run's cap and the consent's limit, either alone, or none);
+    Supervised and an explicit Autonomous are kept; no consent or an unreadable file stays Guided. Review F-04: until
+    M3-15 gives the switch project scope, the app's run path follows the feature's consent only (a project consent alone
+    leaves the app's run Guided), so the switch never reads Guided while the run is Autonomous; M3-15 makes the switch
+    reflect any covering consent. The CLI's explicit `--autonomy autonomous` still accepts a project consent.
+  - Review F-02: the lane's limit, fraction and Narrator spend name use the same `EffectiveCap`, so the lane shows the
+    limit the run will use (feature consent $20 and no run cap: $20; run cap $15 and consent $10: $10).
+  - Review F-03, switching to Guided stops at the next safe point: an Autonomous run carries
+    `RunnerOptions.AutonomyWithdrawn` (the consent it started under is no longer recorded, or the file cannot be read),
+    read with the Pause check before each executor and reviewer session. It stops with `autonomy_withdrawn` (CLI exit 2),
+    not parked, work kept; a session already running is not cut; the next run starts Guided. Turning Autonomous on
+    during a Guided run applies from the next run: the current one stays Guided. Review F-05: the check compares the whole
+    consent record (scope, feature, who, when, limit), so accepting again mid-run, with another limit or none, also stops
+    the run with `autonomy_withdrawn`; the next run starts under the new consent and its cap.
+  - No limit by default (owner): a consent may carry no limit, which is no cap; the engine's consent check and the
+    priced-model check follow it (Decision Log, 2026-12-10, owner).
+  - Linux checks: `scripts/test.sh` green, 3939 tests after review round 2 (Core 2960, Presentation 348, PowerShell 291, Cli 149,
+    Testing 83, Hosting 94, Shell 14). The UI-test project builds on Linux; the changed App code-behind (`BoardView`, `LaneView`,
+    `AutonomyConsentDialog`, `Motion`, `Ui`, `SceneReport`) compiled against Windows App SDK 2.7.2 with stubs for the
+    XAML-generated fields. XAML compile, the scenes, Narrator and the motion stay Windows CI and owner checks.
 
 ## Decision Log
 
@@ -1319,6 +1396,14 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   memory and time (kill-on-close, process cap, memory cap); `PosixCommandRunner` has no caps; the folder boundary is
   a static check of the command text. Code the gate cannot read (a script file, interpreter logic) can write anywhere
   the user can. Follow-up pending owner decision (e.g. a restricted token or AppContainer, BLUEPRINT's later layer).
+- 2026-12-10 (owner, M3-24 UI part A): no spending limit by default; optional per feature. The consent's
+  `spend_limit_usd` may be null: a consent without a limit means no cap (the run's explicit cap, if any, still applies),
+  not "stop at once"; a cap above the consent's limit is refused only when the consent has one; and
+  `autonomy_needs_priced_model` applies only when a limit or an explicit cap is in force (without any cap an unpriced
+  model may run Autonomous, its spend shown as unknown). The dialog's field is optional and validated only when typed.
+- 2026-12-10 (M3-24 UI part A review, N-3): the consent file alone now switches the app's runs to Autonomous, and a
+  script the command gate cannot read (a script file, interpreter logic) could write `.kodemancer/state/project.autonomy.json`.
+  Accepted residual risk until M3-26 confines writes; M3-26 should make `.kodemancer/state` read-only to commands.
 - 2026-12-10 (follow-up, Windows CI timing): several time-limited tests time out on the shared Windows
   runner under load: `FrontMatterTests.Parse_AliasBombAsKey_IsInvalidYamlPromptly` (twice),
   `ApprovalBrokerTests.RequestAsync_NoTimeoutByDefault_WaitsForTheHuman_MarketAuditQ3`, a Regex timeout in

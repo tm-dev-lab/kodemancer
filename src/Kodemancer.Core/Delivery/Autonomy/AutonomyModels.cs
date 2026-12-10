@@ -129,7 +129,7 @@ public static class AutonomyCodes
     /// <summary>(0) A consent needs a positive spending limit.</summary>
     public const string LimitInvalid = "spend_limit_invalid";
 
-    /// <summary>(0) Review F-06: Autonomous runs under a spending limit, so every model it may call needs prices in the catalog.</summary>
+    /// <summary>(0) Review F-06: an Autonomous run under a spending limit needs prices for every model it may call (none needed without one).</summary>
     public const string NeedsPricedModel = "autonomy_needs_priced_model";
 
     /// <summary>(8) The feature's spending reached 80% of its limit.</summary>
@@ -140,6 +140,9 @@ public static class AutonomyCodes
 
     /// <summary>(9) The project is paused; nothing starts until it is resumed.</summary>
     public const string Paused = "project_paused";
+
+    /// <summary>Review F-03: the user switched back to Guided during an Autonomous run; it stopped at a safe point.</summary>
+    public const string Withdrawn = "autonomy_withdrawn";
 
     public const string RewriteInvalid = "rewrite_invalid";
     public const string RewriteFailed = "rewrite_failed";
