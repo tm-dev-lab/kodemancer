@@ -247,16 +247,22 @@ public sealed class ProofRunner
     private BlockInfo Missing(string program, string detail) => new(
         ProofCodes.MissingProgram, BlockClass.Environmental, Redact($"program `{program}`: {detail}"));
 
-    /// <summary>DLV-048, fail closed (M2-06 review F-03): a redactor timeout withholds the text instead of throwing.</summary>
-    private string Redact(string text)
+    private string Redact(string text) => RedactOrWithhold(_options.Redact, text);
+
+    /// <summary>
+    /// DLV-048, fail closed (M2-06 review F-03): a redactor timeout withholds the text instead of throwing. Shared by
+    /// every text the app sends to a model or stores (M2-09 review F-03).
+    /// </summary>
+    public static string RedactOrWithhold(Func<string, string> redact, string text)
     {
+        ArgumentNullException.ThrowIfNull(redact);
         try
         {
-            return _options.Redact(text);
+            return redact(text);
         }
         catch (RegexMatchTimeoutException ex)
         {
-            Trace.TraceWarning($"proof text of {text.Length} chars withheld: redaction timed out ({ex.Pattern.Length}-char pattern)");
+            Trace.TraceWarning($"text of {text.Length} chars withheld: redaction timed out ({ex.Pattern.Length}-char pattern)");
             return Unredactable;
         }
     }

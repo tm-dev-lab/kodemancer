@@ -99,7 +99,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   (DLV-052, RPL-044, RPL-048); low confidence never blocks (DLV-053); findings list by id kept or
   closed; one demotion (finding on a file outside the diff → observation); `weakens_checks` raises
   the §4.1 escalation; flaky pass must be acknowledged. Tier normal. Deps M2-04. Est. 300.
-- [ ] **M2-09** Reviewer session: facts assembled by the app (DLV-050): criteria, `base...HEAD`
+- [x] **M2-09** Reviewer session: facts assembled by the app (DLV-050): criteria, `base...HEAD`
   diff within a budget (smallest files first, omitted listed), each proof entry as `$ cmd` plus the
   app's output (RPL-042), executor claims labelled as claims, open findings, other tasks out of
   scope (RPL-043); read-only tools plus `diff_file`, no `run_command` (LTP-039; O3); cross-lab
@@ -232,6 +232,19 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-09 done after one review round (same complex executor). `Delivery/Review`:
+  facts built by the app from the reviewed commit (DLV-050: criteria, smallest-first diff within a
+  48 KiB budget with omitted patches listed, proof as `$ cmd` plus output, executor claims labelled
+  as claims, open findings, other tasks out of scope), all free text through the fail-closed
+  redactor (DLV-048); read-only tools plus `diff_file` (served from the app's diff), no
+  `run_command` (LTP-039, O3 default); reviewer bound through `TierResolver` (RPL-012); reviewed SHA
+  must equal the proof's tested SHA (`evidence_stale`); one contract repair plus one evidence
+  re-ask; still-invalid criteria become not met and an APPROVED ends `Unverified`, never approved
+  (DLV-055, RPL-038). Review round 1: F-01 a missing file cited as `path:line:col` was skipped
+  (fail-open), F-02 `diff_file` could not reach a path that is a suffix of another, F-03 claims and
+  finding texts were not redacted. +676 code lines (over the 600 line; accepted, the last 45 were
+  review fixes). Windows CI green. For M2-11: whether `Unverified` counts as an attempt; the caller
+  guarantees a clean worktree (tools read it live). Open: `@` in a path-shaped citation is skipped.
 - 2026-12-10: M2-22 done, approved first round. Root cause of the `env` chain blow-up: each
   wrapper suffix re-walked its own suffixes (exponential); now walked once. Caps (fail closed on
   every consumer: run_command deny `command_too_complex`, proof refusal, danger classifier excluded,

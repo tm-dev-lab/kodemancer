@@ -115,7 +115,7 @@ public static class ReviewContract
         var warnings = new List<DeliveryWarning>();
         var open = context.KnownFindings.Where(f => f.Status == FindingStatus.Open).ToList();
         var stillOpen = StillOpen(v, open);
-        var changed = context.ChangedFiles.Select(Normalize).ToList();
+        var changed = context.ChangedFiles.Select(ReviewPaths.Normalize).ToList();
         var reviewerBlocks = v.Verdict == ReviewVerdict.ChangesRequested;
 
         // Under CHANGES_REQUESTED a HIGH always blocks, at any confidence and anywhere (DLV-056: HIGH is never demoted).
@@ -212,22 +212,9 @@ public static class ReviewContract
     /// </summary>
     private static bool OutsideDiff(string path, List<string> changed)
     {
-        var cited = Normalize(path);
+        var cited = ReviewPaths.Normalize(path);
         var ambiguous = cited.Length == 0 || cited.IndexOfAny(['*', '?']) >= 0 || (cited.Length > 2 && cited.IndexOf(':', 2) >= 0) || cited.Split('/').Contains("..");
-        return changed.Count > 0 && !ambiguous && !changed.Any(c => EndsWithSegments(c, cited) || EndsWithSegments(cited, c));
-    }
-
-    private static bool EndsWithSegments(string full, string tail) =>
-        tail.Length > 0 && (full.Equals(tail, StringComparison.OrdinalIgnoreCase) || full.EndsWith("/" + tail, StringComparison.OrdinalIgnoreCase));
-
-    private static string Normalize(string path)
-    {
-        var p = path.Trim().Replace('\\', '/').TrimEnd('/');
-        while (p.StartsWith("./", StringComparison.Ordinal))
-        {
-            p = p[2..];
-        }
-        return p;
+        return changed.Count > 0 && !ambiguous && !changed.Any(c => ReviewPaths.EndsWithSegments(c, cited) || ReviewPaths.EndsWithSegments(cited, c));
     }
 
     private static bool SameId(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
