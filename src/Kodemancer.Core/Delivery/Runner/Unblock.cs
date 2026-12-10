@@ -39,6 +39,12 @@ public static class Unblock
     public static IReadOnlyList<UnblockOption> OptionsFor(TaskState task, TaskTier planned)
     {
         ArgumentNullException.ThrowIfNull(task);
+        if (task.Status == DeliveryTaskStatus.NeedsYou && task.HostSetup is not null)
+        {
+            // Decision Log M1 Q2: only setup-done resumes the same attempt (no `continue`). M2-15 review F-01: a verify that
+            // can never pass must not trap the task, so the human can still reopen it (counted, their choice).
+            return [Retry, Revise];
+        }
         if (task.Status == DeliveryTaskStatus.NeedsYou)
         {
             return task.ResumeStatus == DeliveryTaskStatus.Approved
@@ -63,7 +69,8 @@ public static class Unblock
         }
         if (options.FirstOrDefault(o => o.Id == optionId) is not { } option)
         {
-            return new DeliveryError(RunnerCodes.UnknownOption, $"option '{optionId}' is not one of: {string.Join(", ", options.Select(o => o.Id))}");
+            var hint = task.HostSetup is null ? "" : " (to resume where it waits, run `setup-done` once the host setup is done)";
+            return new DeliveryError(RunnerCodes.UnknownOption, $"option '{optionId}' is not one of: {string.Join(", ", options.Select(o => o.Id))}{hint}");
         }
         if (option.Kind == UnblockKind.Continue)
         {
@@ -94,6 +101,7 @@ public static class Unblock
             Interruptions = 0,
             ReviewRetries = 0,
             Note = note,
+            HostSetup = null, // M2-15 review F-01: a reopened task no longer waits for its host setup
             TierFloor = option.Kind == UnblockKind.RetryHigherTier ? LastTier(task, planned) + 1 : null,
         };
     }

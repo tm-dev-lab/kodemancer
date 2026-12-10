@@ -112,7 +112,9 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
                 // RPL-022: a new session with the progress block, never a review.
                 return Save(after with { Interruptions = t.Interruptions + 1, Progress = outcome.Progress ?? t.Progress });
             case ExecutorEnd.NeedsYou:
-                return Park(outcome.NeedsYou ?? NeedsYouKind.Question, outcome.Code, outcome.Detail ?? outcome.Code, DTS.InProgress, after);
+                var setup = outcome.HostSetup is { } asked ? HostSetupResume.Redacted(asked) : null; // M2-15 review F-03: stored redacted
+                return Park(outcome.NeedsYou ?? NeedsYouKind.Question, outcome.Code, setup?.What ?? outcome.Detail ?? outcome.Code, DTS.InProgress,
+                    after with { HostSetup = setup }); // Q2: kept for setup-done's verify
             case ExecutorEnd.BudgetExceeded:
                 return Park(NeedsYouKind.Budget, BindingCap(), outcome.Detail ?? outcome.Code, DTS.InProgress, after);
             case ExecutorEnd.Cancelled:

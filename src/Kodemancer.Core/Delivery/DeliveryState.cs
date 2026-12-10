@@ -1,6 +1,7 @@
 using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Proof;
 using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Models;
 
 namespace Kodemancer.Core.Delivery;
 
@@ -189,6 +190,9 @@ public sealed record TaskState
 
     /// <summary>The reviewed SHA the human accepted (Supervised, weakened checks); integration does not wait twice for it.</summary>
     public string? AcceptedSha { get; init; }
+
+    /// <summary>Decision Log M1 Q2: the host setup a waiting task asked for; <c>setup-done</c> runs its verify command.</summary>
+    public HostSetupRequest? HostSetup { get; init; }
 }
 
 public sealed record AttemptRecord(int Number, TaskTier Tier, string? Model, DateTimeOffset StartedAt);

@@ -114,6 +114,12 @@ public sealed record RunnerOptions
     public Action<string>? CrashPoint { get; init; }
 
     public IProcessProbe Probe { get; init; } = new SystemProcessProbe();
+
+    /// <summary>
+    /// Decision Log M1 Q2: refreshes this process's environment from the host (the registry on Windows) so commands see
+    /// what a host setup installed; called once per run when a task has waited for host setup.
+    /// </summary>
+    public Action? RefreshHostEnvironment { get; init; }
 }
 
 /// <summary>One approved task: the parsed file, the SHA-256 of its bytes now (DLV-005) and its skills, read by the caller.</summary>
@@ -173,6 +179,10 @@ public static class RunnerCodes
     public const string NotWaiting = "not_waiting";
     public const string UnknownOption = "unknown_option";
     public const string TaskNotFound = "task_not_found";
+    public const string SpecNotFound = "spec_not_found";
+    public const string NotWaitingHostSetup = "not_waiting_host_setup";
+    public const string HostSetupVerifyFailed = "host_setup_verify_failed";
+    public const string HostSetupVerifyWithheld = "host_setup_verify_withheld";
     public const string FinalPassed = "final_verification_passed";
     public const string FinalFailed = "final_verification_failed";
     public const string FinalUnavailable = "final_verification_unavailable";

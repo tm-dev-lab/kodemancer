@@ -17,6 +17,7 @@ public static class CliApp
           kodemancer models [--provider <id>]
           kodemancer config check [--config <file>]
           kodemancer key set <connection> | key list | key remove <connection>   [--config <file>]
+          kodemancer setup-done <spec> <task> [--repo <path>]
           kodemancer --help | --version
 
         Config: JSON (see docs/config.sample.json). Default location: Windows %APPDATA%\Kodemancer\config.json,
@@ -28,6 +29,8 @@ public static class CliApp
         keyRef "none" marks a keyless local server; an explicit credman:TARGET is read as written.
         Session logs (JSONL, secrets redacted): %LOCALAPPDATA%\Kodemancer\sessions or ~/.local/share/kodemancer/sessions.
         run --proof "<command>" (repeatable): the run's proof commands; each exact command runs without a prompt.
+        setup-done: after you ran a task's host setup commands, refreshes the environment from the registry, runs the
+        request's verify command (never elevated) and, when it passes, resumes the same attempt; nothing is counted.
         Progress goes to stderr; the final answer goes to stdout. Ctrl+C stops the run.
         eval: scenarios declare the tools they need and how to find them; a scenario whose tool is not found is
         skipped, naming the tool and the probes tried. The summary is "P passed, F failed, S skipped"; a run where no scenario passed exits 9.
@@ -58,6 +61,7 @@ public static class CliApp
                 CliCommand.KeySet => KeyCommand.Set(cli, host),
                 CliCommand.KeyList => KeyCommand.List(cli, host),
                 CliCommand.KeyRemove => KeyCommand.Remove(cli, host),
+                CliCommand.SetupDone => await SetupDoneCommand.ExecuteAsync(cli, host, ct).ConfigureAwait(false),
                 _ => ExitCodes.Usage,
             };
         }

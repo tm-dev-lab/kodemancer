@@ -36,6 +36,8 @@ public sealed class RunnerFixture : IDisposable
 
     public WorktreeLayout Layout => _wt.Layout;
 
+    public string RepoPath => _wt.RepoPath;
+
     public DeliveryPaths Paths => new(_wt.RepoPath);
 
     public StateStore Store { get; }

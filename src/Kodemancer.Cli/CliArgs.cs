@@ -17,6 +17,7 @@ public enum CliCommand
     KeySet,
     KeyList,
     KeyRemove,
+    SetupDone,
 }
 
 /// <summary>Parsed command line. Options a command does not take are rejected by the parser.</summary>
@@ -46,6 +47,11 @@ public sealed record CliArgs(CliCommand Command)
     /// <summary><c>key set|remove &lt;connection&gt;</c>: the connection id.</summary>
     public string? Connection { get; init; }
 
+    /// <summary><c>setup-done &lt;spec&gt; &lt;task&gt;</c>: the spec and task ids.</summary>
+    public string? SpecId { get; init; }
+
+    public string? TaskId { get; init; }
+
     /// <summary><c>run --proof</c>, repeatable: the run's proof commands (BLUEPRINT principle 9, LTP-074 a).</summary>
     public IReadOnlyList<string> Proof { get; init; } = [];
 
@@ -65,6 +71,7 @@ public static class CliArgsParser
         [CliCommand.KeySet] = ["--config"],
         [CliCommand.KeyList] = ["--config"],
         [CliCommand.KeyRemove] = ["--config"],
+        [CliCommand.SetupDone] = ["--repo"],
     };
 
     public static Result<CliArgs, string> Parse(IReadOnlyList<string> args)
@@ -87,6 +94,9 @@ public static class CliArgsParser
                 break;
             case "eval":
                 command = CliCommand.Eval;
+                break;
+            case "setup-done":
+                command = CliCommand.SetupDone;
                 break;
             case "models":
                 command = CliCommand.Models;
@@ -206,6 +216,14 @@ public static class CliArgsParser
                 return Fail("`key set` and `key remove` take exactly one connection id");
             }
             parsed = parsed with { Connection = positional[0] };
+        }
+        else if (command == CliCommand.SetupDone)
+        {
+            if (positional.Count != 2 || positional.Any(string.IsNullOrWhiteSpace))
+            {
+                return Fail("`setup-done` takes a spec id and a task id");
+            }
+            parsed = parsed with { SpecId = positional[0], TaskId = positional[1] };
         }
         else if (positional.Count > 0)
         {

@@ -77,7 +77,7 @@ public static class RunCommand
             {
                 // M1-16: the variables holding the configured provider keys never reach a command, whatever their name.
             }))
-            .Append(new RequestHostSetupTool())
+            .Append(new RequestHostSetupTool(() => store.Load().Policy))
             .Select(t => (ITool)new ObservedTool(t, observer));
         var backend = new ObservedBackend(host.BackendOverride?.Invoke(model) ?? model.Backend, observer);
         log.Write("run_start", ("repo", repo), ("task", cli.Task), ("tier", cli.Tier.ToString()), ("connection", model.ConnectionId),

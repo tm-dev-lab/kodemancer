@@ -134,7 +134,7 @@ public sealed class ExecutorSession(ExecutorHost host)
         context.WriteGate = gate;
         context.ScopeGate = new ScopeWriteGate(task.Scope);
         var submit = new SubmitResultTool();
-        ITool[] tools = [.. FileTools.All(), new RunCommandTool(host.Runner, gate, host.Commands), new RequestHostSetupTool(), submit];
+        ITool[] tools = [.. FileTools.All(), new RunCommandTool(host.Runner, gate, host.Commands), new RequestHostSetupTool(() => store.Load().Policy), submit];
         var expected = new ResultExpectations(task.Criteria.Count, request.Brief.OpenFindings.Select(f => f.Id).ToList(), request.ContestedBefore);
         var sessionId = $"developer:{task.Id}:{runId}";
         var spending = new SpendingBackend(host.Backend, spendFile, usage => new SpendEntry(host.Clock(), request.SpecId, task.Id, "executor",

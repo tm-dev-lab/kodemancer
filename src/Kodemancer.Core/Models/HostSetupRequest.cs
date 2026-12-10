@@ -25,4 +25,10 @@ public sealed record HostSetupRequest(string What, string Why, string Origin, IR
 {
     /// <summary>The stable code of the scope (<c>user</c>, <c>machine</c>).</summary>
     public string ScopeCode => Scope == HostSetupScope.Machine ? "machine" : "user";
+
+    /// <summary>
+    /// M2-15 review F-03: redacting the stored request changed <see cref="VerifyCommand"/> (it held a secret, or the
+    /// redactor gave up), so the stored text is not the command and <c>setup-done</c> must not run it (fail closed).
+    /// </summary>
+    public bool VerifyWithheld { get; init; }
 }

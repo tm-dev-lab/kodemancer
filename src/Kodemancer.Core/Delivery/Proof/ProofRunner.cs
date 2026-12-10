@@ -137,31 +137,11 @@ public sealed class ProofRunner : Runner.ITaskProof
     /// </summary>
     private Result<CommandSpec, BlockInfo> Prepare(string entry, string worktree)
     {
-        if (ProofEntryCheck.ShellOperator(entry) is { } op)
-        {
-            return Refuse(ProofCodes.ShellOperator, $"`{entry}` uses the shell operator `{op}`; one proof entry is one command");
-        }
-        var tokenized = CommandTokenizer.Tokenize(entry);
-        if (!tokenized.TryGetValue(out var tokens))
-        {
-            return Refuse(ProofCodes.InvalidEntry, tokenized.Error);
-        }
-        if (ProofEntryCheck.TooComplex(tokens) is { } complex)
-        {
-            return Refuse(ProofCodes.TooComplex, $"`{entry}`: {complex}");
-        }
-        if (ProofEntryCheck.DeniedCommand(tokens, _options.Policy) is { } denied)
-        {
-            return Refuse(ProofCodes.DeniedCommand, $"`{entry}`: {denied}");
-        }
-        if (ProofEntryCheck.ShellWrapper(tokens) is { } wrapper)
-        {
-            return Refuse(ProofCodes.ShellWrapper, $"`{entry}`: {wrapper}; one proof entry is one program run directly");
-        }
         var windows = OperatingSystem.IsWindows();
-        if (ProgramResolver.CheckToken(tokens[0], windows) is { } tokenError)
+        var structural = ProofEntryCheck.Structural(entry, _options.Policy, windows);
+        if (!structural.TryGetValue(out var tokens))
         {
-            return Refuse(ProofCodes.InvalidEntry, tokenError);
+            return Refuse(structural.Error.Code, structural.Error.Detail);
         }
         // PATH is the same in every entry's environment; only the temp folder differs, so a placeholder serves here.
         var env = Environment(Path.Combine(TempRoot, "km-proof"));

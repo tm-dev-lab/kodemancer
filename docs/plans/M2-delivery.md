@@ -139,7 +139,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   state; (b) real kill of a test-only host at seeded random times on Linux and windows-latest until
   COMPLETED, final tree equal to an uninterrupted run, receipts equal apart from timestamps. Tier
   complex, Win CI. Deps M2-13, M1 closed. Est. 250 (Testing).
-- [ ] **M2-15** Host-setup resume (Decision Log M1 Q2): the parked task waits;
+- [x] **M2-15** Host-setup resume (Decision Log M1 Q2): the parked task waits;
   `kodemancer setup-done <spec> <task>` refreshes the environment from the registry (HKCU/HKLM
   `Environment`), runs the verify command non-elevated, resumes the same attempt; nothing counted.
   Tier normal, Win CI. Deps M2-11. Est. 150.
@@ -232,6 +232,21 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-15 done after one review round (fixed one tier up, complex) plus a merge of main.
+  The runner now keeps the request on the parked task (`TaskState.HostSetup`, fields redacted at park
+  time; a verify changed by redaction is `VerifyWithheld` and never run). `HostSetupResume` behind
+  `kodemancer setup-done <spec> <task>`: shared run lock (`ReconcileStep.Lock`, takes over a dead
+  run), verify through `ProofRunner` (all checks, project policy, secret env dropped, never elevated)
+  with the registry environment; pass → same attempt resumes, nothing counted; fail →
+  `host_setup_verify_failed`, still waiting. `RegistryEnvironment.Compose` (pure): raw values merged,
+  user wins, PATH machine then user, REG_EXPAND_SZ expanded against the merged map; logon-session
+  variables (USERNAME, USERDOMAIN, USERPROFILE, COMPUTERNAME, PROCESSOR_ARCHITECTURE) kept from the
+  process. `request_host_setup` refuses at request time a verify the proof path would refuse
+  (`ProofEntryCheck`, shared with `ProofRunner` in the same order). Round 1: F-01 HIGH a refused or
+  always-failing verify left the wait with no way out (now `unblock` offers `retry`/`revise_task`, not
+  `continue`); F-02 expansion against the stale process env; F-03 request stored unredacted; F-04
+  `USERNAME=SYSTEM` from HKLM. Open for M2-13: wire `RefreshHostEnvironment` in `deliver`, CLI
+  `unblock`, exit codes (setup-done uses 10). Windows CI green; merged tree identical to the gated SHA.
 - 2026-12-10: M2-12 done after two review rounds plus one integration round (same complex
   executor). `Delivery/Runner/Reconciler` (pure: tasks, tiers, Git view → typed actions MarkDone,
   Cleanup, Reopen, CommitWip, Block; flags and sweep decision kept apart, so a second plan has no

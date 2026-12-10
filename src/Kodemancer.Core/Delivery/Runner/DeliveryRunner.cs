@@ -48,6 +48,8 @@ public sealed class DeliveryRunner
             var state = new RunState(_parts.Store, specId);
             if ((state.Load() ?? state.Prepare(order)) is { } broken)
                 return Stopped(broken, null);
+            if (state.State.Tasks.Any(t => t.NeedsYou.Any(n => n.Kind == NeedsYouKind.HostSetup)))
+                _parts.Options.RefreshHostEnvironment?.Invoke(); // Q2: a fresh process still holds the old environment
             // M2-18: a confirmed final-fix task lives only in the state (added on confirmation); it joins the run last.
             if (state.State.Final is { Fix: { } fix } && state.State.Tasks.Any(t => t.TaskId == fix.Id) && tasks.All(t => t.Task.Id != fix.Id))
             {

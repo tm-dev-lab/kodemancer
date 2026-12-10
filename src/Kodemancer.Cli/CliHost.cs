@@ -38,6 +38,12 @@ public sealed class CliHost
     /// <summary>Resolves the tools eval scenarios declare (tests: a fake probe runner).</summary>
     public Func<ToolResolver> Tools { get; init; } = () => ToolResolver.System;
 
+    /// <summary><c>setup-done</c>: the host's persistent environment (tests: a fake registry).</summary>
+    public Kodemancer.Core.Delivery.Runner.IHostEnvironmentSource HostEnvironment { get; init; } = new Kodemancer.Core.Tools.Commands.Windows.RegistryEnvironment();
+
+    /// <summary><c>setup-done</c>: runs the verify command (tests: a fake runner).</summary>
+    public Func<Kodemancer.Core.Tools.Commands.ICommandRunner> CommandRunner { get; init; } = Kodemancer.Core.Tools.Commands.CommandRunners.ForCurrentOs;
+
     public static CliHost System() => new()
     {
         Out = Console.Out,

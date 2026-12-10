@@ -17,19 +17,24 @@ internal static class ReconcileStep
     /// with the takeover proof (M2-03). If clearing fails, the lock is left in place on purpose (not released): once this
     /// process exits it is stale again, so the next run gets a new proof instead of losing it.
     /// </summary>
-    public static Result<RunLock, DeliveryError> Lock(RunnerParts parts, string specId, List<DeliveryWarning> warnings)
+    public static Result<RunLock, DeliveryError> Lock(RunnerParts parts, string specId, List<DeliveryWarning> warnings) =>
+        Lock(parts.Main, parts.Layout, parts.Paths.LockFile(specId), parts.Options.Probe, parts.Options.CrashPoint, warnings);
+
+    /// <summary>The same lock from its parts, for a caller outside the runner (M2-15 <c>setup-done</c>).</summary>
+    public static Result<RunLock, DeliveryError> Lock(GitRepository main, WorktreeLayout layout, string lockFile, IProcessProbe probe,
+        Action<string>? crashPoint, List<DeliveryWarning> warnings)
     {
-        var locked = RunLock.Acquire(parts.Paths.LockFile(specId), parts.Options.Probe);
+        var locked = RunLock.Acquire(lockFile, probe);
         if (!locked.TryGetValue(out var runLock) || runLock.Takeover is not { } proof)
             return locked;
-        var cleared = WorktreeSweep.ClearStaleLocks(parts.Main, parts.Layout, proof);
+        var cleared = WorktreeSweep.ClearStaleLocks(main, layout, proof);
         if (!cleared.TryGetValue(out var files))
             return new DeliveryError(cleared.Error.Code, "stale Git locks of the dead run could not be cleared: " + cleared.Error);
         if (files.Count > 0)
             warnings.Add(new DeliveryWarning(ReconcileCodes.StaleLocksCleared, string.Join(", ", files)));
         try
         {
-            parts.Options.CrashPoint?.Invoke(ReconcileCrashPoints.AfterLocksCleared);
+            crashPoint?.Invoke(ReconcileCrashPoints.AfterLocksCleared);
         }
         catch
         {
