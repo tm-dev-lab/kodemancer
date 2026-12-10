@@ -1590,6 +1590,15 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     owner vocabulary question for later.
   - (d) The implicit `Offset` animation slides a card on any offset change, so cards also slide on window resize or
     re-layout, not only on a column change. Owner hand check.
+- 2026-12-10 (M3-24 UI part B review, follow-ups):
+  - (a) A feature parked under a project-only consent shows a disabled "Raise the limit" with no reason. Add a short
+    reason in M3-15 (the limit belongs to the project's yes).
+  - (b) `AutonomyDisplay.RaiseFor` does not check the run cap against the spend: with own limit < run cap <= spent the
+    flyout opens with no valid value. Add `ceiling > spent` and show the "set when opened" reason.
+  - (c) The Board passes the launch `--spend-cap` to `QueueOrder.Answered`, the session passes `Settings(id).MaxUsd`.
+    They agree today; feed both from one source when M3-07 hosts the session in the shell.
+  - (d) `ShellStatus.BoardHeader` still holds "1 being built", "no feature yet" and "no active feature" outside
+    `BoardText` (pre-existing).
 
 ## Outcomes
 
