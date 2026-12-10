@@ -1,6 +1,7 @@
 using Kodemancer.Core.Agents;
 using Kodemancer.Core.Binding;
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Delivery.Events;
 using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Integration;
@@ -88,13 +89,15 @@ public static class DeliveryComposer
         var integration = new IntegrationService(main, wt, new StateStore(paths), who, (p, w, sha) => proof.RunAsync(p, w, sha, false, CancellationToken.None),
             new IntegrationOptions { CrashPoint = host.CrashPoint });
         var resolve = (Tier t) => Bound(host, binder!.Resolve(t));
+        var autonomous = settings.Autonomy == AutonomyMode.Autonomous;
         var executor = new LoggedExecutor(tier => !resolve(TierPolicy.ModelTier(tier)).TryGetValue(out var m) ? null : new ExecutorHost
         {
             Backend = m.Backend,
             Model = m.Model,
             Connection = m.ConnectionId,
             Pricer = m.Pricing is { } price ? price.Price : null,
-            PolicyFor = r => new ModeOverrideStore(ProjectPolicy.StoreFor(host, r), settings.Mode),
+            // M3-24 (1): Autonomous implies Full auto; what Full auto still asks about is denied alone in the session.
+            PolicyFor = r => new ModeOverrideStore(ProjectPolicy.StoreFor(host, r), autonomous ? PermissionMode.FullAuto : settings.Mode),
             Shell = ShellParser.Instance,
             Human = listeners?.Human,
             Events = listeners?.Permissions ?? new RecordingEventSink(),
@@ -102,7 +105,11 @@ public static class DeliveryComposer
             Configure = o => m.Apply(o).TryGetValue(out var applied) ? applied : o,
         }, paths);
         var reviewer = new LoggedReviewer(t => Bound(host, binder!.Resolver.ResolveReviewer(t)), paths, settings.SpecId);
-        return new DeliveryRunner(main, wt, who, executor, proof, reviewer, integration, Options(settings, host, listeners?.Events));
+        // M3-24 F-05: the one Pause stops any run, the CLI's too, at its next safe point.
+        var options = Options(settings, host, listeners?.Events) with { Paused = () => ProjectPause.IsPaused(paths) };
+        if (autonomous && binder is not null) // M3-24 (3): the planner's model rewrites a stuck task once
+            options = options with { Rewriter = new ModelTaskRewriter(() => resolve(ModelConfig.DefaultTier(AgentFunction.Plan))) };
+        return new DeliveryRunner(main, wt, who, executor, proof, reviewer, integration, options);
     }
 
     /// <summary>
@@ -124,6 +131,21 @@ public static class DeliveryComposer
                 return problem;
         }
         return null;
+    }
+
+    /// <summary>
+    /// M3-24 review F-06: the first model a run of <paramref name="tasks"/> may call that the catalog has no prices for, or null:
+    /// the executor and reviewer of every tier from the lowest planned one up (as <see cref="Unbound"/>), and the planner that
+    /// rewrites a stuck task. A spending limit cannot be measured without prices.
+    /// </summary>
+    public static string? Unpriced(ModelBinder binder, IReadOnlyList<TaskDocument> tasks)
+    {
+        ArgumentNullException.ThrowIfNull(binder);
+        ArgumentNullException.ThrowIfNull(tasks);
+        var models = new List<Result<ResolvedModel, BindingError>> { binder.Resolve(ModelConfig.DefaultTier(AgentFunction.Plan)) };
+        for (var t = tasks.Count == 0 ? TaskTier.Complex + 1 : tasks.Min(x => x.Tier); t <= TaskTier.Complex; t++)
+            models.AddRange([binder.Resolve(TierPolicy.ModelTier(t)), binder.Resolver.ResolveReviewer(TierPolicy.ModelTier(t))]);
+        return models.Where(m => m.IsSuccess).Select(m => m.Value).FirstOrDefault(m => m.Pricing is null)?.Model;
     }
 
     /// <summary>The resolved model, with its backend replaced when the host says so (tests).</summary>

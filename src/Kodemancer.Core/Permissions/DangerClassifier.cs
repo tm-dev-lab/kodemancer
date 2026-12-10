@@ -7,7 +7,7 @@ namespace Kodemancer.Core.Permissions;
 /// argument rules (LTP-054, links followed), so the disk facts of LTP-082 reduce to protected
 /// folders and root cover, placed against the working directory and the root (<see cref="PathFacts"/>).
 /// </summary>
-public static class DangerClassifier
+public static partial class DangerClassifier
 {
     private static readonly HashSet<string> PrivilegeWords = new(StringComparer.Ordinal) { "sudo", "doas", "su", "pkexec", "run0", "runas", "gsudo" };
 
@@ -71,11 +71,22 @@ public static class DangerClassifier
         }
         if (opaque || isShellWrapper || expanded.Any(CommandLists.IsWrapperCommand))
         {
-            return new(DangerKind.Doubt, "a shell, wrapper or interpreter runs code that cannot be judged from text (LTP-083)");
+            // M3-24 F-07: a target computed at run time ($HOME, ~, a bare `cd`) is never contained: nothing confines writes at run time.
+            return new(DangerKind.Doubt, "a shell, wrapper or interpreter runs code that cannot be judged from text (LTP-083)")
+            {
+                OpaqueOnly = Contained(expanded, facts, where) && ComputedTarget(expanded, opaque, where) is null,
+            };
         }
+        if (LaunchedComputedTarget(tokens, where) is { } launched)
+        {
+            // M3-24 F-07: never opaque-only; in Full auto without Autonomous this goes to the judge or the human.
+            return new(DangerKind.Doubt, $"a shell or interpreter started by another program has a target computed at run time: {launched} (LTP-083)");
+        }
+        // A plain program gets `$HOME` as literal text (no shell expands it); a .cmd/.bat target is a shell wrapper (above), and
+        // its arguments were already refused on `%` and `!` (LTP-053 BatBadBut).
         if (tokens.Any(HasDynamicText))
         {
-            return new(DangerKind.Doubt, "a variable or substitution construct (LTP-083)");
+            return new(DangerKind.Doubt, "a variable or substitution construct (LTP-083)") { OpaqueOnly = Contained(expanded, facts, where) };
         }
         if (facts.Any(f => f.Contains(PathFact.CoversRoot)))
         {
@@ -145,6 +156,43 @@ public static class DangerClassifier
     }
 
     private static DangerAssessment Excluded(string reason) => new(DangerKind.Excluded, reason);
+
+    /// <summary>
+    /// M3-24 F-04: a doubt is only opaque when no LTP-082 fact is known against it, in its own tokens or in the commands a
+    /// wrapper's text expands to (<c>sh -c 'cat /etc/passwd'</c>): no path on the root, none that cannot be placed inside it,
+    /// none under a protected folder. F-07 adds <see cref="ComputedTarget"/> for wrapped code. Interpreter code the gate cannot read
+    /// is the accepted residual risk of Full auto: the Job Object limits processes, memory and time, not where files are written,
+    /// and the folder boundary is a static check of the command text (BLUEPRINT §4.1 (10)).
+    /// </summary>
+    private static bool Contained(IReadOnlyList<IReadOnlyList<string>> expanded, List<List<PathFact>> facts, CommandLocation where)
+    {
+        if (facts.Any(f => f.Any(fact => fact != PathFact.None)))
+        {
+            return false;
+        }
+        // Linear over the expansion (F-07 follow-up, CommandHardeningTests DoS bound): a wrapper's token suffix holds its
+        // parent's token objects, and a token read as an argument there already got every fact it can get at index 0.
+        var roots = new List<IReadOnlyList<string>>();
+        foreach (var cmd in expanded)
+        {
+            if (roots.Any(root => IsSuffixOf(cmd, root)))
+            {
+                continue;
+            }
+            roots.Add(cmd);
+            for (var i = 0; i < cmd.Count; i++)
+            {
+                foreach (var candidate in PathFacts.Candidates(cmd[i]))
+                {
+                    if (PathFacts.Of(candidate, where, argument: i > 0) != PathFact.None)
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
 
     private static bool HasDynamicText(string token) =>
         token.Contains('$', StringComparison.Ordinal) || token.Contains('`', StringComparison.Ordinal)

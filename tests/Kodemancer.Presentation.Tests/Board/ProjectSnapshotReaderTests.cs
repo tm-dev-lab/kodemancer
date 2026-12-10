@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Presentation.Board;
 using Kodemancer.Testing.Repos;
@@ -186,6 +187,23 @@ public sealed class ProjectSnapshotReaderTests
         Assert.Equal([DTS.Integrating, DTS.Integrating], lane.Cards.Take(2).Select(c => c.Status));
         Assert.All(lane.Cards.Take(2), c => Assert.Equal(BoardColumn.Delivered, c.Column));
         Assert.Equal(2, lane.Delivered);
+    }
+
+    [Fact]
+    public void Read_TaskWithDecisionsTakenAlone_CardCountsThem_M3_24()
+    {
+        using var repo = AppFixtures.Live();
+        var store = new StateStore(new DeliveryPaths(repo.Root));
+        var current = store.Load("012").Value;
+        var at = DateTimeOffset.UnixEpoch;
+        var decisions = new[] { AloneDecision.Of(DecisionKind.CommandDenied, AutonomyCodes.DangerousCommand, at, ["git push"]),
+            AloneDecision.Of(DecisionKind.QuestionAnswered, AutonomyCodes.MostCarefulOption, at, ["keep the old format?"]) };
+        var tasks = current.State!.Tasks.Select(t => t.TaskId == "T03" ? t with { DecidedAlone = decisions } : t).ToList();
+        Assert.True(store.Save(current.State with { Tasks = tasks }, current.Hash).IsSuccess);
+
+        var lane = AppFixtures.Read(repo).Active!;
+
+        Assert.Equal([0, 0, 2, 0, 0], lane.Cards.Select(c => c.DecidedAlone));
     }
 
     [Fact]

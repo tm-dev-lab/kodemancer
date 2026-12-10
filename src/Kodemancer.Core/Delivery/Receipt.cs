@@ -1,3 +1,4 @@
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Models;
 
 namespace Kodemancer.Core.Delivery;
@@ -57,6 +58,9 @@ public sealed record Receipt
 
     /// <summary>M2-26: for the <c>final_fix</c> task only, who confirmed it (the human or the run's mode, Guided or Autonomous).</summary>
     public FinalFixConfirmedBy? ConfirmedBy { get; init; }
+
+    /// <summary>M3-24: every decision Autonomous mode took alone for this task (kind, reason, time, details; redacted).</summary>
+    public IReadOnlyList<AloneDecision> DecidedAlone { get; init; } = [];
 
     public required DateTimeOffset StartedAt { get; init; }
 

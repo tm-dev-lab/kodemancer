@@ -38,6 +38,7 @@ internal static class RunnerReceipt
             StartedAt = task.AttemptLog.Count > 0 ? task.AttemptLog[0].StartedAt : now,
             CompletedAt = now,
             ConfirmedBy = confirmedBy,
+            DecidedAlone = task.DecidedAlone, // M3-24: redacted when recorded (AloneDecision.Of)
         }.ToJson();
     }
 }

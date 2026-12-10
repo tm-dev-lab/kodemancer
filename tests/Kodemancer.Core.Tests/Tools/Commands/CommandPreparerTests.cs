@@ -59,4 +59,21 @@ public sealed class CommandPreparerTests
         Assert.True(node.IsSuccess);
         Assert.False(node.Value.IsShellWrapper);
     }
+
+    /// <summary>
+    /// M3-24 F-07: a plain program gets <c>$HOME</c> or <c>%USERPROFILE%</c> as literal text, but cmd.exe expands <c>%VAR%</c> and
+    /// <c>!VAR!</c> in a batch file's arguments, so a .cmd/.bat target refuses them (BatBadBut, LTP-053) before any mode applies.
+    /// </summary>
+    [Theory]
+    [InlineData("%USERPROFILE%")]
+    [InlineData("!USERPROFILE!")]
+    [InlineData("--out=%HOME%\\x")]
+    public void Prepare_BatchTargetWithEnvironmentReference_IsRefused_F07(string arg)
+    {
+        using var ws = new TempWorkspace();
+        Assert.False(Prepare(ws, "npm", "run", arg).IsSuccess);
+        var node = Prepare(ws, "node", "x.js", "$HOME");
+        Assert.True(node.IsSuccess);
+        Assert.False(node.Value.IsShellWrapper);
+    }
 }

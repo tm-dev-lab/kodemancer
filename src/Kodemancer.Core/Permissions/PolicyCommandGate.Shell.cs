@@ -277,6 +277,11 @@ public sealed partial class PolicyCommandGate
                 result.Add(ShellFinding.Allow(f.Subject) with { Auto = true });
                 continue;
             }
+            if (danger.Kind == DangerKind.Doubt && RunOpaqueDoubts && danger.OpaqueOnly)
+            {
+                result.Add(ShellFinding.Allow(f.Subject) with { Auto = true, JudgeReason = $"{OpaqueRuns}: {danger.Reason}" });
+                continue;
+            }
             if (danger.Kind == DangerKind.Doubt && _judge is not null)
             {
                 var redacted = SecretRedactor.ForEvent(text);

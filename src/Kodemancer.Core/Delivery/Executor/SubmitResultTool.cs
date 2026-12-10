@@ -43,7 +43,7 @@ public sealed class SubmitResultTool : ITool
           "needs_scope":{"type":"object","additionalProperties":false,"required":["paths","reason"],"properties":{
             "paths":{"type":"array","items":{"type":"string"}},"reason":{"type":"string"}}},
           "question":{"type":"object","additionalProperties":false,"required":["text"],"properties":{
-            "text":{"type":"string"},"options":{"type":"array","items":{"type":"string"}}}}}}
+            "text":{"type":"string"},"options":{"type":"array","items":{"type":"string"},"description":"The choices, the most careful first."}}}}}
         """));
 
     public Task<ToolOutput> ExecuteAsync(JsonElement args, ToolContext ctx, CancellationToken ct)

@@ -54,6 +54,12 @@ public sealed record SessionStatus(SessionPhase Phase, string? SpecId, RunReport
 {
     /// <summary>Whether a background task is live (the close dialog is needed).</summary>
     public bool IsBusy => Phase is SessionPhase.Opening or SessionPhase.Running or SessionPhase.CloseRequested or SessionPhase.Cancelling;
+
+    /// <summary>
+    /// M3-24 (9): the project is paused (<see cref="ProjectSession.Pause"/>): a live run stops at its next safe point, nothing
+    /// starts and the queue does not move until <see cref="ProjectSession.Resume"/>.
+    /// </summary>
+    public bool Paused { get; init; }
 }
 
 /// <summary>Stable codes of <see cref="SessionError"/>; a refusal keeps Core's code (<c>lock_held</c>, <c>another_feature_active</c>).</summary>

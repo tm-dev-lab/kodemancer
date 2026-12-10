@@ -4,6 +4,7 @@ using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Permissions;
 using Kodemancer.Hosting;
+using Kodemancer.Hosting.Delivery;
 
 namespace Kodemancer.Presentation.Session;
 
@@ -44,6 +45,7 @@ public sealed partial class ProjectSession : IAsyncDisposable
         _permissions = new PermissionTap(this);
         // "Always" is saved in the project's command settings (LTP-079), the store the executors read.
         _broker = new ApprovalBroker(project => ProjectPolicy.StoreFor(options.Host, project), _permissions);
+        _status = _status with { Paused = ProjectPause.IsPaused(_paths) };
     }
 
     /// <summary>The project folder (the repository's working folder).</summary>
@@ -159,6 +161,42 @@ public sealed partial class ProjectSession : IAsyncDisposable
         return Status;
     }
 
+    /// <summary>
+    /// M3-24 (9): the one Pause for everything. Saved in the project's state (<see cref="ProjectPause"/>), so the CLI and a
+    /// reopened app see it too; a live run stops at its next safe point (an integration is never cut, DLV-068) and the session
+    /// ends Idle with <see cref="SessionStatus.Paused"/>; nothing starts and the queue does not move until <see cref="Resume"/>.
+    /// </summary>
+    public Result<SessionStatus, SessionError> Pause()
+    {
+        if (ProjectPause.Pause(_paths, DateTimeOffset.UtcNow) is { } notSaved)
+            return new SessionError(notSaved.Code, notSaved.Detail);
+        lock (_gate)
+        {
+            if (_disposed || _status.Phase == SessionPhase.Closed)
+                return _status;
+            Set(_status with { Paused = true });
+            if (_status.IsBusy)
+                CancelRun();
+            return _status;
+        }
+    }
+
+    /// <summary>M3-24 (9): lifts the pause and, from a session not opened or idle, resumes the project's active feature (as <see cref="Open"/>).</summary>
+    public Result<SessionStatus, SessionError> Resume()
+    {
+        if (ProjectPause.Resume(_paths) is { } notLifted)
+            return new SessionError(notLifted.Code, notLifted.Detail);
+        lock (_gate)
+        {
+            if (_disposed || _status.Phase == SessionPhase.Closed)
+                return _status;
+            Set(_status with { Paused = false });
+            if (_status.Phase is not (SessionPhase.NotOpened or SessionPhase.Idle))
+                return _status;
+        }
+        return Launch(null, SessionPhase.NotOpened, SessionPhase.Idle);
+    }
+
     /// <summary>The command approvals waiting for the human now (redacted, LTP-077).</summary>
     public IReadOnlyList<PendingApproval> PendingApprovals
     {
@@ -237,7 +275,7 @@ public sealed partial class ProjectSession : IAsyncDisposable
     {
         lock (_gate)
         {
-            if (_status.Phase != SessionPhase.Running)
+            if (_status.Phase != SessionPhase.Running || _status.Paused || ProjectPause.IsPaused(_paths))
                 return false;
             Set(_status with { Phase = SessionPhase.Opening, SpecId = next });
             return true;

@@ -62,7 +62,11 @@ public sealed record TaskCard(
     decimal Usd,
     string? Commit,
     NeedsYouKind? WaitingFor,
-    string? BlockCode);
+    string? BlockCode)
+{
+    /// <summary>M3-24: how many decisions Autonomous mode took alone for the task (the chip; the entries are in its state and receipt).</summary>
+    public int DecidedAlone { get; init; }
+}
 
 public enum RunningKind
 {

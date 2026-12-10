@@ -1,6 +1,7 @@
 using Kodemancer.Core.Binding;
 using Kodemancer.Core.Catalog;
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Core.Git;
@@ -73,12 +74,18 @@ public static class DeliveryService
             return HostingError.Of(loadedFolder.Error.ToString());
         if (folder.Tasks.Problems.Count > 0)
             return HostingError.Of(string.Join("; ", folder.Tasks.Problems.Select(p => $"{p.FileName}: {p.Error}")));
+        var allowed = Allowed(paths, settings);
+        if (!allowed.TryGetValue(out var effective))
+            return allowed.Error;
+        settings = effective;
         var loaded = ConfigFile.Load(host, configPath, repo);
         if (!loaded.TryGetValue(out var file))
             return HostingError.Of(loaded.Error);
         var binder = new ModelBinder(file.Config, catalog(), host, null);
         if (DeliveryComposer.Unbound(binder, folder.Tasks.Tasks) is { } unbound)
             return HostingError.Of(unbound);
+        if (Allowed(settings, binder, folder.Tasks.Tasks) is { } unpriced)
+            return unpriced;
         var built = DeliveryComposer.Build(settings, host, main, paths, binder, listeners);
         if (!built.TryGetValue(out var runner))
             return HostingError.Of(built.Error);
@@ -86,6 +93,43 @@ public static class DeliveryService
         if (!runTasks.TryGetValue(out var tasks))
             return HostingError.Of(runTasks.Error.ToString());
         return new PreparedDelivery(main, runner, folder, tasks, settings);
+    }
+
+    /// <summary>
+    /// M3-24: a paused project starts nothing (9); Autonomous needs a recorded consent (0), and its spending limit is the run's
+    /// cap or, without one, the consent's; a cap above the accepted limit needs a new consent. Codes, never display words.
+    /// </summary>
+    public static Result<DeliverySettings, HostingError> Allowed(DeliveryPaths paths, DeliverySettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(settings);
+        if (!ProjectPause.CheckNotPaused(paths).TryGetValue(out _))
+            return new HostingError(AutonomyCodes.Paused, $"the project is paused, so {settings.SpecId} does not start until the project is resumed");
+        if (settings.Autonomy != AutonomyMode.Autonomous)
+            return settings;
+        var consent = AutonomyConsents.For(paths, settings.SpecId);
+        if (!consent.TryGetValue(out var found))
+            return new HostingError(consent.Error.Code, consent.Error.Detail);
+        if (found is null)
+            return new HostingError(AutonomyCodes.ConsentMissing, $"Autonomous needs the user's consent for {settings.SpecId} or the project first");
+        if (settings.MaxUsd is { } cap && cap > found.SpendLimitUsd)
+            return new HostingError(AutonomyCodes.LimitAboveConsent,
+                $"the spending limit {cap} USD is above the {found.SpendLimitUsd} USD accepted for Autonomous; record a new consent first");
+        return settings with { MaxUsd = settings.MaxUsd ?? found.SpendLimitUsd };
+    }
+
+    /// <summary>
+    /// M3-24 review F-06: Autonomous refuses up front, with <see cref="AutonomyCodes.NeedsPricedModel"/>, a model the catalog
+    /// has no prices for: its spending limit could never be measured, and every queued feature would park on it one by one.
+    /// Other modes are not concerned (their caps are checked where they are set).
+    /// </summary>
+    public static HostingError? Allowed(DeliverySettings settings, ModelBinder binder, IReadOnlyList<TaskDocument> tasks)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.Autonomy != AutonomyMode.Autonomous || DeliveryComposer.Unpriced(binder, tasks) is not { } model)
+            return null;
+        return new HostingError(AutonomyCodes.NeedsPricedModel,
+            $"Autonomous needs prices for every model it may call, so its spending limit can be measured; the catalog lists none for {model}");
     }
 
     /// <summary><c>unblock</c> and <c>accept</c> (Q12); the final-fix options (M2-18) go to <see cref="DeliveryRunner.ConfirmFinalFix"/>.</summary>

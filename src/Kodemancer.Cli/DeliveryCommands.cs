@@ -169,8 +169,12 @@ public static class DeliveryCommands
 
     private static string R(string text) => SecretRedactor.Redact(text);
 
-    /// <summary>A service error: a binding error is worded like every other command's (names only, never a key).</summary>
-    internal static int Fail(CliHost host, HostingError error) => Fail(host, error.Binding is { } b ? CliApp.Describe(b) : error.Message);
+    /// <summary>
+    /// A service error: a binding error is worded like every other command's (names only, never a key); a coded refusal
+    /// (M3-24: <c>project_paused</c>, <c>autonomy_consent_missing</c>, <c>autonomy_needs_priced_model</c>...) leads with its code.
+    /// </summary>
+    internal static int Fail(CliHost host, HostingError error) => Fail(host, error.Binding is { } b ? CliApp.Describe(b)
+        : error.Code == HostingError.Invalid ? error.Message : $"{error.Code}: {error.Message}");
 
     internal static int Fail(CliHost host, string message)
     {

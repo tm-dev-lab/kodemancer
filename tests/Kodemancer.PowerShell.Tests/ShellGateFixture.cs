@@ -15,7 +15,8 @@ internal sealed class ShellGateFixture : IDisposable
     private readonly string _parent;
 
     public ShellGateFixture(
-        CommandPolicy policy, bool windows = false, ICommandJudge? judge = null, Func<string, bool>? isExecutable = null, Func<string, bool>? fileExists = null)
+        CommandPolicy policy, bool windows = false, ICommandJudge? judge = null, Func<string, bool>? isExecutable = null, Func<string, bool>? fileExists = null,
+        bool runOpaqueDoubts = false)
     {
         FileExists = fileExists ?? (_ => false);
         _parent = Path.Combine(Path.GetTempPath(), "km-shell-" + Guid.NewGuid().ToString("N"));
@@ -31,7 +32,7 @@ internal sealed class ShellGateFixture : IDisposable
         Store = new InMemoryPolicyStore(policy);
         var human = new Human(Events, this);
         Broker = new ApprovalBroker(_ => Store, human);
-        Gate = new PolicyCommandGate(Store, Broker, Events, () => Context, judge) { Windows = windows, ShellParser = ShellParser.Instance };
+        Gate = new PolicyCommandGate(Store, Broker, Events, () => Context, judge) { Windows = windows, ShellParser = ShellParser.Instance, RunOpaqueDoubts = runOpaqueDoubts };
         IsExecutable = isExecutable ?? (windows
             ? p => p.StartsWith(@"C:\bin\", StringComparison.OrdinalIgnoreCase) && p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
             : p => p.StartsWith("/usr/bin/", StringComparison.Ordinal));

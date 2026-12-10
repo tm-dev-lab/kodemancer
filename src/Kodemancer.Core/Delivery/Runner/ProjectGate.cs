@@ -56,7 +56,10 @@ public static class ProjectGate
         return active.IsSuccess ? Refusal(specId, active.Value!) : active.Error;
     }
 
-    /// <summary>The active spec other than <paramref name="except"/>, or null; an unreadable state fails closed (an error).</summary>
+    /// <summary>
+    /// The spec other than <paramref name="except"/> that holds the project's slot (<see cref="HoldsSlot"/>: active and not parked),
+    /// or null; an unreadable state fails closed (an error).
+    /// </summary>
     public static Result<ActiveFeature?, DeliveryError> FindActive(DeliveryPaths paths, string? except = null, IProcessProbe? probe = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
@@ -72,7 +75,7 @@ public static class ProjectGate
                 var loaded = store.Load(id);
                 if (!loaded.TryGetValue(out var snapshot))
                     return new DeliveryError(loaded.Error.Code, $"the state of spec '{id}' cannot be read, so it may be active: {loaded.Error.Detail}");
-                if (snapshot.State is { } s && IsActive(s))
+                if (snapshot.State is { } s && HoldsSlot(s))
                     return new ActiveFeature(id, Activity(s, RunLock.IsLive(paths.LockFile(id), probe ?? new SystemProcessProbe())));
             }
             return Result.Ok<ActiveFeature?, DeliveryError>(null);
@@ -88,6 +91,19 @@ public static class ProjectGate
         ArgumentNullException.ThrowIfNull(state);
         return state.Status != SpecStatus.Completed
             && (state.Delivering || state.Status == SpecStatus.Blocked || state.Tasks.Any(t => t.Status != DeliveryTaskStatus.Todo || t.Attempts > 0));
+    }
+
+    /// <summary>
+    /// M3-24 (7): an active feature holds the project's slot for others unless an Autonomous run parked it in Needs you; a parked
+    /// feature is still active for itself (answering it and resuming it pass <see cref="Enter"/>), but the queue goes on past it.
+    /// </summary>
+    public static bool HoldsSlot(SpecState state) => IsActive(state) && !IsParked(state);
+
+    /// <summary>M3-24 (7): the last Autonomous run of the feature parked it; a new run of it clears the mark.</summary>
+    public static bool IsParked(SpecState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.Parked is not null && state.Status != SpecStatus.Completed;
     }
 
     /// <summary>Spec ids name files, so they compare as paths do (case-insensitive on Windows), like M2-12's other-run check.</summary>

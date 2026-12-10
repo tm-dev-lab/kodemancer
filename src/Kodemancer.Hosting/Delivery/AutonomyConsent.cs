@@ -1,0 +1,137 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Autonomy;
+using Kodemancer.Core.Git;
+using Kodemancer.Core.Models;
+
+namespace Kodemancer.Hosting.Delivery;
+
+/// <summary>What a consent covers: every feature of the project, or one feature.</summary>
+public enum ConsentScope
+{
+    Project,
+    Feature,
+}
+
+/// <summary>
+/// M3-24 (0): the user's acceptance of the Autonomous consent dialog (mockup gap2/AutonomousConsent): who and when, what it
+/// covers and the spending limit per feature they accepted. Without one, Autonomous is refused (<see cref="AutonomyCodes.ConsentMissing"/>).
+/// </summary>
+/// <param name="SpecId">The feature for <see cref="ConsentScope.Feature"/>; null for the project.</param>
+public sealed record AutonomyConsent(ConsentScope Scope, string? SpecId, string AcceptedBy, DateTimeOffset AcceptedAt, decimal SpendLimitUsd);
+
+/// <summary>
+/// M3-24 (0): the recorded consents, in <c>.kodemancer/state/project.autonomy.json</c> (git-ignored like all state; a dotted name
+/// can never be a spec's state file, M3-08 F-01). Writes are atomic and compare-before-write; an unreadable file is a coded
+/// error, never read as consent (fail closed).
+/// </summary>
+public static class AutonomyConsents
+{
+    public const string FileName = "project.autonomy.json";
+
+    private sealed record ConsentFile(int Version, IReadOnlyList<AutonomyConsent> Consents);
+
+    public static string FilePath(DeliveryPaths paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        return Path.Combine(paths.StateDir, FileName);
+    }
+
+    /// <summary>
+    /// The user accepted the dialog: records the consent under the repository's Git identity (as plan approval records who,
+    /// M2-05), replacing an earlier one of the same scope. The limit must be positive: the dialog always shows one.
+    /// </summary>
+    public static Result<AutonomyConsent, DeliveryError> Accept(string repoRoot, ConsentScope scope, string? specId, decimal spendLimitUsd, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(repoRoot);
+        var opened = GitRepository.Open(repoRoot);
+        if (!opened.TryGetValue(out var main))
+            return new DeliveryError(opened.Error.Code, opened.Error.Detail);
+        using (main)
+        {
+            var who = GitIdentity.Resolve(main).TryGetValue(out var id) ? id : GitIdentity.From(null, null);
+            return Record(new DeliveryPaths(main.WorkingDirectory ?? main.OpenedPath), new AutonomyConsent(scope, specId, who.Name, now, spendLimitUsd));
+        }
+    }
+
+    public static Result<AutonomyConsent, DeliveryError> Record(DeliveryPaths paths, AutonomyConsent consent)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(consent);
+        if (consent.SpendLimitUsd <= 0)
+            return new DeliveryError(AutonomyCodes.LimitInvalid, $"the spending limit must be above zero, not {consent.SpendLimitUsd}");
+        if ((consent.Scope == ConsentScope.Feature) != (consent.SpecId is not null) || (consent.SpecId is { } id && !DeliveryIds.IsValid(id)))
+            return new DeliveryError(DeliveryCodes.InvalidId, "a feature consent names one valid spec id; a project consent names none");
+        var read = Read(paths);
+        if (!read.TryGetValue(out var current))
+            return read.Error;
+        var kept = current.Consents.Where(c => !Same(c, consent.Scope, consent.SpecId)).Append(consent).ToList();
+        return Write(paths, kept, current.Hash) is { } error ? error : consent;
+    }
+
+    /// <summary>Removes the consent of that scope (the user switched back to Guided); nothing recorded is not an error.</summary>
+    public static DeliveryError? Withdraw(DeliveryPaths paths, ConsentScope scope, string? specId)
+    {
+        var read = Read(paths);
+        if (!read.TryGetValue(out var current))
+            return read.Error;
+        var kept = current.Consents.Where(c => !Same(c, scope, specId)).ToList();
+        return kept.Count == current.Consents.Count ? null : Write(paths, kept, current.Hash);
+    }
+
+    /// <summary>The consent that covers <paramref name="specId"/>: its own, else the project's; null when none (an error when unreadable).</summary>
+    public static Result<AutonomyConsent?, DeliveryError> For(DeliveryPaths paths, string specId)
+    {
+        var read = Read(paths);
+        if (!read.TryGetValue(out var current))
+            return read.Error;
+        return Result.Ok<AutonomyConsent?, DeliveryError>(current.Consents.FirstOrDefault(c => Same(c, ConsentScope.Feature, specId))
+            ?? current.Consents.FirstOrDefault(c => c.Scope == ConsentScope.Project));
+    }
+
+    private sealed record Current(IReadOnlyList<AutonomyConsent> Consents, string? Hash);
+
+    private static Result<Current, DeliveryError> Read(DeliveryPaths paths)
+    {
+        var read = AtomicFile.Read(FilePath(paths));
+        if (!read.TryGetValue(out var file))
+            return read.Error;
+        if (!file.Exists)
+            return new Current([], null);
+        try
+        {
+            if (JsonSerializer.Deserialize<ConsentFile>(file.Bytes, Json) is { Consents: { } list } && list.All(c => c is not null))
+                return new Current(list, file.Hash);
+        }
+        catch (JsonException)
+        {
+            // falls through to the coded result below
+        }
+        return new DeliveryError(DeliveryCodes.InvalidState, $"{FilePath(paths)} is not a consent file; Autonomous stays off until it is recorded again");
+    }
+
+    private static DeliveryError? Write(DeliveryPaths paths, IReadOnlyList<AutonomyConsent> consents, string? expectedHash)
+    {
+        try
+        {
+            Directory.CreateDirectory(paths.StateDir);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new DeliveryError(DeliveryCodes.IoError, ex.Message);
+        }
+        var written = AtomicFile.Write(FilePath(paths), JsonSerializer.SerializeToUtf8Bytes(new ConsentFile(1, consents), Json), expectedHash);
+        return written.IsSuccess ? null : written.Error;
+    }
+
+    private static bool Same(AutonomyConsent c, ConsentScope scope, string? specId) =>
+        c.Scope == scope && string.Equals(c.SpecId, specId, GitNames.PathComparison);
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
+    };
+}

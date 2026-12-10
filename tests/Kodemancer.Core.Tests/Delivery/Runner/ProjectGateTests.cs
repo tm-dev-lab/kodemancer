@@ -45,6 +45,26 @@ public sealed class ProjectGateTests : IDisposable
     }
 
     [Fact]
+    public async Task Run_OtherSpecParkedByAutonomous_NextFeatureStartsAndTheParkedOneCanStillBeAnswered_M3_24()
+    {
+        Assert.True(_fx.Store.Save(new SpecState
+        {
+            SpecId = "A", Status = SpecStatus.Blocked, Delivering = true, Tasks = [new TaskState { TaskId = "T1", Status = DeliveryTaskStatus.Blocked }],
+            Parked = new Core.Delivery.Autonomy.FeaturePark("rejections", "T1", DateTimeOffset.UnixEpoch),
+        }, null).IsSuccess);
+
+        var report = await Run();
+
+        // (7) the parked feature does not hold the slot; it stays active for itself, so its answer and its resume pass the gate.
+        Assert.Equal(RunEnd.Completed, report.End);
+        var a = _fx.Store.Load("A").Value.State!;
+        Assert.True(ProjectGate.IsActive(a));
+        Assert.False(ProjectGate.HoldsSlot(a));
+        Assert.True(ProjectGate.Enter(_fx.Paths, "A", new SystemProcessProbe()).TryGetValue(out var held));
+        held.Dispose();
+    }
+
+    [Fact]
     public async Task Run_OtherSpecRunning_RefusedAsRunning()
     {
         SetOther("A", SpecStatus.InProgress, task: DeliveryTaskStatus.InProgress);

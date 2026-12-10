@@ -141,6 +141,22 @@ public sealed class QueueOrderTests : IDisposable
         Assert.Null(QueueOrder.NextApproved(Paths).Value);
     }
 
+    [Theory]
+    [InlineData(SpecStatus.Blocked, DeliveryTaskStatus.Blocked)]
+    [InlineData(SpecStatus.InProgress, DeliveryTaskStatus.NeedsYou)]
+    public void NextApproved_FeatureParkedByAutonomous_QueueGoesOnPastIt_M3_24(SpecStatus status, DeliveryTaskStatus task)
+    {
+        Feature("001", status, approved: true, task: task);
+        var store = new StateStore(Paths);
+        var current = store.Load("001").Value;
+        Assert.True(store.Save(current.State! with { Parked = new Core.Delivery.Autonomy.FeaturePark("rejections", "T1", DateTimeOffset.UnixEpoch) }, current.Hash).IsSuccess);
+        Feature("002", SpecStatus.Draft, approved: true);
+
+        // (7) the parked feature waits in Needs you; the next approved feature starts, never the parked one again.
+        Assert.Equal("002", QueueOrder.NextApproved(Paths).Value);
+        Assert.Null(ProjectGate.FindActive(Paths).Value);
+    }
+
     [Fact]
     public void QueueFile_IsNotTakenForASpecState()
     {

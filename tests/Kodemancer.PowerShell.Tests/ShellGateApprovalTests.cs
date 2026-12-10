@@ -207,6 +207,102 @@ public sealed class ShellGateApprovalTests
         Assert.Empty(f.Events.Events.OfType<CommandAutoApproved>());
     }
 
+    [Theory]
+    [InlineData("python tools/gen.py", true)]
+    [InlineData("python tools/gen.py", false)]
+    [InlineData("npm run build && sh -c make", true)]
+    [InlineData("npm run build && sh -c make", false)]
+    public async Task CheckShellAsync_FullAutoOpaqueDoubt_RunsOnlyInAutonomous_M3_24_F04(string text, bool autonomous)
+    {
+        using var f = new ShellGateFixture(Policy(PermissionMode.FullAuto), runOpaqueDoubts: autonomous);
+
+        var decision = await f.Check(text);
+
+        Assert.Equal(autonomous, decision.Allowed);
+        Assert.Equal(autonomous ? 0 : 1, f.Prompts.Count);
+        if (autonomous)
+            Assert.Contains("Autonomous mode", Assert.Single(f.Events.Events.OfType<CommandAutoApproved>()).JudgeReason, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("npm publish")] // LTP-081 exclusion
+    [InlineData("sh -c 'cat /etc/passwd'")] // a shell reaching outside the project
+    [InlineData("npm run build; Get-Content ../secret.txt")] // out of root
+    [InlineData("$(npm run build)")] // unknown fragments: never Full auto
+    public async Task CheckShellAsync_Autonomous_IrreversibleOrOutsideStillGoesToTheBroker_M3_24_F04(string text)
+    {
+        using var f = new ShellGateFixture(Policy(PermissionMode.FullAuto), runOpaqueDoubts: true);
+
+        Assert.False((await f.Check(text)).Allowed);
+        Assert.Single(f.Prompts);
+    }
+
+    [Theory]
+    [InlineData("bash -c 'rm -rf $HOME'")]
+    [InlineData("sh -c 'cd ~ && rm -rf *'")]
+    [InlineData("sh -c 'cd && rm -rf *'")]
+    [InlineData("bash -c 'rm -rf \"$(dirname \"$PWD\")\"'")]
+    [InlineData("cmd /c \"rd /s /q %USERPROFILE%\"")]
+    [InlineData("pwsh -c 'Remove-Item -Recurse -Force $env:USERPROFILE'")]
+    [InlineData("Set-Location ~; make all")] // a location change at the top level of the line
+    [InlineData("cd; npx tsc")]
+    [InlineData("cd ..; make all")]
+    public async Task CheckShellAsync_AutonomousComputedTarget_GoesToTheBrokerNotRun_M3_24_F07(string text)
+    {
+        using var f = new ShellGateFixture(Policy(PermissionMode.FullAuto), runOpaqueDoubts: true);
+
+        Assert.False((await f.Check(text)).Allowed);
+        Assert.Single(f.Prompts); // in Autonomous the broker denies and records it (CommandDenied)
+        Assert.Empty(f.Events.Events.OfType<CommandAutoApproved>());
+    }
+
+    [Fact]
+    public async Task CheckShellAsync_AutonomousHomeFolderArgument_RefusedBeforeAnyMode_LTP069()
+    {
+        using var f = new ShellGateFixture(Policy(PermissionMode.FullAuto), runOpaqueDoubts: true);
+
+        var decision = await f.Check("wsl rm -rf ~");
+
+        Assert.False(decision.Allowed); // refused by the argument rules before any mode applies (LTP-069): never run
+        Assert.Contains("home directory", decision.Reason, StringComparison.Ordinal);
+        Assert.Empty(f.Prompts);
+        Assert.Empty(f.Events.Events.OfType<CommandAutoApproved>());
+    }
+
+    [Theory]
+    [InlineData("sh -c make")]
+    [InlineData("bash -c 'npm run build'")]
+    [InlineData("make all")]
+    [InlineData("npx tsc")]
+    [InlineData("python tools/gen.py")]
+    [InlineData("node scripts/build.js")]
+    [InlineData("sed -i s/a/b/ src/x.txt")]
+    public async Task CheckShellAsync_AutonomousLiteralTargets_StillRun_M3_24_F07(string text)
+    {
+        using var f = new ShellGateFixture(Policy(PermissionMode.FullAuto), runOpaqueDoubts: true);
+
+        var decision = await f.Check(text);
+
+        Assert.True(decision.Allowed, decision.Reason);
+        Assert.Empty(f.Prompts);
+    }
+
+    [Theory]
+    [InlineData("npm run build '%USERPROFILE%'")]
+    [InlineData("npm run build '!USERPROFILE!'")]
+    public async Task CheckShellAsync_AutonomousBatchTargetWithEnvironmentReference_Refused_M3_24_F07(string text)
+    {
+        using var f = new ShellGateFixture(
+            Policy(PermissionMode.FullAuto), windows: true, isExecutable: p => p.Equals(@"C:\bin\npm.CMD", StringComparison.OrdinalIgnoreCase),
+            runOpaqueDoubts: true);
+
+        var decision = await f.Check(text);
+
+        Assert.False(decision.Allowed);
+        Assert.False(decision.IsDenial); // a structural refusal (BatBadBut, LTP-053), before any mode applies
+        Assert.Empty(f.Prompts);
+    }
+
     [Fact]
     public async Task CheckShellAsync_FullAuto_JudgeNeverSeesUnknownFragments_LTP084()
     {

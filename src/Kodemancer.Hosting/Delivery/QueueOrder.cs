@@ -121,7 +121,8 @@ public static class QueueOrder
 
     /// <summary>
     /// The feature that starts by itself next, or null. Any active feature (running, BLOCKED or waiting for the human) holds
-    /// the queue (owner decision, 2026-12-10); otherwise the first approved feature in queue order that has not started.
+    /// the queue (owner decision, 2026-12-10), except one an Autonomous run parked (M3-24 (7)); otherwise the first approved
+    /// feature in queue order that is not completed and not parked.
     /// </summary>
     public static Result<string?, DeliveryError> NextApproved(DeliveryPaths paths, IProcessProbe? probe = null)
     {
@@ -136,7 +137,8 @@ public static class QueueOrder
         var store = new StateStore(paths);
         foreach (var id in read.Order)
         {
-            if (store.Load(id).TryGetValue(out var s) && s.State is { Approval: not null, Status: not SpecStatus.Completed })
+            // M3-24 (7): a feature an Autonomous run parked waits in Needs you; the queue goes on past it.
+            if (store.Load(id).TryGetValue(out var s) && s.State is { Approval: not null, Status: not SpecStatus.Completed } st && !ProjectGate.IsParked(st))
                 return id;
         }
         return Result.Ok<string?, DeliveryError>(null);

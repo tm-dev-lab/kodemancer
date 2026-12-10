@@ -1,4 +1,5 @@
 using Kodemancer.Core.Agents;
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Binding;
 using Kodemancer.Core.Delivery.Events;
 using Kodemancer.Core.Delivery.Executor;
@@ -126,6 +127,15 @@ public sealed record RunnerOptions
 
     /// <summary>M3-03: the live listener (the app); a no-op by default. A listener that throws never breaks the run.</summary>
     public IDeliveryEvents Events { get; init; } = NoDeliveryEvents.Instance;
+
+    /// <summary>M3-24 (3): the planner that rewrites a stuck task once in Autonomous mode; null parks the stuck task instead.</summary>
+    public ITaskRewriter? Rewriter { get; init; }
+
+    /// <summary>
+    /// M3-24 review F-05: whether the project is paused (the Hosting pause file); read before each executor and reviewer session, so a
+    /// paused project stops at the next safe point in any mode and from any host. Null: never paused. Must not throw.
+    /// </summary>
+    public Func<bool>? Paused { get; init; }
 }
 
 /// <summary>One approved task: the parsed file, the SHA-256 of its bytes now (DLV-005) and its skills, read by the caller.</summary>
@@ -166,6 +176,9 @@ public sealed record RunReport(RunEnd End, string Code, string? TaskId, string D
 
     /// <summary>M2-19: the hand-off to the user's branch, set when the spec completed.</summary>
     public HandoffState? Handoff { get; init; }
+
+    /// <summary>M3-24 (7): set when an Autonomous run parked the feature in Needs you; the queue goes on with the next feature.</summary>
+    public FeaturePark? Parked { get; init; }
 }
 
 public static class RunnerCodes

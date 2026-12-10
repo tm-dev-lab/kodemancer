@@ -43,6 +43,20 @@ public sealed partial class PolicyCommandGate : ICommandGate, IWriteGate
     /// <summary>Apply Windows program-name rules; defaults to the current OS.</summary>
     public bool Windows { get; init; } = OperatingSystem.IsWindows();
 
+    /// <summary>
+    /// M3-24 (F-04, owner: "everything runs within the app's limits"): Autonomous mode. In Full auto an LTP-083 doubt that is
+    /// only opaque (<see cref="DangerAssessment.OpaqueOnly"/>: a shell, interpreter or build tool, dynamic text in a plain
+    /// program's arguments) runs, announced (LTP-085), instead of going to the judge or the human. Exclusions (LTP-080/081),
+    /// protected paths and LTP-082 doubts (the root, a path not placeable inside it), targets computed at run time in wrapped
+    /// code (F-07), out-of-root arguments and whitelist misses still go to the broker, which denies them in Autonomous mode.
+    /// What runs is not confined at run time: the Job Object limits processes, memory and time, not where files are written,
+    /// and the folder boundary is a static check of the command text; interpreter code the gate cannot read is the accepted
+    /// residual risk of Full auto.
+    /// </summary>
+    public bool RunOpaqueDoubts { get; init; }
+
+    private const string OpaqueRuns = "Autonomous mode: runs unattended (code the gate cannot read)";
+
     public async ValueTask<CommandGateDecision> CheckAsync(CommandGateRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -175,6 +189,9 @@ public sealed partial class PolicyCommandGate : ICommandGate, IWriteGate
         {
             case DangerKind.None:
                 _events.Publish(new CommandAutoApproved(ctx.ProjectId, ctx.Role, task, redacted, null));
+                return true;
+            case DangerKind.Doubt when RunOpaqueDoubts && danger.OpaqueOnly:
+                _events.Publish(new CommandAutoApproved(ctx.ProjectId, ctx.Role, task, redacted, $"{OpaqueRuns}: {danger.Reason}"));
                 return true;
             case DangerKind.Doubt when _judge is not null:
                 var verdict = await _judge.JudgeAsync(redacted, danger.Reason ?? "doubt", ct).ConfigureAwait(false);

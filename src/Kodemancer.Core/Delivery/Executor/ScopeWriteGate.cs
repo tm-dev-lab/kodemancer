@@ -4,11 +4,12 @@ namespace Kodemancer.Core.Delivery.Executor;
 
 /// <summary>
 /// M2-07 scope write gate: a write is allowed only when the written path and its real target both match a task
-/// <c>scope</c> glob (LTP-041, LTP-042). Globs are anchored at the worktree root: a glob without <c>/</c> names a
+/// <c>scope</c> glob (LTP-041, LTP-042). M3-24 (2): in Autonomous mode (<paramref name="acceptOutside"/>) a write outside the
+/// scope goes ahead; the runner lists those files and they integrate only if the reviewer approves. Globs are anchored at the worktree root: a glob without <c>/</c> names a
 /// root entry, never "that file name anywhere" (the search tool's reading would widen the boundary). The app's
 /// <c>.kodemancer/</c> folder is refused in every scope (DLV-024). Refusals point to <c>needs_scope</c> (Q9).
 /// </summary>
-public sealed class ScopeWriteGate(IReadOnlyList<string> scope) : IWriteGate
+public sealed class ScopeWriteGate(IReadOnlyList<string> scope, bool acceptOutside = false) : IWriteGate
 {
     public ValueTask<WriteGateDecision> CheckWriteAsync(WriteGateRequest request, CancellationToken ct)
     {
@@ -19,7 +20,7 @@ public sealed class ScopeWriteGate(IReadOnlyList<string> scope) : IWriteGate
             return ValueTask.FromResult(WriteGateDecision.Deny(
                 $"`{request.RelativePath}` is under {DeliveryPaths.FolderName}/, which only the app writes (DLV-024)."));
         }
-        if (paths.All(InScope))
+        if (acceptOutside || paths.All(InScope))
         {
             return ValueTask.FromResult(WriteGateDecision.Allow);
         }

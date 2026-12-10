@@ -71,16 +71,19 @@ public sealed partial class ProjectSession
     }
 
     /// <summary>
-    /// M3-08: after <paramref name="spec"/> reached COMPLETED and its hand-off was delivered, the next approved feature in
+    /// M3-08: after <paramref name="spec"/> reached COMPLETED and its hand-off was delivered (or, M3-24, an Autonomous run parked
+    /// it), the next approved feature in
     /// queue order, or null. A hand-off that was not delivered holds the queue (the user has to bring the work in first; the
     /// finished feature's report stays as the session's last report). An active feature (BLOCKED, waiting for the human,
     /// another run) holds it too. A queue that cannot be read starts nothing and is logged.
     /// </summary>
     private string? NextQueued(string spec, RunReport? report)
     {
-        if (report is not { End: RunEnd.Completed, Handoff.IsDelivered: true })
+        // M3-24 (7): an Autonomous feature parked in Needs you lets the queue go on (Guided and Supervised never park).
+        var parked = report?.Parked is not null && new StateStore(_paths).Load(spec).TryGetValue(out var p) && p.State is { } ps && ProjectGate.IsParked(ps);
+        if (!parked && report is not { End: RunEnd.Completed, Handoff.IsDelivered: true })
             return null;
-        if (!new StateStore(_paths).Load(spec).TryGetValue(out var s) || s.State is not { Status: SpecStatus.Completed })
+        if (!parked && (!new StateStore(_paths).Load(spec).TryGetValue(out var s) || s.State is not { Status: SpecStatus.Completed }))
             return null;
         var next = QueueOrder.NextApproved(_paths, _options.Probe);
         if (next.TryGetValue(out var id))
@@ -93,8 +96,8 @@ public sealed partial class ProjectSession
     {
         var listeners = new DeliveryListeners { Events = _relay, Human = _broker, Permissions = _permissions };
         var prepared = DeliveryService.Prepare(_options.Host, Root, _options.Settings(spec), _options.ConfigPath, _options.Catalog, listeners);
-        if (!prepared.TryGetValue(out var delivery))
-            return (null, new SessionError(SessionCodes.NotReady, prepared.Error.Message));
+        if (!prepared.TryGetValue(out var delivery)) // M3-24: a coded refusal (paused, no consent) keeps its code
+            return (null, new SessionError(prepared.Error.Code == HostingError.Invalid ? SessionCodes.NotReady : prepared.Error.Code, prepared.Error.Message));
         using (delivery)
         {
             if (ct.IsCancellationRequested || !EnterRunning(spec))

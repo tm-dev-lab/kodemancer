@@ -2,6 +2,7 @@ using Kodemancer.Core.Agents;
 using Kodemancer.Core.Binding;
 using Kodemancer.Core.Catalog;
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Planner;
 using Kodemancer.Core.Models;
@@ -84,6 +85,9 @@ public static class PlanService
                 return new PlanResult(outcome, paths.SpecDir(spec), null, null);
             var decision = PlanApproval.Decide(AutonomyMode.Autonomous, outcome.Report!, folder.Tasks, ProjectPolicy.StoreFor(host, repo).Load().Policy,
                 openQuestion: false, thresholdExceeded: false, host.IsWindows);
+            // M3-24 (0): without the user's consent, Autonomous does not approve alone; the plan waits for `approve`.
+            if (decision.Kind == ApprovalKind.SelfApprove && !(AutonomyConsents.For(paths, spec).TryGetValue(out var consent) && consent is not null))
+                decision = new PlanApprovalDecision(ApprovalKind.WaitForApprove, [new(AutonomyCodes.ConsentMissing, "Autonomous needs the user's consent first")]);
             var approved = decision.Kind == ApprovalKind.SelfApprove ? ApprovalService.Commit(main, paths, folder) : null;
             return new PlanResult(outcome, paths.SpecDir(spec), decision, approved);
         }

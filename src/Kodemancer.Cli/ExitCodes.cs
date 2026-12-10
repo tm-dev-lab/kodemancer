@@ -1,4 +1,5 @@
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Delivery.Integration;
 using Kodemancer.Core.Delivery.Review;
 using Kodemancer.Core.Delivery.Runner;
@@ -40,7 +41,9 @@ public static class ExitCodes
             RunEnd.NeedsYou or RunEnd.Blocked => NeedsYou,
             RunEnd.Stalled => Stalled,
             RunEnd.Cancelled => Cancelled,
-            RunEnd.Stopped when report.Code is RunnerCodes.PlanInvalid or RunnerCodes.NoRepository or RunnerCodes.AnotherFeatureActive or IntegrationCodes.BaseMissing => Usage,
+            // M3-24 F-05: a pause stops the run at a safe point; running again does nothing until the project is resumed.
+            RunEnd.Stopped when report.Code is RunnerCodes.PlanInvalid or RunnerCodes.NoRepository or RunnerCodes.AnotherFeatureActive or IntegrationCodes.BaseMissing
+                or AutonomyCodes.Paused => Usage,
             _ => Internal,
         };
     }
@@ -63,7 +66,8 @@ public static class ExitCodes
          11  needs you: a delivery task is blocked or waits for a human (`status` shows the options;
              answer with `unblock`, `accept` or `approve`, then `deliver` again)
         Delivery (`deliver`): 0 completed, 4 a budget cap parked a task, 8 stalled on a dependency, 10 host
-        setup, 11 needs you, 2 not approved, invalid plan or another feature active (one at a time), 1 a retryable stop (I/O, Git, lock): run again.
+        setup, 11 needs you, 2 not approved, invalid plan, another feature active (one at a time) or the project paused
+        (project_paused), 1 a retryable stop (I/O, Git, lock): run again.
         """;
 
     public static int For(LoopOutcome outcome) => outcome switch

@@ -56,7 +56,10 @@ internal static class LaneProjection
         return new TaskCard(doc.Id, doc.Title, column, badge, task.Status, task.Phase, last?.Number ?? 0, task.Attempts, last?.Tier ?? doc.Tier,
             last?.Model, spend.ForTask(doc.Id).Usd, commit,
             task.Status == DTS.NeedsYou && task.NeedsYou.Count > 0 ? task.NeedsYou[^1].Kind : null,
-            task.Status == DTS.Blocked ? task.Block?.Code : null);
+            task.Status == DTS.Blocked ? task.Block?.Code : null)
+        {
+            DecidedAlone = task.DecidedAlone.Count, // M3-24: the card's "Decided alone · N" chip
+        };
     }
 
     /// <summary>Each task's integration commit; an absent integration branch means none yet (a queued or new spec), not an error.</summary>

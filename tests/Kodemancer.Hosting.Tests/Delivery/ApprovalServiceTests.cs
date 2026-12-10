@@ -1,4 +1,5 @@
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Hosting.Delivery;
 using LibGit2Sharp;
@@ -89,5 +90,26 @@ public sealed class ApprovalServiceTests : IDisposable
         Assert.StartsWith("the plan has errors: ", result.Error!.Message, StringComparison.Ordinal);
         Assert.Null(result.Committed);
         Assert.Null(new StateStore(Paths).Load("S1").Value.State);
+    }
+
+    [Fact]
+    public void Approve_AgainAfterTheTaskFileChanged_ClearsTheRewriteMadeFromTheOldFile_M3_24_F01()
+    {
+        Assert.Null(ApprovalService.Approve(_box.Context(), _box.Repo, "S1").Error);
+        var store = new StateStore(Paths);
+        var snapshot = store.Load("S1").Value;
+        var task = snapshot.State!.Tasks.Single();
+        var rewrite = new TaskRewrite("Planner title", "Planner objective", ["It is done."], ["src/**"], TaskTier.Complex) { FromHash = task.ApprovalHash };
+        Assert.True(store.Save(snapshot.State with { Tasks = [task with { Rewrite = rewrite }] }, snapshot.Hash).IsSuccess);
+
+        Assert.Null(ApprovalService.Approve(_box.Context(), _box.Repo, "S1").Error); // the same file: the rewrite still applies
+        Assert.Equal(rewrite, store.Load("S1").Value.State!.Tasks.Single().Rewrite);
+
+        File.WriteAllText(Paths.TaskFile("S1", "T1"), Task.ReplaceLineEndings("\n").Replace("Do it.", "Do it the human's way.", StringComparison.Ordinal));
+        Assert.Null(ApprovalService.Approve(_box.Context(), _box.Repo, "S1").Error);
+
+        var after = store.Load("S1").Value.State!.Tasks.Single();
+        Assert.NotEqual(task.ApprovalHash, after.ApprovalHash);
+        Assert.Null(after.Rewrite); // the human's approved text wins
     }
 }

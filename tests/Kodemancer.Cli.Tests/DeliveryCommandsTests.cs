@@ -1,6 +1,8 @@
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Hosting.Delivery;
 using LibGit2Sharp;
 
 namespace Kodemancer.Cli.Tests;
@@ -306,6 +308,23 @@ public sealed class DeliveryCommandsTests : IDisposable
         Assert.True(exit == 10, $"exit {exit}: {_box.Err} {_box.Out}");
         Assert.Contains($"NeedsYou: {code} [T1]", _box.Out.ToString(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Deliver_ProjectPaused_RefusedWithItsCodeExitTwo_M3_24()
+    {
+        Keys(AllTiers);
+        Assert.Equal(0, await Cli("approve", "S1"));
+        Assert.Null(ProjectPause.Pause(new DeliveryPaths(_box.Repo), DateTimeOffset.UnixEpoch));
+
+        Assert.Equal(2, await Cli("deliver", "S1"));
+
+        Assert.Contains("error: project_paused: ", _box.Err.ToString(), StringComparison.Ordinal);
+        Assert.Equal(DeliveryTaskStatus.Todo, State().Tasks[0].Status);
+    }
+
+    [Fact]
+    public void For_RunReport_PausedAtASafePoint_ExitsTwo_M3_24() =>
+        Assert.Equal(2, ExitCodes.For(new RunReport(RunEnd.Stopped, AutonomyCodes.Paused, "T2", "")));
 
     [Fact]
     public void For_RunReport_WaitKindDecidesOverTheCode()

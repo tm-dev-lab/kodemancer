@@ -122,7 +122,7 @@ internal sealed class SessionSandbox : IDisposable
             { "id": "openai", "protocol": "responses", "baseUrl": "https://api.openai.com/v1", "lab": "openai" }
           ],
           "tiers": {
-            "deep": { "connection": "claude", "model": "claude-opus-4-1" },
+            "deep": { "connection": "claude", "model": "claude-opus-4-5" },
             "standard": { "connection": "claude", "model": "claude-sonnet-4-5" },
             "fast": { "connection": "openai", "model": "gpt-5-mini" }
           },

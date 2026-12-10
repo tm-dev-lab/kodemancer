@@ -1,3 +1,4 @@
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Proof;
@@ -102,6 +103,12 @@ public sealed record SpecState
 
     /// <summary>M2-19: the hand-off to <see cref="BaseBranch"/> at COMPLETED, saved so it runs once.</summary>
     public HandoffState? Handoff { get; init; }
+
+    /// <summary>
+    /// M3-24 (7): set when an Autonomous run ended with the feature waiting for the human; the feature then no longer holds
+    /// the project's slot (<see cref="Runner.ProjectGate.HoldsSlot"/>), so the queue goes on. Cleared when a run of it starts.
+    /// </summary>
+    public FeaturePark? Parked { get; init; }
 }
 
 public enum FinalVerificationStatus
@@ -234,6 +241,12 @@ public sealed record TaskState
 
     /// <summary>Decision Log M1 Q2: the host setup a waiting task asked for; <c>setup-done</c> runs its verify command.</summary>
     public HostSetupRequest? HostSetup { get; init; }
+
+    /// <summary>M3-24: what Autonomous mode decided alone for this task, in order (the receipt's "decided alone" and the card's chip).</summary>
+    public IReadOnlyList<AloneDecision> DecidedAlone { get; init; } = [];
+
+    /// <summary>M3-24 (3): the planner's one rewrite of the stuck task; the next attempts use it in place of the file's text.</summary>
+    public TaskRewrite? Rewrite { get; init; }
 }
 
 public sealed record AttemptRecord(int Number, TaskTier Tier, string? Model, DateTimeOffset StartedAt);

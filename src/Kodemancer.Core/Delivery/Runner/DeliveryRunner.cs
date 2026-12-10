@@ -1,3 +1,4 @@
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Delivery.Events;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Git;
@@ -88,8 +89,11 @@ public sealed class DeliveryRunner
                 RunEnd.Blocked => SpecStatus.Blocked,
                 _ => SpecStatus.InProgress,
             };
-            if ((state.Load() ?? state.SaveSpec(specStatus)) is not { } notSaved)
-                return specStatus == SpecStatus.Completed ? Handoff(state, report) : report;
+            // M3-24 (7): an Autonomous feature with no way out alone waits in Needs you without holding the project's slot.
+            var park = _parts.Options.Mode == AutonomyMode.Autonomous && report.End is RunEnd.Blocked or RunEnd.NeedsYou
+                ? new FeaturePark(report.Code, report.TaskId, _parts.Options.Clock()) : null;
+            if ((state.Load() ?? state.SaveSpec(specStatus, park)) is not { } notSaved)
+                return specStatus == SpecStatus.Completed ? Handoff(state, report) : park is null ? report : report with { Parked = park };
             return report.End == RunEnd.Completed
                 ? Stopped(notSaved, null)
                 : report with { Warnings = [.. report.Warnings, new DeliveryWarning(notSaved.Code, notSaved.Detail)] };
@@ -223,7 +227,11 @@ public sealed class DeliveryRunner
 
 /// <summary>What every part of a run shares.</summary>
 internal sealed record RunnerParts(GitRepository Main, WorktreeLayout Layout, GitIdentity Identity, ITaskExecutor Executor, ITaskProof Proof,
-    ITaskReviewer Reviewer, ITaskIntegrator Integrator, RunnerOptions Options, DeliveryPaths Paths, StateStore Store, EventGuard Events);
+    ITaskReviewer Reviewer, ITaskIntegrator Integrator, RunnerOptions Options, DeliveryPaths Paths, StateStore Store, EventGuard Events)
+{
+    /// <summary>M3-24 (8): the run's 80% spending warning, raised once.</summary>
+    public SpendWatch Watch { get; } = new();
+}
 
 /// <summary>
 /// The spec state as last read or written by this run, with the hash the next save must expect (DLV-005). M3-03: every
@@ -268,7 +276,7 @@ internal sealed class RunState(StateStore store, string specId, IDeliveryEvents?
     public DeliveryError? Prepare(IReadOnlyList<string> order)
     {
         var missing = order.Where(id => State.Tasks.All(t => t.TaskId != id)).Select(id => new TaskState { TaskId = id });
-        return Write(State with { Status = SpecStatus.InProgress, Delivering = true, Tasks = [.. State.Tasks, .. missing] });
+        return Write(State with { Status = SpecStatus.InProgress, Delivering = true, Parked = null, Tasks = [.. State.Tasks, .. missing] });
     }
 
     public DeliveryError? Save(TaskState task) =>
@@ -283,7 +291,9 @@ internal sealed class RunState(StateStore store, string specId, IDeliveryEvents?
 
     public DeliveryError? SaveHandoff(HandoffState handoff) => Write(State with { Handoff = handoff });
 
-    public DeliveryError? SaveSpec(SpecStatus status) => State.Status == status ? null : Write(State with { Status = status });
+    /// <param name="parked">M3-24 (7): the park of an Autonomous run that ended waiting for the human; null otherwise.</param>
+    public DeliveryError? SaveSpec(SpecStatus status, FeaturePark? parked = null) =>
+        State.Status == status && State.Parked == parked ? null : Write(State with { Status = status, Parked = parked });
 
     private DeliveryError? Write(SpecState next)
     {

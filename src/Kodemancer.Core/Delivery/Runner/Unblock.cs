@@ -103,6 +103,7 @@ public static class Unblock
             ReviewRetries = 0,
             Note = note,
             HostSetup = null, // M2-15 review F-01: a reopened task no longer waits for its host setup
+            Rewrite = null, // M3-24 review F-01: the human's reopen goes back to the approved file's text
             TierFloor = option.Kind == UnblockKind.RetryHigherTier ? LastTier(task, planned) + 1 : null,
         };
     }

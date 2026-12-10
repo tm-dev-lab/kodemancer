@@ -21,10 +21,10 @@ internal sealed partial class TaskRun
         var read = SpendLog.Read(parts.Paths.SpendFile(state.SpecId));
         if (!read.TryGetValue(out var spend))
             return Stop(read.Error.Code, read.Error.Detail);
-        remaining = SpendCaps.Remaining(_o.TaskBudget, _o.SpecBudget, spend, _doc.Id);
-        var code = SpendCaps.Reached(_o.TaskBudget, spend.ForTask(_doc.Id)) ? RunnerCodes.TaskBudget
+        remaining = SpendCaps.Remaining(_o.TaskBudget, _o.SpecBudget, spend, Doc.Id);
+        var code = SpendCaps.Reached(_o.TaskBudget, spend.ForTask(Doc.Id)) ? RunnerCodes.TaskBudget
             : SpendCaps.Reached(_o.SpecBudget, spend.Spec) ? RunnerCodes.SpecBudget : null;
-        return code is null ? null : Park(NeedsYouKind.Budget, code, $"spent {spend.Spec.Usd} USD on the spec, {spend.ForTask(_doc.Id).Usd} on the task", resume);
+        return code is null ? null : Park(NeedsYouKind.Budget, code, $"spent {spend.Spec.Usd} USD on the spec, {spend.ForTask(Doc.Id).Usd} on the task", resume);
     }
 
     /// <summary>Which cap stopped a session: the spec's when it tightened the task's remainder (or there is no task cap).</summary>
@@ -32,7 +32,7 @@ internal sealed partial class TaskRun
     {
         if (_o.SpecBudget is null || !SpendLog.Read(parts.Paths.SpendFile(state.SpecId)).TryGetValue(out var spend))
             return _o.SpecBudget is null ? RunnerCodes.TaskBudget : RunnerCodes.SpecBudget;
-        return SpendCaps.Remaining(_o.TaskBudget, _o.SpecBudget, spend, _doc.Id) != SpendCaps.Remaining(_o.TaskBudget, null, spend, _doc.Id)
+        return SpendCaps.Remaining(_o.TaskBudget, _o.SpecBudget, spend, Doc.Id) != SpendCaps.Remaining(_o.TaskBudget, null, spend, Doc.Id)
             ? RunnerCodes.SpecBudget : RunnerCodes.TaskBudget;
     }
 
@@ -41,12 +41,12 @@ internal sealed partial class TaskRun
     {
         if (review.ReviewerModel is null)
             return;
-        var entry = new SpendEntry(_o.Clock(), state.SpecId, _doc.Id, "reviewer", "", review.ReviewerModel, review.Usage.PromptTokens,
+        var entry = new SpendEntry(_o.Clock(), state.SpecId, Doc.Id, "reviewer", "", review.ReviewerModel, review.Usage.PromptTokens,
             review.Usage.CompletionTokens, review.Cost.Amount);
         if (SpendLog.Append(parts.Paths.SpendFile(state.SpecId), entry) is { IsSuccess: false } failed)
             warnings.Add(new DeliveryWarning(failed.Error.Code, "reviewer spend not recorded: " + failed.Error.Detail));
         else
-            parts.Events.Publish(SpendAppended.From(entry));
+            Spent(entry);
     }
 
     /// <summary>M3-03: proof entry progress as events (the task's, or the final verification's with no task id).</summary>

@@ -1,5 +1,6 @@
 using Kodemancer.Core.Agents;
 using Kodemancer.Core.Agents.Spill;
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Delivery.Proof;
 using Kodemancer.Core.Git;
 using Kodemancer.Core.Git.Worktrees;
@@ -63,6 +64,18 @@ public sealed record ExecutorRequest(
 {
     /// <summary>M3-03: told after each spend line is appended (the runner raises <c>SpendAppended</c>); must not throw.</summary>
     public Action<SpendEntry>? SpendAppended { get; init; }
+
+    /// <summary>
+    /// M3-24: the run is Autonomous: no one answers approvals (each is denied and recorded, <see cref="AutonomousApprovalBroker"/>)
+    /// and writes outside the scope go ahead for the reviewer to judge (<see cref="ScopeWriteGate"/>).
+    /// </summary>
+    public bool Autonomous { get; init; }
+
+    /// <summary>
+    /// M3-24 (F-02): told of each decision Autonomous mode takes alone during the session, as it is taken, so the runner saves it
+    /// at once (a kill or a Pause never loses it). Called inside the broker's lock, one at a time; must not throw.
+    /// </summary>
+    public Action<AloneDecision>? DecisionTaken { get; init; }
 }
 
 public enum ExecutorEnd
@@ -103,6 +116,9 @@ public sealed record ExecutorOutcome(ExecutorEnd End, string Code)
     public DeliveryError? SpendError { get; init; }
 
     public AgentLoopResult? Loop { get; init; }
+
+    /// <summary>M3-24 (1): the approvals Autonomous mode denied alone during the session, in order.</summary>
+    public IReadOnlyList<AloneDecision> Decisions { get; init; } = [];
 }
 
 /// <summary>
@@ -126,17 +142,19 @@ public sealed class ExecutorSession(ExecutorHost host)
         }
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var parking = new ParkingApprovalBroker(stop);
-        var broker = host.Human ?? parking;
+        var alone = request.Autonomous ? new AutonomousApprovalBroker(host.Clock, request.DecisionTaken) : null;
+        IApprovalBroker broker = alone ?? host.Human ?? parking;
         var runId = Guid.NewGuid().ToString("N")[..12];
         var store = host.PolicyFor(request.MainRepo);
         var gate = new PolicyCommandGate(store, broker, host.Events,
             () => new ApprovalContext(request.MainRepo, runId, AgentRole.Developer, task.Id) { ProofCommands = task.Proof })
         {
             ShellParser = host.Shell,
+            RunOpaqueDoubts = request.Autonomous, // M3-24 F-04/F-07: interpreters and build tools run unattended unless a target is computed
         };
         var context = ToolContext.ForWorkspace(request.Worktree.Path);
         context.WriteGate = gate;
-        context.ScopeGate = new ScopeWriteGate(task.Scope);
+        context.ScopeGate = new ScopeWriteGate(task.Scope, request.Autonomous);
         var submit = new SubmitResultTool();
         ITool[] tools = [.. FileTools.All(), new RunCommandTool(host.Runner, gate, host.Commands), new RequestHostSetupTool(() => store.Load().Policy), submit];
         var expected = new ResultExpectations(task.Criteria.Count, request.Brief.OpenFindings.Select(f => f.Id).ToList(), request.ContestedBefore);
@@ -167,7 +185,10 @@ public sealed class ExecutorSession(ExecutorHost host)
         {
             broker.EndRun(request.MainRepo, runId);
         }
-        var outcome = Classify(result, submit.Latest, parking.Parked, expected, () => HasDiff(request)) with { Loop = result, SpendError = spending.Error };
+        var outcome = Classify(result, submit.Latest, parking.Parked, expected, () => HasDiff(request)) with
+        {
+            Loop = result, SpendError = spending.Error, Decisions = alone?.Decisions ?? [],
+        };
         var commit = GitCommit.CommitLeftovers(request.Worktree.Path, "refs/heads/" + request.Worktree.Branch,
             $"chore({request.SpecId}): {task.Id} - {LeftoverText}", host.Identity, host.Clock());
         return commit.TryGetValue(out var sha)

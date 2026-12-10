@@ -390,9 +390,10 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   decision taken alone is recorded in the task's receipt and shown on its card:
   (0) turning Autonomous on (project or feature) shows a consent dialog the user accepts: what runs alone,
   what it may cost (the cap), how to stop; the acceptance is recorded;
-  (1) commands: Autonomous implies Full auto: every command runs inside the Job Object limits and the
-  project folder; only the irreversible outside the project (the dangerous class) is denied automatically
-  and the agent goes another way;
+  (1) commands: Autonomous implies Full auto: every command runs inside the Job Object limits (processes,
+  memory, time; not where files are written) and the gate's static check of the command text against the
+  project folder; only what is irreversible or reaches outside the project (the dangerous class, and any
+  target computed at run time) is denied automatically and the agent goes another way;
   (2) scope: a change outside the task's scope is accepted when the reviewer approves; the receipt lists
   the files;
   (3) blocked: after the third rejection (or the same failure twice) the planner rewrites the task once
@@ -407,8 +408,10 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   Supervised and Guided are unchanged. Market check before delegating (Claude Code auto and bypass modes,
   Codex full-auto, Cursor background agents, Devin; done 2026-12-10, Decision Log). Also, from that check:
   (8) the card warns at 80% of the spending limit; (9) a visible "Autonomous" badge on the lane and project,
-  and one always-reachable Pause for everything; (10) the dangerous class is enforced by the Job Object and
-  the project-folder boundary, not by matching command text alone; network access stays as in Full auto
+  and one always-reachable Pause for everything; (10) the dangerous class is enforced by the gate: the
+  LTP-080..083 classifier and the project-folder boundary, a static check of the command text (review round 2,
+  F-07: no OS-level write confinement exists; the Job Object limits processes, memory and time; code the gate
+  cannot read is the accepted residual risk of Full auto); network access stays as in Full auto
   today (package installs need it). Tier complex. Deps M3-08. Est. 650.
 - [ ] **M3-25** CLI fixes from the owner's first Windows run (2026-12-10; Core + Hosting + Cli, Linux):
   (1) the model catalog gains the Claude 5 family (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`,
@@ -890,6 +893,89 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     Presentation 285); the UI-test project builds on Linux (`EnableWindowsTargeting`); `LaneView` and `CardView` code-behind
     compiled against Windows App SDK 2.7.2 with stubs for the XAML-generated fields. XAML compile, the Narrator
     announcements and the fades stay Windows CI and owner checks.
+- 2026-12-10: M3-24 engine part written (Core + Hosting + Presentation data, Linux; not yet reviewed). The UI part
+  remains: the consent dialog, the Autonomous badge, the "Decided alone · N" chip and the Pause button, after M3-06.
+  Supervised and Guided are unchanged; everything below applies only in Autonomous.
+  - (0) Consent: `Hosting/Delivery/AutonomyConsent.cs` (`state/project.autonomy.json`: scope project or feature,
+    who from the Git identity, when, spending limit). `DeliveryServices.Allowed` refuses Autonomous without it
+    (`autonomy_consent_missing`), refuses a cap above the limit (`spend_limit_above_consent`), and otherwise makes
+    the limit the spec cap. Plan self-approval waits without consent. The CLI has no way to record consent yet.
+  - (1) Full auto is forced. `AutonomousApprovalBroker` denies the dangerous class through the existing classifier and
+    folder boundary, records `CommandDenied`, and tells the agent to go another way. Opaque doubts (shells,
+    interpreters, build tools) run unattended since review round 1 (F-04), unless a target is computed at run time
+    (round 2, F-07).
+  - (2) `ScopeWriteGate(acceptOutside)`: out-of-scope writes go on (never `.kodemancer/`). The reviewer is told the
+    files, and approval records `ScopeAccepted` with them in the receipt.
+  - (3) `ITaskRewriter`/`ModelTaskRewriter` (planner tier): after a Quality block, one rewrite (title, objective,
+    added criteria, added scope, tier; the original criteria stay) and one more attempt. Then the feature is parked.
+  - (4) `CarefulAnswer`: a question takes the first option, which the prompt and tool schema ask to be the most
+    careful. Without options the agent changes the least. needs_scope goes ahead and the reviewer judges. Repeated
+    asks stop at MaxInterruptions.
+  - (5) Weakened checks become a rejection with a `WC-n` finding.
+  - (6), (7) A Blocked or Needs-you end parks the feature (`SpecState.Parked`). `ProjectGate.HoldsSlot` and
+    `QueueOrder.NextApproved` skip it, so the queue goes on; a parked feature can still be answered and restarted.
+    The spec budget parks only that feature.
+  - (8) `SpendLimitWarning` (`spend_limit_80`) is sent once per run.
+  - (9) `ProjectPause` (`state/project.pause.json`) and `ProjectSession.Pause/Resume`. A run stops at a safe point
+    and nothing starts while the project is paused (`project_paused`).
+  - Every decision taken alone is recorded in `TaskState.DecidedAlone` and the receipt (kind, reason, time, redacted
+    details). The board exposes it as `TaskCard.DecidedAlone`.
+- 2026-12-10: M3-24 review round 1 (engine part): 3 reviewer findings and 3 from the orchestrator, all fixed in one
+  commit on the task branch (box not ticked; the UI part remains).
+  - F-01 (High) The planner's rewrite was never cleared, so after `revise_task` and a new approval the old rewrite still
+    replaced the human's file. Fix: `TaskRewrite.FromHash` binds it to the approval it was made from. It applies only
+    while the task's approval hash and the file's hash both match. A human reopen (`retry`, `retry_higher_tier`,
+    `revise_task`) clears it, and so does approving a changed file (`ApprovalService.Refresh`). `continue` keeps it,
+    because the same attempt resumes. A stale rewrite never takes the place of a new one.
+  - F-02 (Medium) A Pause (`CancelRun`) dropped the commands denied in the cancelled session. Fix: the broker hands each
+    denial to the runner as it happens (`ExecutorRequest.DecisionTaken`), and the runner saves it at once, so a kill
+    keeps it too. The cancelled branch also saves the session's decisions. The end of the session writes the same list
+    from the attempt's start, so nothing is counted twice.
+  - F-03 (Low) The rewrite check now applies the task file's rules: the title is one line (the commit subject,
+    DLV-063). Scope globs are relative, with no root, drive, UNC, `~` or `..`, no control character, and never
+    `.kodemancer/` or `.git/` (`PlanCheck.CoversReserved`). A refused rewrite still parks with `rewrite_invalid`.
+  - F-04 (orchestrator, owner decision) Opaque doubts now run in Autonomous: `DangerAssessment.OpaqueOnly` and
+    `PolicyCommandGate.RunOpaqueDoubts`, on both the native and the PowerShell path, announced (LTP-085), with no
+    decision recorded. A doubt with an LTP-082 fact still goes to the broker and is denied and recorded. That covers a
+    path on the root, a path that cannot be placed inside, and a protected path, in the tokens or in a wrapper's
+    expanded text (`sh -c 'cat /etc/passwd'`). The same holds for exclusions, out-of-root arguments, git and search
+    whitelist misses, and protected writes. Full auto outside Autonomous is unchanged.
+  - F-05 (orchestrator) The runner reads the pause file (`RunnerOptions.Paused`, wired by the composer for the app and
+    the CLI). It checks before every executor or reviewer session (a task, an attempt, a test-cycle retry, the next session of an
+    attempt, a review), never during an integration, and stops with
+    `Stopped`/`project_paused`, which is not a park. CLI `deliver` exits 2 when paused, before or during the run. A
+    coded refusal prints as `error: <code>: <detail>`. The exit-code table and the README say so.
+  - F-06 (orchestrator) Autonomous with a model the catalog has no prices for is refused up front:
+    `DeliveryService.Allowed(settings, binder, tasks)` returns `autonomy_needs_priced_model`. It covers the executor
+    and reviewer of every tier the tasks can reach and the planner that rewrites. Before, each queued feature parked
+    on `budget_unpriced`. The session test sandbox's deep tier moved to a priced model (`claude-opus-4-5`).
+  - Deviation 11's missing test was added: `plan` in Autonomous without consent waits with `autonomy_consent_missing`.
+    On the same fixture with consent, it approves itself. Optional item done: the rewriter's planner call counts for
+    the live spend and the 80% warning.
+- 2026-12-10: M3-24 review round 2 (engine part): F-07 (High) fixed in one commit on the task branch (box not ticked).
+  - F-07 F-04's `OpaqueOnly` took shell code whose target is computed at run time as contained, because
+    `PathFacts.Of("$HOME")` yields no fact, and nothing confines writes at run time (the Job Object limits processes,
+    memory and time; `PosixCommandRunner` has no caps; the folder boundary is a static text check). So
+    `bash -c 'rm -rf $HOME'`, `sh -c 'cd && rm -rf *'` or `cmd /c "rd /s /q %USERPROFILE%"` ran unattended. Fix:
+    `DangerClassifier.ComputedTarget` (in `DangerClassifier.ComputedTargets.cs`). A shell, wrapper or interpreter
+    doubt is opaque-only only when no token of the command or of what it expands to has dynamic text (`$`, `${}`,
+    `$(...)`, backticks, `%VAR%`, `!VAR!`, `$env:`), no word starts with `~`, and every folder change (`cd`, `chdir`,
+    `pushd`, `Set-Location`/`sl`, `Push-Location`, cmd's glued `cd..`) names a literal folder inside the project
+    (not bare, `-`, `+N`, absolute, or with a `..` segment, since each climb starts where the previous change left;
+    `popd` always counts). Wrapped code that cannot be read counts too. Words are read across a whole command, so
+    `then cd` and code left in one token (`find -exec sh -c '...'`) are caught. A shell or interpreter started by a
+    program the expansion does not walk (`npm exec -- bash -c '...'`, `pnpm exec sh -c '...'`) is expanded on its own;
+    a computed target there is a doubt that is never opaque-only (in Full auto outside Autonomous it now goes to the
+    judge or the human instead of running: the one change outside Autonomous, stricter, only for these commands).
+    Hardening: inline interpreter code (`python -c`, `node -e`, `ruby -e`, `perl -e`, `php -r`) with `~`, `$`, `%`,
+    `..`, an absolute path or a home or environment word (`expanduser`, `homedir`, `USERPROFILE`, `getenv`,
+    `environ`...) is denied. Such commands now go to the broker in Autonomous (`CommandDenied` recorded) on the native
+    and PowerShell paths. A plain program with a literal `$HOME` argument still runs, since no shell expands it. A
+    `.cmd`/`.bat` target refuses `%` and `!` in its arguments (BatBadBut) before any mode applies. `wsl rm -rf ~` and
+    `make -C ~/x` never ran: LTP-069 already denies a `~` argument, so they stay a policy denial or refusal, not a
+    recorded decision. Comments that said opaque text is "left to the Job Object and the folder boundary" now say what
+    each one does. Guided and Supervised are unchanged. Newly denied in Autonomous, by the rule as written: any `$` under
+    an interpreter or build tool (`awk '{print $1}'`, `sed 's/a$/b/'`) and `sed -e` scripts with `..` or `/x`.
 
 ## Decision Log
 
@@ -1037,7 +1123,8 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   Max Cost pause). M3-24 matches the market on consent, command limits, budget stop and parking, and is
   stricter on scope (reviewer gate), stuck tasks (one rewrite) and weakened checks (no tool does it). Added
   from the check: 80% warning, an Autonomous badge and a global Pause, the dangerous class enforced by the
-  Job Object and folder boundary rather than text matching. Not added: network off by default (agents need
+  Job Object and folder boundary rather than text matching (corrected in review round 2, F-07: the Job Object
+  does not confine writes; the gate's checks of the command text are the boundary). Not added: network off by default (agents need
   package registries; owner chose Full auto inside the app's limits); a per-feature try cap (attempt limits
   per task already exist, and the stuck rule bounds tries). Sources in the research note of this session.
 - 2026-12-10 (owner, CLI hand test on Windows 11): the owner ran the headless flow end to end with real
@@ -1045,6 +1132,17 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   `requireDifferentLab` false): `run` on an empty repo stopped honestly; `plan 002` → `approve` → `deliver` →
   `report` completed 2 tasks, each with its proof passed and reviewed, and fast-forwarded `master`. This closes
   the pending CLI hand test and is the first real-model delivery (M2-21's run). Findings became M3-25.
+- 2026-12-10 (M3-24 review round 1, owner decision "everything runs within the app's limits"): in Autonomous the
+  doubt class runs instead of being denied: shells, interpreters, package runners, build tools (python, node, npx,
+  make, sed, bash...) and dynamic text, inside the Job Object and the project-folder boundary. Denied and recorded
+  stays only what is irreversible or reaches outside the project: LTP-080/081 exclusions (push, publish, global and
+  host installs, privilege), LTP-082 (protected paths, the root, paths that cannot be placed inside), out-of-root
+  arguments, git and search whitelist misses, and protected writes. The LTP-082 facts are also read in a wrapper's
+  expanded text. Text that stays opaque (a script file's contents) is not confined at run time: the Job Object limits
+  processes, memory and time, not where files are written, and the folder boundary is a static check of the command
+  text; that code is the accepted residual risk of Full auto (corrected in review round 2, F-07, which also denies
+  targets computed at run time). Running a doubt is announced (LTP-085) and not recorded as a decision taken alone: Full auto
+  with a judge does the same, and recording every interpreter run would bury the denials on the card.
 - 2026-12-10 (owner, M3-00b batch 1): approved the gap frames in `docs/design/mockups/gap1/` with their
   recommended proposals (NeedsYou, ApprovalComposite, Escalations, BlockedRetry, BlockedEditTask,
   HostSetupCopy, CloseRunning). Owner answers: (1) frame 6 has no "Copy all"; each command has its own Copy,
@@ -1133,6 +1231,14 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10 (M3-07): the session's tests ran on Linux only; they do real Git, worktree and file-handle work (the problem
   log is read with shared access, as Windows refuses a plain read of a file being written), so a `ci/M3-07` run is worth
   having before the merge.
+- 2026-12-10 (M3-24 review round 1): the Autonomous rewrite fires on any Quality block, not only after the third
+  rejection. That includes the same failure twice, stalled reviews, sessions that keep ending without a result, and an
+  agent that keeps asking. Accepted: in every one of these cases the task is stuck in the sense of (3), and the
+  rewrite is still once per run and leaves the original criteria in place.
+- 2026-12-10 (M3-24 review round 2, F-07): no OS-level write confinement exists. The Job Object limits processes,
+  memory and time (kill-on-close, process cap, memory cap); `PosixCommandRunner` has no caps; the folder boundary is
+  a static check of the command text. Code the gate cannot read (a script file, interpreter logic) can write anywhere
+  the user can. Follow-up pending owner decision (e.g. a restricted token or AppContainer, BLUEPRINT's later layer).
 - 2026-12-10 (follow-up, Windows CI timing): several time-limited tests time out on the shared Windows
   runner under load: `FrontMatterTests.Parse_AliasBombAsKey_IsInvalidYamlPromptly` (twice),
   `ApprovalBrokerTests.RequestAsync_NoTimeoutByDefault_WaitsForTheHuman_MarketAuditQ3`, a Regex timeout in

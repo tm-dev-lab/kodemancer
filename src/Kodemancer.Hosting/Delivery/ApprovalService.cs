@@ -92,6 +92,8 @@ public static class ApprovalService
         return task with
         {
             ApprovalHash = hash,
+            // M3-24 review F-01: a planner rewrite made from another approval of the file no longer applies.
+            Rewrite = task.Rewrite is { } r && string.Equals(r.FromHash, hash, StringComparison.OrdinalIgnoreCase) ? r : null,
             Status = parked ? task.ResumeStatus ?? DeliveryTaskStatus.Todo : task.Status,
             ResumeStatus = parked ? null : task.ResumeStatus,
         };

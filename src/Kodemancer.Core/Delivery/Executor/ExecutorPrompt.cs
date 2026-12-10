@@ -34,7 +34,7 @@ public static class ExecutorPrompt
         - When the work is done, call submit_result, then reply with one short line and no tool calls.
         - Give one criteria entry per acceptance criterion, by number, with status met, partial or not_met and evidence per clause (a file:line or a test name). A met criterion needs evidence.
         - List as warnings the assumptions you could not verify. Keep the summary short.
-        - If you cannot go on without a human decision, submit_result with question (and options when the choices are clear) instead of guessing.
+        - If you cannot go on without a human decision, submit_result with question (and options when the choices are clear, the most careful one first) instead of guessing.
         - If the app lists gaps before you finish, close them and submit again.
         """;
 }

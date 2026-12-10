@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Kodemancer.Core.Agents;
+using Kodemancer.Core.Delivery.Autonomy;
 using Kodemancer.Core.Delivery.Events;
 using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Integration;
@@ -24,14 +25,15 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
     public static readonly RunReport Finished = new(RunEnd.Completed, "task_done", null, "");
 
     private readonly RunnerOptions _o = parts.Options;
-    private readonly TaskDocument _doc = input.Task;
+    /// <summary>The task as approved, or as the planner rewrote it once in Autonomous mode (M3-24 (3), state only, review F-01).</summary>
+    private TaskDocument Doc => ActiveRewrite is { } rewrite ? rewrite.Apply(input.Task) : input.Task;
     private TaskWorktree? _worktree;
     private ProofEvidence? _evidence; // memory only: a resumed review reruns the proof (DLV-031 binds it to HEAD)
     private IReadOnlyList<string> _gaps = [];
 
-    private TaskState Task => state.Task(_doc.Id);
+    private TaskState Task => state.Task(input.Task.Id);
 
-    private string TaskRef => "refs/heads/" + WorktreeLayout.TaskBranch(state.SpecId, _doc.Id);
+    private string TaskRef => "refs/heads/" + WorktreeLayout.TaskBranch(state.SpecId, Doc.Id);
 
     public async Task<RunReport> RunAsync()
     {
@@ -43,17 +45,19 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         while (true)
         {
             if (ct.IsCancellationRequested)
-                return new RunReport(RunEnd.Cancelled, RunnerCodes.Cancelled, _doc.Id, "cancelled");
+                return new RunReport(RunEnd.Cancelled, RunnerCodes.Cancelled, Doc.Id, "cancelled");
+            if (PausedBeforeAttempt() is { } paused) // M3-24 F-05: the one Pause, at the safe point before a session
+                return paused;
             var step = Task.Status switch
             {
                 DTS.Todo or DTS.ChangesRequested or DTS.InProgress => await ExecuteAsync().ConfigureAwait(false),
                 DTS.InReview => await ReviewAsync().ConfigureAwait(false),
                 DTS.Approved or DTS.Integrating => await IntegrateAsync(skipAcceptance: false).ConfigureAwait(false),
-                DTS.Blocked => Report(RunEnd.Blocked, Task.Block?.Code ?? "blocked", Task.Block?.Detail ?? ""),
+                DTS.Blocked => await BlockedAsync().ConfigureAwait(false),
                 DTS.NeedsYou => StillWaiting(),
                 _ => Finished,
             };
-            if (step is not null)
+            if (step is not null && !(step.End == RunEnd.Blocked && CanRewrite)) // M3-24 (3): a stuck task gets its one rewrite now
                 return step;
         }
     }
@@ -73,7 +77,7 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
                 if (!tip.TryGetValue(out baseSha) || baseSha is null)
                     return Stop(tip.IsSuccess ? IntegrationCodes.BaseMissing : tip.Error.Code, "the integration branch cannot be read (DLV-082)");
             }
-            var tier = TierPolicy.For(_doc.Tier, t.Attempts, _o.Escalation, t.TierFloor);
+            var tier = TierPolicy.For(Doc.Tier, t.Attempts, _o.Escalation, t.TierFloor);
             var started = t with
             {
                 Status = DTS.InProgress,
@@ -94,13 +98,13 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         if (Worktree() is { } noWorktree)
             return noWorktree;
         t = Task;
-        var brief = new BriefInput(_doc, input.Skills, t.Findings.Where(f => f.Status == FindingStatus.Open).ToList(), t.LastFailureTail, t.Progress, t.Note);
+        var brief = new BriefInput(Doc, input.Skills, t.Findings.Where(f => f.Status == FindingStatus.Open).ToList(), t.LastFailureTail, t.Progress, t.Note);
         var request = new ExecutorRequest(parts.Main.WorkingDirectory!, state.SpecId, _worktree!, t.BaseSha!, brief,
-            t.Contested.ToHashSet(StringComparer.Ordinal), _o.TaskBudget, _o.SpecBudget) { SpendAppended = e => parts.Events.Publish(SpendAppended.From(e)) };
+            t.Contested.ToHashSet(StringComparer.Ordinal), _o.TaskBudget, _o.SpecBudget) { SpendAppended = Spent, Autonomous = Autonomous, DecisionTaken = Autonomous ? DecidedNow : null };
         var outcome = await parts.Executor.RunAsync(request, t.AttemptLog[^1].Tier, ct).ConfigureAwait(false);
         if (outcome.SpendError is { } spendError)
             warnings.Add(new DeliveryWarning(spendError.Code, "executor spend not recorded: " + spendError.Detail));
-        var after = t with { LastResult = outcome.Result ?? t.LastResult };
+        var after = t with { LastResult = outcome.Result ?? t.LastResult, DecidedAlone = [.. t.DecidedAlone, .. outcome.Decisions] };
         switch (outcome.End)
         {
             case ExecutorEnd.Submitted:
@@ -115,6 +119,8 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
             case ExecutorEnd.Interrupted:
                 // RPL-022: a new session with the progress block, never a review.
                 return Save(after with { Interruptions = t.Interruptions + 1, Progress = outcome.Progress ?? t.Progress });
+            case ExecutorEnd.NeedsYou when Autonomous && outcome.NeedsYou is NeedsYouKind.Question or NeedsYouKind.NeedsScope && outcome.Result is { } ask:
+                return AnswerAlone(after, ask, outcome.Code);
             case ExecutorEnd.NeedsYou:
                 var setup = outcome.HostSetup is { } asked ? HostSetupResume.Redacted(asked) : null; // M2-15 review F-03: stored redacted
                 return Park(outcome.NeedsYou ?? NeedsYouKind.Question, outcome.Code, setup?.What ?? outcome.Detail ?? outcome.Code, DTS.InProgress,
@@ -122,7 +128,9 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
             case ExecutorEnd.BudgetExceeded:
                 return Park(NeedsYouKind.Budget, BindingCap(), outcome.Detail ?? outcome.Code, DTS.InProgress, after);
             case ExecutorEnd.Cancelled:
-                return Report(RunEnd.Cancelled, RunnerCodes.Cancelled, "cancelled during the executor session");
+                // M3-24 F-02: a Pause cancels the session; what was decided alone in it is kept (decisions only, the attempt resumes).
+                return (outcome.Decisions.Count > 0 ? Save(t with { DecidedAlone = after.DecidedAlone }) : null)
+                    ?? Report(RunEnd.Cancelled, RunnerCodes.Cancelled, "cancelled during the executor session");
             default:
                 return Block(new(outcome.Code, BlockClass.Environmental, outcome.Detail ?? "the executor session failed"), after);
         }
@@ -142,7 +150,7 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         if (Task.Phase != TaskPhase.Proving && Save(Task with { Phase = TaskPhase.Proving }) is { } notProving)
             return notProving;
         var t = Task;
-        var run = await parts.Proof.RunAsync(_doc.Proof, _worktree!.Path, sha, !t.RerunUsed, ProofProgress(_doc.Id), ct).ConfigureAwait(false);
+        var run = await parts.Proof.RunAsync(Doc.Proof, _worktree!.Path, sha, !t.RerunUsed, ProofProgress(Doc.Id), ct).ConfigureAwait(false);
         if (!run.TryGetValue(out var evidence))
             return run.Error.Code == ProofCodes.Cancelled
                 ? Report(RunEnd.Cancelled, RunnerCodes.Cancelled, "cancelled during the proof")
@@ -178,16 +186,17 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         var baseTip = GitRefs.Tip(parts.Main, "refs/heads/" + WorktreeLayout.IntegrationBranch(state.SpecId));
         if (!baseTip.TryGetValue(out var tip) || tip is null)
             return Stop(baseTip.IsSuccess ? IntegrationCodes.BaseMissing : baseTip.Error.Code, "the integration branch cannot be read (DLV-082)");
-        var tier = t.AttemptLog.Count > 0 ? t.AttemptLog[^1].Tier : _doc.Tier;
-        var others = all.Where(o => o.Task.Id != _doc.Id).Select(o => new TaskRef(o.Task.Id, o.Task.Title)).ToList();
-        var request = new ReviewRequest(_doc, others, _worktree!.Path, tip, _evidence, Claims(t), t.Findings, TierPolicy.ModelTier(tier), remaining);
-        parts.Events.Publish(new ReviewStarted(state.SpecId, _doc.Id, t.AttemptLog.Count, request.ExecutorTier));
+        var tier = t.AttemptLog.Count > 0 ? t.AttemptLog[^1].Tier : Doc.Tier;
+        var others = all.Where(o => o.Task.Id != Doc.Id).Select(o => new TaskRef(o.Task.Id, o.Task.Title)).ToList();
+        var outside = Autonomous ? OutsideScope(t) : [];
+        var request = new ReviewRequest(Doc, others, _worktree!.Path, tip, _evidence, Claims(t, outside), t.Findings, TierPolicy.ModelTier(tier), remaining);
+        parts.Events.Publish(new ReviewStarted(state.SpecId, Doc.Id, t.AttemptLog.Count, request.ExecutorTier));
         var review = await parts.Reviewer.RunAsync(request, ct).ConfigureAwait(false);
         RecordSpend(review);
         var step = Decide(t, review);
         // M3-03: every review start gets a coded end, raised once its state is written (a stop wrote nothing).
         if (step is not { End: RunEnd.Stopped })
-            parts.Events.Publish(new ReviewVerdictGiven(state.SpecId, _doc.Id, VerdictCode(review),
+            parts.Events.Publish(new ReviewVerdictGiven(state.SpecId, Doc.Id, VerdictCode(review),
                 Task.Findings.Where(f => f.Status == FindingStatus.Open).Select(f => f.Id).ToList()));
         return step;
     }
@@ -202,7 +211,7 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
     private RunReport? Decide(TaskState t, ReviewSessionResult review)
     {
         if (review.Status == ReviewSessionStatus.Reviewed && review.Outcome is { } outcome)
-            return review.Approved ? Approve(t, outcome, review.ReviewerModel) : Reject(t, outcome);
+            return review.Approved ? Approve(t, outcome, review.ReviewerModel) : Reject(t, outcome, null);
         if (ct.IsCancellationRequested)
             return Report(RunEnd.Cancelled, RunnerCodes.Cancelled, "cancelled during the review");
         var code = review.Errors.Count > 0 ? review.Errors[0].Code : RunnerCodes.ReviewFailed;
@@ -229,7 +238,9 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
             Status = DTS.Approved, ReviewedSha = t.TestedSha, RejectedShas = [], Findings = outcome.UpdatedFindings, ReviewerModel = model,
             ReviewRetries = 0,
         };
-        // BLUEPRINT §4.1: removing or weakening checks escalates in every mode; the approval and the wait are one write, so no
+        if (Autonomous)
+            return ApproveAlone(t, outcome, approved);
+        // BLUEPRINT §4.1: removing or weakening checks escalates in Supervised and Guided; the approval and the wait are one write, so no
         // crash can leave an APPROVED task that integrates without the human. With a rejection the finding goes back to the executor.
         if (outcome.EscalateWeakenedChecks && approved.AcceptedSha != approved.ReviewedSha)
         {
@@ -245,8 +256,11 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         return null;
     }
 
-    private RunReport? Reject(TaskState t, ReviewOutcome outcome)
+    /// <param name="decided">M3-24 (5): the automatic rejection's record, saved in the same write as the rejection.</param>
+    private RunReport? Reject(TaskState t, ReviewOutcome outcome, AloneDecision? decided)
     {
+        if (decided is not null)
+            t = t with { DecidedAlone = [.. t.DecidedAlone, decided] };
         var head = t.TestedSha!;
         var withFindings = t with { Findings = outcome.UpdatedFindings, ReviewRetries = 0 };
         // DLV-057 before DLV-070: the executor produced nothing new since the last rejection.
@@ -274,14 +288,14 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         var request = new IntegrationRequest
         {
             SpecId = state.SpecId,
-            TaskId = _doc.Id,
-            Title = _doc.Title,
-            Proof = _doc.Proof,
+            TaskId = Doc.Id,
+            Title = Doc.Title,
+            Proof = Doc.Proof,
             TestedEvidence = _evidence is { } e && e.TestedSha == t.ReviewedSha ? e : null,
-            ReceiptPath = $"{DeliveryPaths.FolderName}/specs/{state.SpecId}/receipts/{_doc.Id}.json",
+            ReceiptPath = $"{DeliveryPaths.FolderName}/specs/{state.SpecId}/receipts/{Doc.Id}.json",
             Saved = state.Observe, // M3-03: the INTEGRATING and DONE writes raise their events as they happen
-            BuildReceipt = facts => RunnerReceipt.Build(state.SpecId, _doc, Task, facts, _o.Clock(),
-                state.State.Final is { Fix: { } fix } final && fix.Id == _doc.Id ? final.ConfirmedBy : null),
+            BuildReceipt = facts => RunnerReceipt.Build(state.SpecId, Doc, Task, facts, _o.Clock(),
+                state.State.Final is { Fix: { } fix } final && fix.Id == Doc.Id ? final.ConfirmedBy : null),
         };
         var result = await parts.Integrator.IntegrateAsync(request, ct).ConfigureAwait(false);
         if (state.Load() is { } unreadable) // the integration service wrote the state itself
@@ -324,21 +338,22 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
     {
         if (_worktree is not null)
             return null;
-        var made = TaskWorktrees.CreateOrAttach(parts.Main, parts.Layout, state.SpecId, _doc.Id, Task.BaseSha!, parts.Identity);
+        var made = TaskWorktrees.CreateOrAttach(parts.Main, parts.Layout, state.SpecId, Doc.Id, Task.BaseSha!, parts.Identity);
         if (!made.TryGetValue(out _worktree))
             return Block(new(made.Error.Code, BlockClass.Environmental, made.Error.ToString()));
         return null;
     }
 
-
-
-
-    private string? Claims(TaskState t)
+    private string? Claims(TaskState t, List<string> outside)
     {
         if (t.LastResult is null)
             return null;
         var json = JsonSerializer.Serialize(t.LastResult, DeliveryJson.Options);
-        return _gaps.Count == 0 ? json : json + "\nGaps found by the app (RPL-020):\n- " + string.Join("\n- ", _gaps);
+        if (_gaps.Count > 0)
+            json += "\nGaps found by the app (RPL-020):\n- " + string.Join("\n- ", _gaps);
+        // M3-24 (2): facts from Git, not claims; approving accepts these files.
+        return outside.Count == 0 ? json : json + "\nFiles changed outside the task's scope (found by the app; they are integrated only if you "
+            + "approve, so request changes for any the task does not need):\n- " + string.Join("\n- ", outside);
     }
 
     private RunReport Park(NeedsYouKind kind, string code, string detail, DTS resume, TaskState? from = null)
@@ -364,7 +379,7 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
     private RunReport Block(BlockInfo block, TaskState? from = null)
     {
         var t = (from ?? Task) with { Status = DTS.Blocked, Block = block, ResumeStatus = null };
-        t = t with { Block = block with { Options = Unblock.OptionsFor(t, _doc.Tier) } };
+        t = t with { Block = block with { Options = Unblock.OptionsFor(t, Doc.Tier) } };
         return Save(t) ?? Report(RunEnd.Blocked, block.Code, block.Detail);
     }
 
@@ -372,7 +387,7 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
 
     private RunReport Stop(string code, string detail) => Report(RunEnd.Stopped, code, detail);
 
-    private RunReport Report(RunEnd end, string code, string detail) => new(end, code, _doc.Id, detail);
+    private RunReport Report(RunEnd end, string code, string detail) => new(end, code, Doc.Id, detail);
 
     private void Crash(string point) => _o.CrashPoint?.Invoke(point);
 }

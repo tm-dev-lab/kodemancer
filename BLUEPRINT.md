@@ -149,7 +149,10 @@ independent review, approved SHA equals delivered SHA) are what make delivery sa
 
 In **Autonomous** mode nothing waits for a person (owner, 2026-12-10). Turning it on shows a consent
 dialog the user accepts. Commands run in Full auto inside the Job Object limits; only the irreversible
-outside the project is denied, and the agent goes another way. A change outside the scope is accepted
+outside the project is denied, and the agent goes another way. The Job Object limits processes, memory
+and time, not where files are written; the project-folder boundary is a static check of the command
+text, so a target computed at run time (`$HOME`, `~`, a bare `cd`) is denied, and code the gate cannot
+read (a script's contents) is the accepted residual risk of Full auto. A change outside the scope is accepted
 when the reviewer approves; a BLOCKED task is rewritten once by the planner and retried; an agent
 question gets the most conservative option; weakened checks become an automatic rejection, so nothing
 unproven is integrated. The budget cap stops only that feature. A feature with no way out alone (an

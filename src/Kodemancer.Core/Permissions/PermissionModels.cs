@@ -9,7 +9,10 @@ public enum PermissionMode
     /// <summary>The default: allowlisted commands run, the rest asks, denied commands are refused.</summary>
     Allowlist,
 
-    /// <summary>Anything not denied runs inside the Job Object limits; dangerous commands still go to the human (LTP-080..LTP-085).</summary>
+    /// <summary>
+    /// Anything not denied runs inside the Job Object limits (processes, memory, time; not where files are written);
+    /// dangerous commands still go to the human (LTP-080..LTP-085).
+    /// </summary>
     FullAuto,
 }
 
@@ -73,6 +76,16 @@ public enum DangerKind
 public sealed record DangerAssessment(DangerKind Kind, string? Reason = null)
 {
     public static DangerAssessment Safe { get; } = new(DangerKind.None);
+
+    /// <summary>
+    /// M3-24 (F-04): a <see cref="DangerKind.Doubt"/> whose only doubt is that the text cannot be judged (a shell, wrapper or
+    /// interpreter, a variable or substitution, LTP-083). No fact places it on the workspace root or outside it (LTP-082 doubts
+    /// are false here), and (F-07) no target of wrapped code is computed at run time (<c>$HOME</c>, <c>~</c>, a bare <c>cd</c>).
+    /// Autonomous mode runs these unattended instead of denying them. Nothing confines them at run time: the Job Object limits
+    /// processes, memory and time, not where files are written, and the folder boundary is a static check of the command
+    /// text; interpreter code the gate cannot read is the accepted residual risk of Full auto.
+    /// </summary>
+    public bool OpaqueOnly { get; init; }
 }
 
 /// <summary>

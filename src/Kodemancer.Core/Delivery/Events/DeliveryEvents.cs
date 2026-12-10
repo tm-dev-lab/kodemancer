@@ -70,6 +70,15 @@ public sealed record SpendAppended(string SpecId, string? TaskId, string Role, s
     }
 }
 
+/// <summary>
+/// M3-24 (8): an Autonomous feature's spending reached 80% of its limit (code <c>spend_limit_80</c>); raised once per run,
+/// when first seen at or above the mark. The card warns; nothing stops until the limit itself.
+/// </summary>
+public sealed record SpendLimitWarning(string SpecId, string? TaskId, decimal SpentUsd, decimal LimitUsd) : DeliveryEvent(SpecId)
+{
+    public const string Code = Autonomy.AutonomyCodes.SpendWarning;
+}
+
 /// <summary>Stable codes of the event seam.</summary>
 public static class DeliveryEventCodes
 {
