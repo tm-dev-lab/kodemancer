@@ -117,3 +117,28 @@ public static class SpendLog
         }
     }
 }
+
+/// <summary>Budget caps against the persisted spend (BLUEPRINT §4.1: task and feature caps).</summary>
+public static class SpendCaps
+{
+    /// <summary>The smaller remainder of the task cap and the spec cap after what the log holds; null when neither is set.</summary>
+    public static Agents.RunBudget? Remaining(Agents.RunBudget? task, Agents.RunBudget? spec, SpendSummary spend, string taskId)
+    {
+        ArgumentNullException.ThrowIfNull(spend);
+        if (task is null && spec is null)
+            return null;
+        var t = Left(task, spend.ForTask(taskId));
+        var s = Left(spec, spend.Spec);
+        return new(Min(t?.MaxTokens, s?.MaxTokens), Min(t?.MaxUsd, s?.MaxUsd));
+    }
+
+    /// <summary>The cap is set and the totals reached it.</summary>
+    public static bool Reached(Agents.RunBudget? cap, SpendTotals totals) =>
+        cap is not null && (totals.InputTokens + totals.OutputTokens >= cap.MaxTokens || totals.Usd >= cap.MaxUsd);
+
+    private static Agents.RunBudget? Left(Agents.RunBudget? cap, SpendTotals s) =>
+        cap is null ? null : new(cap.MaxTokens - (s.InputTokens + s.OutputTokens), cap.MaxUsd - s.Usd);
+
+    private static T? Min<T>(T? a, T? b)
+        where T : struct, IComparable<T> => a is null ? b : b is null ? a : a.Value.CompareTo(b.Value) <= 0 ? a : b;
+}

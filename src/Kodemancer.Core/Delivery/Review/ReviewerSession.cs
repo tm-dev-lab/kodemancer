@@ -12,6 +12,7 @@ namespace Kodemancer.Core.Delivery.Review;
 /// <summary>One review of one task attempt. <paramref name="WorktreePath"/> is the task's worktree; its HEAD is the reviewed commit.</summary>
 /// <param name="BaseTip">The integration branch tip; the diff is <c>BaseTip...HEAD</c>.</param>
 /// <param name="ExecutorTier">The tier that executed the task; the reviewer must come from another lab (RPL-012).</param>
+/// <param name="Budget">This review's cap (the runner's remaining task and spec budget); null keeps the options' cap.</param>
 public sealed record ReviewRequest(
     TaskDocument Task,
     IReadOnlyList<TaskRef> OtherTasks,
@@ -20,7 +21,8 @@ public sealed record ReviewRequest(
     ProofEvidence Evidence,
     string? ExecutorClaims,
     IReadOnlyList<Finding> KnownFindings,
-    Tier ExecutorTier);
+    Tier ExecutorTier,
+    RunBudget? Budget = null);
 
 public sealed record ReviewSessionOptions
 {
@@ -83,7 +85,7 @@ public static class ReviewCodes
 /// contract decide validity: one repair (RPL-005), then one evidence re-ask (DLV-055, RPL-038). Each re-ask continues
 /// the same conversation in a new loop over its history.
 /// </summary>
-public sealed class ReviewerSession(Func<Tier, Result<ResolvedModel, BindingError>> resolveReviewer, ReviewSessionOptions? options = null)
+public sealed class ReviewerSession(Func<Tier, Result<ResolvedModel, BindingError>> resolveReviewer, ReviewSessionOptions? options = null) : Runner.ITaskReviewer
 {
     private readonly ReviewSessionOptions _options = options ?? new();
 
@@ -136,7 +138,7 @@ public sealed class ReviewerSession(Func<Tier, Result<ResolvedModel, BindingErro
             Role = AgentRole.Reviewer,
             Model = model.Model,
             MaxSteps = _options.MaxSteps,
-            Budget = _options.Budget, // lets Apply refuse a cost cap it cannot price (pricing_unknown)
+            Budget = request.Budget ?? _options.Budget, // lets Apply refuse a cost cap it cannot price (pricing_unknown)
             SessionId = _options.SessionId,
             CacheKey = _options.SessionId is { } id ? PromptCacheKey.For(request.WorktreePath, id, opening) : null,
             OnEvent = _options.OnEvent,
@@ -150,7 +152,7 @@ public sealed class ReviewerSession(Func<Tier, Result<ResolvedModel, BindingErro
         var context = new ReviewContext(request.Task.Criteria, request.KnownFindings, changes.SelectMany(c => c.OldPath is null ? [c.Path] : new[] { c.Path, c.OldPath }).ToList(),
             request.Evidence.Status == ProofStatus.PassedFlaky);
         var tools = new ToolRegistry([new ReadFileTool(), new ListDirTool(), new SearchTool(), new DiffFileTool(changes)]);
-        var conversation = new Conversation(model.Backend, tools, request.WorktreePath, loopOptions, _options.Budget, opening);
+        var conversation = new Conversation(model.Backend, tools, request.WorktreePath, loopOptions, request.Budget ?? _options.Budget, opening);
         var tree = new CitedTree(paths, p => GitTreeReader.LineCount(repo, sha, p));
         return await DecideAsync(conversation, context, tree, sha, model.Model, ct).ConfigureAwait(false);
     }

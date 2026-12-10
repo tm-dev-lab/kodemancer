@@ -22,7 +22,7 @@ namespace Kodemancer.Core.Delivery.Integration;
 /// Cancellation is honoured only before INTEGRATING is persisted; from then on nothing is cancelled mid-way (DLV-068).
 /// The caller holds the spec's <see cref="RunLock"/>; this service does not take it.
 /// </summary>
-public sealed class IntegrationService
+public sealed class IntegrationService : Runner.ITaskIntegrator
 {
     private readonly GitRepository _main;
     private readonly WorktreeLayout _layout;

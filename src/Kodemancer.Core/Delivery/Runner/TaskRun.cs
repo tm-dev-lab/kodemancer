@@ -1,0 +1,370 @@
+using System.Text.Json;
+using Kodemancer.Core.Agents;
+using Kodemancer.Core.Delivery.Executor;
+using Kodemancer.Core.Delivery.Integration;
+using Kodemancer.Core.Delivery.Plan;
+using Kodemancer.Core.Delivery.Proof;
+using Kodemancer.Core.Delivery.Review;
+using Kodemancer.Core.Git;
+using Kodemancer.Core.Git.Worktrees;
+using Kodemancer.Core.Models;
+using DTS = Kodemancer.Core.Delivery.DeliveryTaskStatus;
+
+namespace Kodemancer.Core.Delivery.Runner;
+
+/// <summary>
+/// One task through ch03 §1.2, dispatched on the persisted status so a resumed run needs nothing from memory: executor
+/// session → proof (test cycles inside the attempt) → review → integration. Each stage returns null to go on, a report
+/// to stop the run, or <see cref="Finished"/> once the task is DONE.
+/// </summary>
+internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, IReadOnlyList<RunTask> all, List<DeliveryWarning> warnings,
+    CancellationToken ct)
+{
+    public static readonly RunReport Finished = new(RunEnd.Completed, "task_done", null, "");
+
+    private readonly RunnerOptions _o = parts.Options;
+    private readonly TaskDocument _doc = input.Task;
+    private TaskWorktree? _worktree;
+    private ProofEvidence? _evidence; // memory only: a resumed review reruns the proof (DLV-031 binds it to HEAD)
+    private IReadOnlyList<string> _gaps = [];
+
+    private TaskState Task => state.Task(_doc.Id);
+
+    private string TaskRef => "refs/heads/" + WorktreeLayout.TaskBranch(state.SpecId, _doc.Id);
+
+    public async Task<RunReport> RunAsync()
+    {
+        // DLV-005: a task file edited after approval, or never approved (no hash: fail closed), waits for approval.
+        if (Task.Status is not (DTS.NeedsYou or DTS.Blocked)
+            && !string.Equals(Task.ApprovalHash, input.FileHash, StringComparison.OrdinalIgnoreCase))
+            return Park(NeedsYouKind.ExternalEdit, DeliveryCodes.ExternalEdit, Task.ApprovalHash is null
+                ? "the task file has no approval hash; approve the plan" : "the task file changed after approval; approve it again", Task.Status);
+        while (true)
+        {
+            if (ct.IsCancellationRequested)
+                return new RunReport(RunEnd.Cancelled, RunnerCodes.Cancelled, _doc.Id, "cancelled");
+            var step = Task.Status switch
+            {
+                DTS.Todo or DTS.ChangesRequested or DTS.InProgress => await ExecuteAsync().ConfigureAwait(false),
+                DTS.InReview => await ReviewAsync().ConfigureAwait(false),
+                DTS.Approved or DTS.Integrating => await IntegrateAsync(skipAcceptance: false).ConfigureAwait(false),
+                DTS.Blocked => Report(RunEnd.Blocked, Task.Block?.Code ?? "blocked", Task.Block?.Detail ?? ""),
+                DTS.NeedsYou => Report(RunEnd.NeedsYou, "needs_you", Task.NeedsYou.Count > 0 ? Task.NeedsYou[^1].Detail : ""),
+                _ => Finished,
+            };
+            if (step is not null)
+                return step;
+        }
+    }
+
+    private async Task<RunReport?> ExecuteAsync()
+    {
+        var t = Task;
+        if (OverBudget(t.Status, out _) is { } parked) // resumes where it was, so a new attempt still starts (DLV-071)
+            return parked;
+        if (t.Status != DTS.InProgress)
+        {
+            // A new attempt: its tier (DLV-071, O2) and model are recorded before the session starts (DLV-004).
+            var baseSha = t.BaseSha;
+            if (baseSha is null)
+            {
+                var tip = GitRefs.Tip(parts.Main, "refs/heads/" + WorktreeLayout.IntegrationBranch(state.SpecId));
+                if (!tip.TryGetValue(out baseSha) || baseSha is null)
+                    return Stop(tip.IsSuccess ? IntegrationCodes.BaseMissing : tip.Error.Code, "the integration branch cannot be read (DLV-082)");
+            }
+            var tier = TierPolicy.For(_doc.Tier, t.Attempts, _o.Escalation, t.TierFloor);
+            var started = t with
+            {
+                Status = DTS.InProgress,
+                BaseSha = baseSha,
+                AttemptLog = [.. t.AttemptLog, new AttemptRecord(t.AttemptLog.Count + 1, tier, parts.Executor.ModelFor(tier), _o.Clock())],
+                TestCycles = 0,
+                RerunUsed = false,
+                Interruptions = 0,
+                ReviewRetries = 0,
+            };
+            if (Save(started) is { } notSaved)
+                return notSaved;
+            Crash(RunnerCrashPoints.AfterAttemptStarted);
+        }
+        if (Worktree() is { } noWorktree)
+            return noWorktree;
+        t = Task;
+        var brief = new BriefInput(_doc, input.Skills, t.Findings.Where(f => f.Status == FindingStatus.Open).ToList(), t.LastFailureTail, t.Progress, t.Note);
+        var request = new ExecutorRequest(parts.Main.WorkingDirectory!, state.SpecId, _worktree!, t.BaseSha!, brief,
+            t.Contested.ToHashSet(StringComparer.Ordinal), _o.TaskBudget, _o.SpecBudget);
+        var outcome = await parts.Executor.RunAsync(request, t.AttemptLog[^1].Tier, ct).ConfigureAwait(false);
+        if (outcome.SpendError is { } spendError)
+            warnings.Add(new DeliveryWarning(spendError.Code, "executor spend not recorded: " + spendError.Detail));
+        var after = t with { LastResult = outcome.Result ?? t.LastResult };
+        switch (outcome.End)
+        {
+            case ExecutorEnd.Submitted:
+                _gaps = outcome.Gaps; // RPL-020: after the two re-asks the result is taken as is; the reviewer sees the gaps
+                var contested = outcome.Result!.FindingResponses.Where(f => f.Answer == FindingAnswer.Contested).Select(f => f.Id);
+                if (Save(after with { Contested = [.. t.Contested.Union(contested)], Progress = null, Note = null, Interruptions = 0 }) is { } notSaved)
+                    return notSaved;
+                Crash(RunnerCrashPoints.AfterExecutorPersisted);
+                return await ProveAsync().ConfigureAwait(false);
+            case ExecutorEnd.Interrupted when t.Interruptions + 1 >= _o.MaxInterruptions:
+                return Block(new(RunnerCodes.Interrupted, BlockClass.Quality, $"{t.Interruptions + 1} sessions in a row ended without a result ({outcome.Code})"), after);
+            case ExecutorEnd.Interrupted:
+                // RPL-022: a new session with the progress block, never a review.
+                return Save(after with { Interruptions = t.Interruptions + 1, Progress = outcome.Progress ?? t.Progress });
+            case ExecutorEnd.NeedsYou:
+                return Park(outcome.NeedsYou ?? NeedsYouKind.Question, outcome.Code, outcome.Detail ?? outcome.Code, DTS.InProgress, after);
+            case ExecutorEnd.BudgetExceeded:
+                return Park(NeedsYouKind.Budget, BindingCap(), outcome.Detail ?? outcome.Code, DTS.InProgress, after);
+            case ExecutorEnd.Cancelled:
+                return Report(RunEnd.Cancelled, RunnerCodes.Cancelled, "cancelled during the executor session");
+            default:
+                return Block(new(outcome.Code, BlockClass.Environmental, outcome.Detail ?? "the executor session failed"), after);
+        }
+    }
+
+    /// <summary>The proof on the branch tip; the worktree must be clean so the tested tree is the committed one (DLV-022).</summary>
+    private async Task<RunReport?> ProveAsync()
+    {
+        if (Worktree() is { } noWorktree)
+            return noWorktree;
+        var head = GitRefs.Tip(parts.Main, TaskRef);
+        if (!head.TryGetValue(out var sha) || sha is null)
+            return Stop(head.IsSuccess ? IntegrationCodes.BranchMissing : head.Error.Code, $"'{TaskRef}' cannot be read");
+        if (Dirty() is { } dirty)
+            return dirty;
+        var t = Task;
+        var run = await parts.Proof.RunAsync(_doc.Proof, _worktree!.Path, sha, !t.RerunUsed, ct).ConfigureAwait(false);
+        if (!run.TryGetValue(out var evidence))
+            return run.Error.Code == ProofCodes.Cancelled
+                ? Report(RunEnd.Cancelled, RunnerCodes.Cancelled, "cancelled during the proof")
+                : Block(new(run.Error.Code, BlockClass.Environmental, run.Error.Detail));
+        var cycle = t.TestCycles + 1;
+        var decision = ProofCyclePolicy.Decide(evidence, cycle, t.LastFailure, _o.MaxTestCycles);
+        t = t with { TestCycles = cycle, RerunUsed = t.RerunUsed || evidence.RerunUsed };
+        if (decision.Step == ProofNextStep.Review)
+        {
+            // DLV-022: a proof that left changes behind tested a tree that is not the committed one.
+            if (Dirty() is { } dirtied)
+                return dirtied;
+            _evidence = evidence;
+            // DLV-036: a green run disarms the signature kept across the human's choice.
+            if (Save(t with { Status = DTS.InReview, TestedSha = sha, LastFailure = null, LastFailureTail = null }) is { } notSaved)
+                return notSaved;
+            Crash(RunnerCrashPoints.AfterProofPersisted);
+            return null;
+        }
+        t = t with { LastFailure = evidence.Failure ?? t.LastFailure, LastFailureTail = evidence.Runs.Count > 0 ? evidence.Runs[^1].Run.OutputTail : t.LastFailureTail };
+        // A test cycle stays inside the attempt (DLV-070); DLV-033/035/039 decide when the cycles end.
+        return decision.Step == ProofNextStep.RetryExecutor ? Save(t with { Status = DTS.InProgress }) : Block(decision.Block!, t);
+    }
+
+    private async Task<RunReport?> ReviewAsync()
+    {
+        var t = Task;
+        var head = GitRefs.Tip(parts.Main, TaskRef);
+        if (_evidence is null || !head.IsSuccess || head.Value != t.TestedSha || _evidence.TestedSha != t.TestedSha)
+            return await ProveAsync().ConfigureAwait(false);
+        if (OverBudget(DTS.InReview, out var remaining) is { } parked)
+            return parked;
+        var baseTip = GitRefs.Tip(parts.Main, "refs/heads/" + WorktreeLayout.IntegrationBranch(state.SpecId));
+        if (!baseTip.TryGetValue(out var tip) || tip is null)
+            return Stop(baseTip.IsSuccess ? IntegrationCodes.BaseMissing : baseTip.Error.Code, "the integration branch cannot be read (DLV-082)");
+        var tier = t.AttemptLog.Count > 0 ? t.AttemptLog[^1].Tier : _doc.Tier;
+        var others = all.Where(o => o.Task.Id != _doc.Id).Select(o => new TaskRef(o.Task.Id, o.Task.Title)).ToList();
+        var request = new ReviewRequest(_doc, others, _worktree!.Path, tip, _evidence, Claims(t), t.Findings, TierPolicy.ModelTier(tier), remaining);
+        var review = await parts.Reviewer.RunAsync(request, ct).ConfigureAwait(false);
+        RecordSpend(review);
+        if (review.Status == ReviewSessionStatus.Reviewed && review.Outcome is { } outcome)
+            return review.Approved ? Approve(t, outcome, review.ReviewerModel) : Reject(t, outcome);
+        if (ct.IsCancellationRequested)
+            return Report(RunEnd.Cancelled, RunnerCodes.Cancelled, "cancelled during the review");
+        var code = review.Errors.Count > 0 ? review.Errors[0].Code : RunnerCodes.ReviewFailed;
+        var detail = string.Join("; ", review.Errors.Select(e => e.ToString()));
+        if (code is ReviewCodes.EvidenceStale or ReviewCodes.ProofNotPassed)
+            _evidence = null; // our own sequencing: prove the current HEAD again (still bounded below)
+        else if (code is ReviewCodes.ReviewerUnavailable or ReviewCodes.GitFailed)
+            return Block(new(code, BlockClass.Environmental, detail));
+        // Unverified (RPL-038) or no valid verdict (RPL-005): reviewed again, bounded; never an attempt (DLV-070).
+        if (t.ReviewRetries >= _o.MaxReviewRetries)
+            return review.Status == ReviewSessionStatus.Unverified
+                ? Block(new(RunnerCodes.ReviewUnverified, BlockClass.Quality, $"criteria {string.Join(", ", review.UnverifiedCriteria)} stayed unverified"))
+                : Block(new(RunnerCodes.ReviewFailed, BlockClass.Environmental, detail));
+        return Save(t with { ReviewRetries = t.ReviewRetries + 1 });
+    }
+
+    /// <summary>DLV-058: the reviewed SHA is the tip; open findings are settled by the contract's registry.</summary>
+    private RunReport? Approve(TaskState t, ReviewOutcome outcome, string? model)
+    {
+        var approved = t with
+        {
+            Status = DTS.Approved, ReviewedSha = t.TestedSha, RejectedShas = [], Findings = outcome.UpdatedFindings, ReviewerModel = model,
+            ReviewRetries = 0,
+        };
+        // BLUEPRINT §4.1: removing or weakening checks escalates in every mode; the approval and the wait are one write, so no
+        // crash can leave an APPROVED task that integrates without the human. With a rejection the finding goes back to the executor.
+        if (outcome.EscalateWeakenedChecks && approved.AcceptedSha != approved.ReviewedSha)
+        {
+            var parked = Park(NeedsYouKind.WeakenedChecks, RunnerCodes.WeakenedChecks, "the reviewer says the work removes or weakens existing tests or checks",
+                DTS.Approved, approved);
+            if (parked.End == RunEnd.NeedsYou)
+                Crash(RunnerCrashPoints.AfterReviewPersisted);
+            return parked;
+        }
+        if (Save(approved) is { } notSaved)
+            return notSaved;
+        Crash(RunnerCrashPoints.AfterReviewPersisted);
+        return null;
+    }
+
+    private RunReport? Reject(TaskState t, ReviewOutcome outcome)
+    {
+        var head = t.TestedSha!;
+        var withFindings = t with { Findings = outcome.UpdatedFindings, ReviewRetries = 0 };
+        // DLV-057 before DLV-070: the executor produced nothing new since the last rejection.
+        if (t.RejectedShas.Count > 0 && t.RejectedShas[^1] == head)
+            return Block(new(RunnerCodes.StalledReview, BlockClass.Quality, $"rejected again on the same HEAD {head[..8]}"), withFindings);
+        var rejected = withFindings with { Attempts = t.Attempts + 1, RejectedShas = [.. t.RejectedShas, head] };
+        if (rejected.Attempts >= _o.MaxAttempts)
+            return Block(new(RunnerCodes.Rejections, BlockClass.Quality, $"rejected {rejected.Attempts} times"), rejected);
+        // DLV-004: findings persisted before the next session; the next attempt starts its own cycles and tier.
+        var next = rejected with
+        {
+            Status = DTS.ChangesRequested, TestCycles = 0, LastFailure = null, LastFailureTail = null, RerunUsed = false, Progress = null,
+        };
+        if (Save(next) is { } notSaved)
+            return notSaved;
+        Crash(RunnerCrashPoints.AfterReviewPersisted);
+        return null;
+    }
+
+    public async Task<RunReport?> IntegrateAsync(bool skipAcceptance)
+    {
+        var t = Task;
+        if (!skipAcceptance && _o.Mode == AutonomyMode.Supervised && t.Status == DTS.Approved && t.AcceptedSha != t.ReviewedSha)
+            return Park(NeedsYouKind.Acceptance, RunnerCodes.Acceptance, "Supervised: the delivery waits for the human", DTS.Approved);
+        var request = new IntegrationRequest
+        {
+            SpecId = state.SpecId,
+            TaskId = _doc.Id,
+            Title = _doc.Title,
+            Proof = _doc.Proof,
+            TestedEvidence = _evidence is { } e && e.TestedSha == t.ReviewedSha ? e : null,
+            ReceiptPath = $"{DeliveryPaths.FolderName}/specs/{state.SpecId}/receipts/{_doc.Id}.json",
+            BuildReceipt = facts => RunnerReceipt.Build(state.SpecId, _doc, Task, facts, _o.Clock()),
+        };
+        var result = await parts.Integrator.IntegrateAsync(request, ct).ConfigureAwait(false);
+        if (state.Load() is { } unreadable) // the integration service wrote the state itself
+            return Stop(unreadable.Code, unreadable.Detail);
+        if (result.TryGetValue(out var done))
+        {
+            warnings.AddRange(done.Warnings);
+            return Finished;
+        }
+        var error = result.Error;
+        return error.StatusAfter switch
+        {
+            DTS.Blocked when Task.Block is { } block => Block(block), // adds the Q12 options the service does not write
+            DTS.InReview => null, // DLV-066: the branch moved after the review; prove and review again
+            // Refusals that the next run would repeat go to the human; moved base, held locks and I/O stop and resume.
+            _ when Permanent.Contains(error.Code) => Block(new(error.Code, BlockClass.Environmental, error.Detail)),
+            _ => Stop(error.Code, error.Detail),
+        };
+    }
+
+    private static readonly HashSet<string> Permanent =
+    [
+        IntegrationCodes.FinalizeDirty, IntegrationCodes.BranchMissing, IntegrationCodes.BaseMissing, IntegrationCodes.InvalidRequest,
+        IntegrationCodes.ScratchIdTaken, IntegrationCodes.NotApproved,
+    ];
+
+    private RunReport? Dirty()
+    {
+        if (TaskWorktrees.Dirt(_worktree!.Path) is not { } dirt)
+            return null;
+        return dirt.Code == WorktreeCodes.Dirty
+            ? Block(new(RunnerCodes.WorktreeDirty, BlockClass.Environmental, dirt.ToString()))
+            : Stop(dirt.Code, dirt.Detail);
+    }
+
+    /// <summary>DLV-001: the commit is on base; the status is only its cache.</summary>
+    public RunReport? MarkDone() => Save(Task with { Status = DTS.Done, Block = null, ResumeStatus = null }) ?? Finished;
+
+    private RunReport? Worktree()
+    {
+        if (_worktree is not null)
+            return null;
+        var made = TaskWorktrees.CreateOrAttach(parts.Main, parts.Layout, state.SpecId, _doc.Id, Task.BaseSha!, parts.Identity);
+        if (!made.TryGetValue(out _worktree))
+            return Block(new(made.Error.Code, BlockClass.Environmental, made.Error.ToString()));
+        return null;
+    }
+
+    /// <summary>
+    /// BLUEPRINT §4.1: a task or spec cap reached parks the task (Budget), never an attempt. Otherwise
+    /// <paramref name="remaining"/> is the smaller remainder of both caps (null without caps), for the next session.
+    /// </summary>
+    private RunReport? OverBudget(DTS resume, out RunBudget? remaining)
+    {
+        remaining = null;
+        if (_o.TaskBudget is null && _o.SpecBudget is null)
+            return null;
+        var read = SpendLog.Read(parts.Paths.SpendFile(state.SpecId));
+        if (!read.TryGetValue(out var spend))
+            return Stop(read.Error.Code, read.Error.Detail);
+        remaining = SpendCaps.Remaining(_o.TaskBudget, _o.SpecBudget, spend, _doc.Id);
+        var code = SpendCaps.Reached(_o.TaskBudget, spend.ForTask(_doc.Id)) ? RunnerCodes.TaskBudget
+            : SpendCaps.Reached(_o.SpecBudget, spend.Spec) ? RunnerCodes.SpecBudget : null;
+        return code is null ? null : Park(NeedsYouKind.Budget, code, $"spent {spend.Spec.Usd} USD on the spec, {spend.ForTask(_doc.Id).Usd} on the task", resume);
+    }
+
+    /// <summary>Which cap stopped a session: the spec's when it tightened the task's remainder (or there is no task cap).</summary>
+    private string BindingCap()
+    {
+        if (_o.SpecBudget is null || !SpendLog.Read(parts.Paths.SpendFile(state.SpecId)).TryGetValue(out var spend))
+            return _o.SpecBudget is null ? RunnerCodes.TaskBudget : RunnerCodes.SpecBudget;
+        return SpendCaps.Remaining(_o.TaskBudget, _o.SpecBudget, spend, _doc.Id) != SpendCaps.Remaining(_o.TaskBudget, null, spend, _doc.Id)
+            ? RunnerCodes.SpecBudget : RunnerCodes.TaskBudget;
+    }
+
+    /// <summary>The reviewer's calls count against the caps too (the session itself does not append them).</summary>
+    private void RecordSpend(ReviewSessionResult review)
+    {
+        if (review.ReviewerModel is null)
+            return;
+        var entry = new SpendEntry(_o.Clock(), state.SpecId, _doc.Id, "reviewer", "", review.ReviewerModel, review.Usage.PromptTokens,
+            review.Usage.CompletionTokens, review.Cost.Amount);
+        if (SpendLog.Append(parts.Paths.SpendFile(state.SpecId), entry) is { IsSuccess: false } failed)
+            warnings.Add(new DeliveryWarning(failed.Error.Code, "reviewer spend not recorded: " + failed.Error.Detail));
+    }
+
+    private string? Claims(TaskState t)
+    {
+        if (t.LastResult is null)
+            return null;
+        var json = JsonSerializer.Serialize(t.LastResult, DeliveryJson.Options);
+        return _gaps.Count == 0 ? json : json + "\nGaps found by the app (RPL-020):\n- " + string.Join("\n- ", _gaps);
+    }
+
+    private RunReport Park(NeedsYouKind kind, string code, string detail, DTS resume, TaskState? from = null)
+    {
+        var t = from ?? Task;
+        var parked = t with { Status = DTS.NeedsYou, ResumeStatus = resume, NeedsYou = [.. t.NeedsYou, new NeedsYouRecord(kind, $"{code}: {detail}", _o.Clock())] };
+        return Save(parked) ?? Report(RunEnd.NeedsYou, code, detail);
+    }
+
+    /// <summary>DLV-008/009 plus Q12: the block carries its code, class, facts and the code-generated options.</summary>
+    private RunReport Block(BlockInfo block, TaskState? from = null)
+    {
+        var t = (from ?? Task) with { Status = DTS.Blocked, Block = block, ResumeStatus = null };
+        t = t with { Block = block with { Options = Unblock.OptionsFor(t, _doc.Tier) } };
+        return Save(t) ?? Report(RunEnd.Blocked, block.Code, block.Detail);
+    }
+
+    private RunReport? Save(TaskState task) => state.Save(task) is { } e ? Stop(e.Code, e.Detail) : null;
+
+    private RunReport Stop(string code, string detail) => Report(RunEnd.Stopped, code, detail);
+
+    private RunReport Report(RunEnd end, string code, string detail) => new(end, code, _doc.Id, detail);
+
+    private void Crash(string point) => _o.CrashPoint?.Invoke(point);
+}

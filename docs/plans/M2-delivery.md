@@ -114,7 +114,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   replaces DLV-064); advance the ref only from the expected tip; DONE after that; then cleanup; the
   only path to integration (DLV-066), never cancelled mid-way (DLV-068). Tier complex. Deps M2-02,
   M2-03, M2-06. Est. 450.
-- [ ] **M2-11** Delivery runner (state machine, ch03 §1.2 minus model recovery): one task at a time
+- [x] **M2-11** Delivery runner (state machine, ch03 §1.2 minus model recovery): one task at a time
   in topological order, stop at the first BLOCKED or report Stalled (DLV-013, DLV-003); test cycles
   inside an attempt; attempts counted on rejection only, max 3 (DLV-070); tier escalation as a
   policy parameter, default BLUEPRINT §4 (O2); rejection on the same HEAD → BLOCKED `stalled`
@@ -232,6 +232,24 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-11 done after one review round (same complex executor). `Delivery/Runner`: one
+  task at a time in topological order, released only when Git has each dependency's integration
+  commit (DLV-003/013); dispatch on persisted status, every transition saved before its action
+  (DLV-004), four crash points; proof cycles inside the attempt; attempts only on rejection, max 3
+  (DLV-070); same-HEAD rejection → `stalled` (DLV-057); `TierEscalation` option, default every
+  rejection (O2); interrupted session → new session with progress (RPL-022), 3 in a row block;
+  reviewer Unverified/invalid retried twice per attempt, never an attempt; parking (host setup,
+  scope, question, approval, task/spec budget, Supervised acceptance, weakened checks) never an
+  attempt; sessions capped by the smaller task/spec remainder; run lock for the run and `unblock`;
+  approval-hash mismatch or missing hash parks `external_edit`; worktree clean before and after
+  proof. BLOCKED options from code (Q12): retry, retry_higher_tier, revise_task; continue/accept
+  while waiting. Decision (orchestrator, for the owner's veto): no skip/abandon option, because a
+  skipped task never gets an integration commit and its dependents could never be released.
+  Review round 1: F-01 a crash between APPROVED and the weakened-checks park integrated without a
+  human; F-02 the spec budget was only checked between sessions. +744 code lines (stop line 750).
+  Windows CI green. Follow-ups: a reviewer that stops on budget blocks `review_failed` instead of
+  parking Budget and resuming IN_REVIEW (M2-12/M2-13); reconciler cases (DONE without commit,
+  commit without DONE leaves the worktree) for M2-12; per-tier spend is empty in the receipt.
 - 2026-12-10: M2-16 done after one review round (same complex executor). `Delivery/Planner`: Deep
   tier session with read_file, list_dir, search, `write_plan` and `ask_questions` (until questions
   exist), no `run_command`; `write_plan` takes the whole plan as contents, builds paths from

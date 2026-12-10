@@ -262,6 +262,19 @@ public sealed class ExecutorSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_SpecBudget_CountsPersistedSpendOfEveryTask()
+    {
+        Assert.True(SpendLog.Append(SpendFile, new SpendEntry(DateTimeOffset.UtcNow, "S1", "T2", "executor", "c", "m", 1, 1, 0.50m)).IsSuccess);
+        var backend = WriteNew().ToolCall("submit_result", Met).Text("done").Build();
+
+        // M2-11 review F-02: only a spec cap; another task's spend leaves 0.50 for this session.
+        var o = await new ExecutorSession(Host(backend)).RunAsync(Request() with { SpecBudget = new RunBudget(MaxUsd: 1.00m) }, default);
+
+        Assert.Equal(ExecutorEnd.BudgetExceeded, o.End);
+        Assert.InRange(backend.TurnsPlayed, 1, 2);
+    }
+
+    [Fact]
     public async Task RunAsync_UsdCapWithoutPricer_FailsCoded()
     {
         var backend = WriteNew().Build();

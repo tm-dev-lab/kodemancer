@@ -15,7 +15,7 @@ namespace Kodemancer.Core.Delivery.Proof;
 /// never the PowerShell helper. Stops at the first entry that does not pass. Expected failures are results, never
 /// exceptions. The worktree is the workspace root and the working directory.
 /// </summary>
-public sealed class ProofRunner
+public sealed class ProofRunner : Runner.ITaskProof
 {
     /// <summary>M2-06 review F-03: what replaces a text the redactor gave up on (fail closed, never the raw text).</summary>
     public const string Unredactable = "[withheld: this text could not be redacted in time]";

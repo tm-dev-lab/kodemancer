@@ -51,6 +51,11 @@ public sealed class StateStore(DeliveryPaths paths)
         {
             return $"task id '{bad.TaskId}' is not valid (DLV-007)";
         }
+        if (state.Tasks.FirstOrDefault(t => t.Attempts < 0 || t.TestCycles < 0 || t.Interruptions < 0 || t.ReviewRetries < 0
+            || t.Contested is null || t.RejectedShas is null || t.Findings is null || t.AttemptLog is null || t.NeedsYou is null) is { } broken)
+        {
+            return $"task '{broken.TaskId}' has a negative counter or a missing list";
+        }
         var duplicate = state.Tasks.GroupBy(t => t.TaskId, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
         return duplicate is null ? null : $"task id '{duplicate.Key}' appears more than once";
     }

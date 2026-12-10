@@ -50,6 +50,7 @@ public sealed record ExecutorHost
 
 /// <summary>One executor session of one task.</summary>
 /// <param name="TaskBudget">The per-task cap; what <c>spend.jsonl</c> already holds for the task is subtracted.</param>
+/// <param name="SpecBudget">The spec cap; the spec's persisted spend is subtracted and the smaller remainder caps the session.</param>
 public sealed record ExecutorRequest(
     string MainRepo,
     string SpecId,
@@ -57,7 +58,8 @@ public sealed record ExecutorRequest(
     string BaseSha,
     BriefInput Brief,
     IReadOnlySet<string> ContestedBefore,
-    RunBudget? TaskBudget = null);
+    RunBudget? TaskBudget = null,
+    RunBudget? SpecBudget = null);
 
 public enum ExecutorEnd
 {
@@ -113,7 +115,7 @@ public sealed class ExecutorSession(ExecutorHost host)
         ArgumentNullException.ThrowIfNull(request);
         var task = request.Brief.Task;
         var spendFile = new DeliveryPaths(request.MainRepo).SpendFile(request.SpecId);
-        var budget = Remaining(request.TaskBudget, spendFile, task.Id);
+        var budget = Remaining(request.TaskBudget, request.SpecBudget, spendFile, task.Id);
         if (!budget.TryGetValue(out var remaining))
         {
             return budget.Error;
@@ -198,14 +200,14 @@ public sealed class ExecutorSession(ExecutorHost host)
         }
     }
 
-    /// <summary>The cap minus the task's persisted spend; nothing left (or a USD cap with no pricer) ends before any call.</summary>
-    private Result<RunBudget?, ExecutorOutcome> Remaining(RunBudget? cap, string spendFile, string taskId)
+    /// <summary>The caps minus the persisted spend (task and spec); nothing left (or a USD cap with no pricer) ends before any call.</summary>
+    private Result<RunBudget?, ExecutorOutcome> Remaining(RunBudget? cap, RunBudget? specCap, string spendFile, string taskId)
     {
-        if (cap is null)
+        if (cap is null && specCap is null)
         {
             return Result.Ok<RunBudget?, ExecutorOutcome>(null);
         }
-        if (cap.MaxUsd is not null && host.Pricer is null)
+        if ((cap?.MaxUsd ?? specCap?.MaxUsd) is not null && host.Pricer is null)
         {
             return new ExecutorOutcome(ExecutorEnd.Failed, "budget_unpriced") { Detail = "a USD cap needs a pricer" };
         }
@@ -215,9 +217,9 @@ public sealed class ExecutorSession(ExecutorHost host)
             return new ExecutorOutcome(ExecutorEnd.Failed, read.Error.Code) { Detail = read.Error.Detail };
         }
         var spent = spend.ForTask(taskId);
-        var left = new RunBudget(cap.MaxTokens - (spent.InputTokens + spent.OutputTokens), cap.MaxUsd - spent.Usd);
+        var left = SpendCaps.Remaining(cap, specCap, spend, taskId)!;
         return left.MaxTokens <= 0 || left.MaxUsd <= 0
-            ? new ExecutorOutcome(ExecutorEnd.BudgetExceeded, "budget") { Detail = $"the task already spent {spent.Usd} USD, {spent.InputTokens + spent.OutputTokens} tokens" }
+            ? new ExecutorOutcome(ExecutorEnd.BudgetExceeded, "budget") { Detail = $"the task already spent {spent.Usd} USD, {spent.InputTokens + spent.OutputTokens} tokens; the spec {spend.Spec.Usd} USD" }
             : left;
     }
 

@@ -1,0 +1,184 @@
+using Kodemancer.Core.Agents;
+using Kodemancer.Core.Binding;
+using Kodemancer.Core.Delivery.Executor;
+using Kodemancer.Core.Delivery.Integration;
+using Kodemancer.Core.Delivery.Plan;
+using Kodemancer.Core.Delivery.Proof;
+using Kodemancer.Core.Delivery.Review;
+using Kodemancer.Core.Models;
+
+namespace Kodemancer.Core.Delivery.Runner;
+
+/// <summary>The executor seam: one session per call, on the model bound to <paramref name="tier"/> (DLV-071).</summary>
+public interface ITaskExecutor
+{
+    /// <summary>The model the tier binds to, recorded per attempt (DLV-071, receipt).</summary>
+    string ModelFor(TaskTier tier);
+
+    Task<ExecutorOutcome> RunAsync(ExecutorRequest request, TaskTier tier, CancellationToken ct);
+}
+
+/// <summary>The proof seam; <see cref="ProofRunner"/> implements it.</summary>
+public interface ITaskProof
+{
+    Task<Result<ProofEvidence, DeliveryError>> RunAsync(IReadOnlyList<string> proof, string worktree, string testedSha, bool rerunAvailable,
+        CancellationToken ct);
+}
+
+/// <summary>The review seam; <see cref="ReviewerSession"/> implements it.</summary>
+public interface ITaskReviewer
+{
+    Task<ReviewSessionResult> RunAsync(ReviewRequest request, CancellationToken ct);
+}
+
+/// <summary>The integration seam; <see cref="IntegrationService"/> implements it (the only path to integration, DLV-066).</summary>
+public interface ITaskIntegrator
+{
+    Task<Result<IntegrationDone, IntegrationError>> IntegrateAsync(IntegrationRequest request, CancellationToken ct);
+}
+
+/// <summary>Production executor: an <see cref="ExecutorSession"/> over the host the tier binds to.</summary>
+public sealed class SessionExecutor(Func<TaskTier, ExecutorHost> hostFor) : ITaskExecutor
+{
+    public string ModelFor(TaskTier tier) => hostFor(tier).Model;
+
+    public Task<ExecutorOutcome> RunAsync(ExecutorRequest request, TaskTier tier, CancellationToken ct) =>
+        new ExecutorSession(hostFor(tier)).RunAsync(request, ct);
+}
+
+/// <summary>O2 (Q13, DLV-071): when a rejection moves the next attempt up one tier.</summary>
+public enum TierEscalation
+{
+    /// <summary>BLUEPRINT §4 today: every rejection.</summary>
+    EveryRejection,
+
+    /// <summary>O2 (b): from the second rejection on.</summary>
+    FromSecondRejection,
+
+    Never,
+}
+
+public static class TierPolicy
+{
+    /// <summary>The tier of the attempt after <paramref name="attempts"/> rejections, capped at complex, never below the human's floor.</summary>
+    public static TaskTier For(TaskTier planned, int attempts, TierEscalation policy, TaskTier? floor = null)
+    {
+        var steps = policy switch
+        {
+            TierEscalation.EveryRejection => attempts,
+            TierEscalation.FromSecondRejection => Math.Max(0, attempts - 1),
+            _ => 0,
+        };
+        var tier = (TaskTier)Math.Min((int)planned + steps, (int)TaskTier.Complex);
+        return floor is { } f && f > tier ? f : tier;
+    }
+
+    /// <summary>Task tier to model tier (BLUEPRINT §5): simple → Fast, normal → Standard, complex → Deep.</summary>
+    public static Tier ModelTier(TaskTier tier) => tier switch
+    {
+        TaskTier.Simple => Tier.Fast,
+        TaskTier.Normal => Tier.Standard,
+        _ => Tier.Deep,
+    };
+}
+
+public sealed record RunnerOptions
+{
+    /// <summary>Supervised waits for the human before each integration (BLUEPRINT §4.1).</summary>
+    public AutonomyMode Mode { get; init; } = AutonomyMode.Guided;
+
+    public TierEscalation Escalation { get; init; } = TierEscalation.EveryRejection;
+
+    /// <summary>DLV-070: rejections per task.</summary>
+    public int MaxAttempts { get; init; } = 3;
+
+    /// <summary>ch03 q6: proof runs per attempt.</summary>
+    public int MaxTestCycles { get; init; } = ProofCyclePolicy.DefaultMaxCycles;
+
+    /// <summary>RPL-022: interrupted sessions in a row before the task blocks (no endless new sessions).</summary>
+    public int MaxInterruptions { get; init; } = 3;
+
+    /// <summary>Reviews without a usable verdict allowed again per attempt; never an attempt (DLV-070).</summary>
+    public int MaxReviewRetries { get; init; } = 2;
+
+    public RunBudget? TaskBudget { get; init; }
+
+    public RunBudget? SpecBudget { get; init; }
+
+    public Func<DateTimeOffset> Clock { get; init; } = () => DateTimeOffset.UtcNow;
+
+    /// <summary>Test seam: called with each <see cref="RunnerCrashPoints"/> name; a test throws to simulate a kill there.</summary>
+    public Action<string>? CrashPoint { get; init; }
+
+    public IProcessProbe Probe { get; init; } = new SystemProcessProbe();
+}
+
+/// <summary>One approved task: the parsed file, the SHA-256 of its bytes now (DLV-005) and its skills, read by the caller.</summary>
+public sealed record RunTask(TaskDocument Task, string FileHash, IReadOnlyList<TaskSkill> Skills);
+
+public enum RunEnd
+{
+    Completed,
+
+    /// <summary>DLV-013: a task is BLOCKED; <c>unblock</c> resumes it.</summary>
+    Blocked,
+
+    /// <summary>A task waits for the human without counting an attempt (BLUEPRINT §4.1).</summary>
+    NeedsYou,
+
+    /// <summary>DLV-013: nothing runnable, nothing blocked: a dependency has no integration commit.</summary>
+    Stalled,
+
+    /// <summary>A retryable stop (I/O, Git, moved base, external edit of the state); the next run resumes.</summary>
+    Stopped,
+
+    Cancelled,
+}
+
+/// <summary>How a run ended, coded (DLV-008).</summary>
+public sealed record RunReport(RunEnd End, string Code, string? TaskId, string Detail)
+{
+    /// <summary>Stalled: the tasks still waiting.</summary>
+    public IReadOnlyList<string> Pending { get; init; } = [];
+
+    public IReadOnlyList<DeliveryWarning> Warnings { get; init; } = [];
+}
+
+public static class RunnerCodes
+{
+    public const string Completed = "completed";
+    public const string Stalled = "stalled_dependency";
+    public const string PlanInvalid = "plan_invalid";
+    public const string NoRepository = "no_repository";
+    public const string Cancelled = "run_cancelled";
+
+    /// <summary>DLV-057: rejected again on the same HEAD.</summary>
+    public const string StalledReview = "stalled";
+
+    /// <summary>DLV-070: the last allowed rejection.</summary>
+    public const string Rejections = "rejections";
+
+    public const string Interrupted = "executor_interrupted";
+    public const string ReviewFailed = "review_failed";
+    public const string ReviewUnverified = "review_unverified";
+    public const string WorktreeDirty = "worktree_dirty";
+    public const string DoneWithoutCommit = "done_without_commit";
+    public const string TaskBudget = "task_budget";
+    public const string SpecBudget = "spec_budget";
+    public const string Acceptance = "awaiting_acceptance";
+    public const string WeakenedChecks = "weakened_checks";
+    public const string NotWaiting = "not_waiting";
+    public const string UnknownOption = "unknown_option";
+    public const string TaskNotFound = "task_not_found";
+}
+
+/// <summary>Points between durable steps where a kill must be resumable (M2-12 and M2-14 enumerate them).</summary>
+public static class RunnerCrashPoints
+{
+    public const string AfterAttemptStarted = "after_attempt_started";
+    public const string AfterExecutorPersisted = "after_executor_persisted";
+    public const string AfterProofPersisted = "after_proof_persisted";
+    public const string AfterReviewPersisted = "after_review_persisted";
+
+    public static readonly IReadOnlyList<string> All = [AfterAttemptStarted, AfterExecutorPersisted, AfterProofPersisted, AfterReviewPersisted];
+}

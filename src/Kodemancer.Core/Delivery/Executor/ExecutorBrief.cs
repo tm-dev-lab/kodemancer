@@ -13,12 +13,14 @@ public sealed record TaskSkill(string Name, string Text);
 /// </summary>
 /// <param name="LastFailureTail">The app's proof output of the last failed run, already redacted (DLV-048).</param>
 /// <param name="Progress">The summary of an interrupted earlier session (RPL-022).</param>
+/// <param name="Note">The human's note when resuming a blocked or parked task (Q12).</param>
 public sealed record BriefInput(
     TaskDocument Task,
     IReadOnlyList<TaskSkill> Skills,
     IReadOnlyList<Finding> OpenFindings,
     string? LastFailureTail = null,
-    string? Progress = null);
+    string? Progress = null,
+    string? Note = null);
 
 /// <summary>The executor's first user message (RPL-003, RPL-022), pure. Dynamic data lives here, not in the system prompt (RPL-060).</summary>
 public static class ExecutorBrief
@@ -62,6 +64,10 @@ public static class ExecutorBrief
         {
             sb.Append("\n## Progress of the previous session (continue from here; do not redo work already on the branch)\n")
                 .Append(Cut(R(input.Progress), ProgressBytes)).Append('\n');
+        }
+        if (!string.IsNullOrWhiteSpace(input.Note))
+        {
+            sb.Append("\n## Note from the human (they resumed this task)\n").Append(Cut(R(input.Note), ProgressBytes)).Append('\n');
         }
         return sb.ToString();
     }

@@ -1,0 +1,177 @@
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Executor;
+using Kodemancer.Core.Delivery.Integration;
+using Kodemancer.Core.Delivery.Plan;
+using Kodemancer.Core.Delivery.Proof;
+using Kodemancer.Core.Delivery.Review;
+using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Git;
+using Kodemancer.Core.Git.Worktrees;
+using Kodemancer.Core.Models;
+using Kodemancer.Core.Tests.Git.Worktrees;
+using LibGit2Sharp;
+
+namespace Kodemancer.Core.Tests.Delivery.Runner;
+
+/// <summary>
+/// Real Git (a seeded repository with <c>kodemancer/S1</c> at the seed) and the real <see cref="IntegrationService"/>;
+/// fake executor (writes and commits a file per session, like the real one's leftovers commit), proof and reviewer, each
+/// scripted by a queue of behaviours with a default once the queue is empty.
+/// </summary>
+public sealed class RunnerFixture : IDisposable
+{
+    public const string Spec = "S1";
+    public const string BaseRef = "refs/heads/kodemancer/S1";
+    public static readonly IReadOnlyList<string> Proof = ["dotnet test"];
+
+    private readonly WorktreeFixture _wt = new();
+
+    public RunnerFixture()
+    {
+        Assert.True(GitRefs.AdvanceFromExpected(Main, BaseRef, GitRefs.Absent, _wt.BaseSha, "test", WorktreeFixture.Identity).IsSuccess);
+        Store = new StateStore(new DeliveryPaths(_wt.RepoPath));
+    }
+
+    public GitRepository Main => _wt.Main;
+
+    public StateStore Store { get; }
+
+    public FakeExecutor Executor { get; } = new();
+
+    public FakeProof ProofFake { get; } = new();
+
+    public FakeReviewer Reviewer { get; } = new();
+
+    public string SpendFile => new DeliveryPaths(_wt.RepoPath).SpendFile(Spec);
+
+    public static TaskDocument Doc(string id, TaskTier tier = TaskTier.Normal, params string[] deps) =>
+        new(id, "Task " + id, deps, ["**"], tier, [], Proof, [], "Do " + id, ["It works"], []);
+
+    public static RunTask Task(TaskDocument doc, string hash = "h") => new(doc, hash, []);
+
+    public DeliveryRunner Runner(RunnerOptions? options = null, Action<string>? integrationCrash = null)
+    {
+        var integration = new IntegrationService(Main, _wt.Layout, Store, WorktreeFixture.Identity,
+            (proof, worktree, sha) => System.Threading.Tasks.Task.FromResult(Evidence(sha, ProofStatus.Passed)), new IntegrationOptions { CrashPoint = integrationCrash });
+        return new DeliveryRunner(Main, _wt.Layout, WorktreeFixture.Identity, Executor, ProofFake, Reviewer, integration, options);
+    }
+
+    public SpecState State() => Store.Load(Spec).Value.State!;
+
+    public TaskState TaskState(string id) => State().Tasks.Single(t => t.TaskId == id);
+
+    public void SetState(params TaskState[] tasks)
+    {
+        var current = Store.Load(Spec).Value;
+        Assert.True(Store.Save(new SpecState { SpecId = Spec, Status = SpecStatus.InProgress, Tasks = tasks }, current.Hash).IsSuccess);
+    }
+
+    /// <summary>The approval hashes M2-13 writes (the default task hash <c>h</c>); a task without one parks as an external edit.</summary>
+    public void Approve(params string[] ids) => SetState([.. ids.Select(id => new TaskState { TaskId = id, ApprovalHash = "h" })]);
+
+    public string? IntegrationCommit(string taskId) => GitHistory.FindIntegrationCommit(Main, BaseRef, Spec, taskId).Value;
+
+    public bool WorktreeExists(string taskId) => Directory.Exists(_wt.Layout.TaskPath(Spec, taskId));
+
+    public static Result<ProofEvidence, DeliveryError> Evidence(string sha, ProofStatus status, string output = "boom") => new ProofEvidence
+    {
+        TestedSha = sha,
+        ProofHash = ProofRunner.HashProof(Proof),
+        Proof = Proof,
+        TestedAt = DateTimeOffset.UnixEpoch,
+        Status = status,
+        Runs = [new ProofEntryRun(0, new ProofRun("dotnet test", status == ProofStatus.Failed ? 1 : 0, false, 5, output), false, false)],
+        Failure = status == ProofStatus.Failed ? FailureSignature.From(1, false, 0, output) : null,
+    };
+
+    public static ExecutorResult Result(params FindingResponse[] responses) =>
+        new([new CriterionClaim(1, ClaimStatus.Met, ["work.txt:1"])], responses, [], "done", null, null);
+
+    public void Dispose() => _wt.Dispose();
+}
+
+public sealed class FakeExecutor : ITaskExecutor
+{
+    private int _sessions;
+
+    public Queue<Func<ExecutorRequest, ExecutorOutcome>> Script { get; } = new();
+
+    public List<(ExecutorRequest Request, TaskTier Tier)> Calls { get; } = [];
+
+    public string ModelFor(TaskTier tier) => "model-" + tier.ToString().ToLowerInvariant();
+
+    public Task<ExecutorOutcome> RunAsync(ExecutorRequest request, TaskTier tier, CancellationToken ct)
+    {
+        Calls.Add((request, tier));
+        return Task.FromResult(Script.Count > 0 ? Script.Dequeue()(request) : Work(request));
+    }
+
+    /// <summary>The default session: a new change committed on the task branch, then a submitted result.</summary>
+    public ExecutorOutcome Work(ExecutorRequest request)
+    {
+        Commit(request);
+        return new ExecutorOutcome(ExecutorEnd.Submitted, "submitted") { Result = RunnerFixture.Result() };
+    }
+
+    public void Commit(ExecutorRequest request)
+    {
+        File.WriteAllText(Path.Combine(request.Worktree.Path, request.Brief.Task.Id + ".txt"), $"session {++_sessions}\n");
+        var sha = GitCommit.CommitLeftovers(request.Worktree.Path, "refs/heads/" + request.Worktree.Branch, "work", WorktreeFixture.Identity,
+            DateTimeOffset.UnixEpoch);
+        Assert.True(sha.IsSuccess, sha.ToString());
+    }
+}
+
+public sealed class FakeProof : ITaskProof
+{
+    public Queue<ProofStatus> Script { get; } = new();
+
+    public List<string> TestedShas { get; } = [];
+
+    /// <summary>Runs inside the proof with the worktree path (to leave files behind).</summary>
+    public Action<string>? During { get; set; }
+
+    public Task<Result<ProofEvidence, DeliveryError>> RunAsync(IReadOnlyList<string> proof, string worktree, string testedSha, bool rerunAvailable,
+        CancellationToken ct)
+    {
+        TestedShas.Add(testedSha);
+        During?.Invoke(worktree);
+        return Task.FromResult(RunnerFixture.Evidence(testedSha, Script.Count > 0 ? Script.Dequeue() : ProofStatus.Passed));
+    }
+}
+
+public sealed class FakeReviewer : ITaskReviewer
+{
+    private int _findings;
+
+    public Queue<Func<ReviewRequest, ReviewSessionResult>> Script { get; } = new();
+
+    public List<ReviewRequest> Calls { get; } = [];
+
+    public Func<ReviewRequest, ReviewSessionResult>? Default { get; set; }
+
+    public Task<ReviewSessionResult> RunAsync(ReviewRequest request, CancellationToken ct)
+    {
+        Calls.Add(request);
+        var answer = Script.Count > 0 ? Script.Dequeue() : Default ?? Approve;
+        return Task.FromResult(answer(request));
+    }
+
+    public static ReviewSessionResult Approve(ReviewRequest r) => Result(ReviewSessionStatus.Reviewed, r,
+        new ReviewOutcome(ReviewVerdict.Approved, [], [], r.KnownFindings.Select(f => f with { Status = FindingStatus.Resolved }).ToList(), false, []));
+
+    public ReviewSessionResult Reject(ReviewRequest r)
+    {
+        var finding = new Finding($"F-{++_findings}", FindingSeverity.High, "work.txt:1", "wrong", "right", "fix it", FindingStatus.Open);
+        return Result(ReviewSessionStatus.Reviewed, r, new ReviewOutcome(ReviewVerdict.ChangesRequested, [finding], [], [.. r.KnownFindings, finding], false, []));
+    }
+
+    /// <summary>An approval whose reviewer says existing checks were weakened (BLUEPRINT §4.1).</summary>
+    public static ReviewSessionResult ApproveWeakened(ReviewRequest r) => Approve(r) with { Outcome = Approve(r).Outcome! with { EscalateWeakenedChecks = true } };
+
+    public static ReviewSessionResult Unverified(ReviewRequest r) => Result(ReviewSessionStatus.Unverified, r, null, [1]);
+
+    public static ReviewSessionResult Result(ReviewSessionStatus status, ReviewRequest r, ReviewOutcome? outcome, IReadOnlyList<int>? unverified = null) =>
+        new(status, r.Evidence.TestedSha, outcome, status == ReviewSessionStatus.Reviewed ? [] : [new DeliveryError("contract_invalid", "x")],
+            unverified ?? [], [], "reviewer-model", new Usage(10, 5, 0, 0, null), UsdCost.Zero);
+}

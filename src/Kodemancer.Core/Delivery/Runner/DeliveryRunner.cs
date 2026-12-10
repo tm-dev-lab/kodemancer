@@ -1,0 +1,177 @@
+using Kodemancer.Core.Delivery.Plan;
+using Kodemancer.Core.Git;
+using Kodemancer.Core.Git.Worktrees;
+using Kodemancer.Core.Models;
+
+namespace Kodemancer.Core.Delivery.Runner;
+
+/// <summary>
+/// M2-11: the delivery state machine (ch03 §1.2 minus model recovery, Q12). One task at a time in topological order
+/// (DLV-010); a task runs only when Git has the integration commit of every dependency (DLV-003); the run stops at the
+/// first BLOCKED or waiting task, or reports Stalled with the pending ids (DLV-013). The run holds the spec's
+/// <see cref="RunLock"/> throughout (M2-10 leaves it to the caller). Every transition is persisted before the action it
+/// enables (DLV-004), so a killed run resumes from the state file alone. Results, never exceptions.
+/// </summary>
+public sealed class DeliveryRunner
+{
+    private readonly RunnerParts _parts;
+
+    public DeliveryRunner(GitRepository main, WorktreeLayout layout, GitIdentity identity, ITaskExecutor executor, ITaskProof proof,
+        ITaskReviewer reviewer, ITaskIntegrator integrator, RunnerOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(main);
+        var paths = new DeliveryPaths(main.WorkingDirectory ?? main.OpenedPath);
+        _parts = new RunnerParts(main, layout, identity, executor, proof, reviewer, integrator, options ?? new RunnerOptions(), paths,
+            new StateStore(paths));
+    }
+
+    public async Task<RunReport> RunAsync(string specId, IReadOnlyList<RunTask> tasks, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tasks);
+        if (_parts.Main.WorkingDirectory is null)
+            return new RunReport(RunEnd.Stopped, RunnerCodes.NoRepository, null, "delivery needs a repository with a working directory");
+        var (order, errors) = PlanOrder.Compute(tasks.Select(t => t.Task).ToList());
+        if (errors.Count > 0 || !DeliveryIds.IsValid(specId))
+            return new RunReport(RunEnd.Stopped, RunnerCodes.PlanInvalid, null, string.Join("; ", errors.Select(e => e.Detail).DefaultIfEmpty("invalid spec id")));
+        var locked = RunLock.Acquire(_parts.Paths.LockFile(specId), _parts.Options.Probe);
+        if (!locked.TryGetValue(out var runLock))
+            return Stopped(locked.Error, null);
+        using (runLock)
+        {
+            // DLV-082: fail closed, before any write, without the integration branch the plan approval created.
+            var baseTip = GitRefs.Tip(_parts.Main, "refs/heads/" + WorktreeLayout.IntegrationBranch(specId));
+            if (!baseTip.TryGetValue(out var tip) || tip is null)
+                return new RunReport(RunEnd.Stopped, baseTip.IsSuccess ? Integration.IntegrationCodes.BaseMissing : baseTip.Error.Code, null,
+                    "the integration branch cannot be read; approve the plan first");
+            var state = new RunState(_parts.Store, specId);
+            if ((state.Load() ?? state.Prepare(order)) is { } broken)
+                return Stopped(broken, null);
+            var report = await RunTasksAsync(state, order, tasks.ToDictionary(t => t.Task.Id, StringComparer.Ordinal), ct).ConfigureAwait(false);
+            var specStatus = report.End switch
+            {
+                RunEnd.Completed => SpecStatus.Completed,
+                RunEnd.Blocked => SpecStatus.Blocked,
+                _ => SpecStatus.InProgress,
+            };
+            if ((state.Load() ?? state.SaveSpec(specStatus)) is not { } notSaved)
+                return report;
+            return report.End == RunEnd.Completed
+                ? Stopped(notSaved, null)
+                : report with { Warnings = [.. report.Warnings, new DeliveryWarning(notSaved.Code, notSaved.Detail)] };
+        }
+    }
+
+    private async Task<RunReport> RunTasksAsync(RunState state, IReadOnlyList<string> order, Dictionary<string, RunTask> tasks, CancellationToken ct)
+    {
+        var integrated = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new List<string>();
+        var warnings = new List<DeliveryWarning>();
+        foreach (var id in order)
+        {
+            var baseRef = "refs/heads/" + WorktreeLayout.IntegrationBranch(state.SpecId);
+            var found = GitHistory.FindIntegrationCommit(_parts.Main, baseRef, state.SpecId, id);
+            if (!found.TryGetValue(out var commit))
+                return new RunReport(RunEnd.Stopped, found.Error.Code, id, found.Error.Detail) { Warnings = warnings };
+            var task = state.Task(id);
+            var run = new TaskRun(_parts, state, tasks[id], tasks.Values.ToList(), warnings, ct);
+            if (commit is not null)
+            {
+                // DLV-001: Git decides. APPROVED/INTEGRATING finish through the integration service (cleanup included).
+                var finished = task.Status is DeliveryTaskStatus.Approved or DeliveryTaskStatus.Integrating
+                    ? await run.IntegrateAsync(skipAcceptance: true).ConfigureAwait(false)
+                    : task.Status == DeliveryTaskStatus.Done ? null : run.MarkDone();
+                if (finished is not null && !ReferenceEquals(finished, TaskRun.Finished))
+                    return finished with { Warnings = warnings };
+                integrated.Add(id);
+                continue;
+            }
+            if (task.Status == DeliveryTaskStatus.Done || tasks[id].Task.DependsOn.Any(d => !integrated.Contains(d)))
+            {
+                // DLV-003: DONE on disk without its commit releases nothing (M2-12 reintegrates it); dependents wait.
+                pending.Add(id);
+                continue;
+            }
+            var report = await run.RunAsync().ConfigureAwait(false);
+            if (!ReferenceEquals(report, TaskRun.Finished))
+                return report with { Warnings = warnings };
+            integrated.Add(id);
+        }
+        return pending.Count > 0
+            ? new RunReport(RunEnd.Stalled, RunnerCodes.Stalled, null, $"waiting for dependencies without an integration commit: {string.Join(", ", pending)}") { Pending = pending, Warnings = warnings }
+            : new RunReport(RunEnd.Completed, RunnerCodes.Completed, null, "every task is integrated") { Warnings = warnings };
+    }
+
+    /// <summary>
+    /// Q12: applies one code-generated option to a BLOCKED or waiting task (the CLI's <c>unblock</c> and <c>accept</c>, M2-13),
+    /// under the run lock, compare-before-write. The next run continues from the new state.
+    /// </summary>
+    public Result<TaskState, DeliveryError> Unblock(string specId, TaskDocument task, string optionId, string? note)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        var locked = RunLock.Acquire(_parts.Paths.LockFile(specId), _parts.Options.Probe);
+        if (!locked.TryGetValue(out var runLock))
+            return locked.Error;
+        using (runLock)
+        {
+            var state = new RunState(_parts.Store, specId);
+            if (state.Load() is { } broken)
+                return broken;
+            if (state.State.Tasks.All(t => t.TaskId != task.Id))
+                return new DeliveryError(RunnerCodes.TaskNotFound, $"spec '{specId}' has no task '{task.Id}' in its state");
+            var applied = Runner.Unblock.Apply(state.Task(task.Id), task.Tier, optionId, note);
+            if (!applied.TryGetValue(out var updated))
+                return applied.Error;
+            return state.Save(updated) is { } notSaved ? notSaved : updated;
+        }
+    }
+
+    private static RunReport Stopped(DeliveryError error, string? taskId) => new(RunEnd.Stopped, error.Code, taskId, error.Detail);
+}
+
+/// <summary>What every part of a run shares.</summary>
+internal sealed record RunnerParts(GitRepository Main, WorktreeLayout Layout, GitIdentity Identity, ITaskExecutor Executor, ITaskProof Proof,
+    ITaskReviewer Reviewer, ITaskIntegrator Integrator, RunnerOptions Options, DeliveryPaths Paths, StateStore Store);
+
+/// <summary>The spec state as last read or written by this run, with the hash the next save must expect (DLV-005).</summary>
+internal sealed class RunState(StateStore store, string specId)
+{
+    public string SpecId => specId;
+
+    public SpecState State { get; private set; } = new() { SpecId = specId, Status = SpecStatus.InProgress };
+
+    private string? _hash;
+
+    public TaskState Task(string id) => State.Tasks.First(t => t.TaskId == id);
+
+    public DeliveryError? Load()
+    {
+        var loaded = store.Load(specId);
+        if (!loaded.TryGetValue(out var snapshot))
+            return loaded.Error;
+        State = snapshot.State ?? State;
+        _hash = snapshot.Hash;
+        return null;
+    }
+
+    /// <summary>Adds a TODO entry for every task the state does not know yet and marks the spec in progress.</summary>
+    public DeliveryError? Prepare(IReadOnlyList<string> order)
+    {
+        var missing = order.Where(id => State.Tasks.All(t => t.TaskId != id)).Select(id => new TaskState { TaskId = id });
+        return Write(State with { Status = SpecStatus.InProgress, Tasks = [.. State.Tasks, .. missing] });
+    }
+
+    public DeliveryError? Save(TaskState task) =>
+        Write(State with { Tasks = State.Tasks.Select(t => t.TaskId == task.TaskId ? task : t).ToList() });
+
+    public DeliveryError? SaveSpec(SpecStatus status) => State.Status == status ? null : Write(State with { Status = status });
+
+    private DeliveryError? Write(SpecState next)
+    {
+        var saved = store.Save(next, _hash);
+        if (!saved.TryGetValue(out var snapshot))
+            return saved.Error;
+        State = next;
+        _hash = snapshot.Hash;
+        return null;
+    }
+}
