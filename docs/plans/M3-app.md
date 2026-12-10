@@ -750,6 +750,16 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   order overwrote its state, and its state read as `queue_unreadable`. Spec ids cannot contain a dot, so a
   dotted name can never collide and needs no reserved name; same convention as `project.runlock`. Not chosen:
   reserving `queue` in the state listings only (the id stayed valid, so the collision remained).
+- 2026-12-10 (owner, M3-00b batch 1): approved the gap frames in `docs/design/mockups/gap1/` with their
+  recommended proposals (NeedsYou, ApprovalComposite, Escalations, BlockedRetry, BlockedEditTask,
+  HostSetupCopy, CloseRunning). Owner answers: (1) frame 6 has no "Copy all"; each command has its own Copy,
+  one command at a time; (2) the budget escalation offers only a higher cap or "Not now" (the feature stays
+  stopped, nothing more is spent); no "Stop the feature" action; (3) closing while a run is active always waits
+  for the safe point; no "Close now". Recommendations accepted with the approval: Needs you stays the nav card
+  (selected state, count badge, Ctrl+4 opens the page), planner questions are listed but not counted; the
+  "Always" reason is an inline note, not a hover-only tooltip; Edit the task is a right sheet (640 px); Keep
+  running is the default button of the close dialog. Correction to approved frame 2: `node` is an interpreter,
+  so "Always" is not offered for its command (drawn disabled in NeedsYou), like the removed 10:00 line.
 
 ## Surprises
 

@@ -82,3 +82,19 @@ S8, S10 and S11 are spec sheets, not app screens. Screenshots are not compared a
 - The app icon and the Kodemancer marks are the files in `docs/brand/identity/`, the same bytes the artifact
   uploaded. The TM Dev Lab lockup in frame 4 is the repo's `logo/lockup-tmdevlab-dark.svg`. The artifact
   holds a sanitised copy of that file that looks the same.
+
+## Gap frames, batch 1 (M3-00b)
+
+`gap1/*.png`, 1440 x 900, rendered from the HTML in `gap1/src/` with Playwright and Chromium at
+deviceScaleFactor 1. Approved by the owner on 2026-12-10 with the recommended proposals; the answers and
+the correction to frame 2 ("Always" is not offered for `node`) are in the M3 plan's Decision Log.
+
+| PNG | Gates |
+| --- | --- |
+| `NeedsYou.png` | M3-10: the Needs you page |
+| `ApprovalComposite.png` | M3-10: composite command approval, protected-file write |
+| `Escalations.png` | M3-10: budget, scope, question and weakened-checks panels |
+| `BlockedRetry.png` | M3-10, M3-11: Blocked panel, Retry with a note |
+| `BlockedEditTask.png` | M3-10, M3-11: Edit the task sheet |
+| `HostSetupCopy.png` | M3-11: frame 6 with the Copy flow (supersedes `6-host-setup.png`); no Copy all |
+| `CloseRunning.png` | M3-07 UI: close while a run is active |
