@@ -480,6 +480,10 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 
 ## Decision Log
 
+- 2026-12-10 (owner): keep the name Kodemancer. INPI Brazil searched directly (exata and radical,
+  classes 9 and 42, database to 2026-12-08): no conflict. USPTO, EUIPO and WIPO sit behind bot
+  challenges, so the owner checks them by hand before the beta. Known prior use without a registration
+  found: "Codemancer", a dormant GPL AI coding CLI (npm, since 2024), and a children's coding game.
 - 2026-12-10 (owner): licence. The repository stays closed (not open source); the product is
   free to use. A proprietary licence (free-use EULA, no redistribution or modification of the
   code) is written before the M4 beta, modelled on common freeware EULAs; no lawyer review (owner:
