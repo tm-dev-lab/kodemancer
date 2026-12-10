@@ -8,6 +8,15 @@ public static class GitRefs
     /// <summary>The expected tip meaning "the ref must not exist yet".</summary>
     public static readonly string Absent = new('0', 40);
 
+    /// <summary>The commit SHA <paramref name="refName"/> points at (symbolic refs followed), or null when the ref does not exist.</summary>
+    public static Result<string?, GitError> Tip(GitRepository repo, string refName)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        if (GitNames.CheckRef(refName) is { } invalid)
+            return invalid;
+        return GitBoundary.Run(() => Result.Ok<string?, GitError>(repo.Repo.Refs[refName]?.ResolveToDirectReference()?.TargetIdentifier));
+    }
+
     /// <summary>
     /// Moves <paramref name="refName"/> from <paramref name="expectedTip"/> to <paramref name="newTip"/> as one
     /// compare-and-swap under the ref lock, writing <paramref name="reflogMessage"/> to the reflog. A ref that

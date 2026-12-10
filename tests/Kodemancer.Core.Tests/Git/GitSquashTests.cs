@@ -126,4 +126,43 @@ public sealed class GitSquashTests : IDisposable
         using var repo = Open();
         Assert.Equal(GitCodes.NotFound, GitSquash.TreesEqualExceptState(repo, _c0.Sha, new string('2', 40)).Error.Code);
     }
+
+    [Fact]
+    public void WithFile_AddsTheFileKeepingParentsMessageAndOtherEntries_DLV063()
+    {
+        var c1 = GitFixture.Commit(_repo, Files(("a.txt", "a\n"), ("b.txt", "b2\n")), "feat(M2): T01 - Title", [_c0], refName: null);
+        using var repo = Open();
+
+        var r = GitSquash.WithFile(repo, c1.Sha, ".kodemancer/receipts/T01.json", "{}"u8.ToArray(), Who, When);
+
+        Assert.True(r.IsSuccess, r.ToString());
+        var withFile = _repo.Lookup<Commit>(r.Value);
+        Assert.Equal([_c0.Sha], withFile.Parents.Select(p => p.Sha));
+        Assert.Equal("feat(M2): T01 - Title", withFile.Message);
+        Assert.Equal("{}", ((Blob)withFile[".kodemancer/receipts/T01.json"].Target).GetContentText());
+        Assert.Equal(c1["b.txt"].Target.Id, withFile["b.txt"].Target.Id);
+        Assert.True(GitSquash.TreesEqualExceptState(repo, c1.Sha, withFile.Sha).Value);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/abs.json")]
+    [InlineData(".kodemancer/../x.json")]
+    [InlineData(".kodemancer//x.json")]
+    [InlineData(".git/config")]
+    [InlineData("a\\b.json")]
+    public void WithFile_BadPath_IsInvalidArgument(string path)
+    {
+        using var repo = Open();
+        Assert.Equal(GitCodes.InvalidArgument, GitSquash.WithFile(repo, _c0.Sha, path, [], Who, When).Error.Code);
+    }
+
+    [Fact]
+    public void Tip_ExistingAndMissingRef_ShaOrNull()
+    {
+        using var repo = Open();
+        Assert.Equal(_c0.Sha, GitRefs.Tip(repo, "refs/heads/main").Value);
+        Assert.Null(GitRefs.Tip(repo, "refs/heads/nope").Value);
+        Assert.Equal(GitCodes.InvalidArgument, GitRefs.Tip(repo, "main").Error.Code);
+    }
 }

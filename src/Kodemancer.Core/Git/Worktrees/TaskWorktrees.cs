@@ -93,7 +93,15 @@ public static class TaskWorktrees
     public static Result<bool, GitError> Remove(GitRepository main, WorktreeLayout layout, string specId, string taskId) =>
         Remove(main, layout, specId, taskId, WorktreeAdmin.DeleteFolder);
 
-    internal static Result<bool, GitError> Remove(GitRepository main, WorktreeLayout layout, string specId, string taskId, Action<string> deleteFolder)
+    /// <summary>
+    /// Removes an app-owned scratch worktree (M2-10's base proof on a candidate) like <see cref="Remove(GitRepository, WorktreeLayout, string, string)"/>
+    /// but without the DLV-025 dirty check: it never holds human work, only what the proof left behind (build outputs).
+    /// </summary>
+    internal static Result<bool, GitError> RemoveScratch(GitRepository main, WorktreeLayout layout, string specId, string scratchId) =>
+        Remove(main, layout, specId, scratchId, WorktreeAdmin.DeleteFolder, discardChanges: true);
+
+    internal static Result<bool, GitError> Remove(GitRepository main, WorktreeLayout layout, string specId, string taskId, Action<string> deleteFolder,
+        bool discardChanges = false)
     {
         ArgumentNullException.ThrowIfNull(main);
         ArgumentNullException.ThrowIfNull(layout);
@@ -108,7 +116,7 @@ public static class TaskWorktrees
         {
             if (Directory.Exists(admin) && WorktreeAdmin.IsRegistered(admin, path, branchRef))
             {
-                if (Dirt(path) is { } dirt)
+                if (!discardChanges && Dirt(path) is { } dirt)
                     return dirt;
                 File.WriteAllText(marker, ""); // proven clean: the sweep may delete what a held file leaves behind
                 if (GitRefs.PruneWorktree(main, name, evenIfValid: true) is { IsSuccess: false } pruned)
@@ -140,7 +148,7 @@ public static class TaskWorktrees
     }
 
     /// <summary>DLV-025: uncommitted changes outside <c>.kodemancer/state/</c> and <c>.kodemancer/logs/</c>, as a coded error.</summary>
-    private static GitError? Dirt(string path)
+    internal static GitError? Dirt(string path)
     {
         var opened = GitRepository.Open(path);
         if (!opened.TryGetValue(out var wt))

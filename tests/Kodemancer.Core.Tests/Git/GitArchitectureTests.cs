@@ -28,6 +28,19 @@ public sealed partial class GitArchitectureTests
         Assert.Empty(offenders);
     }
 
+    /// <summary>DLV-066: the integration service is the only path to integration; nothing else squashes or adds the receipt.</summary>
+    [Fact]
+    public void Sources_SquashOnlyInTheIntegrationService_DLV066()
+    {
+        var offenders = Sources("src")
+            .Where(f => !f.EndsWith(Path.Combine("Integration", "IntegrationService.cs"), StringComparison.Ordinal))
+            .Where(f => Squashing().IsMatch(File.ReadAllText(f)))
+            .ToList();
+        Assert.Empty(offenders);
+        Assert.Matches(Squashing(), "GitSquash.Squash(_main, a, b)");
+        Assert.Matches(Squashing(), "GitSquash.WithFile(_main, c)");
+    }
+
     [Fact]
     public void Scan_FindsTheStagingCallsItGuards()
     {
@@ -51,6 +64,9 @@ public sealed partial class GitArchitectureTests
 
     [GeneratedRegex(@"Commands\s*\.\s*(Stage|Unstage|Remove)\s*\(|\.Index\s*\.\s*(Add|Remove|Replace)\s*\(")]
     private static partial Regex Staging();
+
+    [GeneratedRegex(@"GitSquash\s*\.\s*(Squash|WithFile)\s*\(")]
+    private static partial Regex Squashing();
 
     [GeneratedRegex(@"\.Config\b(?!\s*=)")]
     private static partial Regex ConfigAccess();

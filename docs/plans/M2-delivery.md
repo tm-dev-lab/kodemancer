@@ -106,7 +106,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   through `TierResolver`; cited evidence paths checked against the reviewed tree with one re-ask,
   still invalid = unverified = not met (DLV-055, RPL-038). Tier complex. Deps M2-02, M2-06, M2-08.
   Est. 400.
-- [ ] **M2-10** Integration service: side-effect-free guards (APPROVED and `reviewed_sha` == HEAD,
+- [x] **M2-10** Integration service: side-effect-free guards (APPROVED and `reviewed_sha` == HEAD,
   else back to IN_REVIEW; clean worktree; branch exists); persist INTEGRATING first (DLV-004/067);
   candidate squash `feat(<spec>): <task> - <title>` with the receipt in its tree (DLV-063, O4); tree
   minus `.kodemancer/` equal to the tested tree → reuse evidence (DLV-062), else rerun the proof in a
@@ -232,6 +232,20 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-10 done, approved first round. `Delivery/Integration`: Git checked first (an
+  existing integration commit finishes as DONE, no second commit); side-effect-free guards (status,
+  `reviewed_sha` == tip else IN_REVIEW, clean worktree, branches); INTEGRATING persisted before any
+  Git write; unreferenced candidate squash of the reviewed SHA; evidence reused only when passed,
+  SHAs agree, proof hash matches and the tree outside `.kodemancer/` equals the reviewed tree,
+  else the proof reruns in a scratch worktree of the candidate (`base_tests_failed` Quality,
+  `base_tests_not_run` Environmental); receipt built by a callback (it needs the reuse fact) under
+  `.kodemancer/`; ref advanced only by CAS (`base_moved` keeps INTEGRATING); DONE, then cleanup with
+  errors as DLV-027 warnings. Crash-point Theory over five points. +307 code lines. Windows CI green.
+  Decision (orchestrator): a task worktree found dirty after its commit is on base is DONE with a
+  `worktree_dirty` warning and the folder kept (DLV-025's "status unchanged" applies before
+  integration only); M2-12's sweep flags such folders, never cleans them. Review notes for later:
+  `GitSquash.WithFile` should refuse a receipt path that is a tracked folder; the production proof
+  and receipt callbacks must return results, never throw. Run lock is the caller's (M2-11).
 - 2026-12-10: M2-06 done after one review round (complex fix agent). `Delivery/Proof`: each proof
   entry runs exactly as written through the command preparation path; refused before program
   resolution when it hits a hard denial (`denied_command`) or carries inline shell code

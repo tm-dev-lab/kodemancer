@@ -45,6 +45,35 @@ public static class GitSquash
     }
 
     /// <summary>
+    /// A new unreferenced commit with the parents and message of <paramref name="commit"/> and its tree plus one file at
+    /// <paramref name="path"/> (relative, <c>/</c>-separated, replacing any file there): how the receipt enters the
+    /// integration commit (DLV-063, O4) without touching an index or working tree.
+    /// </summary>
+    public static Result<string, GitError> WithFile(GitRepository repo, string commit, string path, byte[] content,
+        GitIdentity identity, DateTimeOffset when)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(identity);
+        if (GitNames.CheckSha(commit, "commit") is { } invalid)
+            return invalid;
+        if (string.IsNullOrEmpty(path) || path[0] == '/' || path.Contains('\\', StringComparison.Ordinal)
+            || path.Split('/').Any(p => p is "" or "." or ".." || p.Equals(".git", StringComparison.OrdinalIgnoreCase)))
+            return new GitError(GitCodes.InvalidArgument, $"invalid tree path: '{path}'");
+        return GitBoundary.Run(() =>
+        {
+            if (repo.Repo.Lookup<Commit>(commit) is not { } source)
+                return new GitError(GitCodes.NotFound, "the commit is not in this repository");
+            var odb = repo.Repo.ObjectDatabase;
+            var blob = odb.CreateBlob(new MemoryStream(content, writable: false));
+            var tree = odb.CreateTree(TreeDefinition.From(source.Tree).Add(path, blob, Mode.NonExecutableFile));
+            var signature = identity.ToSignature(when);
+            var result = odb.CreateCommit(signature, signature, source.Message, tree, source.Parents, prettifyMessage: false);
+            return Result.Ok<string, GitError>(result.Sha);
+        });
+    }
+
+    /// <summary>
     /// True when the two commits' trees are byte-identical outside the top-level <c>.kodemancer/</c> folder
     /// (DLV-062): every other top-level entry has the same name, mode and object id. Any error is an
     /// error, never "equal" (DLV-062: a Git error means "run the tests").
