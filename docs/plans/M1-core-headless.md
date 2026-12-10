@@ -96,6 +96,10 @@ Order is the dispatch order; `deps` must be done first.
   whether a key exists, never values) and `key remove <connection>`. README, config sample and
   `--help` updated. Tier normal.
   Deps M1-16.
+- [ ] **M1-20** Approval seam for file writes to protected paths: `write_file`, `apply_patch` and
+  `str_replace` on `.kodemancer`, `.vscode`, `.husky`, `.gitmodules`, `.github/workflows` ask the
+  human (once-only, never "always", never Full auto) instead of writing freely; `.git` stays
+  refused. Market: Claude Code asks for these. Found in M1-16. Tier normal. Deps M1-16.
 
 ## Progress
 
