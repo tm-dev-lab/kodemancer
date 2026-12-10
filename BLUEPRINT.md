@@ -27,7 +27,7 @@ Not a "describe your app and we build it" tool for non-developers.
 | Delivery with proof | Gates enforced by code: tests run by the app, independent review, reviewed SHA equals integrated SHA, receipt per task. |
 | Cross-provider review | Builder and reviewer can be models from different labs. Only a provider-agnostic tool can offer this. |
 | Windows without prerequisites | One installer. No Docker, no WSL, no Git install. Native WinUI 3 app. |
-| Cost under control | Bring your own key or local models. Budget cap per task and per spec. Real spend in every receipt. |
+| Cost under control | Bring your own key or local models. An optional budget cap per task and per spec: none by default, used only when the user sets one (market practice). Real spend in every receipt. |
 | Project view, end to end | The project home is a board driven by the real state machine: Ideas, Spec, Ready, Building, Testing, Review, Integrated. Cards move only when the code gates allow it, so the board is proof, not opinion. One lane per spec with progress, spend and what waits on the user. |
 | Premium craft | Visual design, UI and UX are a differentiator, not a finish. The app must look and feel clearly above every coding tool on the market. |
 

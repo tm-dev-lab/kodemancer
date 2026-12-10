@@ -1227,6 +1227,10 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10 (owner, spending limit): Autonomous has no spending limit by default; the person sets one only if
   they want (optional field in the consent dialog). An unpriced model is refused in Autonomous only when a limit
   is set.
+- 2026-12-10 (owner, spending limits everywhere): no spending limit is set by default anywhere in the product
+  (CLI, app, every mode; per task and per feature). The limit is a feature the user turns on only if they want,
+  as in comparable tools. Screens show the spend alone when no limit is set (no "/ limit", no bar); the mockups'
+  "$15.00" limits are example values, not defaults. Planner estimates may still be shown as an estimate.
 ## Surprises
 
 - 2026-12-10 (M3-01): the CI research entry held on build (plain `dotnet build`, Windows App SDK 2.x) and on the
