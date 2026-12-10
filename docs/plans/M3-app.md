@@ -422,6 +422,16 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   (5) review the `scope_cite` warning for a task citing a tool name such as `Node.js` (noise for the user).
   Tier normal. Deps none. Est. 300.
 
+- [ ] **M3-26** OS-level write confinement for commands (Windows; Core + Shell + App runner, Win CI + owner hand
+  check): every command the app runs for an agent (any mode, Full auto included) runs with a token that can
+  write only inside the task's worktree and the app's own temp folder (restricted token / AppContainer or low
+  integrity with the worktree's access rights; market reference: Codex full-auto's Seatbelt/Landlock sandbox).
+  Writes outside fail at the OS, not by text matching, so interpreter code the gate cannot read (`python x.py`,
+  `node -e`) is bounded too. Reads stay allowed; network unchanged. When it lands, review the interim text rules
+  of M3-24 F-07 (`$`/`~`/folder changes denied in Autonomous) and relax those the sandbox makes redundant.
+  The consent text states what is and is not confined. Linux (`PosixCommandRunner`): Landlock where available,
+  else documented as unconfined (dev only). Tier complex. Deps M3-24. Before M3-17. Est. 500.
+
 ## Open decisions (owner)
 
 None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
@@ -1046,6 +1056,10 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   running is the default button of the close dialog. Correction to approved frame 2: `node` is an interpreter,
   so "Always" is not offered for its command (drawn disabled in NeedsYou), like the removed 10:00 line.
 
+- 2026-12-10 (owner, M3-24 review round 2): nothing confines where a command writes at run time (the Job Object
+  limits processes, memory and time; the folder boundary is a static text check), so interpreter code the gate
+  cannot read could delete outside the project in Autonomous. Asked: build an OS sandbox before launch, only warn
+  in the consent text, or deny unreadable scripts in Autonomous. Owner chose the sandbox before launch: M3-26.
 ## Surprises
 
 - 2026-12-10 (M3-01): the CI research entry held on build (plain `dotnet build`, Windows App SDK 2.x) and on the
