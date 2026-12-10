@@ -363,7 +363,12 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   subfolder as the project); a repository with no commits, uncommitted changes, a detached HEAD or
   no upstream (explained, next step offered). Mockups first (M3-00b). Market check: Claude Code
   `/init`, Codex `AGENTS.md`, Cursor indexing and rules, Aider repo map (Decision Log). Tier
-  complex. Deps M3-00b, M3-07, M3-14. Est. 600.
+  complex. Deps M3-00b, M3-07, M3-14, M3-15. Est. 600.
+  First-run order (owner, 2026-12-10): the start screen's checklist (frame S1) guides 1) Connect a
+  model (Add connection, key tested; M3-15), 2) Open project, 3) Analyze project (existing code) or
+  plan the first feature. Nothing is locked: a project opens and its Board reads without a model;
+  "Analyze project" and planning are disabled with the reason and a "Connect a model" action until
+  a connection tests green. The intake mockups (M3-00b) draw this, including the disabled state.
 
 ## Open decisions (owner)
 
@@ -586,6 +591,10 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 
 ## Decision Log
 
+- 2026-12-10 (owner): first run is guided without locking: the S1 checklist leads Connect a model,
+  Open project, then Analyze project or the first plan; the analysis and planning need a tested
+  connection and say so with a "Connect a model" action; opening a project and reading its Board
+  never need one (M3-23, M3-00b).
 - 2026-12-10 (owner, M3-00a): the eleven slice frames are approved with the designer's proposals
   (keymap, motion values, minimum window 1024 x 640 with an icon rail below 1280 px, the frames'
   "Waiting for you" card instead of a Needs you navigation item, Changes requested as an info
