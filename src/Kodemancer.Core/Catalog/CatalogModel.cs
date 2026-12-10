@@ -12,7 +12,8 @@ public sealed record ModelPricing(
     decimal OutputPerMTok,
     decimal? CacheReadPerMTok = null,
     decimal? CacheWritePerMTok = null,
-    decimal? ReasoningPerMTok = null)
+    decimal? ReasoningPerMTok = null,
+    ContextTier? AboveContext = null)
 {
     private const decimal Million = 1_000_000m;
 
@@ -23,6 +24,10 @@ public sealed record ModelPricing(
     public UsdCost Price(Usage usage)
     {
         ArgumentNullException.ThrowIfNull(usage);
+        if (AboveContext is { } tier && usage.PromptTokens > tier.ContextTokens)
+        {
+            return tier.Pricing.Price(usage); // the whole call is billed at the long-context rates
+        }
         long prompt = usage.PromptTokens;
         long cached = Math.Min(usage.CachedTokens, prompt);
         long written = Math.Min(usage.CacheWriteTokens ?? 0, prompt - cached);
@@ -41,6 +46,12 @@ public sealed record ModelPricing(
     public CachePrices? CachePrices =>
         CacheReadPerMTok is { } read ? new CachePrices(read, CacheWritePerMTok ?? InputPerMTok) : null;
 }
+
+/// <summary>
+/// models.dev <c>cost.tiers</c> of type <c>context</c>: a call whose prompt exceeds <paramref name="ContextTokens"/>
+/// is priced entirely at <paramref name="Pricing"/> (e.g. Claude Haiku 5.5 above 100k tokens).
+/// </summary>
+public sealed record ContextTier(long ContextTokens, ModelPricing Pricing);
 
 /// <summary>What a model can take or do (from the catalog; absent flags read as false).</summary>
 public sealed record ModelCapabilities(bool Tools, bool Reasoning, bool Images, bool Json);

@@ -413,7 +413,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   F-07: no OS-level write confinement exists; the Job Object limits processes, memory and time; code the gate
   cannot read is the accepted residual risk of Full auto); network access stays as in Full auto
   today (package installs need it). Tier complex. Deps M3-08. Est. 650.
-- [ ] **M3-25** CLI fixes from the owner's first Windows run (2026-12-10; Core + Hosting + Cli, Linux):
+- [x] **M3-25** CLI fixes from the owner's first Windows run (2026-12-10; Core + Hosting + Cli, Linux):
   (1) the model catalog gains the Claude 5 family (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`,
   lab anthropic) with limits and prices from a verified source (models.dev or the provider's page; never from
   memory), so `--max-usd`, spend and reports work (today: `pricing_unknown`, cost shown as $0);
@@ -1010,6 +1010,13 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   - Notes: N-2 README and the CLI hint say `--restart` discards the draft, including your edits; N-3 the
     `--test-keys` wording now says retries may apply within the 30 s limit (they do: same transport); N-1 recorded in
     the Decision Log.
+- 2026-12-10: M3-25 item (1) done from models.dev (`https://models.dev/api.json`, fetched 2026-12-10), owner-approved
+  source: the snapshot gains `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-opus-5` and
+  `claude-sonnet-5` (lab anthropic, 1M context, 128k output), fields copied from the JSON entries; `_source` records
+  the exception. The reader now honours models.dev `cost.tiers` of type `context` (`ContextTier` on `ModelPricing`):
+  a call whose prompt exceeds the threshold is priced entirely at the tier rates (Haiku 5.5 above 100k tokens);
+  other tier types are ignored, a malformed context tier makes the cost invalid. Tests: prices and limits per id,
+  a known spend, the Haiku tier, `--max-usd` binding without `pricing_unknown`.
 
 
 ## Decision Log

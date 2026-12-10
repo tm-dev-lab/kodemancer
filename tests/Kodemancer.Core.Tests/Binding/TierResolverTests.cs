@@ -173,6 +173,21 @@ public sealed class TierResolverTests : IDisposable
         Assert.Equal(0.5m, result.Cost.Amount);
     }
 
+    [Theory]
+    [InlineData("claude-opus-5-5")]
+    [InlineData("claude-sonnet-5-5")]
+    [InlineData("claude-haiku-5-5")]
+    public void Apply_CostCapOnClaude5Family_IsPriced(string id)
+    {
+        var entry = ModelCatalog.LoadSnapshot().Value.Find("anthropic", id)!;
+        var resolved = new ResolvedModel(Tier.Deep, "claude", id, null, ProtocolFamily.AnthropicMessages, "anthropic", new FakeModelBackend((_, _) => ScriptedTurn.FromText("x"))) { Entry = entry };
+
+        var result = resolved.Apply(_loop.Options() with { Budget = new RunBudget(MaxUsd: 1m), Pricer = null });
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Value.Pricer);
+    }
+
     [Fact]
     public void Apply_CostCapWithoutKnownPricing_IsPricingUnknown()
     {

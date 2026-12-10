@@ -60,7 +60,49 @@ internal static class CatalogFields
         {
             return new(null, false); // no usable price: the model is kept without pricing
         }
-        return new(new ModelPricing(i, o, read.Value, write.Value, reasoning.Value), false);
+        var tier = ContextTierOf(cost);
+        if (tier.IsBad)
+        {
+            return new(null, true);
+        }
+        return new(new ModelPricing(i, o, read.Value, write.Value, reasoning.Value, tier.Value), false);
+    }
+
+    /// <summary>
+    /// The lowest <c>context</c> tier of <c>cost.tiers</c>, or null when absent. Other tier types are ignored;
+    /// a malformed context tier is bad. With several context tiers only the lowest threshold is honoured
+    /// (no snapshot model has more than one).
+    /// </summary>
+    private static Field<ContextTier> ContextTierOf(JsonElement cost)
+    {
+        if (!cost.TryGetProperty("tiers", out var tiers) || tiers.ValueKind == JsonValueKind.Null)
+        {
+            return new(null, false);
+        }
+        if (tiers.ValueKind != JsonValueKind.Array)
+        {
+            return new(null, true);
+        }
+        ContextTier? lowest = null;
+        foreach (var t in tiers.EnumerateArray())
+        {
+            var kind = Object(t, "tier");
+            if (String(kind, "type") != "context")
+            {
+                continue;
+            }
+            var size = PositiveInt(kind, "size");
+            var pricing = Pricing(t);
+            if (size.IsBad || size.Value is not { } threshold || pricing.IsBad || pricing.Value is not { } p)
+            {
+                return new(null, true);
+            }
+            if (lowest is null || threshold < lowest.ContextTokens)
+            {
+                lowest = new ContextTier(threshold, p);
+            }
+        }
+        return new(lowest, false);
     }
 
     public static IReadOnlyList<string> InputModalities(JsonElement model) => Modalities(model, "input");
