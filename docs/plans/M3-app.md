@@ -451,6 +451,17 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   <model> on <connection>; spend shows as $0"), in `config check`, the run summary and the receipt; never a
   silent $0 (today's CLI behaviour). Tier normal. Deps M3-25.
   Before M3-17. Est. 300.
+- [ ] **M3-28** Build from the app: wire `ProjectSession` into the shell (orchestrator, 2026-12-10; Presentation +
+  App, Linux + Win CI): no task owned this, so the app could plan and approve but not build. The shell hosts one
+  `ProjectSession` per open project: Approve plan queues the feature and the session runs it (Guided or
+  Autonomous per the consent); the Board and the title-bar chip follow the session's live events instead of only
+  re-reading files; Pause and the M3-24 withdraw stop the hosted run at a safe point; closing the project or the
+  window stops at a safe point; the project lock stays shared with the CLI (a CLI run in progress shows as such
+  and the app does not start a second one). Restore the mockup wording that M3-14 F-04/F-05 replaced ("You
+  approve the plan, then it runs.", "waits for its turn on the Board") and drop the interim `kodemancer deliver`
+  hint. Approvals and Needs-you items stay M3-10's; this task only makes the run real and its states honest.
+  Feed the Board's and the session's run cap from one source (M3-24 follow-up c). Simulated model only in tests and
+  scenes. Tier complex, Win CI. Deps M3-07, M3-14, M3-15, M3-24. Before M3-10. Est. 500.
 
 ## Open decisions (owner)
 
