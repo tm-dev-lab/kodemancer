@@ -289,6 +289,10 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   in `config.worktree` too.
   (6) Nested `.git`: `Stage` of a directory holding one throws `invalid path` and stages nothing;
   detach nested repositories first, then verify index entries (no gitlinks).
+- M2-08 review round 1 (orchestrator, 2026-12-10): F-01 a low-confidence HIGH under
+  CHANGES_REQUESTED converted to APPROVED (fail-open). Decision: a HIGH blocks at any confidence
+  (DLV-056); only MEDIUM/LOW with low confidence become observations (DLV-053). F-02 duplicate
+  JSON keys were accepted silently; now `duplicate_field`, collected for the single repair.
 - M2-08 size stop (orchestrator, 2026-12-10): ~465 code lines against 300 (150 of them
   brace-only lines; the hand-walked JSON parser gives one coded error per problem for the single
   repair, RPL-005). Accepted without a split. Estimates in this plan undercount C# brace and
