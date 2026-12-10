@@ -82,6 +82,9 @@ public static class ReviewCodes
     public const string GitFailed = "review_git_failed";
     public const string ReviewerUnavailable = "reviewer_unavailable";
     public const string ReviewStopped = "review_stopped";
+
+    /// <summary>The task or spec cap stopped the reviewer (BLUEPRINT §4.1): the runner parks Budget and resumes IN_REVIEW.</summary>
+    public const string ReviewBudget = "review_budget";
 }
 
 /// <summary>

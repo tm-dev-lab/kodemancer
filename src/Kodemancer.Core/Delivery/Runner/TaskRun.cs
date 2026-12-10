@@ -180,6 +180,8 @@ internal sealed class TaskRun(RunnerParts parts, RunState state, RunTask input, 
             return Report(RunEnd.Cancelled, RunnerCodes.Cancelled, "cancelled during the review");
         var code = review.Errors.Count > 0 ? review.Errors[0].Code : RunnerCodes.ReviewFailed;
         var detail = string.Join("; ", review.Errors.Select(e => e.ToString()));
+        if (code == ReviewCodes.ReviewBudget) // BLUEPRINT §4.1: a cap parks, never a block nor a retry; continue reviews again
+            return Park(NeedsYouKind.Budget, BindingCap(), detail, DTS.InReview);
         if (code is ReviewCodes.EvidenceStale or ReviewCodes.ProofNotPassed)
             _evidence = null; // our own sequencing: prove the current HEAD again (still bounded below)
         else if (code is ReviewCodes.ReviewerUnavailable or ReviewCodes.GitFailed)

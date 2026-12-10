@@ -34,7 +34,7 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
     {
         var final = state.State.Final;
         if (final?.Status is FinalVerificationStatus.FixProposed)
-            return NeedsFix(final);
+            return NeedsFix(final, completed);
         if (final?.Status is not (null or FinalVerificationStatus.FixConfirmed))
             return Report(completed, final!);
         var fixDelivered = final?.Status == FinalVerificationStatus.FixConfirmed;
@@ -46,7 +46,7 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         var next = verdict.Status == FinalVerificationStatus.Failed && !fixDelivered ? verdict with { Status = FinalVerificationStatus.FixProposed, Fix = FixFor(verdict) } : verdict;
         if (state.SaveFinal(next) is { } notSaved)
             return new RunReport(RunEnd.Stopped, notSaved.Code, null, notSaved.Detail) { Warnings = [.. completed.Warnings, .. _warnings] };
-        return next.Status == FinalVerificationStatus.FixProposed ? NeedsFix(next) : Report(completed, next);
+        return next.Status == FinalVerificationStatus.FixProposed ? NeedsFix(next, completed) : Report(completed, next);
     }
 
     /// <summary>Q12-style options for the waiting fix task: confirm it, or complete with the failure reported.</summary>
@@ -169,10 +169,10 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
             _warnings.Add(new DeliveryWarning(failed.Error.Code, "final verification spend not recorded: " + failed.Error.Detail));
     }
 
-    private RunReport NeedsFix(FinalVerificationState final) =>
+    private RunReport NeedsFix(FinalVerificationState final, RunReport completed) =>
         new(RunEnd.NeedsYou, RunnerCodes.FinalFixProposed, final.Fix?.Id,
             $"final verification failed ({final.Detail}); confirm the final-fix task or complete with the failure: {string.Join(", ", FixOptions.Select(o => o.Id))}")
-        { Warnings = _warnings };
+        { Warnings = [.. completed.Warnings, .. _warnings] };
 
     private RunReport Report(RunReport completed, FinalVerificationState final)
     {

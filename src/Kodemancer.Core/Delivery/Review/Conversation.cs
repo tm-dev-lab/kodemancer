@@ -17,7 +17,7 @@ internal sealed class Conversation(IModelBackend backend, ToolRegistry tools, st
 
     public UsdCost Cost { get; private set; } = UsdCost.Zero;
 
-    /// <summary>The reviewer's final text, or <see cref="ReviewCodes.ReviewStopped"/> with the loop's stop code.</summary>
+    /// <summary>The reviewer's final text, or <see cref="ReviewCodes.ReviewStopped"/> (<see cref="ReviewCodes.ReviewBudget"/> for a cap) with the loop's stop code.</summary>
     public async Task<Result<string, DeliveryError>> TurnAsync(string? message, CancellationToken ct)
     {
         var history = message is null ? _history : [.. _history, ChatMessage.User(message)];
@@ -27,9 +27,10 @@ internal sealed class Conversation(IModelBackend backend, ToolRegistry tools, st
         Usage += result.Usage;
         Cost += result.Cost;
         // LTP-005: an exhausted Reviewer still answers with a forced verdict; any other end is no verdict at all.
-        return result.Outcome is LoopOutcome.Final or LoopOutcome.Exhausted && result.FinalText is { } text
-            ? Result.Ok<string, DeliveryError>(text)
-            : Result.Fail<string, DeliveryError>(new DeliveryError(ReviewCodes.ReviewStopped, $"the review ended without a verdict ({result.Outcome.StopCode})"));
+        if (result.Outcome is LoopOutcome.Final or LoopOutcome.Exhausted && result.FinalText is { } text)
+            return Result.Ok<string, DeliveryError>(text);
+        var code = result.Outcome is LoopOutcome.BudgetExceeded ? ReviewCodes.ReviewBudget : ReviewCodes.ReviewStopped;
+        return Result.Fail<string, DeliveryError>(new DeliveryError(code, $"the review ended without a verdict ({result.Outcome.StopCode})"));
     }
 
     private RunBudget? Remaining()

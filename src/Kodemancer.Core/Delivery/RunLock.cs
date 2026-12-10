@@ -111,6 +111,23 @@ public sealed class RunLock : IDisposable
         }
     }
 
+    /// <summary>
+    /// Read-only: true unless the lock at <paramref name="path"/> is gone or provably stale (M2-12 asks this about other
+    /// specs before the orphan sweep; it never takes them over). Anything it cannot read counts as live (fail closed).
+    /// </summary>
+    public static bool IsLive(string path, IProcessProbe probe)
+    {
+        ArgumentNullException.ThrowIfNull(probe);
+        try
+        {
+            return ReadOrNull(path) is { } existing && Live(path, existing, probe) is not null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
     /// <summary>Removes the lock if it is still ours. Idempotent.</summary>
     public void Dispose()
     {

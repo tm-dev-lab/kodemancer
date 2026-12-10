@@ -1,3 +1,4 @@
+using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Proof;
 using Kodemancer.Core.Delivery.Review;
@@ -253,4 +254,48 @@ public sealed class FinalVerificationTests : IDisposable
     [InlineData("alpha,beta", "FIX")]
     public void NextId_Ids_Increments(string ids, string expected) =>
         Assert.Equal(expected, FinalVerification.NextId(ids.Split(',')));
+    [Fact]
+    public async Task Run_StoredPassThenReopenedTask_VerifiesAgain_INT01()
+    {
+        var killed = false;
+        var crash = new RunnerOptions
+        {
+            FinalVerification = true,
+            CrashPoint = p =>
+            {
+                if (p == RunnerCrashPoints.AfterReviewPersisted && !killed)
+                {
+                    killed = true;
+                    throw new InvalidOperationException("killed");
+                }
+            },
+        };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run(crash));
+        var current = _fx.Store.Load(RunnerFixture.Spec).Value;
+        var stale = new FinalVerificationState(FinalVerificationStatus.Passed, "old tip", [], [], DateTimeOffset.UnixEpoch);
+        var edited = current.State! with { Final = stale, Tasks = [_fx.TaskState("T1") with { Status = DeliveryTaskStatus.Done }] };
+        Assert.True(_fx.Store.Save(edited, current.Hash).IsSuccess);
+        var reviews = _fx.Reviewer.Calls.Count;
+
+        var report = await Run();
+
+        // DLV-001 reintegrates T1; the stored Passed judged a tip without it, so the verdict is not reused.
+        Assert.True(RunnerCodes.FinalPassed == report.Code, report.Detail);
+        Assert.NotNull(_fx.IntegrationCommit("T1"));
+        Assert.Equal(reviews + 1, _fx.Reviewer.Calls.Count);
+        Assert.Single(FinalCalls);
+        Assert.NotEqual("old tip", _fx.State().Final!.Detail);
+    }
+
+    [Fact]
+    public void FinalAfterReopen_KeepsOnlyAFixTaskThatIsInTheState()
+    {
+        var fix = new FinalFixTask("T2", TaskTier.Normal, ["T1"], ["**"], RunnerFixture.Proof, ["G1"]);
+        var final = new FinalVerificationState(FinalVerificationStatus.Failed, "x", [], [], DateTimeOffset.UnixEpoch) { Fix = fix };
+        var spec = new SpecState { SpecId = RunnerFixture.Spec, Status = SpecStatus.InProgress, Final = final, Tasks = [new TaskState { TaskId = "T1" }] };
+
+        Assert.Null(ReconcileStep.FinalAfterReopen(spec));
+        Assert.Equal(FinalVerificationStatus.FixConfirmed,
+            ReconcileStep.FinalAfterReopen(spec with { Tasks = [.. spec.Tasks, new TaskState { TaskId = "T2" }] })!.Status);
+    }
 }

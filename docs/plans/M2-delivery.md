@@ -121,7 +121,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   (DLV-057); interrupted session → new session, not a review (RPL-022); task and spec budget caps
   escalate; Supervised waits before integration; BLOCKED carries facts and 1-4 code-generated
   options (Q12), resumed by `unblock`. Tier complex. Deps M2-05, M2-07, M2-09, M2-10. Est. 500.
-- [ ] **M2-12** Reconciler and resume: pure (state, Git view) → actions, deterministic and
+- [x] **M2-12** Reconciler and resume: pure (state, Git view) → actions, deterministic and
   idempotent (DLV-080/081); INTEGRATING without commit stays and rechecks every guard (ch03 q1);
   DONE without commit → reintegrate (DLV-001); IN_PROGRESS → commit WIP, new session with progress
   block; orphan sweep; fail closed without a base (DLV-082); stale run lock and git `*.lock`; named
@@ -232,6 +232,26 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-12 done after two review rounds plus one integration round (same complex
+  executor). `Delivery/Runner/Reconciler` (pure: tasks, tiers, Git view → typed actions MarkDone,
+  Cleanup, Reopen, CommitWip, Block; flags and sweep decision kept apart, so a second plan has no
+  actions) and `ReconcileStep` (reads Git, applies, clears stale git `*.lock` only with the takeover
+  proof, sweeps orphans only while no other spec's run lock is live; `RunLock.IsLive` read-only, fail
+  safe). Runs in `RunAsync` after lock, base check and state load. Git wins (DLV-001/081): a commit on
+  base → DONE, then Cleanup only when the branch tip is null or equals `reviewed_sha`, otherwise
+  `branch_kept`; dirty worktree → `worktree_kept`; DONE without commit → APPROVED when tip =
+  `reviewed_sha` (proof reruns) else IN_REVIEW; IN_PROGRESS dirty → progress block, then WIP commit
+  (RPL-022). Decisions beyond the brief, accepted by the reviewer: DONE without commit and without
+  branch blocks `done_without_commit`; IN_REVIEW/APPROVED without branch blocks
+  `task_branch_missing` (resuming would review an empty diff); a failed stale-lock clear keeps the
+  run lock (wedges a long-lived host until exit; revisit with the app). M2-11 follow-up done: a
+  reviewer budget stop gives `review_budget` and parks as Budget. Round 1 RCN-01 HIGH: Cleanup
+  deleted a branch holding a human's later commit. Integration round: squash conflicted with M2-18 in
+  `DeliveryRunner`; the reviewer found INT-01 (a stored final verdict was reused after a reopen
+  reintegrated work); main merged into the branch and the reconciler now resets `Final` before
+  applying a Reopen (FixConfirmed kept only when the fix task is in the state). Merged tree identical
+  to the gated SHA. Open for M2-13: show warnings; `unblock`/`status` do not reconcile; a `continue`
+  after a reviewer budget park parks again unless the cap is raised. Windows CI green.
 - 2026-12-10: M2-18 done after one review round (same executor). `Delivery/Runner/FinalVerification`
   behind `RunnerOptions.FinalVerification` (default off until M2-21): at Completed, every task's proof
   list reruns on the integration tip in a `final-verify` scratch worktree (always removed); one

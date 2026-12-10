@@ -34,7 +34,14 @@ public sealed class RunnerFixture : IDisposable
 
     public GitRepository Main => _wt.Main;
 
+    public WorktreeLayout Layout => _wt.Layout;
+
+    public DeliveryPaths Paths => new(_wt.RepoPath);
+
     public StateStore Store { get; }
+
+    /// <summary>Base proofs the integration service ran on a candidate (evidence not reused).</summary>
+    public int IntegrationProofRuns { get; private set; }
 
     public FakeExecutor Executor { get; } = new();
 
@@ -52,7 +59,11 @@ public sealed class RunnerFixture : IDisposable
     public DeliveryRunner Runner(RunnerOptions? options = null, Action<string>? integrationCrash = null)
     {
         var integration = new IntegrationService(Main, _wt.Layout, Store, WorktreeFixture.Identity,
-            (proof, worktree, sha) => System.Threading.Tasks.Task.FromResult(Evidence(sha, ProofStatus.Passed)), new IntegrationOptions { CrashPoint = integrationCrash });
+            (proof, worktree, sha) =>
+            {
+                IntegrationProofRuns++;
+                return System.Threading.Tasks.Task.FromResult(Evidence(sha, ProofStatus.Passed));
+            }, new IntegrationOptions { CrashPoint = integrationCrash });
         return new DeliveryRunner(Main, _wt.Layout, WorktreeFixture.Identity, Executor, ProofFake, Reviewer, integration, options);
     }
 

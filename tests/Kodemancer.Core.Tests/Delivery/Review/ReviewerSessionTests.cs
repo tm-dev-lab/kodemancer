@@ -236,7 +236,7 @@ public sealed class ReviewerSessionTests : IDisposable
         var model = new ResolvedModel(Tier.Deep, "other", "m", null, ProtocolFamily.ChatCompletions, "google", backend);
         var session = new ReviewerSession(_ => model, new ReviewSessionOptions { Budget = new(MaxTokens: 20_000) });
         var r = await session.RunAsync(Request(), default);
-        Assert.Equal(ReviewCodes.ReviewStopped, Assert.Single(r.Errors).Code);
+        Assert.Equal(ReviewCodes.ReviewBudget, Assert.Single(r.Errors).Code);
         Assert.False(r.Approved);
         Assert.Equal(1, backend.TurnsPlayed);
         Assert.Equal(15_900u, r.Usage.PromptTokens + r.Usage.CompletionTokens);

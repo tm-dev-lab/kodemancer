@@ -258,15 +258,14 @@ public sealed class DeliveryRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_DependencyDoneWithoutCommit_ReportsStalled()
+    public async Task Run_DependencyDoneWithoutCommitOrBranch_BlocksDoneWithoutCommit()
     {
         _fx.SetState(new TaskState { TaskId = "T1", Status = DeliveryTaskStatus.Done }, new TaskState { TaskId = "T2" });
 
         var report = await Run();
 
-        // DLV-003 + DLV-013: nothing BLOCKED, nothing run.
-        Assert.Equal(RunEnd.Stalled, report.End);
-        Assert.Equal(["T1", "T2"], report.Pending);
+        // DLV-001/081 (M2-12): nothing to reintegrate from, so the human decides; the dependent never runs (DLV-003).
+        Assert.Equal((RunEnd.Blocked, RunnerCodes.DoneWithoutCommit, "T1"), (report.End, report.Code, report.TaskId));
         Assert.Empty(_fx.Executor.Calls);
         Assert.Equal(DeliveryTaskStatus.Todo, _fx.TaskState("T2").Status);
     }

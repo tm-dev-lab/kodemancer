@@ -34,7 +34,8 @@ public sealed class DeliveryRunner
         var (order, errors) = PlanOrder.Compute(tasks.Select(t => t.Task).ToList());
         if (errors.Count > 0 || !DeliveryIds.IsValid(specId))
             return new RunReport(RunEnd.Stopped, RunnerCodes.PlanInvalid, null, string.Join("; ", errors.Select(e => e.Detail).DefaultIfEmpty("invalid spec id")));
-        var locked = RunLock.Acquire(_parts.Paths.LockFile(specId), _parts.Options.Probe);
+        var warnings = new List<DeliveryWarning>();
+        var locked = ReconcileStep.Lock(_parts, specId, warnings);
         if (!locked.TryGetValue(out var runLock))
             return Stopped(locked.Error, null);
         using (runLock)
@@ -53,7 +54,10 @@ public sealed class DeliveryRunner
                 tasks = [.. tasks, new RunTask(fix.ToDocument(), fix.Hash(), [])];
                 order = [.. order, fix.Id];
             }
-            var report = await RunTasksAsync(state, order, tasks.ToDictionary(t => t.Task.Id, StringComparer.Ordinal), ct).ConfigureAwait(false);
+            // M2-12: Git wins over the disk before anything runs (DLV-001, DLV-080/081).
+            var report = ReconcileStep.Run(_parts, state, tasks, order, warnings)
+                ?? await RunTasksAsync(state, order, tasks.ToDictionary(t => t.Task.Id, StringComparer.Ordinal), warnings, ct).ConfigureAwait(false);
+            report = report with { Warnings = warnings };
             if (report.End == RunEnd.Completed && _parts.Options.FinalVerification && spec is { GlobalCriteria.Count: > 0 })
                 report = await new FinalVerification(_parts, state, spec, tasks, order, ct).RunAsync(report).ConfigureAwait(false);
             var specStatus = report.End switch
@@ -70,11 +74,11 @@ public sealed class DeliveryRunner
         }
     }
 
-    private async Task<RunReport> RunTasksAsync(RunState state, IReadOnlyList<string> order, Dictionary<string, RunTask> tasks, CancellationToken ct)
+    private async Task<RunReport> RunTasksAsync(RunState state, IReadOnlyList<string> order, Dictionary<string, RunTask> tasks,
+        List<DeliveryWarning> warnings, CancellationToken ct)
     {
         var integrated = new HashSet<string>(StringComparer.Ordinal);
         var pending = new List<string>();
-        var warnings = new List<DeliveryWarning>();
         foreach (var id in order)
         {
             var baseRef = "refs/heads/" + WorktreeLayout.IntegrationBranch(state.SpecId);
@@ -96,7 +100,7 @@ public sealed class DeliveryRunner
             }
             if (task.Status == DeliveryTaskStatus.Done || tasks[id].Task.DependsOn.Any(d => !integrated.Contains(d)))
             {
-                // DLV-003: DONE on disk without its commit releases nothing (M2-12 reintegrates it); dependents wait.
+                // DLV-003: DONE on disk without its commit releases nothing (the reconciler reopened it already); dependents wait.
                 pending.Add(id);
                 continue;
             }
@@ -117,7 +121,7 @@ public sealed class DeliveryRunner
     public Result<TaskState, DeliveryError> Unblock(string specId, TaskDocument task, string optionId, string? note)
     {
         ArgumentNullException.ThrowIfNull(task);
-        var locked = RunLock.Acquire(_parts.Paths.LockFile(specId), _parts.Options.Probe);
+        var locked = ReconcileStep.Lock(_parts, specId, []); // a takeover here clears the dead run's Git locks too (M2-03)
         if (!locked.TryGetValue(out var runLock))
             return locked.Error;
         using (runLock)
@@ -199,6 +203,10 @@ internal sealed class RunState(StateStore store, string specId)
 
     public DeliveryError? SaveFinal(FinalVerificationState final, TaskState? addTask = null) =>
         Write(State with { Final = final, Tasks = addTask is null ? State.Tasks : [.. State.Tasks, addTask] });
+
+    /// <summary>Replaces the stored final verdict (compare-before-write, DLV-005); nothing is written when the status already matches.</summary>
+    public DeliveryError? ResetFinal(FinalVerificationState? final) =>
+        State.Final?.Status == final?.Status ? null : Write(State with { Final = final });
 
     public DeliveryError? SaveSpec(SpecStatus status) => State.Status == status ? null : Write(State with { Status = status });
 
