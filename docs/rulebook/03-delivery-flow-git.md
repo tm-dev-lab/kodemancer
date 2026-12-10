@@ -536,10 +536,10 @@ All of these checks MUST happen before any restore or remove, because the base t
 **Scenarios:** `third_rejection_blocks_without_merge`; `max_attempts_holds_within_each_cycle_after_arbitration_and_questions`.
 
 ### DLV-071 Tier escalation per rejection (Kodemancer)
-**Rule:** Each rejection MUST move the next attempt's executor up one tier (Fast → Standard → Deep, capped at Deep). The tier used for each attempt MUST be recorded in the receipt. A test-gate failure within an attempt does not change the tier.
+**Rule:** From the second rejection on, each rejection MUST move the next attempt's executor up one tier (Fast → Standard → Deep, capped at Deep; owner decision O2 (b)). The tier used for each attempt MUST be recorded in the receipt. A test-gate failure within an attempt does not change the tier; exhausting the test cycles blocks the task for the human. When the human reopens a blocked task, the next attempt runs at the planned tier again (retry one tier up sets a floor instead).
 **Why:** This is a new product rule. It replaces Nants' arbitration and early-decision machinery as the way to respond to "the executor can't get it".
 **Source:** (Kodemancer brief; no Nants equivalent. Nants explicitly avoided cost-based model escalation, per consultant.md.)
-**Scenarios:** Given T02 starts on Standard, when it is rejected once, then attempt 2 runs on Deep, and a second rejection keeps it on Deep.
+**Scenarios:** Given T02 starts on Standard, when it is rejected once, then attempt 2 runs on Standard, and after a second rejection attempt 3 runs on Deep.
 
 ### DLV-072 Recovery decision set: RETRY, REVISE_TASK, ESCALATE
 **Rule:** For a Quality block, the planner MAY be asked once per block cycle, in a read-only turn that receives facts assembled by the app (the last failure tail, diff, findings, history of past analyses). It MUST return exactly one of:

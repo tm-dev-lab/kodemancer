@@ -176,7 +176,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   own concurrent loads must never make a save or a load fail; robust retry or in-process
   coordination, stronger sharing test. Tier normal, Win CI. Deps M2-04. Est. 80.
 
-- [ ] **M2-24** Escalation policy per O2: default `TierEscalation.FromSecondRejection` (a test-gate
+- [x] **M2-24** Escalation policy per O2: default `TierEscalation.FromSecondRejection` (a test-gate
   block counts as a rejection); when the human resumes a BLOCKED task, the tier resets to the
   planned tier. Tier normal. Deps M2-11. Est. 60.
 - [ ] **M2-25** Advance a checked-out base (O4): when the user's base branch is checked out, has not
@@ -242,6 +242,11 @@ Answered by the owner on 2026-12-10 (see Decision Log):
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-24 done in one review round. Default escalation is now from the second rejection;
+  a reopen returns to the planned tier (already the case, now tested). Finding: a test-gate block
+  never escalates, since running out of test cycles always BLOCKs for the human, so the "or a
+  test-gate block" half of O2 has nothing to act on. BLUEPRINT.md and CLAUDE.md still say "every
+  rejection" (M2-20).
 - 2026-12-10: M2-14 done after two review rounds and one Windows CI failure. Round 1 (F-01): the
   leftover check was too narrow (stray Add branch, admin dir without gitdir); now exact branch set,
   `.git/worktrees` read on disk, recursive worktree-root listing (only the empty per-repo folder is

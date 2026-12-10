@@ -138,7 +138,7 @@ public sealed class DeliveryRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_Rejection_NextAttemptOneTierUpWithFindings()
+    public async Task Run_Rejection_NextAttemptSameTierWithFindings()
     {
         _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
 
@@ -147,11 +147,40 @@ public sealed class DeliveryRunnerTests : IDisposable
         Assert.Equal(RunEnd.Completed, report.End);
         var t = _fx.TaskState("T1");
         Assert.Equal(1, t.Attempts);
-        Assert.Equal([TaskTier.Normal, TaskTier.Complex], t.AttemptLog.Select(a => a.Tier)); // DLV-071
-        Assert.Equal([TaskTier.Normal, TaskTier.Complex], _fx.Executor.Calls.Select(c => c.Tier));
+        Assert.Equal([TaskTier.Normal, TaskTier.Normal], t.AttemptLog.Select(a => a.Tier)); // DLV-071, O2 (b)
+        Assert.Equal([TaskTier.Normal, TaskTier.Normal], _fx.Executor.Calls.Select(c => c.Tier));
         Assert.Equal("F-1", Assert.Single(_fx.Executor.Calls[1].Request.Brief.OpenFindings).Id);
         Assert.Equal(FindingStatus.Resolved, Assert.Single(t.Findings).Status);
         Assert.Empty(t.RejectedShas);
+    }
+
+    [Fact]
+    public async Task Run_SecondRejection_NextAttemptOneTierUp()
+    {
+        _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
+        _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
+
+        var report = await Run(null, RunnerFixture.Task(T1));
+
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.Equal([TaskTier.Normal, TaskTier.Normal, TaskTier.Complex], _fx.TaskState("T1").AttemptLog.Select(a => a.Tier)); // O2 (b)
+    }
+
+    [Fact]
+    public async Task Unblock_Retry_AfterEscalatedAttempts_RunsAtThePlannedTier()
+    {
+        _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
+        _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
+        _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
+        Assert.Equal(RunnerCodes.Rejections, (await Run(null, RunnerFixture.Task(T1))).Code);
+        Assert.Equal(TaskTier.Complex, _fx.Executor.Calls[^1].Tier);
+
+        var applied = _fx.Runner().Unblock(RunnerFixture.Spec, T1, "retry", null);
+
+        Assert.True(applied.IsSuccess, applied.ToString());
+        Assert.Null(applied.Value.TierFloor);
+        Assert.Equal(RunEnd.Completed, (await Run(null, RunnerFixture.Task(T1))).End);
+        Assert.Equal(TaskTier.Normal, _fx.Executor.Calls[^1].Tier); // O2: the human's resume resets the tier
     }
 
     [Fact]

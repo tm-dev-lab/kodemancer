@@ -49,10 +49,10 @@ public sealed class SessionExecutor(Func<TaskTier, ExecutorHost> hostFor) : ITas
 /// <summary>O2 (Q13, DLV-071): when a rejection moves the next attempt up one tier.</summary>
 public enum TierEscalation
 {
-    /// <summary>BLUEPRINT §4 today: every rejection.</summary>
+    /// <summary>Every rejection moves the next attempt up one tier.</summary>
     EveryRejection,
 
-    /// <summary>O2 (b): from the second rejection on.</summary>
+    /// <summary>O2 (b), the default: from the second rejection on.</summary>
     FromSecondRejection,
 
     Never,
@@ -87,7 +87,8 @@ public sealed record RunnerOptions
     /// <summary>Supervised waits for the human before each integration (BLUEPRINT §4.1).</summary>
     public AutonomyMode Mode { get; init; } = AutonomyMode.Guided;
 
-    public TierEscalation Escalation { get; init; } = TierEscalation.EveryRejection;
+    /// <summary>O2 (b): escalation from the second rejection; a human reopen resets to the planned tier.</summary>
+    public TierEscalation Escalation { get; init; } = TierEscalation.FromSecondRejection;
 
     /// <summary>DLV-070: rejections per task.</summary>
     public int MaxAttempts { get; init; } = 3;
