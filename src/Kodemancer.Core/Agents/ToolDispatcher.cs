@@ -10,7 +10,11 @@ namespace Kodemancer.Core.Agents;
 
 /// <summary>The tool results of one model response, ready to append, and why the session must end, if it must.</summary>
 internal sealed record DispatchResult(
-    IReadOnlyList<ChatMessage> Results, ExhaustionReason? Stop, bool Cancelled, int CommandsRun, IReadOnlyList<string> Paths);
+    IReadOnlyList<ChatMessage> Results, ExhaustionReason? Stop, bool Cancelled, int CommandsRun, IReadOnlyList<string> Paths)
+{
+    /// <summary>A valid <c>request_host_setup</c> call: the run ends with it (Decision Log Q2).</summary>
+    public HostSetupRequest? HostSetup { get; init; }
+}
 
 /// <summary>
 /// Runs the calls of one assistant message in order (LTP-007): exactly one result per call, same id,
@@ -30,10 +34,11 @@ internal sealed class ToolDispatcher(
         var cancelled = false;
         var commands = 0;
         var paths = new List<string>();
+        HostSetupRequest? hostSetup = null;
         for (var i = 0; i < calls.Count; i++)
         {
             var call = calls[i];
-            if (stop is not null || cancelled || ct.IsCancellationRequested)
+            if (stop is not null || hostSetup is not null || cancelled || ct.IsCancellationRequested)
             {
                 cancelled |= ct.IsCancellationRequested;
                 outputs[i] = (LoopMessages.NotExecuted, true, []);
@@ -70,9 +75,10 @@ internal sealed class ToolDispatcher(
             var content = reread.Observe(call, output.Content, output.IsError, history) ?? output.Content;
             outputs[i] = (content, output.IsError, verdict.Notes);
             stop ??= verdict.Stop;
+            hostSetup ??= output.HostSetup;
         }
         var results = Budget(calls, outputs);
-        return new DispatchResult(results, stop, cancelled, commands, paths);
+        return new DispatchResult(results, stop, cancelled, commands, paths) { HostSetup = hostSetup };
     }
 
     /// <summary>LTP-031/LTP-032: allocate the response budget, cut with head and tail, store the full text when possible.</summary>

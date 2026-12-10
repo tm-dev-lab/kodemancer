@@ -130,6 +130,23 @@ public sealed class KeyResolver(CliHost host)
         return string.IsNullOrWhiteSpace(stored) ? new BindingError("credman_missing", name) : Found(stored);
     }
 
+    /// <summary>
+    /// M1-16: the variable names behind every <c>env:</c> key reference of every connection. Each entry point that
+    /// runs agent commands with resolved keys (<c>run</c>, <c>eval</c>) drops them from the child environment,
+    /// whatever their name (the generic secret-name filter cannot see <c>env:OPENROUTER</c>).
+    /// </summary>
+    public static IReadOnlyList<string> EnvVariables(ModelConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return config.Connections
+            .Select(c => c.KeyRef)
+            .OfType<string>()
+            .Where(r => r.StartsWith("env:", StringComparison.Ordinal))
+            .Select(r => r[4..])
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
+
     /// <summary>A resolved key is registered for exact-match redaction for the rest of the process (LTP-077).</summary>
     private static SecretValue Found(string raw)
     {

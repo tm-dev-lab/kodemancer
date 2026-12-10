@@ -1,0 +1,142 @@
+using System.Text.Json;
+using Kodemancer.Core.Agents;
+using Kodemancer.Core.Models;
+using Kodemancer.Core.Permissions;
+using Kodemancer.Core.Tests.Agents;
+using Kodemancer.Core.Tests.Tools.Files;
+using Kodemancer.Core.Tools;
+using Kodemancer.Core.Tools.Commands;
+using Kodemancer.Testing.Fakes;
+
+namespace Kodemancer.Core.Tests.Tools;
+
+/// <summary>Decision Log Q2 (LTP-058 Kodemancer override): elevation becomes a host-setup request the user performs.</summary>
+public sealed class HostSetupTests
+{
+    private const string Valid =
+        """{"what":"a system package","why":"the build links against it","origin":"build log: lib not found","commands":["installer add pkg"],"scope":"machine","verify_command":"pkg --version"}""";
+
+    private static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement;
+
+    [Fact]
+    public void Parse_Valid_IsTypedRequest_Q2()
+    {
+        var r = RequestHostSetupTool.Parse(Json(Valid));
+        Assert.True(r.TryGetValue(out var req), r.IsSuccess ? null : r.Error);
+        Assert.Equal("a system package", req.What);
+        Assert.Equal(HostSetupScope.Machine, req.Scope);
+        Assert.Equal("machine", req.ScopeCode);
+        Assert.Equal(["installer add pkg"], req.Commands);
+        Assert.Equal("pkg --version", req.VerifyCommand);
+        Assert.Equal("build log: lib not found", req.Origin);
+    }
+
+    [Theory]
+    [InlineData("""{"what":"x","why":"y","origin":"o","commands":["c"],"scope":"root","verify_command":"v"}""", "scope")]
+    [InlineData("""{"what":"x","why":"y","origin":"o","commands":[],"scope":"user","verify_command":"v"}""", "commands")]
+    [InlineData("""{"what":"x","why":"y","origin":"o","commands":[" "],"scope":"user","verify_command":"v"}""", "commands")]
+    [InlineData("""{"what":"x","why":"y","origin":"o","commands":"c","scope":"user","verify_command":"v"}""", "commands")]
+    [InlineData("""{"what":"","why":"y","origin":"o","commands":["c"],"scope":"user","verify_command":"v"}""", "what")]
+    [InlineData("""{"what":"x","why":"y","origin":"o","commands":["c"],"scope":"user"}""", "verify_command")]
+    [InlineData("""{"what":"x","why":"y","commands":["c"],"scope":"user","verify_command":"v"}""", "origin")]
+    public void Parse_Invalid_IsModelFacingError_LTP008(string json, string field)
+    {
+        var r = RequestHostSetupTool.Parse(Json(json));
+        Assert.False(r.IsSuccess);
+        Assert.Contains(field, r.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ForRole_OnlyDeveloperGetsTheTool_LTP039()
+    {
+        var reg = new ToolRegistry([new RequestHostSetupTool()]);
+        Assert.Contains(reg.ForRole(AgentRole.Developer).Definitions, d => d.Name == RequestHostSetupTool.ToolName);
+        Assert.DoesNotContain(reg.ForRole(AgentRole.Reviewer).Definitions, d => d.Name == RequestHostSetupTool.ToolName);
+        Assert.DoesNotContain(reg.ForRole(AgentRole.Architect).Definitions, d => d.Name == RequestHostSetupTool.ToolName);
+    }
+
+    [Fact]
+    public async Task RunAsync_ValidRequest_EndsWithHostSetupNeeded_RestNotExecuted_Q2()
+    {
+        var other = new ScriptedTool("run_command", _ => ToolOutput.Ok("exit: 0"), readOnly: false);
+        using var h = new LoopHarness(new RequestHostSetupTool(), other);
+        var backend = FakeScript.Create()
+            .ToolCalls(new FakeToolCall("h", RequestHostSetupTool.ToolName, Valid), new FakeToolCall("c", "run_command", """{"command":"x"}"""))
+            .Text("never")
+            .Build();
+        var result = await h.Run(backend);
+        var outcome = Assert.IsType<LoopOutcome.HostSetupNeeded>(result.Outcome);
+        Assert.Equal("host_setup_needed", outcome.StopCode);
+        Assert.Equal("a system package", outcome.Request.What);
+        Assert.Equal(0, other.Calls);
+        Assert.Equal(1, result.Steps); // no summary call: it is not an exhaustion
+    }
+
+    [Fact]
+    public async Task RunAsync_InvalidRequest_IsAnErrorAndTheRunContinues_LTP008()
+    {
+        using var h = new LoopHarness(new RequestHostSetupTool());
+        var backend = FakeScript.Create()
+            .ToolCalls(new FakeToolCall("h", RequestHostSetupTool.ToolName, """{"what":"x"}"""))
+            .Text("done")
+            .Build();
+        var result = await h.Run(backend);
+        Assert.Equal(new LoopOutcome.Final("done"), result.Outcome);
+    }
+
+    [Fact]
+    public void StartFailure_Error740_GivesElevationGuidance_Q2()
+    {
+        var text = ElevationGuidance.StartFailure("setup.exe", "The requested operation requires elevation.", 740);
+        Assert.Contains("per-user install", text, StringComparison.Ordinal);
+        Assert.Contains("request_host_setup", text, StringComparison.Ordinal);
+        Assert.Equal("could not start `x`: nope (error 2)", ElevationGuidance.StartFailure("x", "nope", 2));
+    }
+
+    [Fact]
+    public async Task Execute_StartFailure740_IsPlainErrorNotDenial_LTP018()
+    {
+        using var ws = new TempWorkspace();
+        var runner = new FailingRunner(ElevationGuidance.StartFailure("echo", "elevation", 740));
+        var reg = new ToolRegistry([new RunCommandTool(runner, AllowAllCommandGate.Instance)]);
+        var r = await reg.ExecuteAsync("run_command", """{"command":"echo x"}""", ws.Context, CancellationToken.None);
+        Assert.True(r.IsError);
+        Assert.False(r.PermissionDenied);
+        Assert.Contains("request_host_setup", r.Content, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Execute_GateRefusal_IsPlainErrorNotDenial_LTP058_LTP018()
+    {
+        using var ws = new TempWorkspace();
+        var reg = new ToolRegistry([new RunCommandTool(new FailingRunner("unused"), new RefusingGate())]);
+        var r = await reg.ExecuteAsync("run_command", """{"command":"echo x"}""", ws.Context, CancellationToken.None);
+        Assert.True(r.IsError);
+        Assert.False(r.PermissionDenied);
+    }
+
+    [Fact]
+    public void Format_SilentTimeout_HintsAtHiddenElevationPrompt_Q2()
+    {
+        var limits = new ResourceLimits(1024 * ResourceLimits.MiB, 64);
+        CommandResult Timed(string stdout, long bytes) => new()
+        {
+            Termination = CommandTermination.TimedOut, Stdout = stdout, StdoutBytes = bytes,
+            Timeout = TimeSpan.FromSeconds(300), Duration = TimeSpan.FromSeconds(300), Limits = limits,
+        };
+        Assert.EndsWith(ElevationGuidance.SilentTimeoutHint, CommandOutputFormatter.Format(Timed(string.Empty, 0)), StringComparison.Ordinal);
+        Assert.DoesNotContain("elevation", CommandOutputFormatter.Format(Timed("working\n", 8)), StringComparison.Ordinal);
+    }
+
+    private sealed class FailingRunner(string error) : ICommandRunner
+    {
+        public Task<CommandResult> RunAsync(CommandSpec spec, CancellationToken ct) =>
+            Task.FromResult(CommandResult.StartFailure(error, spec));
+    }
+
+    private sealed class RefusingGate : ICommandGate
+    {
+        public ValueTask<CommandGateDecision> CheckAsync(CommandGateRequest request, CancellationToken ct) =>
+            ValueTask.FromResult(CommandGateDecision.Refuse(ProgramRules.PrivilegeRefusal));
+    }
+}

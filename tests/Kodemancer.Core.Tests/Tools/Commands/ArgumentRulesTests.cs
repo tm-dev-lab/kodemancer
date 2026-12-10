@@ -36,6 +36,20 @@ public sealed class ArgumentRulesTests
     }
 
     [Fact]
+    public void Inspect_OutsideRootAsksButMalformedOptionRefuses_LTP054_MarketAuditQ7()
+    {
+        using var ws = new TempWorkspace();
+        var root = ws.Context.Sandbox.Root;
+        var outside = ArgumentRules.Inspect(["../x", "/etc/passwd"], root, root, windows: false);
+        Assert.Null(outside.Error);
+        Assert.Contains("`../x` resolves outside the workspace", outside.OutsideRoot, StringComparison.Ordinal);
+        // A later malformed token still refuses after an out-of-root one.
+        var mixed = ArgumentRules.Inspect(["../x", "-f../y"], root, root, windows: false);
+        Assert.Contains("short option", mixed.Error, StringComparison.Ordinal);
+        Assert.Equal(new ArgumentCheck(null, null), ArgumentRules.Inspect(["src"], root, root, windows: false));
+    }
+
+    [Fact]
     public void Check_AfterDoubleDash_EveryTokenIsAPath_LTP054()
     {
         using var ws = new TempWorkspace();

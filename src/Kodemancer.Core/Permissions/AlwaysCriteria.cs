@@ -18,6 +18,9 @@ public enum AlwaysDeniedReason
 
     /// <summary>Empty, too long, or not Allow against a policy holding only itself.</summary>
     Generic,
+
+    /// <summary>Market audit Q7: an out-of-root path or a whitelist miss; only "once" is offered.</summary>
+    AskOnly,
 }
 
 /// <summary>LTP-072 "always" criteria and LTP-073 grant keys.</summary>

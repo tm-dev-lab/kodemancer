@@ -145,6 +145,11 @@ public sealed partial class AgentLoop
             {
                 return (new LoopOutcome.Cancelled(), null);
             }
+            if (dispatch.HostSetup is { } setup)
+            {
+                // Decision Log Q2: the user performs the request; not an exhaustion, so no summary call.
+                return (new LoopOutcome.HostSetupNeeded(setup), null);
+            }
             if (dispatch.Stop is { } reason)
             {
                 return await ExhaustedAsync(reason, ct).ConfigureAwait(false);

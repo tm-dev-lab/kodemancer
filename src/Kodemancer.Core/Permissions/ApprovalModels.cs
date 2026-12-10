@@ -20,7 +20,14 @@ public sealed record ApprovalContext(string ProjectId, string RunId, AgentRole R
 }
 
 /// <summary>A command waiting for the human. <see cref="CommandText"/> is the text the model wrote.</summary>
-public sealed record ApprovalRequest(ApprovalContext Context, string CommandText, bool Windows);
+public sealed record ApprovalRequest(ApprovalContext Context, string CommandText, bool Windows)
+{
+    /// <summary>Why the human is asked, shown in the prompt (market audit Q7: out-of-root paths, whitelist misses).</summary>
+    public string? Reason { get; init; }
+
+    /// <summary>Market audit Q7: only "once" or "deny" apply; no run grant, no "always", never auto-run.</summary>
+    public bool OnceOnly { get; init; }
+}
 
 /// <summary>What the requester gets back. Once, Run and Always all execute (LTP-074).</summary>
 public sealed record ApprovalOutcome(bool Approved, ApprovalDecision Applied, bool Persisted = false, string? Reason = null)
@@ -35,17 +42,21 @@ public enum ResolveStatus
 {
     Resolved,
 
-    /// <summary>LTP-075: not 32 lowercase hex characters (422 <c>request_id_invalid</c>).</summary>
-    InvalidId,
-
-    /// <summary>LTP-075: unknown, other project's, already resolved or abandoned (404 <c>permission_not_found</c>).</summary>
-    NotFound,
+    /// <summary>LTP-075: malformed, unknown, another project's, already resolved or abandoned; all alike.</summary>
+    NotPending,
 }
 
 public sealed record ResolveResult(ResolveStatus Status, ApprovalDecision? Applied = null, bool Persisted = false);
 
 /// <summary>A pending request as shown to the UI; the command is redacted and truncated (LTP-077).</summary>
-public sealed record PendingApproval(string RequestId, string ProjectId, AgentRole Role, string? TaskId, string Command, bool AlwaysAllowed, string? AlwaysDeniedReason);
+public sealed record PendingApproval(string RequestId, string ProjectId, AgentRole Role, string? TaskId, string Command, bool AlwaysAllowed, string? AlwaysDeniedReason)
+{
+    /// <summary>Why the human is asked (redacted), when the gate gave one (market audit Q7).</summary>
+    public string? Reason { get; init; }
+
+    /// <summary>Only "once" and "deny" are offered (market audit Q7).</summary>
+    public bool OnceOnly { get; init; }
+}
 
 /// <summary>Permission events for the UI and the session log. Command text is always redacted (LTP-077, LTP-085).</summary>
 public abstract record PermissionEvent(string ProjectId);

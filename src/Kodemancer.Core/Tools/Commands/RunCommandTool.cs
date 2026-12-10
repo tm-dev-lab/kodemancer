@@ -27,6 +27,9 @@ public sealed record RunCommandOptions
     /// <summary>Host environment the allowlist reads from; defaults to this process's environment.</summary>
     public IDictionary? HostEnvironment { get; init; }
 
+    /// <summary>Exact variable names never passed to commands (the app's own key variables), on top of the generic secret-name filter (M1-16).</summary>
+    public IReadOnlyList<string> ScrubVariables { get; init; } = [];
+
     /// <summary>Caller-trusted additions to the child environment.</summary>
     public IReadOnlyDictionary<string, string>? ExtraEnvironment { get; init; }
 
@@ -62,7 +65,7 @@ public sealed class RunCommandTool : ITool
     public ToolDefinition Definition { get; } = new(
         "run_command",
         "Run a program in the workspace without a shell. The command is split on whitespace; quotes group words; "
-        + "there are no pipes, redirections, variables or globbing. Paths in arguments must stay inside the workspace. "
+        + "there are no pipes, redirections, variables or globbing. Keep paths in arguments inside the workspace; a path outside it asks the user first. "
         + "Output is the exit status, stdout and stderr (long output keeps its start and end).",
         ToolArgs.Schema("""
         {"type":"object","additionalProperties":false,"required":["command"],"properties":{
@@ -98,7 +101,7 @@ public sealed class RunCommandTool : ITool
         var windows = OperatingSystem.IsWindows();
         var tempDir = Path.Combine(_options.TempRoot ?? Path.GetTempPath(), "km-cmd-" + Guid.NewGuid().ToString("N"));
         var env = CommandEnvironment.Build(
-            _options.HostEnvironment ?? Environment.GetEnvironmentVariables(), tempDir, windows, _options.ExtraEnvironment);
+            _options.HostEnvironment ?? Environment.GetEnvironmentVariables(), tempDir, windows, _options.ExtraEnvironment, _options.ScrubVariables);
         var prepared = CommandPreparer.Prepare(tokenList, _options.Host, ctx.Sandbox.Root, cwdPath.Real, env, windows);
         if (!prepared.TryGetValue(out var cmd))
         {
@@ -107,7 +110,10 @@ public sealed class RunCommandTool : ITool
         var decision = await _gate.CheckAsync(new CommandGateRequest(cmd, cwdPath.Relative, command, ctx.Sandbox.Root), ct).ConfigureAwait(false);
         if (!decision.Allowed)
         {
-            return ToolOutput.Denied("command not permitted: " + (decision.Reason ?? "denied")); // LTP-018: a counted denial
+            // LTP-018: a counted denial, except the LTP-058 elevation guidance (Kodemancer override).
+            return decision.IsDenial
+                ? ToolOutput.Denied("command not permitted: " + (decision.Reason ?? "denied"))
+                : ToolOutput.Error("command not run: " + (decision.Reason ?? "refused"));
         }
         var timeout = timeoutS is { } s ? TimeSpan.FromSeconds(s) : _options.DefaultTimeout;
         if (timeout > _options.MaxTimeout)

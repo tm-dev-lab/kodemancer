@@ -152,10 +152,13 @@ public sealed class CommandEvaluatorTests
         Assert.NotEqual(Verdict.Deny, Eval("grep sudo README"));
 
     [Fact]
-    public void Evaluate_PrivilegeRefusal_TellsAgentToAskArchitect_LTP058()
+    public void Evaluate_PrivilegeRefusal_GivesHostSetupGuidanceNotDenial_LTP058_LTP018()
     {
         var r = CommandEvaluator.Evaluate(["sudo", "x"], CommandPolicy.Empty, AgentRole.Developer, windows: false);
-        Assert.Contains("Ask the Architect", r.Reason, StringComparison.Ordinal);
+        Assert.Equal(Verdict.Deny, r.Verdict);
+        Assert.False(r.IsDenial);
+        Assert.Contains("per-user install", r.Reason, StringComparison.Ordinal);
+        Assert.Contains("request_host_setup", r.Reason, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -172,8 +175,13 @@ public sealed class CommandEvaluatorTests
     [InlineData("GIT.EXE -c alias.x=!sh status")]
     [InlineData("env git -c core.pager=x log")]
     [InlineData("sh -c \"git -c alias.st=!rm status\"")]
-    public void Evaluate_GitOutsideWhitelist_Denies_LTP056(string command) =>
-        Assert.Equal(Verdict.Deny, Eval(command, windows: true));
+    public void Evaluate_GitOutsideWhitelist_AsksHumanOnly_LTP056_MarketAuditQ7(string command)
+    {
+        var r = CommandEvaluator.Evaluate(CommandTokenizer.Tokenize(command).Value, CommandPolicy.Empty, AgentRole.Developer, windows: true);
+        Assert.Equal(Verdict.NeedsApproval, r.Verdict);
+        Assert.True(r.OnceOnly);
+        Assert.Contains("LTP-056", r.Reason, StringComparison.Ordinal);
+    }
 
     [Theory]
     [InlineData("git --no-pager log", AgentRole.Developer)]
@@ -184,8 +192,8 @@ public sealed class CommandEvaluatorTests
         Assert.NotEqual(Verdict.Deny, Eval(command, role));
 
     [Fact]
-    public void Evaluate_GitCommitAsArchitect_Denies_LTP056() =>
-        Assert.Equal(Verdict.Deny, Eval("git commit -m x", AgentRole.Architect));
+    public void Evaluate_GitCommitAsArchitect_AsksHumanOnly_LTP056_MarketAuditQ7() =>
+        Assert.True(CommandEvaluator.Evaluate(["git", "commit", "-m", "x"], CommandPolicy.Empty, AgentRole.Architect, windows: false).OnceOnly);
 
     [Theory]
     [InlineData("grep -r foo .")]
@@ -198,8 +206,12 @@ public sealed class CommandEvaluatorTests
     [InlineData("find . -exec rm {} ;")]
     [InlineData("find . -fprint x")]
     [InlineData("findstr /s foo *")]
-    public void Evaluate_SearchFlagOutsideWhitelist_Denies_LTP057(string command) =>
-        Assert.Equal(Verdict.Deny, Eval(command));
+    public void Evaluate_SearchFlagOutsideWhitelist_AsksHumanOnly_LTP057_MarketAuditQ7(string command)
+    {
+        var r = CommandEvaluator.Evaluate(CommandTokenizer.Tokenize(command).Value, new CommandPolicy([command]), AgentRole.Developer, windows: false);
+        Assert.Equal(Verdict.NeedsApproval, r.Verdict); // even with its own allow pattern
+        Assert.True(r.OnceOnly);
+    }
 
     [Theory]
     [InlineData("grep -in foo README")]

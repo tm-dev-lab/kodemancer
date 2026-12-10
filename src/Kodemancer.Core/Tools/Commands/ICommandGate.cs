@@ -13,6 +13,12 @@ public sealed record CommandGateDecision(bool Allowed, string? Reason)
     public static CommandGateDecision Allow { get; } = new(true, null);
 
     public static CommandGateDecision Deny(string reason) => new(false, reason);
+
+    /// <summary>Not run, with guidance, and not a denial for LTP-018 (LTP-058 Kodemancer override: elevation).</summary>
+    public static CommandGateDecision Refuse(string reason) => new(false, reason) { IsDenial = false };
+
+    /// <summary>A refusal that counts for LTP-018.</summary>
+    public bool IsDenial { get; init; } = true;
 }
 
 /// <summary>
@@ -25,11 +31,19 @@ public interface ICommandGate
     ValueTask<CommandGateDecision> CheckAsync(CommandGateRequest request, CancellationToken ct);
 }
 
-/// <summary>Allows everything. For tests and until M1-06 provides the real gate.</summary>
+/// <summary>
+/// Allows everything a gate may allow without a human. For tests. A command that must ask the human
+/// (an out-of-root argument, market audit Q7) is refused here, since there is no human to ask.
+/// </summary>
 public sealed class AllowAllCommandGate : ICommandGate
 {
     public static AllowAllCommandGate Instance { get; } = new();
 
-    public ValueTask<CommandGateDecision> CheckAsync(CommandGateRequest request, CancellationToken ct) =>
-        ValueTask.FromResult(CommandGateDecision.Allow);
+    public ValueTask<CommandGateDecision> CheckAsync(CommandGateRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return ValueTask.FromResult(request.Command.OutsideRoot is { } outside
+            ? CommandGateDecision.Refuse(outside + "; no human is available to approve it")
+            : CommandGateDecision.Allow);
+    }
 }

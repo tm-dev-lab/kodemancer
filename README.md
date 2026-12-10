@@ -32,8 +32,10 @@ kodemancer config check [--config <file>]
 - `run` runs the Developer agent in the repository with the real file tools, `run_command` behind the
   permission gate, and the model of the tier (default `standard`). Progress lines go to stderr, the final
   answer to stdout. Commands that need approval are asked on the console (`o` once, `r` for this run,
-  `a` always, `d` deny; no answer in 300 s is deny). Only a line typed after a prompt is shown answers it:
-  anything typed or pasted earlier (or after an earlier prompt timed out) is discarded, never read as an allow.
+  `a` always, `d` deny; a prompt waits for your answer, and Ctrl+C denies it). A path outside the repository or
+  a git or search option outside the whitelist is asked with the reason and offers only `o` or `d`; it never
+  runs on its own. Only a line typed after a prompt is shown answers it: anything typed or pasted earlier is
+  discarded, never read as an allow.
   Without a terminal (stdin redirected) they are denied with a message. Ctrl+C stops the run. `--mode`
   overrides the project's command mode for this run, unless the project's command settings are invalid
   (then Ask stays in force). `--proof "<command>"` (repeatable) names the run's proof commands: each exact
@@ -79,6 +81,7 @@ keys resolved for the run) under `%LOCALAPPDATA%\Kodemancer\sessions\` or `~/.lo
 | 7 | stopped by repeated permission denials (`denials`): a human decision is needed |
 | 8 | repeated or stalled (loop guard) |
 | 9 | `eval`: a scenario failed, or none passed (all skipped for a missing capability) |
+| 10 | host setup needed (`host_setup_needed`): the agent asks you to run setup it cannot run (what, why, commands, scope, verify command printed on stdout); run it, then run again |
 
 ### Windows quick start with real keys
 

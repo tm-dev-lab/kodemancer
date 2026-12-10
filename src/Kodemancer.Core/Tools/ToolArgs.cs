@@ -79,7 +79,7 @@ public static class ToolArgs
     /// A lone surrogate escape such as <c>"\ud83d"</c> parses as JSON but makes
     /// <see cref="JsonElement.GetString"/> throw; it becomes a field error instead (LTP-008).
     /// </summary>
-    private static bool TryGetString(JsonElement v, out string? text)
+    internal static bool TryGetString(JsonElement v, out string? text)
     {
         try
         {

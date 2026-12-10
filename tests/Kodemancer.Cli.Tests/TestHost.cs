@@ -111,7 +111,7 @@ internal sealed class CliSandbox : IDisposable
         """;
 
     public CliHost Host(IConsoleInput? input = null, Func<IModelBackend>? backend = null, bool windows = false,
-        TimeSpan? approvalTimeout = null, ToolResolver? tools = null) => new()
+        TimeSpan? approvalTimeout = null, ToolResolver? tools = null, bool waitForApprovals = false) => new()
     {
         Out = Out,
         Err = Err,
@@ -120,7 +120,7 @@ internal sealed class CliSandbox : IDisposable
         IsWindows = windows,
         BackendOverride = backend is null ? null : _ => backend(),
         CurrentDirectory = Root,
-        ApprovalTimeout = approvalTimeout ?? TimeSpan.FromSeconds(5),
+        ApprovalTimeout = waitForApprovals ? null : approvalTimeout ?? TimeSpan.FromSeconds(5),
         Tools = tools is null ? () => ToolResolver.System : () => tools,
     };
 

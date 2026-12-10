@@ -10,7 +10,7 @@ public sealed class ApprovalBrokerTests
     private readonly InMemoryPolicyStore _store = new(CommandPolicy.Empty);
 
     private ApprovalBroker NewBroker(TimeSpan? timeout = null) =>
-        new(p => p == "p1" ? _store : null, _events) { Timeout = timeout ?? TimeSpan.FromSeconds(30) };
+        new(p => p == "p1" ? _store : null, _events) { Timeout = timeout };
 
     private static ApprovalRequest Req(string command, ApprovalContext? ctx = null) => new(ctx ?? Ctx, command, Windows: false);
 
@@ -46,25 +46,25 @@ public sealed class ApprovalBrokerTests
     [InlineData("xyz")]
     [InlineData("0123456789ABCDEF0123456789ABCDEF")]
     [InlineData("0123456789abcdef0123456789abcdef0")]
-    public void Resolve_InvalidId_IsInvalid_LTP075(string id) =>
-        Assert.Equal(ResolveStatus.InvalidId, NewBroker().Resolve("p1", id, ApprovalDecision.Once).Status);
+    public void Resolve_InvalidId_IsNotPending_LTP075(string id) =>
+        Assert.Equal(ResolveStatus.NotPending, NewBroker().Resolve("p1", id, ApprovalDecision.Once).Status);
 
     [Fact]
-    public async Task Resolve_OtherProjectOrTwice_IsNotFound_LTP075()
+    public async Task Resolve_OtherProjectOrTwice_IsNotPending_LTP075()
     {
         var broker = NewBroker();
         var task = broker.RequestAsync(Req("make"), CancellationToken.None);
         var id = await WaitPendingAsync(broker);
-        Assert.Equal(ResolveStatus.NotFound, broker.Resolve("p2", id, ApprovalDecision.Once).Status);
+        Assert.Equal(ResolveStatus.NotPending, broker.Resolve("p2", id, ApprovalDecision.Once).Status);
         Assert.Equal(ResolveStatus.Resolved, broker.Resolve("p1", id, ApprovalDecision.Once).Status);
-        Assert.Equal(ResolveStatus.NotFound, broker.Resolve("p1", id, ApprovalDecision.Once).Status);
+        Assert.Equal(ResolveStatus.NotPending, broker.Resolve("p1", id, ApprovalDecision.Once).Status);
         var outcome = await task;
         Assert.True(outcome.Approved);
         Assert.Equal(ApprovalDecision.Once, outcome.Applied);
     }
 
     [Fact]
-    public async Task RequestAsync_Timeout_DeniesAndRemoves_LTP076()
+    public async Task RequestAsync_OptionalTimeout_DeniesAndRemoves_LTP076()
     {
         var broker = NewBroker(TimeSpan.FromMilliseconds(50));
         var outcome = await broker.RequestAsync(Req("make"), CancellationToken.None);
@@ -106,18 +106,77 @@ public sealed class ApprovalBrokerTests
     }
 
     [Fact]
-    public async Task RequestAsync_AboveCap_DeniesAtOnceWithoutEvent_LTP077()
+    public async Task RequestAsync_NoTimeoutByDefault_WaitsForTheHuman_MarketAuditQ3()
     {
         var broker = NewBroker();
-        var waiting = Enumerable.Range(0, ApprovalBroker.MaxPendingPerProject)
-            .Select(i => broker.RequestAsync(Req("make t" + i), CancellationToken.None)).ToList();
-        await WaitPendingAsync(broker, count: ApprovalBroker.MaxPendingPerProject);
-        var before = _events.Events.Count;
-        var extra = await broker.RequestAsync(Req("make extra"), CancellationToken.None);
-        Assert.False(extra.Approved);
-        Assert.Equal(before, _events.Events.Count);
-        broker.StopExecution("p1", "exec1");
+        var task = broker.RequestAsync(Req("make"), CancellationToken.None);
+        var id = await WaitPendingAsync(broker);
+        await Task.Delay(300);
+        Assert.False(task.IsCompleted);
+        broker.Resolve("p1", id, ApprovalDecision.Once);
+        Assert.True((await task.WaitAsync(TimeSpan.FromSeconds(10))).Approved);
+    }
+
+    [Fact]
+    public async Task RequestAsync_ManyPending_NoFloodCap_MarketAudit()
+    {
+        // The 64-pending cap of LTP-077 guarded the web server; the in-process broker keeps every request.
+        var broker = NewBroker();
+        var waiting = Enumerable.Range(0, 70).Select(i => broker.RequestAsync(Req("make t" + i), CancellationToken.None)).ToList();
+        await WaitPendingAsync(broker, count: 70);
+        Assert.Equal(70, broker.StopExecution("p1", "exec1"));
         await Task.WhenAll(waiting);
+    }
+
+    [Theory]
+    [InlineData(ApprovalDecision.Run)]
+    [InlineData(ApprovalDecision.Always)]
+    public async Task Resolve_OnceOnly_AppliesAsOnceWithoutGrantOrSave_MarketAuditQ7(ApprovalDecision decision)
+    {
+        var broker = NewBroker();
+        var request = Req("npm run lint") with { Reason = "argument `../x` resolves outside the workspace", OnceOnly = true };
+        var task = broker.RequestAsync(request, CancellationToken.None);
+        var id = await WaitPendingAsync(broker);
+        var pending = Assert.Single(broker.Pending("p1"));
+        Assert.True(pending.OnceOnly);
+        Assert.False(pending.AlwaysAllowed);
+        Assert.Contains("outside the workspace", pending.Reason, StringComparison.Ordinal);
+        var r = broker.Resolve("p1", id, decision);
+        Assert.Equal(ApprovalDecision.Once, r.Applied);
+        Assert.False(r.Persisted);
+        Assert.True((await task).Approved);
+        Assert.False(broker.HasRunGrant("p1", "run1", "npm run lint"));
+        Assert.Empty(_store.Load().Policy.Allowed);
+    }
+
+    [Fact]
+    public async Task Resolve_Run_DoesNotApproveOnceOnlySibling_MarketAuditQ7()
+    {
+        // Same grant key, but the once-only twin (e.g. out-of-root from another cwd) still waits for its own answer.
+        var broker = NewBroker();
+        var plain = broker.RequestAsync(Req("cat x"), CancellationToken.None);
+        var plainId = await WaitPendingAsync(broker);
+        var guarded = broker.RequestAsync(Req("cat x") with { OnceOnly = true, Reason = "outside" }, CancellationToken.None);
+        await WaitPendingAsync(broker, count: 2);
+        broker.Resolve("p1", plainId, ApprovalDecision.Run);
+        Assert.True((await plain).Approved);
+        Assert.False(guarded.IsCompleted);
+        broker.StopExecution("p1", "exec1");
+        Assert.False((await guarded).Approved);
+    }
+
+    [Fact]
+    public async Task RequestAsync_OnceOnly_IgnoresExistingRunGrant_MarketAuditQ7()
+    {
+        var broker = NewBroker();
+        var first = broker.RequestAsync(Req("make"), CancellationToken.None);
+        broker.Resolve("p1", await WaitPendingAsync(broker), ApprovalDecision.Run);
+        await first;
+        var task = broker.RequestAsync(Req("make") with { OnceOnly = true, Reason = "r" }, CancellationToken.None);
+        await WaitPendingAsync(broker);
+        Assert.False(task.IsCompleted);
+        broker.StopExecution("p1", "exec1");
+        Assert.False((await task).Approved);
     }
 
     [Fact]

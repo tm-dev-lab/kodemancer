@@ -35,7 +35,8 @@ public sealed class WindowsCommandRunner : ProcessCommandRunner
         }
         catch (Win32Exception ex)
         {
-            return Result.Fail<IRunningCommand, string>($"could not start `{spec.Program}`: {ex.Message} (error {ex.NativeErrorCode})");
+            // Decision Log Q2: error 740 (ERROR_ELEVATION_REQUIRED) gets the elevation guidance, not a denial (LTP-018).
+            return Result.Fail<IRunningCommand, string>(ElevationGuidance.StartFailure(spec.Program, ex.Message, ex.NativeErrorCode));
         }
     }
 

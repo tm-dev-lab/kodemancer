@@ -63,7 +63,19 @@ public sealed class PolicyCommandGate : ICommandGate
         var evaluation = CommandEvaluator.Evaluate(cmd.Tokens, policy, ctx.Role, Windows, cmd.IsShellWrapper);
         if (evaluation.Verdict == Verdict.Deny)
         {
-            return CommandGateDecision.Deny(evaluation.Reason ?? "denied");
+            // LTP-058 (Kodemancer override): the elevation guidance is not a denial for LTP-018.
+            return evaluation.IsDenial
+                ? CommandGateDecision.Deny(evaluation.Reason ?? "denied")
+                : CommandGateDecision.Refuse(evaluation.Reason ?? "refused");
+        }
+        var where = new CommandLocation(request.Root, request.WorkingDirectory, Windows);
+        // Market audit Q7: out-of-root arguments (LTP-054) and whitelist misses (LTP-056/LTP-057) ask the human
+        // once, with the reason. No allowlist, proof match, run grant or Full auto may run them; only the judge may
+        // clear a benign miss (LTP-084), never an exclusion or an out-of-root fact.
+        var humanOnly = cmd.OutsideRoot ?? (evaluation.OnceOnly ? evaluation.Reason : null);
+        if (humanOnly is not null)
+        {
+            return await AskHumanOnlyAsync(ctx, cmd, where, text, humanOnly, policy.Mode, ct).ConfigureAwait(false);
         }
         // LTP-054: a program that resolves inside the workspace (agent-written code) is never Allow.
         if (evaluation.Verdict == Verdict.Allow && policy.Mode != PermissionMode.Ask && !ProgramInsideRoot(cmd.Program, request.Root))
@@ -83,20 +95,48 @@ public sealed class PolicyCommandGate : ICommandGate
         {
             return CommandGateDecision.Allow;
         }
-        var where = new CommandLocation(request.Root, request.WorkingDirectory, Windows);
         if (policy.Mode == PermissionMode.FullAuto && await AutoApproveAsync(ctx, cmd, where, text, ct).ConfigureAwait(false))
         {
             return CommandGateDecision.Allow;
         }
-        var outcome = await _broker.RequestAsync(new ApprovalRequest(ctx, text, Windows), ct).ConfigureAwait(false);
+        return ToDecision(await _broker.RequestAsync(new ApprovalRequest(ctx, text, Windows), ct).ConfigureAwait(false), null);
+    }
+
+    /// <summary>
+    /// Market audit Q7: in Full auto the LTP-084 judge seam may clear a benign whitelist miss (as for LTP-083 doubts);
+    /// otherwise the human decides, once. The judge never sees an LTP-081/LTP-082 exclusion nor an out-of-root
+    /// argument (LTP-082/LTP-083: facts for the human). The reason rides on the request and on a denial.
+    /// </summary>
+    private async Task<CommandGateDecision> AskHumanOnlyAsync(
+        ApprovalContext ctx, PreparedCommand cmd, CommandLocation where, string text, string reason, PermissionMode mode, CancellationToken ct)
+    {
+        if (mode == PermissionMode.FullAuto && _judge is not null && cmd.OutsideRoot is null
+            && DangerClassifier.Classify(cmd.Tokens, cmd.IsShellWrapper, where).Kind != DangerKind.Excluded)
+        {
+            var redacted = SecretRedactor.ForEvent(text);
+            var task = SecretRedactor.ForEvent(ctx.TaskId);
+            var verdict = await _judge.JudgeAsync(redacted, reason, ct).ConfigureAwait(false);
+            if (verdict is { Safe: true })
+            {
+                _events.Publish(new CommandAutoApproved(ctx.ProjectId, ctx.Role, task, redacted, verdict.Reason));
+                return CommandGateDecision.Allow;
+            }
+            _events.Publish(new CommandJudgeRefused(ctx.ProjectId, ctx.Role, task, redacted, verdict?.Reason ?? "the judge gave no verdict"));
+        }
+        var request = new ApprovalRequest(ctx, text, Windows) { Reason = reason, OnceOnly = true };
+        return ToDecision(await _broker.RequestAsync(request, ct).ConfigureAwait(false), reason);
+    }
+
+    private static CommandGateDecision ToDecision(ApprovalOutcome outcome, string? why)
+    {
         if (outcome.Approved)
         {
             return CommandGateDecision.Allow;
         }
-        return CommandGateDecision.Deny(
-            outcome.Reason is null or ApprovalOutcome.DeniedMessage
-                ? ApprovalOutcome.DeniedMessage
-                : $"{ApprovalOutcome.DeniedMessage} ({outcome.Reason})");
+        var message = outcome.Reason is null or ApprovalOutcome.DeniedMessage
+            ? ApprovalOutcome.DeniedMessage
+            : $"{ApprovalOutcome.DeniedMessage} ({outcome.Reason})";
+        return CommandGateDecision.Deny(why is null ? message : $"{message} The human was asked because {why}.");
     }
 
     /// <summary>LTP-080..LTP-085: Full auto runs what is not dangerous and announces it.</summary>

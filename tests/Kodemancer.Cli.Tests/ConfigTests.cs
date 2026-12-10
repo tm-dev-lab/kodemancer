@@ -98,6 +98,26 @@ public class ConfigTests
     }
 
     [Fact]
+    public void EnvVariables_AllConnections_EnvRefsOnly_M116()
+    {
+        // M1-16: every env: key variable of every connection (not only the resolved tier); credman: and no key are ignored.
+        var config = Kodemancer.Core.Binding.ModelConfigLoader.Parse(
+            """
+            {
+              "connections": [
+                { "id": "a", "protocol": "anthropic", "keyRef": "env:OPENROUTER" },
+                { "id": "b", "protocol": "responses", "baseUrl": "https://api.openai.com/v1", "keyRef": "credman:openai" },
+                { "id": "c", "protocol": "chat", "baseUrl": "http://localhost:11434/v1" },
+                { "id": "d", "protocol": "chat", "baseUrl": "https://example.invalid/v1", "keyRef": "env:KM_SPARE" }
+              ],
+              "tiers": { "standard": { "connection": "a", "model": "m" } }
+            }
+            """).Value;
+
+        Assert.Equal(["OPENROUTER", "KM_SPARE"], KeyResolver.EnvVariables(config));
+    }
+
+    [Fact]
     public void Resolve_MissingEnvVar_IsTypedAndNamesTheVariable()
     {
         using var box = new CliSandbox();

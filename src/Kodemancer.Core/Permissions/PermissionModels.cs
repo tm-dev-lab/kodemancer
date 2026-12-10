@@ -37,6 +37,21 @@ public sealed record Evaluation(Verdict Verdict, string? Reason = null)
     public static Evaluation Approval { get; } = new(Verdict.NeedsApproval);
 
     public static Evaluation Denied(string reason) => new(Verdict.Deny, reason);
+
+    /// <summary>
+    /// Market audit Q7: NeedsApproval that only the human (or the LTP-084 judge seam) may grant, once,
+    /// with <paramref name="reason"/> shown in the prompt. Never Allow by allowlist, "run", "always" or Full auto.
+    /// </summary>
+    public static Evaluation HumanOnly(string reason) => new(Verdict.NeedsApproval, reason) { OnceOnly = true };
+
+    /// <summary>LTP-058 (Kodemancer override): refused with guidance, but not a denial under LTP-018.</summary>
+    public static Evaluation Guidance(string reason) => new(Verdict.Deny, reason) { IsDenial = false };
+
+    /// <summary>See <see cref="HumanOnly"/>.</summary>
+    public bool OnceOnly { get; init; }
+
+    /// <summary>A Deny that counts for LTP-018; false for the elevation guidance.</summary>
+    public bool IsDenial { get; init; } = true;
 }
 
 /// <summary>Why a command needs a human even in Full auto.</summary>

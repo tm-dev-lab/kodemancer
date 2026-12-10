@@ -80,6 +80,15 @@ public abstract record LoopOutcome
         public override string StopCode => "provider_error";
     }
 
+    /// <summary>
+    /// The agent called <c>request_host_setup</c> (Decision Log Q2): the run ends so the user can perform the
+    /// request. Not a denial and not an exhaustion; the flow (M2) verifies and resumes.
+    /// </summary>
+    public sealed record HostSetupNeeded(HostSetupRequest Request) : LoopOutcome
+    {
+        public override string StopCode => "host_setup_needed";
+    }
+
     /// <summary>The provider broke the protocol, e.g. a duplicate tool-call id (LTP-009), before any tool ran.</summary>
     public sealed record ProtocolViolation(string Code) : LoopOutcome
     {

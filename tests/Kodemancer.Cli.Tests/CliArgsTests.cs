@@ -105,7 +105,12 @@ public class CliArgsTests
         { new LoopOutcome.Exhausted(new ExhaustionReason.Denials()), 7 },
         { new LoopOutcome.Exhausted(new ExhaustionReason.Repeated()), 8 },
         { new LoopOutcome.Exhausted(new ExhaustionReason.Stalled()), 8 },
+        { new LoopOutcome.HostSetupNeeded(new HostSetupRequest("w", "y", "o", ["c"], HostSetupScope.User, "v")), 10 }, // Decision Log Q2
     };
+
+    [Fact]
+    public void ExitCodes_Table_DocumentsHostSetupNeeded_Q2() =>
+        Assert.Contains("10  host setup needed (host_setup_needed)", ExitCodes.Table, StringComparison.Ordinal);
 
     [Theory]
     [MemberData(nameof(Outcomes))]

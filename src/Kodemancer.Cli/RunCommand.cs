@@ -66,7 +66,12 @@ public static class RunCommand
         const string projectId = "cli";
         var gate = new PolicyCommandGate(store, broker, approver, () => new ApprovalContext(projectId, runId, AgentRole.Developer) { ProofCommands = cli.Proof });
         var tools = FileTools.All()
-            .Append(new RunCommandTool(CommandRunners.ForCurrentOs(), gate))
+            .Append(new RunCommandTool(CommandRunners.ForCurrentOs(), gate, new RunCommandOptions
+            {
+                // M1-16: the variables holding the configured provider keys never reach a command, whatever their name.
+                ScrubVariables = KeyResolver.EnvVariables(file.Config),
+            }))
+            .Append(new RequestHostSetupTool())
             .Select(t => (ITool)new ObservedTool(t, observer));
         var backend = new ObservedBackend(host.BackendOverride?.Invoke(model) ?? model.Backend, observer);
         log.Write("run_start", ("repo", repo), ("task", cli.Task), ("tier", cli.Tier.ToString()), ("connection", model.ConnectionId),
@@ -87,11 +92,34 @@ public static class RunCommand
         {
             host.Out.WriteLine(text);
         }
+        if (result.Outcome is LoopOutcome.HostSetupNeeded { Request: var setup })
+        {
+            host.Out.Write(HostSetupText(setup));
+        }
         if (log.Path is { } path)
         {
             host.Err.WriteLine("session log: " + path);
         }
         return ExitCodes.For(result.Outcome);
+    }
+
+    /// <summary>Decision Log Q2: the host-setup request, printed for the user to perform (exit code 10). Never run here.</summary>
+    internal static string HostSetupText(HostSetupRequest setup)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("Host setup needed (the agent will not run this; please do it yourself):");
+        sb.AppendLine("  what:    " + setup.What);
+        sb.AppendLine("  why:     " + setup.Why);
+        sb.AppendLine("  origin:  " + setup.Origin);
+        sb.AppendLine("  scope:   " + setup.ScopeCode + (setup.Scope == HostSetupScope.Machine ? " (needs administrator rights)" : string.Empty));
+        sb.AppendLine("  commands:");
+        foreach (var c in setup.Commands)
+        {
+            sb.AppendLine("    " + c);
+        }
+        sb.AppendLine("  verify:  " + setup.VerifyCommand);
+        sb.AppendLine("Run the commands, check that the verify command succeeds, then run the task again.");
+        return sb.ToString();
     }
 
     private static int Fail(CliHost host, SessionLog log, string message)

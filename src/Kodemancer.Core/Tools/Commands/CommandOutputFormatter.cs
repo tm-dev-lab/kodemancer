@@ -36,6 +36,11 @@ public static class CommandOutputFormatter
                 sb.Append('\n');
             }
             sb.Append(TimeoutGuidance);
+            if (result.StdoutBytes + result.StderrBytes == 0 && body.Length == 0)
+            {
+                // Decision Log Q2: silence until the limit may be a hidden elevation prompt.
+                sb.Append('\n').Append(ElevationGuidance.SilentTimeoutHint);
+            }
             return sb.ToString();
         }
         sb.Append(KeepHeadTail(body, CombinedHeadBytes, CombinedTailBytes));

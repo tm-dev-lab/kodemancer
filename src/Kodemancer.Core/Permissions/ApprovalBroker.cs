@@ -5,7 +5,10 @@ namespace Kodemancer.Core.Permissions;
 /// <summary>Human approval of commands (LTP-074..LTP-079). The UI resolves; the gate requests.</summary>
 public interface IApprovalBroker
 {
-    /// <summary>Waits for the human. Timeout, cancellation and Stop resolve to Deny (LTP-076).</summary>
+    /// <summary>
+    /// Waits for the human until a decision, a Stop or a cancellation (both deny). There is no timeout by
+    /// default (market audit Q3, Kodemancer override of LTP-076): an unanswered request is "Needs you".
+    /// </summary>
     Task<ApprovalOutcome> RequestAsync(ApprovalRequest request, CancellationToken ct);
 
     /// <summary>LTP-075: resolves one pending request of <paramref name="projectId"/>.</summary>
@@ -25,13 +28,13 @@ public interface IApprovalBroker
 
 /// <summary>
 /// In-process broker. Ids are 128-bit CSPRNG values as 32 lowercase hex characters (LTP-075).
-/// At most <see cref="MaxPendingPerProject"/> requests wait per project (LTP-077). No I/O and no
-/// event publication happen while the registry lock is held (LTP-076, LTP-079).
+/// Kodemancer is an in-process app, so the web server's status codes and its 64-pending flood cap
+/// (LTP-075, LTP-077) are gone; results stay typed. No I/O and no event publication happen while the
+/// registry lock is held (LTP-076, LTP-079). A request marked <see cref="ApprovalRequest.OnceOnly"/>
+/// (market audit Q7) gets no run grant and is never saved: any decision but Deny applies as once.
 /// </summary>
 public sealed class ApprovalBroker : IApprovalBroker
 {
-    public const int MaxPendingPerProject = 64;
-
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Entry> _pending = new(StringComparer.Ordinal);
     private readonly HashSet<(string Project, string Run, string Key)> _grants = [];
@@ -50,8 +53,11 @@ public sealed class ApprovalBroker : IApprovalBroker
         _events = events;
     }
 
-    /// <summary>LTP-076: 300 s.</summary>
-    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(300);
+    /// <summary>
+    /// Optional wait limit, off by default: null waits until a decision, Stop or cancellation (market
+    /// audit Q3). When set, an expired request is denied as LTP-076 describes.
+    /// </summary>
+    public TimeSpan? Timeout { get; init; }
 
     /// <summary>LTP-076: how long an abandoned waiter honors a resolution already in progress before denying.</summary>
     public TimeSpan ResolveGrace { get; init; } = TimeSpan.FromSeconds(10);
@@ -70,26 +76,28 @@ public sealed class ApprovalBroker : IApprovalBroker
         ArgumentNullException.ThrowIfNull(request);
         var ctx = request.Context;
         var key = AlwaysCriteria.GrantKey(request.CommandText);
-        var always = AlwaysCriteria.Check(request.CommandText, ctx.Role, request.Windows);
+        var always = request.OnceOnly ? AlwaysDeniedReason.AskOnly : AlwaysCriteria.Check(request.CommandText, ctx.Role, request.Windows);
         var id = NewId();
         var entry = new Entry(request, key, always, id ?? string.Empty);
         lock (_gate)
         {
-            if (_grants.Contains((ctx.ProjectId, ctx.RunId, key)))
+            if (!request.OnceOnly && _grants.Contains((ctx.ProjectId, ctx.RunId, key)))
             {
                 return new(true, ApprovalDecision.Run);
             }
-            // LTP-077: above the cap, or without an id, deny at once with no entry and no event.
-            if (!IsValidId(id) || _pending.ContainsKey(id!) || _pending.Values.Count(e => e.Request.Context.ProjectId == ctx.ProjectId) >= MaxPendingPerProject)
+            // LTP-077: without a usable id, deny at once with no entry and no event.
+            if (!IsValidId(id) || _pending.ContainsKey(id!))
             {
-                return ApprovalOutcome.Denied("too many pending approvals");
+                return ApprovalOutcome.Denied("no approval id could be made");
             }
             _pending.Add(entry.Id, entry);
         }
         _events.Publish(new PermissionRequested(entry.View()));
         try
         {
-            return await entry.Done.Task.WaitAsync(Timeout, ct).ConfigureAwait(false);
+            return Timeout is { } limit
+                ? await entry.Done.Task.WaitAsync(limit, ct).ConfigureAwait(false)
+                : await entry.Done.Task.WaitAsync(ct).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
@@ -111,27 +119,25 @@ public sealed class ApprovalBroker : IApprovalBroker
 
     public ResolveResult Resolve(string projectId, string requestId, ApprovalDecision decision)
     {
-        if (!IsValidId(requestId))
-        {
-            return new(ResolveStatus.InvalidId);
-        }
         Entry? entry;
         lock (_gate)
         {
-            if (!_pending.TryGetValue(requestId, out entry) || entry.Request.Context.ProjectId != projectId || entry.Done.Task.IsCompleted)
+            if (!IsValidId(requestId) || !_pending.TryGetValue(requestId, out entry)
+                || entry.Request.Context.ProjectId != projectId || entry.Done.Task.IsCompleted)
             {
-                return new(ResolveStatus.NotFound);
+                return new(ResolveStatus.NotPending);
             }
             _pending.Remove(requestId);
         }
         var ctx = entry.Request.Context;
         var persisted = false;
-        var applied = decision;
+        // Market audit Q7: a once-only request never becomes a run grant or a saved pattern.
+        var applied = entry.Request.OnceOnly && decision != ApprovalDecision.Deny ? ApprovalDecision.Once : decision;
         var siblings = new List<Entry>();
         ApprovalOutcome? outcome = null;
         try
         {
-            if (decision == ApprovalDecision.Always)
+            if (applied == ApprovalDecision.Always)
             {
                 // LTP-079: re-check the criteria, persist outside the lock, fall back as in LTP-078.
                 persisted = entry.Always == AlwaysDeniedReason.None && TryPersist(ctx, entry.Request.CommandText);
@@ -150,7 +156,7 @@ public sealed class ApprovalBroker : IApprovalBroker
                         _grants.Add((projectId, ctx.RunId, entry.Key));
                         // LTP-078: identical requests pending in the same run get the same decision.
                         siblings = _pending.Values
-                            .Where(e => e.Request.Context.ProjectId == projectId && e.Request.Context.RunId == ctx.RunId && e.Key == entry.Key)
+                            .Where(e => e.Request.Context.ProjectId == projectId && e.Request.Context.RunId == ctx.RunId && e.Key == entry.Key && !e.Request.OnceOnly)
                             .ToList();
                         siblings.ForEach(e => _pending.Remove(e.Id));
                     }
@@ -286,6 +292,10 @@ public sealed class ApprovalBroker : IApprovalBroker
 
         public PendingApproval View() => new(
             Id, Request.Context.ProjectId, Request.Context.Role, SecretRedactor.ForEvent(Request.Context.TaskId),
-            SecretRedactor.ForEvent(Request.CommandText), Always == AlwaysDeniedReason.None, AlwaysCriteria.Code(Always));
+            SecretRedactor.ForEvent(Request.CommandText), Always == AlwaysDeniedReason.None, AlwaysCriteria.Code(Always))
+        {
+            Reason = Request.Reason is null ? null : SecretRedactor.ForEvent(Request.Reason),
+            OnceOnly = Request.OnceOnly,
+        };
     }
 }

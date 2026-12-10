@@ -33,14 +33,22 @@ public enum PathFact
 /// </summary>
 public static class PathFacts
 {
-    /// <summary>Protected folders: repository metadata and the app's own settings (LTP-082, LTP-041).</summary>
-    public static readonly IReadOnlySet<string> ProtectedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".git", ".kodemancer" };
+    /// <summary>
+    /// Protected names (LTP-082, LTP-041, market audit): repository metadata, the app's settings, and files that
+    /// run code on the user's machine outside the agent (editor tasks, git hooks, submodule URLs). Writes there go
+    /// to the human. Multi-segment entries (<c>.github/workflows</c>) are in <see cref="ProtectedPaths"/>.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ProtectedFolders =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".git", ".kodemancer", ".vscode", ".husky", ".gitmodules" };
+
+    /// <summary>Protected entries of more than one segment: CI workflows run code with the repository's secrets.</summary>
+    public static readonly IReadOnlyList<IReadOnlyList<string>> ProtectedPaths = [[".github", "workflows"]];
 
     /// <summary>LTP-082: a working directory inside a protected folder sends every command to the human.</summary>
     public static bool IsProtectedWorkingDirectory(CommandLocation where)
     {
         ArgumentNullException.ThrowIfNull(where);
-        return Segments(where.WorkingDirectory).Any(s => IsProtectedName(s, where.Windows));
+        return HasProtected(Segments(where.WorkingDirectory).ToList(), where.Windows);
     }
 
     /// <summary>LTP-082 candidates: the whole token, the value of <c>--opt=</c>/<c>VAR=</c>, a short option's attached value.</summary>
@@ -68,7 +76,7 @@ public static class PathFacts
         {
             return PathFact.None;
         }
-        if (Segments(value).Any(s => IsProtectedName(s, where.Windows)))
+        if (HasProtected(Segments(value).ToList(), where.Windows))
         {
             return PathFact.Protected;
         }
@@ -110,7 +118,7 @@ public static class PathFacts
             }
             resolved.Add(s);
         }
-        if (resolved.Any(s => IsProtectedName(s, where.Windows)))
+        if (HasProtected(resolved, where.Windows))
         {
             return PathFact.Protected;
         }
@@ -118,17 +126,50 @@ public static class PathFacts
     }
 
     /// <summary>
-    /// LTP-041 Windows note: <c>.git</c>/<c>.kodemancer</c> in any case, and on Windows the 8.3
-    /// aliases that may name them (<c>GIT~1</c>, <c>KODEMA~1</c>, or the hashed form <c>GI1A2B~1</c>).
+    /// LTP-041 Windows note: a protected name in any case, and on Windows the 8.3 aliases that may name it
+    /// (<c>GIT~1</c>, <c>KODEMA~1</c>, <c>VSCODE~1</c>, or the hashed form <c>GI1A2B~1</c>).
     /// Other <c>~</c> words (<c>HEAD~1</c>) are not aliases of a protected folder.
     /// </summary>
     public static bool IsProtectedName(string segment, bool windows)
     {
         ArgumentNullException.ThrowIfNull(segment);
-        return ProtectedFolders.Contains(segment) || (windows && IsProtectedShortAlias(segment));
+        return ProtectedFolders.Contains(segment) || (windows && ProtectedFolders.Any(n => IsShortAliasOf(segment, n)));
     }
 
-    private static bool IsProtectedShortAlias(string segment)
+    /// <summary>
+    /// A protected name among <paramref name="segments"/>, or a <see cref="ProtectedPaths"/> entry as consecutive
+    /// segments. A path ending at the entry's parent (<c>.github</c>) also counts, since it covers the entry.
+    /// </summary>
+    public static bool HasProtected(IReadOnlyList<string> segments, bool windows)
+    {
+        ArgumentNullException.ThrowIfNull(segments);
+        if (segments.Any(s => IsProtectedName(s, windows)))
+        {
+            return true;
+        }
+        foreach (var entry in ProtectedPaths)
+        {
+            for (var i = 0; i < segments.Count; i++)
+            {
+                var matched = 0;
+                while (matched < entry.Count && i + matched < segments.Count && NameMatches(segments[i + matched], entry[matched], windows))
+                {
+                    matched++;
+                }
+                if (matched == entry.Count || (matched > 0 && i + matched == segments.Count))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static bool NameMatches(string segment, string name, bool windows) =>
+        segment.Equals(name, StringComparison.OrdinalIgnoreCase) || (windows && IsShortAliasOf(segment, name));
+
+    /// <summary>8.3 alias test: <c>STEM~N[.EXT]</c> where STEM is a prefix (2..6 chars) of the name's letters, or the hashed form.</summary>
+    private static bool IsShortAliasOf(string segment, string name)
     {
         var tilde = segment.IndexOf('~', StringComparison.Ordinal);
         if (tilde is < 1 or > 6)
@@ -143,12 +184,16 @@ public static class PathFacts
             return false;
         }
         var stem = segment[..tilde].ToUpperInvariant();
-        if (stem.Length >= 2 && ("GIT".StartsWith(stem, StringComparison.Ordinal) || "KODEMA".StartsWith(stem, StringComparison.Ordinal)))
+        var letters = new string(name.Where(char.IsAsciiLetterOrDigit).Take(6).ToArray()).ToUpperInvariant();
+        if (letters.Length < 2)
+        {
+            return false;
+        }
+        if (stem.Length >= 2 && letters.StartsWith(stem, StringComparison.Ordinal))
         {
             return true;
         }
-        return stem.Length == 6 && (stem.StartsWith("GI", StringComparison.Ordinal) || stem.StartsWith("KO", StringComparison.Ordinal))
-            && stem[2..].All(char.IsAsciiHexDigit);
+        return stem.Length == 6 && stem.StartsWith(letters[..2], StringComparison.Ordinal) && stem[2..].All(char.IsAsciiHexDigit);
     }
 
     private static PathFact Absolute(string value, CommandLocation where)
@@ -178,7 +223,7 @@ public static class PathFacts
         {
             return PathFact.Unresolved;
         }
-        return path.Skip(common).Any(s => IsProtectedName(s, where.Windows)) ? PathFact.Protected : PathFact.None;
+        return HasProtected(path.Skip(common).ToList(), where.Windows) ? PathFact.Protected : PathFact.None;
     }
 
     private static bool IsAbsolute(string value) =>

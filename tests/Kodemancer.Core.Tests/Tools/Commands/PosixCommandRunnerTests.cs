@@ -53,13 +53,13 @@ public sealed class PosixCommandRunnerTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task Run_EnvironmentIsExplicit_ParentVariableNotInherited_LTP062()
+    public async Task Run_EnvironmentDropsSecretNames_M116_LTP062()
     {
         if (Skip())
         {
             return;
         }
-        const string name = "KM_TEST_PARENT_ONLY";
+        const string name = "KM_TEST_PARENT_TOKEN"; // M1-16: a secret-looking name is never inherited
         Environment.SetEnvironmentVariable(name, "leaked");
         try
         {

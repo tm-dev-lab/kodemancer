@@ -27,8 +27,11 @@ public sealed class CliHost
     /// <summary>Replaces the resolved backend (tests: the fake provider; no network, no real key).</summary>
     public Func<ResolvedModel, IModelBackend>? BackendOverride { get; init; }
 
-    /// <summary>How long an approval prompt waits; then Deny (LTP-076).</summary>
-    public TimeSpan ApprovalTimeout { get; init; } = TimeSpan.FromSeconds(300);
+    /// <summary>
+    /// Optional limit on an approval prompt, then Deny (LTP-076). Null, the default, waits for the answer
+    /// (market audit Q3); Ctrl+C still denies.
+    /// </summary>
+    public TimeSpan? ApprovalTimeout { get; init; }
 
     public string CurrentDirectory { get; init; } = Environment.CurrentDirectory;
 

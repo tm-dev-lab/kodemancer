@@ -2,13 +2,13 @@ namespace Kodemancer.Core.Permissions;
 
 /// <summary>
 /// Hard program rules applied before any allowlist or approval (LTP-074 steps 1-2): privilege
-/// escalation (LTP-058), the git whitelist (LTP-056), the search flag whitelists (LTP-057) and the
-/// Architect's read-only set (LTP-055). A non-null result is a denial reason.
+/// escalation (LTP-058), the Architect's read-only set (LTP-055), and the git (LTP-056) and search
+/// flag (LTP-057) whitelists. Privilege gets guidance (not a denial, LTP-018), role rules deny, and
+/// whitelist misses ask the human with the reason (market audit Q7) via <see cref="CheckWhitelist"/>.
 /// </summary>
 public static class ProgramRules
 {
-    public const string PrivilegeRefusal =
-        "privilege escalation is never permitted; Kodemancer does not change the host system. Ask the Architect instead";
+    public const string PrivilegeRefusal = Tools.ElevationGuidance.PrivilegeRefusal;
 
     private static readonly HashSet<string> GitReadOnly = new(StringComparer.Ordinal)
     {
@@ -65,7 +65,7 @@ public static class ProgramRules
         return null;
     }
 
-    /// <summary>Role and whitelist rules for one expanded command.</summary>
+    /// <summary>Role rules for one expanded command (LTP-039, LTP-055); a non-null result is a denial.</summary>
     public static string? Check(IReadOnlyList<string> cmd, AgentRole role)
     {
         ArgumentNullException.ThrowIfNull(cmd);
@@ -90,15 +90,22 @@ public static class ProgramRules
                 return "shell operator characters are not permitted for the Architect (LTP-055)";
             }
         }
+        return null;
+    }
+
+    /// <summary>
+    /// LTP-056/LTP-057 whitelists for one expanded command. A non-null result is not a denial: the
+    /// command asks the human, once, with this reason (market audit Q7).
+    /// </summary>
+    public static string? CheckWhitelist(IReadOnlyList<string> cmd, AgentRole role)
+    {
+        ArgumentNullException.ThrowIfNull(cmd);
+        var name = CommandShape.PlainName(cmd[0]);
         if (name == "git")
         {
             return CheckGit(cmd, developer: role == AgentRole.Developer);
         }
-        if (SearchPrograms.Contains(name))
-        {
-            return CheckSearch(name, cmd);
-        }
-        return null;
+        return SearchPrograms.Contains(name) ? CheckSearch(name, cmd) : null;
     }
 
     /// <summary>LTP-056 git whitelist.</summary>
@@ -117,18 +124,18 @@ public static class ProgramRules
         var sub = cmd[i];
         if (sub.StartsWith('-'))
         {
-            return $"git global option `{sub}` is not permitted; only --no-pager and --no-optional-locks are (LTP-056)";
+            return $"git global option `{sub}` is outside the whitelist; only --no-pager and --no-optional-locks are on it (LTP-056)";
         }
         if (!GitReadOnly.Contains(sub) && !(developer && GitDeveloperExtra.Contains(sub)))
         {
-            return $"git {sub} is not permitted (LTP-056)";
+            return $"git {sub} is outside the git whitelist (LTP-056)";
         }
         var rest = cmd.Skip(i + 1).ToList();
         foreach (var t in rest)
         {
             if (t is "-c" or "-C" || GitDangerousPrefixes.Any(p => t.StartsWith(p, StringComparison.Ordinal)))
             {
-                return $"git option `{t}` is not permitted (LTP-056)";
+                return $"git option `{t}` is outside the git whitelist (LTP-056)";
             }
         }
         if (sub == "branch" && rest.Count > 0 && !rest.All(t => t is "--list" or "-l"))
@@ -162,7 +169,7 @@ public static class ProgramRules
                 }
                 if (!FindFlags.Contains(t))
                 {
-                    return $"find option `{t}` is not permitted (LTP-057)";
+                    return $"find option `{t}` is outside the search whitelist (LTP-057)";
                 }
             }
             return null;
@@ -183,7 +190,7 @@ public static class ProgramRules
             var ok = t.StartsWith("--", StringComparison.Ordinal) ? longs.Contains(t) : t.Skip(1).All(c => letters.Contains(c, StringComparison.Ordinal));
             if (!ok)
             {
-                return $"{name} option `{t}` is not permitted (LTP-057)";
+                return $"{name} option `{t}` is outside the search whitelist (LTP-057)";
             }
         }
         return null;

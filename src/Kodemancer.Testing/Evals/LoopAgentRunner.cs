@@ -30,6 +30,7 @@ public sealed class LoopAgentRunner : IAgentRunner
 
     private readonly IModelBackend? _backend;
     private readonly Func<AgentLoopOptions, AgentLoopOptions>? _configure;
+    private readonly IReadOnlyList<string> _scrubVariables;
 
     /// <param name="maxSteps">The step ceiling of each run.</param>
     /// <param name="backend">
@@ -37,11 +38,16 @@ public sealed class LoopAgentRunner : IAgentRunner
     /// the backend the harness passes in.
     /// </param>
     /// <param name="configure">Adjusts the loop options (model id, effort, limits of a real model).</param>
-    public LoopAgentRunner(int maxSteps = 30, IModelBackend? backend = null, Func<AgentLoopOptions, AgentLoopOptions>? configure = null)
+    /// <param name="scrubVariables">
+    /// M1-16: exact variable names never passed to agent commands (the variables holding the app's own provider keys).
+    /// </param>
+    public LoopAgentRunner(int maxSteps = 30, IModelBackend? backend = null, Func<AgentLoopOptions, AgentLoopOptions>? configure = null,
+        IReadOnlyList<string>? scrubVariables = null)
     {
         MaxSteps = maxSteps;
         _backend = backend;
         _configure = configure;
+        _scrubVariables = scrubVariables ?? [];
         Capabilities = new HashSet<string>(StringComparer.Ordinal) { AgentLoopCapability };
     }
 
@@ -72,7 +78,12 @@ public sealed class LoopAgentRunner : IAgentRunner
             new RecordingEventSink(),
             () => new ApprovalContext("eval", run, AgentRole.Developer) { ProofCommands = proof });
         var tools = FileTools.All().Append(new RunCommandTool(CommandRunners.ForCurrentOs(), gate,
-            new RunCommandOptions { DefaultTimeout = TimeSpan.FromSeconds(120), MaxTimeout = TimeSpan.FromSeconds(120) }));
+            new RunCommandOptions
+            {
+                DefaultTimeout = TimeSpan.FromSeconds(120),
+                MaxTimeout = TimeSpan.FromSeconds(120),
+                ScrubVariables = _scrubVariables,
+            }));
         var sessionId = "developer:eval:" + run;
         var options = new AgentLoopOptions
         {
@@ -95,7 +106,7 @@ public sealed class LoopAgentRunner : IAgentRunner
         public Task<ApprovalOutcome> RequestAsync(ApprovalRequest request, CancellationToken ct) =>
             Task.FromResult(ApprovalOutcome.Denied("no human in eval runs"));
 
-        public ResolveResult Resolve(string projectId, string requestId, ApprovalDecision decision) => new(ResolveStatus.NotFound);
+        public ResolveResult Resolve(string projectId, string requestId, ApprovalDecision decision) => new(ResolveStatus.NotPending);
 
         public int StopExecution(string projectId, string executionId) => 0;
 

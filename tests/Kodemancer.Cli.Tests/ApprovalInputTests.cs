@@ -10,6 +10,8 @@ public class ApprovalInputTests
 {
     private static readonly TimeSpan ShortTimeout = TimeSpan.FromMilliseconds(400);
 
+    private static readonly string[] SetupCommands = ["installer add lib"];
+
     private static FakeToolCall Call(string name, object args) => new(null, name, JsonSerializer.Serialize(args));
 
     private static CliSandbox Box()
@@ -146,6 +148,69 @@ public class ApprovalInputTests
 
         Assert.Equal(2, buffer.DiscardPending());
         Assert.Equal(0, buffer.DiscardPending());
+    }
+
+    [Fact]
+    public async Task Run_PromptWaitsWithoutTimeout_AndCtrlCDeniesIt_MarketAuditQ3()
+    {
+        using var box = Box();
+        var fake = new FakeModelBackend([
+            ScriptedTurn.FromToolCalls([Call("run_command", new { command = "dotnet --version" })]),
+            ScriptedTurn.FromText("done"),
+        ]);
+        using var cts = new CancellationTokenSource();
+        var input = new TypedInput { OnPrompt = (_, _) => cts.CancelAfter(TimeSpan.FromMilliseconds(500)) };
+
+        var code = await CliApp.RunAsync(["run", "t", "--repo", box.Repo], box.Host(input, () => fake, waitForApprovals: true), cts.Token)
+            .WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(ExitCodes.Cancelled, code);
+        Assert.Equal(1, input.Reads);
+        Assert.DoesNotContain("no answer in", box.Err.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Run_OutOfRootArgument_ShowsReasonAndOffersOnlyOnce_MarketAuditQ7()
+    {
+        using var box = Box();
+        var fake = new FakeModelBackend([
+            ScriptedTurn.FromToolCalls([Call("run_command", new { command = "dotnet --version ../x" })]),
+            ScriptedTurn.FromText("done"),
+        ]);
+        var input = new TypedInput { OnPrompt = (_, type) => type("r") }; // "run" is not offered: deny
+
+        var code = await CliApp.RunAsync(["run", "t", "--repo", box.Repo, "--mode", "full-auto"], box.Host(input, () => fake), CancellationToken.None);
+
+        Assert.Equal(0, code);
+        var err = box.Err.ToString();
+        Assert.Contains("asked because argument `../x` resolves outside the workspace", err, StringComparison.Ordinal);
+        Assert.Contains("[o] allow once  [d] deny", err, StringComparison.Ordinal);
+        Assert.DoesNotContain("[r] allow for this run", err, StringComparison.Ordinal);
+        Assert.True(ResultSeenBy(fake, 1).IsError, ResultSeenBy(fake, 1).Content);
+    }
+
+    [Fact]
+    public async Task Run_HostSetupRequest_PrintsItOnStdoutAndExits10_Q2()
+    {
+        using var box = Box();
+        var fake = new FakeModelBackend([
+            ScriptedTurn.FromToolCalls([Call("request_host_setup", new
+            {
+                what = "a system library", why = "the tests link against it", origin = "test output: lib not found", commands = SetupCommands,
+                scope = "machine", verify_command = "lib --version",
+            })]),
+        ]);
+
+        var code = await CliApp.RunAsync(["run", "t", "--repo", box.Repo], box.Host(null, () => fake), CancellationToken.None);
+
+        Assert.Equal(ExitCodes.HostSetupNeeded, code);
+        var text = box.Out.ToString();
+        Assert.Contains("what:    a system library", text, StringComparison.Ordinal);
+        Assert.Contains("why:     the tests link against it", text, StringComparison.Ordinal);
+        Assert.Contains("origin:  test output: lib not found", text, StringComparison.Ordinal);
+        Assert.Contains("scope:   machine", text, StringComparison.Ordinal);
+        Assert.Contains("    installer add lib", text, StringComparison.Ordinal);
+        Assert.Contains("verify:  lib --version", text, StringComparison.Ordinal);
     }
 
     [Fact]

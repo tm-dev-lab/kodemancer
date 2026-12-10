@@ -76,10 +76,69 @@ public sealed class CommandSupportTests
         Assert.False(env.ContainsKey("GIT_CONFIG_PARAMETERS"));
         Assert.Equal("0", env["GIT_TERMINAL_PROMPT"]);
         Assert.Equal("1", env["GIT_CONFIG_NOSYSTEM"]);
-        Assert.Equal("1", env["PYTHONUTF8"]);
+        Assert.Equal("1", env["NO_COLOR"]);
         Assert.Equal("/run/tmp/x", env["TMPDIR"]);
         Assert.Equal("/run/tmp/x", env["TEMP"]);
         Assert.Equal("1", env["EXTRA"]);
+    }
+
+    [Fact]
+    public void Build_InheritsUserEnvMinusSecretNames_M116MarketDecision_LTP062()
+    {
+        // M1-16 (overrides LTP-062's allowlist): inherit, drop names that look secret, no toolchain names in Core.
+        var host = new Dictionary<string, string>
+        {
+            ["JAVA_HOME"] = "/opt/jdk",
+            ["SOME_TOOL_HOME"] = "/opt/tool",
+            ["AUTHOR_NAME"] = "ana",
+            ["MY_API_KEY"] = "x",
+            ["GITHUB_TOKEN"] = "x",
+            ["db_password"] = "x",
+            ["NPM_AUTH"] = "x",
+            ["AWS_SECRET_ACCESS_KEY"] = "x",
+            ["KM_PROVIDER"] = "x",
+            ["GIT_CONFIG_COUNT"] = "1",
+        };
+        var env = CommandEnvironment.Build(host, "/t", windows: false, scrub: ["KM_PROVIDER"]);
+        Assert.Equal("/opt/jdk", env["JAVA_HOME"]);
+        Assert.Equal("/opt/tool", env["SOME_TOOL_HOME"]);
+        Assert.Equal("ana", env["AUTHOR_NAME"]); // AUTH only as a whole word
+        foreach (var gone in new[] { "MY_API_KEY", "GITHUB_TOKEN", "db_password", "NPM_AUTH", "AWS_SECRET_ACCESS_KEY", "KM_PROVIDER", "GIT_CONFIG_COUNT" })
+        {
+            Assert.False(env.ContainsKey(gone), gone);
+        }
+        // BLUEPRINT principle 8: no variable is pinned for one language or toolchain.
+        Assert.DoesNotContain(env.Keys, k => k.StartsWith("PYTHON", StringComparison.Ordinal) || k.StartsWith("DOTNET_", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    // LTP-056: git variables that run programs (the effect of the banned --ext-diff, -c core.pager=...) ...
+    [InlineData("GIT_EXTERNAL_DIFF", false)]
+    [InlineData("GIT_SSH", false)]
+    [InlineData("GIT_SSH_COMMAND", false)]
+    [InlineData("GIT_PROXY_COMMAND", false)]
+    [InlineData("GIT_EDITOR", false)]
+    [InlineData("GIT_SEQUENCE_EDITOR", false)]
+    [InlineData("GIT_ASKPASS", false)]
+    [InlineData("GIT_EXEC_PATH", false)]
+    [InlineData("GIT_CONFIG_PARAMETERS", false)]
+    // ... and those that bind git to another repository than the workspace.
+    [InlineData("GIT_DIR", false)]
+    [InlineData("GIT_WORK_TREE", false)]
+    [InlineData("GIT_INDEX_FILE", false)]
+    [InlineData("GIT_OBJECT_DIRECTORY", false)]
+    [InlineData("GIT_ALTERNATE_OBJECT_DIRECTORIES", false)]
+    // Harmless git variables are inherited: the list is exact, not every GIT_ name.
+    [InlineData("GIT_AUTHOR_NAME", true)]
+    [InlineData("GIT_COMMITTER_EMAIL", true)]
+    public void Build_GitProgramAndRepositoryVariables_AreDropped_LTP056(string name, bool kept)
+    {
+        var host = new Dictionary<string, string> { [name] = "/elsewhere/x", ["GIT_PAGER"] = "less", ["GIT_CONFIG_NOSYSTEM"] = "0" };
+        var env = CommandEnvironment.Build(host, "/t", windows: false);
+        Assert.Equal(kept, env.ContainsKey(name));
+        // The pins still win over the host.
+        Assert.Equal("cat", env["GIT_PAGER"]);
+        Assert.Equal("1", env["GIT_CONFIG_NOSYSTEM"]);
     }
 
     [Fact]

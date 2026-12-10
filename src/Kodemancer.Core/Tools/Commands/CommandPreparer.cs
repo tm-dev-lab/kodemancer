@@ -12,7 +12,14 @@ namespace Kodemancer.Core.Tools.Commands;
 /// </param>
 /// <param name="Host">How the tokens run.</param>
 public sealed record PreparedCommand(
-    IReadOnlyList<string> Tokens, string Program, IReadOnlyList<string> Arguments, bool IsShellWrapper, CommandHost Host);
+    IReadOnlyList<string> Tokens, string Program, IReadOnlyList<string> Arguments, bool IsShellWrapper, CommandHost Host)
+{
+    /// <summary>
+    /// LTP-054, market audit Q7: an argument leaves the workspace. The gate then asks the human once with
+    /// this reason; it never auto-runs (no allowlist, run grant, always or Full auto).
+    /// </summary>
+    public string? OutsideRoot { get; init; }
+}
 
 /// <summary>
 /// Structural checks and resolution, before any permission step (LTP-053, LTP-054): program token
@@ -42,10 +49,12 @@ public static class CommandPreparer
         var path = CommandEnvironment.Get(environment, "PATH", windows);
         var pathExt = CommandEnvironment.Get(environment, "PATHEXT", windows);
         var args = tokens.Skip(1).ToList();
-        if (ArgumentRules.Check(args, root, workingDirectory, windows) is { } argError)
+        var argCheck = ArgumentRules.Inspect(args, root, workingDirectory, windows);
+        if (argCheck.Error is { } argError)
         {
             return Fail(argError);
         }
+        var outside = argCheck.OutsideRoot;
         if (host == CommandHost.PowerShell)
         {
             if (ProgramResolver.CheckToken(tokens[0], windows) is { } tokenError)
@@ -61,7 +70,7 @@ public static class CommandPreparer
                 var shell = ProgramResolver.Resolve(exe, path, pathExt, windows, isExecutable);
                 if (shell.TryGetValue(out var found))
                 {
-                    return new PreparedCommand(tokens, found.Path, PowerShellHost.Arguments(tokens), true, host);
+                    return new PreparedCommand(tokens, found.Path, PowerShellHost.Arguments(tokens), true, host) { OutsideRoot = outside };
                 }
             }
             return Fail("PowerShell (pwsh or powershell) was not found in PATH");
@@ -75,7 +84,7 @@ public static class CommandPreparer
         {
             return Fail(batchError);
         }
-        return new PreparedCommand(tokens, program.Path, args, program.IsShellWrapper, host);
+        return new PreparedCommand(tokens, program.Path, args, program.IsShellWrapper, host) { OutsideRoot = outside };
     }
 
     private static Result<PreparedCommand, string> Fail(string message) => Result.Fail<PreparedCommand, string>(message);

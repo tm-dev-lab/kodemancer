@@ -15,7 +15,8 @@ public static class CommandEvaluator
 
     /// <summary>
     /// LTP-067 order: size, emptiness, structural checks (LTP-069), privilege (LTP-058), program
-    /// whitelists (LTP-055..LTP-057), denied patterns in every form (LTP-068), then Allow only when
+    /// role rules (LTP-055), denied patterns in every form (LTP-068), whitelist misses as a human-only
+    /// ask (LTP-056/LTP-057, market audit Q7), then Allow only when
     /// every subcommand is allowlisted and none is a wrapper (LTP-070); otherwise NeedsApproval.
     /// </summary>
     /// <param name="tokens">Tokens from <c>CommandTokenizer</c>.</param>
@@ -44,8 +45,9 @@ public static class CommandEvaluator
         var expanded = CommandShape.Expand(tokens, out var opaque);
         if (ProgramRules.CheckPrivilege(expanded) is { } privilege)
         {
-            return Evaluation.Denied(privilege);
+            return Evaluation.Guidance(privilege);
         }
+        string? ask = null;
         foreach (var cmd in expanded)
         {
             if (EncodedCommand(cmd))
@@ -60,6 +62,12 @@ public static class CommandEvaluator
             {
                 return Evaluation.Denied($"the command matches the denied pattern `{pattern}` (LTP-068)");
             }
+            // Market audit Q7: a whitelist miss asks, but every later subcommand is still checked for denials.
+            ask ??= ProgramRules.CheckWhitelist(cmd, role);
+        }
+        if (ask is not null)
+        {
+            return Evaluation.HumanOnly(ask);
         }
         if (opaque || isShellWrapper || expanded.Count != 1 || CommandLists.IsWrapperCommand(tokens))
         {

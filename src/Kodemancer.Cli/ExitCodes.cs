@@ -15,6 +15,7 @@ public static class ExitCodes
     public const int PermissionNeeded = 7;
     public const int Stalled = 8;
     public const int EvalFailed = 9;
+    public const int HostSetupNeeded = 10;
 
     public const string Table =
         """
@@ -29,6 +30,8 @@ public static class ExitCodes
           7  stopped by repeated permission denials (denials): a human decision is needed
           8  repeated or stalled (the loop guard stopped the agent)
           9  eval: a scenario failed, or none passed (all skipped for a missing capability)
+         10  host setup needed (host_setup_needed): the agent asks you to run setup commands it cannot run
+             (printed on stdout: what, why, commands, scope, verify command); run them, then run again
         """;
 
     public static int For(LoopOutcome outcome) => outcome switch
@@ -40,6 +43,7 @@ public static class ExitCodes
         LoopOutcome.BudgetExceeded => Budget,
         LoopOutcome.ProviderFailed or LoopOutcome.ProtocolViolation => ProviderFailed,
         LoopOutcome.Cancelled => Cancelled,
+        LoopOutcome.HostSetupNeeded => HostSetupNeeded,
         _ => Internal,
     };
 }

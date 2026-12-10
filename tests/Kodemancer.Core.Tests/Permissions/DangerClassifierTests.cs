@@ -84,6 +84,17 @@ public sealed class DangerClassifierTests
     [InlineData("cat GI4F2A~1\\config", "C:\\ws\\root", ".", true)] // hashed 8.3 form.
     [InlineData("tar -f.git x", "/abs/root", ".", false)] // a short option's attached value.
     [InlineData("cat ../.git/config", "/abs/root", "src", false)]
+    // Market audit: editor tasks, git hooks, submodule URLs and CI workflows run code outside the agent.
+    [InlineData("cp x .vscode/tasks.json", "/abs/root", ".", false)]
+    [InlineData("cp x .HUSKY/pre-commit", "/abs/root", ".", false)]
+    [InlineData("cp x .gitmodules", "/abs/root", ".", false)]
+    [InlineData("cp x .github/workflows/ci.yml", "/abs/root", ".", false)]
+    [InlineData("cp x ci.yml", "/abs/root", ".github/Workflows", false)]
+    [InlineData("rm -rf .github", "/abs/root", ".", false)] // covers .github/workflows.
+    [InlineData("cp x /abs/root/.github/workflows/ci.yml", "/abs/root", ".", false)]
+    [InlineData("cp x VSCODE~1\\tasks.json", "C:\\ws\\root", ".", true)] // 8.3 alias of .vscode.
+    [InlineData("cp x HUSKY~1\\pre-commit", "C:\\ws\\root", ".", true)]
+    [InlineData("cp x GITHUB~1\\WORKFL~1\\ci.yml", "C:\\ws\\root", ".", true)]
     public void Classify_ProtectedPathViaCwdOrAbsolute_GoesToHuman_LTP082(string command, string root, string cwd, bool windows) =>
         Assert.Equal(DangerKind.Excluded, ClassifyAt(command, root, cwd, windows));
 
@@ -107,6 +118,7 @@ public sealed class DangerClassifierTests
     [InlineData("rm -rf /abs/root/build/out", "/abs/root", ".", false)]
     [InlineData("rm -rf .", "/abs/root", "build", false)] // `.` here is build/, not the root.
     [InlineData("git log HEAD~1", "C:\\ws\\root", ".", true)] // not an 8.3 alias of a protected folder.
+    [InlineData("cp x .github/ISSUE_TEMPLATE/bug.md", "/abs/root", ".", false)] // only workflows under .github.
     [InlineData("dotnet build /p:Configuration=Release", "C:\\ws\\root", ".", true)] // Windows option syntax.
     [InlineData("cat C:\\ws\\root\\src\\a.cs", "C:\\ws\\root", "src", true)]
     public void Classify_PlacedInsideRoot_IsSafe_LTP082(string command, string root, string cwd, bool windows) =>
