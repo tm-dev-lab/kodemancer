@@ -83,18 +83,19 @@ S8, S10 and S11 are spec sheets, not app screens. Screenshots are not compared a
   uploaded. The TM Dev Lab lockup in frame 4 is the repo's `logo/lockup-tmdevlab-dark.svg`. The artifact
   holds a sanitised copy of that file that looks the same.
 
-## Gap frames, batch 1 (M3-00b)
+## Simple first frames (M3-00b, owner approved 2026-12-10)
 
-`gap1/*.png`, 1440 x 900, rendered from the HTML in `gap1/src/` with Playwright and Chromium at
-deviceScaleFactor 1. Approved by the owner on 2026-12-10 with the recommended proposals; the answers and
-the correction to frame 2 ("Always" is not offered for `node`) are in the M3 plan's Decision Log.
+Drawn under BLUEPRINT principle 10 (plain words, one primary action, technical detail behind "Show details").
+Each folder holds the PNGs (1440 x 900, Playwright and Chromium at deviceScaleFactor 1), the HTML in `src/`
+and the designer's `NOTES.md`; the owner approved them with the recommended proposals. Owner answers and
+corrections are in the M3 plan's Decision Log (2026-12-10, "Simple first frames").
 
-| PNG | Gates |
-| --- | --- |
-| `NeedsYou.png` | M3-10: the Needs you page |
-| `ApprovalComposite.png` | M3-10: composite command approval, protected-file write |
-| `Escalations.png` | M3-10: budget, scope, question and weakened-checks panels |
-| `BlockedRetry.png` | M3-10, M3-11: Blocked panel, Retry with a note |
-| `BlockedEditTask.png` | M3-10, M3-11: Edit the task sheet |
-| `HostSetupCopy.png` | M3-11: frame 6 with the Copy flow (supersedes `6-host-setup.png`); no Copy all |
-| `CloseRunning.png` | M3-07 UI: close while a run is active |
+- `main/`: frames 1-8 redrawn (Main, Board, Review, Settings, BoardLight, FinalCheck, Handoff). They take
+  precedence over the approved `1-` to `8-` PNGs above, which stay for history. Frame 6 is `gap1/HostSetupCopy.png`.
+  Review: the owner chose the summary first with the diff one click away; `main/Review.png` still shows the
+  diff open and is corrected when M3-12 starts.
+- `gap1/`: Needs you, composite approval, escalations, stuck task (retry with a note, change the task), host
+  setup with the Copy flow (no Copy all), close while running.
+- `gap2/`: Autonomous consent (button only, no checkbox), final report, new feature and ideas, planner states,
+  AI services (Settings) and their states, project intake, its result and edge states, empty/loading/error
+  variants of frames 1, 3, 4, 6, 7 and 8.

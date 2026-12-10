@@ -123,7 +123,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   requested, Needs you, Blocked); the minimum window size and the compact layout; the shell and
   Board motion storyboard (states, durations, easings from guide §7); the keymap. Gates M3-05 and
   M3-06 only. Tier design (orchestrator). Deps none.
-- [ ] **M3-00b** Remaining gap mockups (design, owner approval; no code), each gating only the task
+- [x] **M3-00b** Remaining gap mockups (design, owner approval; no code), each gating only the task
   named: the Needs you page and the budget, scope, question and weakened-checks panels (M3-10);
   Edit the task and Retry with a note (M3-10, M3-11); a host-setup request with several commands
   and the Copy flow (M3-11; owner chose option c after M3-01b: the commands stay in the app with a
@@ -791,6 +791,16 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   them (their earlier approval is superseded); batch 2 follows it from the start. Default mode stays
   Guided, with Autonomous one click away (the app suggests it after a first delivery); Supervised moves
   to advanced settings.
+- 2026-12-10 (owner, Simple first frames): approved the 25 frames in `docs/design/mockups/main/`, `gap1/`
+  and `gap2/` with the recommended proposals in their NOTES (the earlier batch 1 approval is superseded;
+  frames 1-8 in `main/` take precedence over the approved PNGs). Owner answers: (1) plain vocabulary in the
+  whole app: "in line" (queue), "try" (attempt), "stuck" (blocked), "spending limit" (cap), "AI service"
+  (connection, provider, model), "the AI" (planner, agent, developer); "the reviewer" stays; engine terms
+  only behind "Show details"; the first-run checklist says "Connect an AI service"; (2) Review shows a plain
+  summary of what changed and the verdict first, the diff one click away; (3) Settings is one page (AI
+  services, how features run, spending limits, Advanced at the end), not a sub-nav; (4) the Autonomous
+  consent is the button only, no checkbox; (5) an approval never times out. Supervised screens (Review,
+  FinalCheck) are drawn again under Advanced when their task starts.
 - 2026-12-10 (owner, M3-00b batch 1): approved the gap frames in `docs/design/mockups/gap1/` with their
   recommended proposals (NeedsYou, ApprovalComposite, Escalations, BlockedRetry, BlockedEditTask,
   HostSetupCopy, CloseRunning). Owner answers: (1) frame 6 has no "Copy all"; each command has its own Copy,
