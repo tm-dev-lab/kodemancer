@@ -102,6 +102,8 @@ public static class DeliveryCommands
         {
             var planned = SpecFolder.Load(paths, state.SpecId).TryGetValue(out var f) ? f.Tasks.Tasks.ToDictionary(t => t.Id, t => t.Tier) : [];
             host.Out.WriteLine($"spec {state.SpecId}: {state.Status}");
+            if (ProjectGate.FindActive(paths).TryGetValue(out var active) && active is not null)
+                host.Out.WriteLine($"active feature: {active.SpecId} ({active.Status})");
             foreach (var t in state.Tasks)
             {
                 host.Out.WriteLine($"  {t.TaskId}: {t.Status}, attempts {t.Attempts}");

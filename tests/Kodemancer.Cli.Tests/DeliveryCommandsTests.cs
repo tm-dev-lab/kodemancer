@@ -221,6 +221,45 @@ public sealed class DeliveryCommandsTests : IDisposable
         Assert.Contains("NeedsYou: host_setup_needed [T1]", _box.Out.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task DeliverAndSetupDone_AnotherFeatureBlocked_ExitUsageNamingIt_M229()
+    {
+        Keys(AllTiers);
+        Assert.Equal(0, await Cli("approve", "S1"));
+        Assert.True(new StateStore(Paths).Save(new SpecState
+        {
+            SpecId = "A", Status = SpecStatus.Blocked, Delivering = true, Tasks = [new TaskState { TaskId = "T1", Status = DeliveryTaskStatus.Blocked }],
+        }, null).IsSuccess);
+
+        var code = await CliApp.RunAsync(["deliver", "S1", "--repo", _box.Repo], _box.Host(backend: () => throw new InvalidOperationException("no model")),
+            CancellationToken.None);
+
+        Assert.True(code == 2, $"exit {code}: {_box.Err} {_box.Out}");
+        Assert.Contains("another_feature_active", _box.Out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("'A' is active (BLOCKED)", _box.Out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("`kodemancer unblock A <task> --option <id>`", _box.Out.ToString(), StringComparison.Ordinal);
+        Assert.Equal(2, await Cli("setup-done", "S1", "T1"));
+        Assert.Contains("another_feature_active", _box.Err.ToString(), StringComparison.Ordinal);
+        Assert.Equal(0, await Cli("status", "S1"));
+        Assert.Contains("active feature: A (Blocked)", _box.Out.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StatusAndUnblock_BlockedSpecWhileAnotherIsActive_Answered_M229()
+    {
+        Assert.Equal(0, await Cli("approve", "S1"));
+        Assert.True(new StateStore(Paths).Save(new SpecState
+        {
+            SpecId = "A", Status = SpecStatus.InProgress, Tasks = [new TaskState { TaskId = "T1", Status = DeliveryTaskStatus.InProgress }],
+        }, null).IsSuccess);
+        SetTask(State().Tasks[0] with { Status = DeliveryTaskStatus.Blocked, Attempts = 3, Block = new BlockInfo(RunnerCodes.Rejections, BlockClass.Quality, "three rejections") });
+
+        Assert.Equal(0, await Cli("status", "S1"));
+        Assert.Contains("active feature: A (InProgress)", _box.Out.ToString(), StringComparison.Ordinal);
+        Assert.Equal(0, await Cli("unblock", "S1", "T1", "--option", "retry"));
+        Assert.Equal(DeliveryTaskStatus.Todo, State().Tasks[0].Status);
+    }
+
     [Theory]
     [InlineData(RunnerCodes.HostSetupVerifyFailed)]
     [InlineData(RunnerCodes.HostSetupVerifyWithheld)]

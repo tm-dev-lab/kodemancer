@@ -24,8 +24,19 @@ internal static class ReconcileStep
     public static Result<RunLock, DeliveryError> Lock(GitRepository main, WorktreeLayout layout, string lockFile, IProcessProbe probe,
         Action<string>? crashPoint, List<DeliveryWarning> warnings)
     {
+        // M2-29: the project lock first (held for the run, released with the spec lock), so a refusal never drops a takeover proof.
+        var stateDir = Path.GetDirectoryName(Path.GetFullPath(lockFile))!;
+        var gate = ProjectGate.Enter(new DeliveryPaths(Path.GetDirectoryName(Path.GetDirectoryName(stateDir))!), Path.GetFileNameWithoutExtension(lockFile), probe);
+        if (!gate.TryGetValue(out var projectLock))
+            return gate.Error;
         var locked = RunLock.Acquire(lockFile, probe);
-        if (!locked.TryGetValue(out var runLock) || runLock.Takeover is not { } proof)
+        if (!locked.TryGetValue(out var runLock))
+        {
+            projectLock.Dispose();
+            return locked;
+        }
+        runLock.Companion = projectLock;
+        if (runLock.Takeover is not { } proof)
             return locked;
         var cleared = WorktreeSweep.ClearStaleLocks(main, layout, proof);
         if (!cleared.TryGetValue(out var files))

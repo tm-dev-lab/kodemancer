@@ -242,7 +242,7 @@ internal sealed class RunState(StateStore store, string specId)
     public DeliveryError? Prepare(IReadOnlyList<string> order)
     {
         var missing = order.Where(id => State.Tasks.All(t => t.TaskId != id)).Select(id => new TaskState { TaskId = id });
-        return Write(State with { Status = SpecStatus.InProgress, Tasks = [.. State.Tasks, .. missing] });
+        return Write(State with { Status = SpecStatus.InProgress, Delivering = true, Tasks = [.. State.Tasks, .. missing] });
     }
 
     public DeliveryError? Save(TaskState task) =>

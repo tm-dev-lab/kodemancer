@@ -169,6 +169,9 @@ public static class RunnerCodes
     public const string Stalled = "stalled_dependency";
     public const string PlanInvalid = "plan_invalid";
     public const string NoRepository = "no_repository";
+
+    /// <summary>M2-29: another spec holds the project's single delivery slot.</summary>
+    public const string AnotherFeatureActive = "another_feature_active";
     public const string Cancelled = "run_cancelled";
 
     /// <summary>DLV-057: rejected again on the same HEAD.</summary>

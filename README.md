@@ -132,7 +132,7 @@ kodemancer setup-done <spec> <task> [--repo <path>]
   `.kodemancer/` once its `.gitignore` exists; whichever command runs first writes it (no ignore file, no log or state).
 - `deliver` exit codes: 0 completed, 4 a task waits on a budget cap, 8 stalled on a dependency, 10 a task waits for host
   setup (also after a failed verify), 11 needs you,
-  2 not approved or invalid plan, 1 a retryable stop (run again).
+  2 not approved, invalid plan or another feature active, 1 a retryable stop (run again).
 
 ### Windows quick start with real keys
 

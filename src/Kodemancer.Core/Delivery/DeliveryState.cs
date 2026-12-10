@@ -73,6 +73,9 @@ public sealed record SpecState
 
     public SpecApproval? Approval { get; init; }
 
+    /// <summary>M2-29: set by the first <c>deliver</c>; until then an approved spec is queued, not active (<see cref="Runner.ProjectGate"/>).</summary>
+    public bool Delivering { get; init; }
+
     public IReadOnlyList<TaskState> Tasks { get; init; } = [];
 
     /// <summary>M2-18 final verification (DLV-095, RPL-045); null until it first runs.</summary>

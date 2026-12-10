@@ -128,7 +128,10 @@ public sealed class RunLock : IDisposable
         }
     }
 
-    /// <summary>Removes the lock if it is still ours. Idempotent.</summary>
+    /// <summary>M2-29: the project lock taken with this spec lock; released with it.</summary>
+    internal RunLock? Companion { get; set; }
+
+    /// <summary>Removes the lock, then its <see cref="Companion"/> (reverse order of taking), if still ours. Idempotent.</summary>
     public void Dispose()
     {
         if (_released)
@@ -146,6 +149,10 @@ public sealed class RunLock : IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Trace.TraceWarning($"run lock not released: {_path}: {ex.Message}");
+        }
+        finally
+        {
+            Companion?.Dispose(); // taken first, released last
         }
     }
 

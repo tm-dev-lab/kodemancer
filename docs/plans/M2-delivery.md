@@ -193,7 +193,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 - [x] **M2-28** Stale lock of the worktree-add branch after a kill (found by the M2-14 kill eval on
   Windows): after a proven takeover, clear `refs/heads/<AdminName(spec, task)>.lock` for the spec's
   task ids only; never `packed-refs.lock` or the main `index.lock`. Tier normal. Deps M2-12, M2-14.
-- [ ] **M2-29** One feature at a time per project (owner, mockup review): a project-level delivery
+- [x] **M2-29** One feature at a time per project (owner, mockup review): a project-level delivery
   lock so only one spec delivers at a time; `deliver` on another spec while one is active (running,
   or BLOCKED/needs-you) refuses with a coded error naming the active spec, or queues it (the CLI
   refuses; the app's queue is M3); crash takeover follows the existing run-lock rules. Tier normal.
@@ -264,6 +264,12 @@ Answered by the owner on 2026-12-10 (see Decision Log):
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-29 done after two review rounds (round-1 fix one tier up, complex). A project lock
+  (`.kodemancer/state/project.runlock`, a RunLock) is taken before the spec lock; a spec that has not
+  started is refused (`another_feature_active`, exit 2) while another is active (state not
+  COMPLETED and `Delivering`, or older state BLOCKED / past TODO), with advice by label. Round 1
+  (F-01 HIGH): two started specs refused each other with no way out; now resuming an active spec is
+  not starting, so each finishes one run at a time. `status` shows the active feature.
 - 2026-12-10: M2-28 done in one review round. After a proven takeover the stale lock of Add's stray
   branch is cleared by recomputing `AdminName(spec, task)` for the spec's task ids (from task refs,
   spec-dir folders and markers), so a look-alike user lock never matches. Follow-up (not fixed): a
