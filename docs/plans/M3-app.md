@@ -155,15 +155,10 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   not interactive, the command is printed with guidance and never run. CI runs the bootstrap
   non-elevated (the runner cannot answer UAC) and reads the prompt buffer; the owner runs it once
   through UAC on Windows 11. Stop and ask if the prompt cannot be filled reliably. Tier complex,
-<<<<<<< HEAD
-  Win CI. Deps none. Est. 150 (throwaway).
-- [x] **M3-02** `Kodemancer.Hosting`: move from the CLI the config model and its atomic save
-=======
   Win CI. Deps none. Est. 150 (throwaway). **Outcome:** the prompt could not be filled reliably on
   PSReadLine 2.0.0 (Surprises); the owner chose option (c), the Copy button, and the spike now proves
   the guidance-only terminal instead (Progress, Decision Log).
-- [ ] **M3-02** `Kodemancer.Hosting`: move from the CLI the config model and its atomic save
->>>>>>> worktree-agent-a0d7274f0b23c8482
+- [x] **M3-02** `Kodemancer.Hosting`: move from the CLI the config model and its atomic save
   (unknown fields kept), `ICredentialStore`/`WindowsCredentialStore` (`Kodemancer/<connection>`,
   `CRED_PERSIST_LOCAL_MACHINE`; M1-19), `ModelBinder`, backend services, and the delivery
   composition behind `deliver`/`approve`/`plan`/`unblock`/`setup-done`/`accept` as services
@@ -450,7 +445,6 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   size; verdicts (a), (d), (e) and (g) corrected or hedged; recorded-only probes for theme, activation, foreground
   at capture and PrintWindow off screen and oversize. Run 48545702790 (`ff5410f`) carried them; the results are
   folded into (a), (d) and (e) above.
-<<<<<<< HEAD
 - 2026-12-10: M3-02 written. New `src/Kodemancer.Hosting` (`net10.0`, Core + PowerShell, no console) and
   `tests/Kodemancer.Hosting.Tests`, both in `Kodemancer.slnx` (so `scripts/test.sh` runs them unchanged). Moved with
   `git mv`: `CredentialStore.cs` (`ICredentialStore`, the guarded `WindowsCredentialStore`), `ModelBinder.cs`,
@@ -467,7 +461,6 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   and not written back, a root that is not an object is refused. `ConfigFile.Load` now also returns the hash of the
   bytes it read, for `Save` to compare. 15 tests moved from `Kodemancer.Cli.Tests`, 21 new. Full suite green:
   Core 2792, Cli 146, Hosting 36, PowerShell 264, Testing 69, Shell 14. Windows not run here (needs `ci/M3-02`).
-=======
 - 2026-12-10: M3-01b final result (spike on `ci/M3-01b`; app runs 48549421561, 48551157982, 48551857215,
   48553445326 for the prefill, then 48560546370 on `0136d23` for the guidance-only path). Four runs tried to type the command at an
   elevated-style Windows PowerShell 5.1 prompt (runner: 5.1.26100.33822, PSReadLine 2.0.0, launched non-elevated
@@ -494,7 +487,6 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   click: record whether either runs a line before Enter (the multi-line paste risk in Surprises). (5) Run the
   script again and answer No: `Start-Process` reports the operation was cancelled and nothing opens. Record the
   results here.
->>>>>>> worktree-agent-a0d7274f0b23c8482
 
 ## Decision Log
 
