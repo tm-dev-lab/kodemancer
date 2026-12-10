@@ -81,11 +81,14 @@ public static class DeliveryService
         var loaded = ConfigFile.Load(host, configPath, repo);
         if (!loaded.TryGetValue(out var file))
             return HostingError.Of(loaded.Error);
-        var binder = new ModelBinder(file.Config, catalog(), host, null);
+        var models = catalog();
+        var binder = new ModelBinder(file.Config, models, host, null);
         if (DeliveryComposer.Unbound(binder, folder.Tasks.Tasks) is { } unbound)
             return HostingError.Of(unbound);
         if (Allowed(settings, binder, folder.Tasks.Tasks) is { } unpriced)
             return unpriced;
+        // M3-27: the receipts state the price source of each model (or that none was found).
+        Catalog.PriceNotes.RecordRun(binder, models, folder.Tasks.Tasks, paths, settings.SpecId, host.Time.GetUtcNow());
         var built = DeliveryComposer.Build(settings, host, main, paths, binder, listeners);
         if (!built.TryGetValue(out var runner))
             return HostingError.Of(built.Error);

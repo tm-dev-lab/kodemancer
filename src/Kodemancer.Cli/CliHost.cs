@@ -50,6 +50,15 @@ public sealed class CliHost
     /// <summary><c>setup-done</c>: runs the verify command (tests: a fake runner).</summary>
     public Func<Kodemancer.Core.Tools.Commands.ICommandRunner> CommandRunner { get; init; } = Kodemancer.Core.Tools.Commands.CommandRunners.ForCurrentOs;
 
+    /// <summary>M3-27: the catalog's local copy folder (tests: a temp folder); null uses the per-user data folder.</summary>
+    public string? CatalogFolder { get; init; }
+
+    /// <summary>M3-27: the catalog fetch's HTTP handler (tests: a fake, never the network); null uses the system's.</summary>
+    public Func<HttpMessageHandler>? CatalogHandler { get; init; }
+
+    /// <summary>M3-27: the clock that ages the catalog (tests: a manual clock).</summary>
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
     public static CliHost System() => new()
     {
         Out = Console.Out,
@@ -73,5 +82,8 @@ public sealed class CliHost
         CurrentDirectory = CurrentDirectory,
         HostEnvironment = HostEnvironment,
         CommandRunner = CommandRunner,
+        CatalogFolder = CatalogFolder,
+        CatalogHandler = CatalogHandler,
+        Time = Time,
     };
 }

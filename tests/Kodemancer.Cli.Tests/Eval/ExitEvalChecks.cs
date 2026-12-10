@@ -34,6 +34,8 @@ internal static class ExitEvalChecks
             Assert.Equal(id == "T4" ? 2 : 1, receipt.Attempts.Count);
             Assert.Equal(id == "T4" ? ["F-01"] : [], receipt.FindingsResolved.Select(f => f.Id));
             Assert.All(receipt.ProofRuns, r => Assert.Equal(0, r.ExitCode));
+            // M3-27: `deliver` recorded the price source of its models (offline here: the embedded snapshot).
+            Assert.Contains(receipt.Prices, p => p.Priced && p.Source == "embedded snapshot");
         }
         Assert.Equal("T5 done\n", ((Blob)tip["t5.txt"].Target).GetContentText());
         Assert.Equal("T4 done, findings fixed\n", ((Blob)tip["t4.txt"].Target).GetContentText());

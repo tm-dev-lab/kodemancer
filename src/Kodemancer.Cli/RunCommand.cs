@@ -7,6 +7,7 @@ using Kodemancer.Core.Tools;
 using Kodemancer.Core.Tools.Commands;
 using Kodemancer.Core.Tools.Files;
 using Kodemancer.Hosting;
+using Kodemancer.Hosting.Catalog;
 using Kodemancer.PowerShell;
 
 namespace Kodemancer.Cli;
@@ -30,7 +31,7 @@ public static class RunCommand
             host.Err.WriteLine("error: " + CliApp.Describe(loaded.Error));
             return ExitCodes.Usage;
         }
-        var catalog = CliApp.Catalog(host, warn: true);
+        var catalog = await CliApp.CatalogAsync(host, file.Config, ct).ConfigureAwait(false);
         var sessions = HostPaths.SessionsDirectory(host.Context);
         using var log = sessions is null ? SessionLog.Disabled : SessionLog.Create(sessions, m => host.Err.WriteLine("warning: " + m));
         var observer = new RunObserver(host.Err, log);
@@ -56,9 +57,12 @@ public static class RunCommand
         {
             return Fail(host, log, CliApp.Describe(options.Error));
         }
-        if (cli.MaxUsd is not null && model.Pricing is not null && CliApp.IsUnverified(catalog))
+        if (cli.MaxUsd is not null && model.Pricing is not null && model.Entry is { } priced && catalog.IsUnverified(priced))
         {
+            // M3-27 review F-03: the entry's own source decides (a snapshot fallback inside a live catalog included)
             host.Err.WriteLine("warning: --max-usd uses catalog prices that are unverified; the cap may be off");
+            if (PriceNotes.UnverifiedFallback(model, catalog) is { } note)
+                host.Err.WriteLine("warning: " + note);
         }
         var store = new ModeOverrideStore(ProjectPolicy.StoreFor(host.Context, repo), cli.Mode);
         var approver = new ConsoleApprover(host, observer);
@@ -94,6 +98,16 @@ public static class RunCommand
             broker.EndRun(projectId, runId);
         }
         observer.Outcome(result);
+        if (model.Pricing is null)
+        {
+            host.Err.WriteLine(PriceNotes.NoPriceFound(model.Model, model.ConnectionId)); // M3-27: never a silent $0
+            if (ConfigCheckCommand.MissingHint(file.Config, catalog, host.Time.GetUtcNow())(model) is { } hint)
+                host.Err.WriteLine(hint); // review round 2 note 1
+        }
+        else if (PriceNotes.UnverifiedFallback(model, catalog) is { } unverified)
+        {
+            host.Err.WriteLine(unverified); // M3-27 review F-03: the spend shown rests on unverified snapshot prices
+        }
         if (result.FinalText is { } text)
         {
             host.Out.WriteLine(text);

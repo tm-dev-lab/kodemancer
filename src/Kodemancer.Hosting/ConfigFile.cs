@@ -24,6 +24,12 @@ public static class HostPaths
         return NonEmpty(host.GetEnv("HOME")) is { } home ? Path.Combine(home, ".config", "kodemancer") : null;
     }
 
+    /// <summary>
+    /// M3-27: the per-user local data folder: Windows <c>%LOCALAPPDATA%\Kodemancer</c>; else <c>$XDG_DATA_HOME/kodemancer</c>
+    /// or <c>~/.local/share/kodemancer</c>. Null when none of those is set.
+    /// </summary>
+    public static string? DataDirectory(HostContext host) => SessionsDirectory(host) is { } s ? Path.GetDirectoryName(s) : null;
+
     /// <summary>Windows <c>%LOCALAPPDATA%\Kodemancer\sessions</c>; else <c>$XDG_DATA_HOME/kodemancer/sessions</c> or <c>~/.local/share/kodemancer/sessions</c>.</summary>
     public static string? SessionsDirectory(HostContext host)
     {

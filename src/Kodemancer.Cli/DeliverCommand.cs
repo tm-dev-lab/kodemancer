@@ -14,7 +14,8 @@ public static class DeliverCommand
     {
         ArgumentNullException.ThrowIfNull(cli);
         ArgumentNullException.ThrowIfNull(host);
-        var prepared = DeliveryService.Prepare(host.Context, cli.Repo!, Settings(cli), cli.Config, () => CliApp.Catalog(host, warn: true));
+        var catalog = await CliApp.CatalogAsync(host, CliApp.ConfigOrNull(host, cli.Config, cli.Repo), ct, spendCap: true).ConfigureAwait(false); // F-04: Autonomous caps at the consent's limit without --max-usd
+        var prepared = DeliveryService.Prepare(host.Context, cli.Repo!, Settings(cli), cli.Config, () => catalog);
         if (!prepared.TryGetValue(out var delivery))
             return DeliveryCommands.Fail(host, prepared.Error);
         using (delivery)

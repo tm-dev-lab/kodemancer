@@ -295,7 +295,8 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
             ReceiptPath = $"{DeliveryPaths.FolderName}/specs/{state.SpecId}/receipts/{Doc.Id}.json",
             Saved = state.Observe, // M3-03: the INTEGRATING and DONE writes raise their events as they happen
             BuildReceipt = facts => RunnerReceipt.Build(state.SpecId, Doc, Task, facts, _o.Clock(),
-                state.State.Final is { Fix: { } fix } final && fix.Id == Doc.Id ? final.ConfirmedBy : null),
+                state.State.Final is { Fix: { } fix } final && fix.Id == Doc.Id ? final.ConfirmedBy : null,
+                PriceLog.Read(parts.Paths.PriceFile(state.SpecId))),
         };
         var result = await parts.Integrator.IntegrateAsync(request, ct).ConfigureAwait(false);
         if (state.Load() is { } unreadable) // the integration service wrote the state itself

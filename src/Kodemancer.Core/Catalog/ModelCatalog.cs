@@ -6,6 +6,21 @@ namespace Kodemancer.Core.Catalog;
 /// <summary>Why a catalog could not be loaded at all (single entries are skipped instead).</summary>
 public sealed record CatalogError(string Code);
 
+/// <summary>
+/// M3-27: where a loaded catalog came from: the local copy fetched from models.dev (with its URL and fetch time) or the
+/// embedded snapshot (no fetch time). Data only; the fetching lives in Hosting.
+/// </summary>
+public sealed record CatalogProvenance(string Kind, string? SourceUrl, DateTimeOffset? FetchedAt)
+{
+    public const string LocalCopy = "local_copy";
+    public const string Snapshot = "snapshot";
+
+    public static CatalogProvenance EmbeddedSnapshot { get; } = new(Snapshot, null, null);
+
+    /// <summary>A short label for receipts and the CLI: <c>models.dev (url)</c> or <c>embedded snapshot</c>.</summary>
+    public string Label => Kind == LocalCopy ? $"models.dev ({SourceUrl})" : "embedded snapshot";
+}
+
 /// <summary>An entry the loader left out, with a stable reason code (bad data or filtered).</summary>
 public sealed record SkippedEntry(string Provider, string Id, string Reason);
 
@@ -48,6 +63,58 @@ public sealed class ModelCatalog
 
     public static ModelCatalog Empty { get; } = new([], [], null);
 
+    /// <summary>M3-27: where this catalog came from; the embedded snapshot unless set by <see cref="WithProvenance"/>.</summary>
+    public CatalogProvenance Provenance { get; private init; } = CatalogProvenance.EmbeddedSnapshot;
+
+    public ModelCatalog WithProvenance(CatalogProvenance provenance) =>
+        new(Models, Skipped, Source)
+        {
+            Provenance = provenance ?? throw new ArgumentNullException(nameof(provenance)),
+            _fallback = _fallback,
+            FallbackSource = FallbackSource,
+        };
+
+    /// <summary>The JSON options of every reader and writer of a catalog document, so they agree (trailing commas allowed).</summary>
+    public static JsonDocumentOptions DocumentOptions { get; } = new() { AllowTrailingCommas = true };
+
+    /// <summary>True when a document's <c>_source</c> note says its data is unverified (the hand-written snapshot).</summary>
+    public static bool IsUnverifiedSource(string? source) =>
+        source is { } s && s.Contains("unverified", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// M3-27 review F-03: the <c>_source</c> of the snapshot <see cref="WithFallback"/> took its fallback entries from, so a
+    /// fallback entry still says when its prices are unverified even though the catalog's own <see cref="Source"/> is live.
+    /// </summary>
+    public string? FallbackSource { get; private init; }
+
+    /// <summary>True when the limits and prices of <paramref name="model"/> come from an unverified source.</summary>
+    public bool IsUnverified(CatalogModel model) => model is not null && IsUnverifiedSource(IsFallback(model) ? FallbackSource : Source);
+
+    /// <summary>
+    /// M3-27: completes a live catalog with the embedded snapshot. The live models.dev document lists no <c>lab</c>, so an
+    /// entry without one takes the lab the snapshot lists for the same provider and id (nothing else is guessed: unknown
+    /// stays null and fails closed). A snapshot entry the live document no longer lists (a retired id such as
+    /// <c>claude-sonnet-4-5</c>) is kept as a fallback, so a working config keeps its limits, prices and lab; its prices
+    /// come from the snapshot, which <see cref="IsFallback"/> tells.
+    /// </summary>
+    public ModelCatalog WithFallback(ModelCatalog snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var models = Models.Select(m => m.Lab is null && snapshot.Find(m.Provider, m.Id)?.Lab is { } lab ? m with { Lab = lab } : m).ToList();
+        var fallback = snapshot.Models.Where(m => Find(m.Provider, m.Id) is null).ToList();
+        return new ModelCatalog([.. models, .. fallback], Skipped, Source)
+        {
+            Provenance = Provenance,
+            _fallback = fallback.Select(m => (m.Provider, m.Id)).ToHashSet(),
+            FallbackSource = snapshot.Source,
+        };
+    }
+
+    private HashSet<(string Provider, string Id)> _fallback = [];
+
+    /// <summary>True when <paramref name="model"/> came from the snapshot fallback, not from the catalog's own source.</summary>
+    public bool IsFallback(CatalogModel model) => model is not null && _fallback.Contains((model.Provider, model.Id));
+
     public CatalogModel? Find(string provider, string id) => _byKey.GetValueOrDefault((provider, id));
 
     /// <summary>PRV-038/PRV-022: the known output limits of one provider's models, for an adapter's KnownMaxTokens.</summary>
@@ -73,7 +140,7 @@ public sealed class ModelCatalog
         JsonDocument doc;
         try
         {
-            doc = JsonDocument.Parse(json ?? string.Empty, new JsonDocumentOptions { AllowTrailingCommas = true });
+            doc = JsonDocument.Parse(json ?? string.Empty, DocumentOptions);
         }
         catch (JsonException)
         {

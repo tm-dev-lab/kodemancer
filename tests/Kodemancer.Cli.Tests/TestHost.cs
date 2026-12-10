@@ -1,3 +1,4 @@
+using Kodemancer.Testing.Fakes;
 using System.Diagnostics;
 using Kodemancer.Core.Models;
 using Kodemancer.Testing.Evals;
@@ -115,6 +116,9 @@ internal sealed class CliSandbox : IDisposable
     /// <summary>Stores a key under the default target of a connection, like <c>kodemancer key set</c>.</summary>
     public void SetKey(string connection, string key) => Keys.Write("Kodemancer/" + connection, key);
 
+    /// <summary>M3-27: the catalog fetch of every host of this sandbox (offline unless a test says otherwise; never the network).</summary>
+    public FakeCatalogHandler Catalog { get; } = new();
+
     public StringWriter Out { get; } = new();
 
     public StringWriter Err { get; } = new();
@@ -160,6 +164,7 @@ internal sealed class CliSandbox : IDisposable
         CurrentDirectory = Root,
         ApprovalTimeout = waitForApprovals ? null : approvalTimeout ?? TimeSpan.FromSeconds(5),
         Tools = tools is null ? () => ToolResolver.System : () => tools,
+        CatalogHandler = Catalog.Factory,
     };
 
     public void Dispose()

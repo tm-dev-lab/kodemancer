@@ -45,6 +45,9 @@ public sealed class DeliveryPaths
 
     public string StateFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".json");
 
+    /// <summary>M3-27: where each run of the spec records the price source of its models.</summary>
+    public string PriceFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".prices.jsonl");
+
     public string SpendFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".spend.jsonl");
 
     /// <summary>M2-16 planner progress (RPL-036), resumed by the next planning session.</summary>

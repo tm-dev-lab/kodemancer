@@ -1017,6 +1017,67 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   a call whose prompt exceeds the threshold is priced entirely at the tier rates (Haiku 5.5 above 100k tokens);
   other tier types are ignored, a malformed context tier makes the cost invalid. Tests: prices and limits per id,
   a known spend, the Haiku tier, `--max-usd` binding without `pricing_unknown`.
+- 2026-12-10: M3-27 Core + Hosting + Cli parts written (box stays unticked: the app's Settings part, the
+  "Show details" age and `SessionModels.DefaultCatalog` switching to the live catalog wait for M3-15).
+  Hosting `CatalogService`/`CatalogStore` (`Kodemancer.Hosting.Catalog`): local copy `catalog.json` in the per-user data
+  folder (`HostPaths.DataDirectory`: `%LOCALAPPDATA%\Kodemancer`, else XDG data or `~/.local/share/kodemancer`; folder,
+  HTTP handler and clock injectable on `HostContext`), the fetched document plus a `_kodemancer` key
+  (`fetchedAt`, `sourceUrl`) the tolerant loader skips; atomic save; a concurrent writer is not an error. Load order:
+  copy, else snapshot. `EnsureFreshAsync` (older than 24 h or never fetched), `EnsureConfiguredAsync` (a tier's model
+  missing under its connection's models.dev provider: one fetch per service; unknown provider skipped), `RefreshAsync`.
+  Fetch: one GET of `https://models.dev/api.json`, User-Agent `Kodemancer` only, 20 MB cap counted while streaming,
+  15 s timeout over headers and body, system proxy; codes `catalog_fetch_failed`, `catalog_fetch_timeout`,
+  `catalog_fetch_http_<n>`, `catalog_too_large`, `catalog_invalid`, `catalog_empty` (valid JSON with no usable model,
+  e.g. `{"error":...}`), `catalog_no_data_folder` (nothing fetched). A failure or bad document keeps the old copy.
+  The live document has no `lab` (checked on the real api.json: 0 of ~10k entries), so an entry without one takes the
+  snapshot's lab for the same provider and id; and 8 snapshot ids are no longer listed live (`claude-sonnet-4-5`,
+  `deepseek-chat`, `deepseek-reasoner`, `qwen3-coder-plus`, OpenRouter `google/gemini-2.5-pro`, three Ollama names),
+  so snapshot entries absent from the live document are kept as a fallback (`ModelCatalog.WithFallback`, `IsFallback`;
+  their receipts say "embedded snapshot"). A model only in the live catalog has an unknown lab (fails closed; set
+  `lab` on the connection). A model still missing from a copy under 1 h old is not fetched for again
+  (`UnknownModelFloor`), since the CLI builds one service per command. Core: `CatalogProvenance` on `ModelCatalog` (data only);
+  `PriceLog` (`.kodemancer/state/<spec>.prices.jsonl`): `deliver` records each bindable model's price source and catalog
+  date, or no price found, and `RunnerReceipt` puts the records in force for the task's models from its first attempt to integration
+  (an unpriced and a later priced record both) into the receipt's new `prices` field (persisted, so a resumed run builds the same receipt; empty in older receipts). `price_unknown`
+  (`PriceNotes.NoPriceFound`): "No price found for <model> on <connection>; spend shows as $0" in `config check`, after
+  `run`, in `report` (with a `Prices:` source line) and on stderr after `receipt`. The `pricing_unknown` and
+  `autonomy_needs_priced_model` refusals are unchanged. CLI: `catalog refresh` (exit 5 when the fetch fails);
+  `config check` prints `catalog: <source>, fetched <date> (<age>), <n> models`; run/deliver/plan/eval/models refresh a
+  stale catalog first and warn on a failed fetch. Test hosts (`CliSandbox`, the eval host) use an offline
+  `FakeCatalogHandler`. Follow-up: an OpenAI-compatible connection's own `/models` prices (OpenRouter) are not read;
+  models.dev's `openrouter` provider covers it for now.
+- 2026-12-10: M3-27 review round 1 (CHANGES_REQUESTED, F-01..F-03 plus notes 1-5) fixed; box stays unticked (the app
+  part waits for M3-15). F-01 (High): `CatalogService.FetchAsync` codes every non-cancellation exception of the fetch as
+  `catalog_fetch_failed` (the `InvalidDataException` of a corrupt gzip body under automatic decompression escaped to
+  the CLI's catch-all, exit 1); caller cancellation is still thrown, also when it surfaces as an `IOException`. F-02
+  (Medium): `package.yml` "Smoke - config check" runs offline: `LOCALAPPDATA` under `RUNNER_TEMP`, seeded with the
+  embedded snapshot plus a `_kodemancer.fetchedAt` of now; the step fails if the copy's hash changes, a refresh is
+  attempted or the seeded copy is not used (no other workflow step runs a catalog command: `--help` and the helper do
+  not, `app.yml` runs the UI scenes, `ci.yml` the fake-handler suite). F-03 (Medium): `ModelCatalog.FallbackSource`
+  keeps the snapshot's `_source` through `WithFallback`; `ModelCatalog.IsUnverified(model)` reads the entry's own
+  source; `price_unverified` (`PriceNotes.UnverifiedFallback`) is said per model whose entry is a fallback from the
+  unverified snapshot in `config check` (tiers and reviewer), after `run`, with `run --max-usd` (whose existing warning
+  now tests the entry, not the catalog) and on stderr for `deliver`/`plan --max-usd` (per configured tier);
+  TESTING-WINDOWS "Known limits" and README corrected. Note 1: a failed fetch is recorded in `catalog-attempt.json`
+  (time and code); for `FailureBackoff` (1 h) the automatic refreshes do not fetch and report the recorded code with
+  `BackedOff` (the CLI's warning says the wait and that `catalog refresh` tries now); `catalog refresh` always tries,
+  a success clears the marker. Note 4: `catalog_suspicious`: a document with under half the local copy's own models, or
+  under `MinModels` (20) while the copy had at least that many, never replaces it. Note 5: `catalog_save_failed` says
+  the fresh catalog is in use but could not be saved (CLI and `catalog refresh`). Note 2: `CatalogStore.Compose` and
+  its metadata reader parse with `ModelCatalog.DocumentOptions` (trailing commas), as `Parse` does. Note 3 is a
+  follow-up, not done: `PriceLog.For` still keys by model id, because the attempt log, the reviewer model and
+  `SpendSummary.PerModel` carry no connection (the reviewer's spend entry has an empty connection), so keying by
+  connection + id needs the connection recorded in those first (two connections serving the same id would share
+  their price records until then).
+- 2026-12-10: M3-27 review round 2 (CHANGES_REQUESTED, F-04 plus notes 1-3) fixed; box stays unticked. F-04 (Medium):
+  `deliver` and `plan` now always name each configured model kept from the unverified snapshot (`price_unverified` on
+  stderr), not only with `--max-usd`: Autonomous caps spend at the consent's `SpendLimitUsd` without one, and the spend
+  shows later in `report` either way (test: an Autonomous consent with a limit, no `--max-usd`, a fallback model). Note 1:
+  `CatalogService.RecentFetchHint`: when a configured model is missing under a known provider and the copy is younger than
+  the 1 h floor (so no fetch ran for it), `config check` (tiers, reviewer) and `run` add "catalog fetched <n> min ago;
+  `kodemancer catalog refresh` to retry" under the `price_unknown` line. Note 2: `catalog refresh --accept-smaller`
+  overrides `catalog_suspicious` (automatic refreshes never do); without it the error names the flag (exit 5). Note 3:
+  `catalog-attempt.json` is written through `AtomicFile` (temp file and replace), as the copy is.
 
 - 2026-12-10: M3-24 UI part A written (Presentation + App; not yet reviewed; box not ticked). Scope: the live
   Guided | Autonomous switch, the consent dialog (gap2/AutonomousConsent) and the "Decided alone · N" chip.

@@ -27,6 +27,7 @@ kodemancer run "<task>" --repo <path> [--tier deep|standard|fast] [--mode ask|al
 kodemancer eval [--tier ...] [--scenario <id>] [--scenarios-dir <dir>] [--max-steps N] [--config <file>]
 kodemancer models [--provider <id>]
 kodemancer config check [--test-keys] [--config <file>]
+kodemancer catalog refresh
 kodemancer key set <connection> | key list | key remove <connection>   [--config <file>]
 ```
 
@@ -55,8 +56,22 @@ kodemancer key set <connection> | key list | key remove <connection>   [--config
   where no scenario passed exits 9.
 - `models` lists the catalog (limits, prices in USD per million tokens, lab) and warns when the snapshot
   is unverified.
-- `config check` validates the config, shows whether each connection's key is available (never the key),
-  and resolves each tier and the reviewer (cross-lab rule). `--test-keys` also sends one short request per
+- The catalog is live (M3-27): one GET of `https://models.dev/api.json` (no keys, User-Agent `Kodemancer`, at most
+  20 MB and 15 s), kept at `%LOCALAPPDATA%\Kodemancer\catalog.json` (Linux: `$XDG_DATA_HOME/kodemancer/catalog.json`
+  or `~/.local/share/kodemancer/catalog.json`) with its fetch date and URL. It is refreshed before a run when older
+  than 24 h, and fetched at once when a configured model is not in it. Offline or on a bad answer the old copy (else
+  the embedded snapshot) is used and a warning names the code; a run is never blocked. `catalog refresh` forces a
+  fetch and prints the source, date and model count (exit 5 when the fetch fails). A model with no price found
+  counts as $0 and the CLI says so: `price_unknown: No price found for <model> on <connection>; spend shows as $0`
+  (in `config check`, after `run`, in `report`, and on stderr with `receipt`; each receipt's `prices` lists the
+  source and catalog date of its models). With a spending limit, an unpriced model is still refused. A configured
+  model models.dev no longer lists keeps its snapshot entry, and `config check`, `run`, `--max-usd`, `deliver` and `plan` say so
+  (`price_unverified`: those prices are unverified). After a failed fetch the automatic refresh waits up to 1 h; a
+  fetched document with far fewer models than the copy is refused (`catalog_suspicious`) and the copy kept
+  (`catalog refresh --accept-smaller` takes it anyway). A configured model still missing from a copy under 1 h old
+  is not fetched for again; `config check` and `run` say how long ago the copy was fetched and how to retry.
+- `config check` validates the config, shows the catalog's source and age, whether each connection's key is
+  available (never the key), and resolves each tier and the reviewer (cross-lab rule). `--test-keys` also sends one short request per
   connection (through a tier that uses it) and reports OK, `KEY REFUSED` (HTTP 401/403) or `UNREACHABLE`. A 401/403
   is never retried; a 429, 5xx or failed connection may be retried on the transport's usual schedule within the 30 s
   limit. At the limit the last answer is reported, or `UNREACHABLE (timeout)` when a retry was still in flight.

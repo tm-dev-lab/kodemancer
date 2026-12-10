@@ -15,6 +15,7 @@ public enum CliCommand
     Eval,
     Models,
     ConfigCheck,
+    CatalogRefresh,
     KeySet,
     KeyList,
     KeyRemove,
@@ -80,7 +81,7 @@ public sealed record CliArgs(CliCommand Command)
 
     /// <summary>
     /// Value-less switches: <c>--decide</c>, <c>--plan-review</c> (M2-17), <c>--final-verification</c> (M2-18), <c>plan --restart</c> and
-    /// <c>config check --test-keys</c> (M3-25); all off by default.
+    /// <c>config check --test-keys</c> (M3-25) and <c>catalog refresh --accept-smaller</c> (M3-27); all off by default.
     /// </summary>
     public IReadOnlySet<string> Flags { get; init; } = new HashSet<string>();
 }
@@ -94,6 +95,7 @@ public static class CliArgsParser
         [CliCommand.Eval] = ["--tier", "--scenario", "--scenarios-dir", "--max-steps", "--config", "--loop-off"],
         [CliCommand.Models] = ["--provider"],
         [CliCommand.ConfigCheck] = ["--config", "--test-keys"],
+        [CliCommand.CatalogRefresh] = ["--accept-smaller"],
         [CliCommand.KeySet] = ["--config"],
         [CliCommand.KeyList] = ["--config"],
         [CliCommand.KeyRemove] = ["--config"],
@@ -108,7 +110,7 @@ public static class CliArgsParser
         [CliCommand.Report] = ["--repo"],
     };
 
-    private static readonly string[] Switches = ["--decide", "--plan-review", "--restart", "--final-verification", "--test-keys"];
+    private static readonly string[] Switches = ["--decide", "--plan-review", "--restart", "--final-verification", "--test-keys", "--accept-smaller"];
 
     private static readonly Dictionary<string, CliCommand> DeliveryVerbs = new(StringComparer.Ordinal)
     {
@@ -157,6 +159,12 @@ public static class CliArgsParser
                 rest.RemoveAt(0);
                 command = CliCommand.ConfigCheck;
                 break;
+            case "catalog" when rest.Count > 0 && rest[0] == "refresh":
+                rest.RemoveAt(0);
+                command = CliCommand.CatalogRefresh;
+                break;
+            case "catalog":
+                return Fail("expected `catalog refresh`");
             case "key":
                 CliCommand? sub = rest.Count == 0 ? null : rest[0] switch
                 {

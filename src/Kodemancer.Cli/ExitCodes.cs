@@ -56,7 +56,7 @@ public static class ExitCodes
           2  usage or config error (arguments, config file, missing or env: key, pricing_unknown, lab_unknown)
           3  step ceiling reached (steps_exhausted)
           4  budget cap reached (budget)
-          5  provider failed or broke the protocol (provider_error, port_error)
+          5  provider failed or broke the protocol (provider_error, port_error); `catalog refresh` could not fetch
           6  cancelled (Ctrl+C)
           7  stopped by repeated permission denials (denials): a human decision is needed
           8  repeated or stalled (the loop guard stopped the agent)

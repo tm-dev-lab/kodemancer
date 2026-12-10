@@ -41,7 +41,7 @@ public static class EvalCommand
             host.Err.WriteLine($"error: no scenario `{cli.Scenario}` in {dir}");
             return ExitCodes.Usage;
         }
-        var catalog = CliApp.Catalog(host, warn: true);
+        var catalog = await CliApp.CatalogAsync(host, file.Config, ct).ConfigureAwait(false);
         var observer = new RunObserver(TextWriter.Null, SessionLog.Disabled);
         var binder = new ModelBinder(file.Config, catalog, host.Context, n => host.Err.WriteLine("  notice: " + n));
         var resolved = binder.Resolve(cli.Tier);

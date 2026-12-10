@@ -31,6 +31,15 @@ public sealed class HostContext
 
     public string CurrentDirectory { get; init; } = Environment.CurrentDirectory;
 
+    /// <summary>M3-27: the folder of the catalog's local copy (tests: a temp folder); null uses <see cref="HostPaths.DataDirectory"/>.</summary>
+    public string? CatalogFolder { get; init; }
+
+    /// <summary>M3-27: the HTTP handler of the catalog fetch (tests: a fake; no real network); null uses the system's (proxy settings included).</summary>
+    public Func<HttpMessageHandler>? CatalogHandler { get; init; }
+
+    /// <summary>M3-27: the clock that ages the catalog's local copy (tests: a manual clock).</summary>
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
     /// <summary><c>setup-done</c>: the host's persistent environment (tests: a fake registry).</summary>
     public IHostEnvironmentSource HostEnvironment { get; init; } = new RegistryEnvironment();
 

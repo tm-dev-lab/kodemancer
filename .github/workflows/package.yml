@@ -61,9 +61,23 @@ jobs:
 
       # Without keys the check reports the missing keys and exits 2 (usage/config error). Any other code fails
       # (1 is an internal error); the output must be the check's own report.
+      # Offline (M3-27 review F-02): LOCALAPPDATA points under RUNNER_TEMP, seeded with a catalog copy fetched "now" (the
+      # embedded snapshot plus the fetched-at marker), so neither the 24 h refresh nor the unknown-model fetch runs and the
+      # runner's own %LOCALAPPDATA% is never written. The step fails if the copy changed or a refresh was attempted.
       - name: Smoke - config check
         shell: pwsh
         run: |
+          $local = Join-Path $env:RUNNER_TEMP 'localappdata'
+          $data = Join-Path $local 'Kodemancer'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          $snapshot = [IO.File]::ReadAllText((Resolve-Path src\Kodemancer.Core\Catalog\models-snapshot.json)).TrimStart([char]0xFEFF).TrimStart()
+          if (-not $snapshot.StartsWith('{')) { throw 'the embedded snapshot is not a JSON object' }
+          $now = [DateTimeOffset]::UtcNow.ToString('o', [Globalization.CultureInfo]::InvariantCulture)
+          $meta = '{"_kodemancer":{"fetchedAt":"' + $now + '","sourceUrl":"https://models.dev/api.json"},'
+          $copy = Join-Path $data 'catalog.json'
+          [IO.File]::WriteAllText($copy, $meta + $snapshot.Substring(1), [Text.UTF8Encoding]::new($false))
+          $before = (Get-FileHash $copy).Hash
+          $env:LOCALAPPDATA = $local
           $cfg = Join-Path $env:RUNNER_TEMP 'config.sample.json'
           Copy-Item docs\config.sample.json $cfg
           $out = & out\kodemancer\kodemancer.exe config check --config $cfg 2>&1 | Out-String
@@ -72,6 +86,9 @@ jobs:
           Write-Host "exit code: $code"
           if ($code -notin 0, 2) { throw "config check exited $code (expected 0 or 2)" }
           if ($out -notmatch 'connections:') { throw 'config check did not print its report' }
+          if ($out -match 'could not be refreshed') { throw 'config check tried to refresh the catalog (it must stay offline)' }
+          if ($out -notmatch 'catalog: models\.dev') { throw 'config check did not use the seeded catalog copy' }
+          if ((Get-FileHash $copy).Hash -ne $before) { throw 'config check replaced the seeded catalog copy (a live fetch ran)' }
           $global:LASTEXITCODE = 0  # exit 2 is expected without keys
 
       # No end-to-end run_command check: the CLI has no fake-provider or eval mode that runs without a real key

@@ -13,7 +13,7 @@ namespace Kodemancer.Core.Delivery.Runner;
 internal static class RunnerReceipt
 {
     public static byte[] Build(string specId, TaskDocument doc, TaskState task, IntegrationFacts facts, DateTimeOffset now,
-        FinalFixConfirmedBy? confirmedBy = null)
+        FinalFixConfirmedBy? confirmedBy = null, IReadOnlyList<PriceRecord>? prices = null)
     {
         // DLV-048: the receipt is committed; executor text is redacted fail-closed (proof output already is).
         static string R(string text) => ProofRunner.RedactOrWithhold(SecretRedactor.Redact, text);
@@ -38,6 +38,9 @@ internal static class RunnerReceipt
             StartedAt = task.AttemptLog.Count > 0 ? task.AttemptLog[0].StartedAt : now,
             CompletedAt = now,
             ConfirmedBy = confirmedBy,
+            // M3-27: the price source of each model of the task, from the spec's price log (persisted, so a resume agrees).
+            Prices = PriceLog.For(prices ?? [], task.AttemptLog.Select(a => a.Model ?? "").Append(task.ReviewerModel ?? ""),
+                task.AttemptLog.Count > 0 ? task.AttemptLog[0].StartedAt : now, now),
             DecidedAlone = task.DecidedAlone, // M3-24: redacted when recorded (AloneDecision.Of)
         }.ToJson();
     }

@@ -56,6 +56,12 @@ public sealed record Receipt
 
     public IReadOnlyList<string> Pending { get; init; } = [];
 
+    /// <summary>
+    /// M3-27: where the prices of the task's models came from (catalog source and date), or that no price was found
+    /// (<see cref="PriceRecord.Priced"/> false: that model's spend counts as $0). Empty in receipts made before M3-27.
+    /// </summary>
+    public IReadOnlyList<PriceRecord> Prices { get; init; } = [];
+
     /// <summary>M2-26: for the <c>final_fix</c> task only, who confirmed it (the human or the run's mode, Guided or Autonomous).</summary>
     public FinalFixConfirmedBy? ConfirmedBy { get; init; }
 

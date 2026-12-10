@@ -8,6 +8,7 @@ using Kodemancer.Core.Git.Worktrees;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Permissions;
 using Kodemancer.Hosting;
+using Kodemancer.Hosting.Catalog;
 using Kodemancer.Hosting.Delivery;
 
 namespace Kodemancer.Cli;
@@ -97,6 +98,10 @@ public static class DeliveryCommands
             if (bytes is null)
                 return Fail(host, $"no receipt for {cli.SpecId}/{cli.TaskId}: no record of execution (the task is not integrated)");
             host.Out.WriteLine(Encoding.UTF8.GetString(bytes));
+            // M3-27: the receipt records it; say it plainly too (stderr keeps stdout pure JSON).
+            if (Kodemancer.Core.Delivery.Receipt.FromJson(bytes).TryGetValue(out var receipt))
+                foreach (var r in receipt.Prices.Where(p => !p.Priced))
+                    host.Err.WriteLine(PriceNotes.NoPriceFound(r.Model, r.Connection));
             return ExitCodes.Done;
         });
     }
@@ -132,11 +137,28 @@ public static class DeliveryCommands
             if (state.Handoff is { } handoff)
                 host.Out.WriteLine(HandoffLine(handoff).TrimStart());
             host.Out.WriteLine($"Total cost: {(spend is null ? "unknown (the spend log cannot be read)" : $"{Usd(spend.Spec.Usd)} over {spend.Spec.Calls} model calls")}");
+            foreach (var line in PriceLines(paths, state.SpecId, spend))
+                host.Out.WriteLine(line);
             host.Out.WriteLine(pending.Count == 0 ? "Pending: none" : "Pending:");
             foreach (var p in pending)
                 host.Out.WriteLine("- " + R(p));
             return ExitCodes.Done;
         });
+    }
+
+    /// <summary>
+    /// M3-27: where the spec's prices came from (the latest record of each model that spent), and a plain
+    /// <c>price_unknown</c> line for each model with no price found: its spend shows as $0, never silently.
+    /// </summary>
+    internal static IEnumerable<string> PriceLines(DeliveryPaths paths, string specId, SpendSummary? spend)
+    {
+        var all = PriceLog.For(PriceLog.Read(paths.PriceFile(specId)), spend?.PerModel.Keys ?? [], DateTimeOffset.MinValue, DateTimeOffset.MaxValue);
+        var latest = PriceLog.For(all, spend?.PerModel.Keys ?? [], DateTimeOffset.MaxValue, DateTimeOffset.MaxValue);
+        foreach (var source in latest.Where(r => r.Priced).Select(r => r.CatalogDate is { } d ? $"{r.Source}, as of {d.UtcDateTime:yyyy-MM-dd}" : r.Source).Distinct())
+            yield return "Prices: " + source;
+        // any unpriced record of a model that spent: part of its spend may be $0
+        foreach (var r in all.Where(r => !r.Priced).DistinctBy(r => (r.Model, r.Connection)))
+            yield return PriceNotes.NoPriceFound(r.Model, r.Connection);
     }
 
     internal static byte[]? ReadReceipt(GitRepository main, string spec, string task) =>

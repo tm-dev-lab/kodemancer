@@ -47,6 +47,9 @@ public static class Program
         BackendOverride = _ => backend?.Invoke() ?? Script.Backend(),
         LocalDataRoot = localData,
         CrashPoint = crashPoint,
+        // M3-27: never the real models.dev, never the user's data folder: offline, under the eval's local data.
+        CatalogFolder = Path.Combine(localData, "catalog"),
+        CatalogHandler = new FakeCatalogHandler().Factory,
     };
 
     private static int Check(string[] files)

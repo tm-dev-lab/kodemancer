@@ -29,7 +29,8 @@ public static class PlanCommand
         };
         // Progress lines go to stderr as the session runs; the session log is the service's.
         var progress = new RunObserver(host.Err, SessionLog.Disabled);
-        var ran = await PlanService.RunAsync(host.Context, request, () => CliApp.Catalog(host, warn: true), progress.Loop, ct).ConfigureAwait(false);
+        var catalog = await CliApp.CatalogAsync(host, CliApp.ConfigOrNull(host, cli.Config, cli.Repo), ct, spendCap: true).ConfigureAwait(false); // F-04: a cap may come from the consent, and spend shows in report
+        var ran = await PlanService.RunAsync(host.Context, request, () => catalog, progress.Loop, ct).ConfigureAwait(false);
         if (!ran.TryGetValue(out var result))
             return DeliveryCommands.Fail(host, ran.Error);
         var outcome = result.Outcome;

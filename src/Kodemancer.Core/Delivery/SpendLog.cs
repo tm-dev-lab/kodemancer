@@ -40,7 +40,12 @@ public static class SpendLog
     public static Result<bool, DeliveryError> Append(string path, SpendEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var line = JsonSerializer.SerializeToUtf8Bytes(entry, DeliveryJson.Line);
+        return AppendLine(path, JsonSerializer.SerializeToUtf8Bytes(entry, DeliveryJson.Line));
+    }
+
+    /// <summary>Appends one JSON line (crash-safe, shared with readers); also used by <see cref="PriceLog"/>.</summary>
+    internal static Result<bool, DeliveryError> AppendLine(string path, byte[] line)
+    {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
