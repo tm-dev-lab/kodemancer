@@ -43,7 +43,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   `.gitattributes`, long paths; nested `.git`; filter drivers and fsmonitor never run; native
   binaries for win-x64/arm64 and publish size; `*.lock` left by a killed call. Numbers in the
   Decision Log; stop and ask on failure. Tier complex. Rules DLV-085, 087, 089; ch03 q3, q4.
-- [ ] **M2-02** Git core (`Core/Git`): open by explicit path ignoring `GIT_DIR`-style variables
+- [x] **M2-02** Git core (`Core/Git`): open by explicit path ignoring `GIT_DIR`-style variables
   (DLV-087); validate ids and refs (DLV-007); per-commit identity fallback (DLV-084); broad staging
   through exactly one function, lock-tested (DLV-086); detach nested repos, never stage gitlinks
   (DLV-085); byte-exact rename-aware status (DLV-088); find the integration commit by exact prefix
@@ -203,6 +203,17 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   `file_busy`, `lock_unverifiable`. Noted: an unknown nested front matter field fails the file
   (`invalid_yaml`) instead of warning; a read-only target on Windows reports `file_busy`; a residual
   race when two contenders clear a crash-left takeover marker at the same instant.
+- 2026-12-10: M2-02 done after one review round (same complex executor). `Core/Git`: open by path,
+  name/SHA validation, identity (config read only on the main repository), one staging function
+  (repeats detach until no nested repository is left, into `<GitDir>/kodemancer-nested/`; handles
+  file/dir/link shape changes; verifies the index before writing), rename-aware status,
+  integration-commit search with revert detection, in-memory squash, tree compare, native ref CAS
+  with reflog identity and native worktree prune (11 `LibraryImport`s, one library-name constant).
+  Review F1 nested-in-nested repos failed staging; F2 a tracked file turned into a folder failed
+  staging; F3 the detach target could be inside the working tree and get staged; F4 bad paths threw.
+  +624 code lines. Windows CI green. Noted for M2-03: moving a nested `.git` cannot cross volumes
+  (repo on `D:`, worktrees under `%LOCALAPPDATA%` on `C:`): add a copy-then-delete fallback or
+  choose worktree locations on the repo's volume.
 
 ## Decision Log
 

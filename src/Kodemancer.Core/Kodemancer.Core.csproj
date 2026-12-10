@@ -4,13 +4,22 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- M2-02: LibraryImport (NativeGit.cs) marshals arrays through generated unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- M2-02: the DLV-085 race test drives GitStaging.Detach directly (a link swapped in after status). -->
+    <InternalsVisibleTo Include="Kodemancer.Core.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Catalog\models-snapshot.json" LogicalName="Kodemancer.Core.Catalog.models-snapshot.json" />
   </ItemGroup>
 
   <ItemGroup>
+    <!-- M2-01 spike: 0.32.0 pins LibGit2Sharp.NativeBinaries 2.0.324 (libgit2 1.8.6, native git2-5853918). -->
+    <PackageReference Include="LibGit2Sharp" Version="0.32.0" />
     <PackageReference Include="YamlDotNet" Version="18.1.1" />
   </ItemGroup>
 

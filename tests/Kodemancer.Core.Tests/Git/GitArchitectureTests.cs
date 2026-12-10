@@ -1,0 +1,57 @@
+using System.Text.RegularExpressions;
+
+namespace Kodemancer.Core.Tests.Git;
+
+/// <summary>Source scans that hold Git invariants for code not written yet.</summary>
+public sealed partial class GitArchitectureTests
+{
+    /// <summary>DLV-086: broad staging (any index write by path) lives in GitStaging.cs only.</summary>
+    [Fact]
+    public void Sources_StageOnlyThroughGitStaging_DLV086()
+    {
+        var offenders = Sources("src")
+            .Where(f => !f.EndsWith(Path.Combine("Git", "GitStaging.cs"), StringComparison.Ordinal))
+            .Where(f => Staging().IsMatch(File.ReadAllText(f)))
+            .ToList();
+        Assert.Empty(offenders);
+    }
+
+    /// <summary>M2-01 trap: <c>.Config</c> is read in GitIdentity.cs only, which refuses a worktree repository.</summary>
+    [Fact]
+    public void Sources_ReadConfigOnlyInGitIdentity()
+    {
+        var offenders = Sources("src")
+            .Where(f => !f.EndsWith(Path.Combine("Git", "GitIdentity.cs"), StringComparison.Ordinal))
+            .Where(f => File.ReadAllText(f).Contains("LibGit2Sharp", StringComparison.Ordinal))
+            .Where(f => ConfigAccess().IsMatch(File.ReadAllText(f)))
+            .ToList();
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Scan_FindsTheStagingCallsItGuards()
+    {
+        Assert.Matches(Staging(), "Commands.Stage(repo, \"*\");");
+        Assert.Matches(Staging(), "repo.Index.Add(path);");
+        Assert.Matches(Staging(), "repo.Index.Remove(path);");
+        Assert.Matches(ConfigAccess(), "var c = repo.Config;");
+        Assert.Single(Sources("src"), f => f.EndsWith(Path.Combine("Git", "GitStaging.cs"), StringComparison.Ordinal));
+    }
+
+    private static IEnumerable<string> Sources(string folder)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Kodemancer.slnx")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        var sep = Path.DirectorySeparatorChar;
+        return Directory.EnumerateFiles(Path.Combine(dir.FullName, folder), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{sep}obj{sep}", StringComparison.Ordinal) && !f.Contains($"{sep}bin{sep}", StringComparison.Ordinal));
+    }
+
+    [GeneratedRegex(@"Commands\s*\.\s*(Stage|Unstage|Remove)\s*\(|\.Index\s*\.\s*(Add|Remove|Replace)\s*\(")]
+    private static partial Regex Staging();
+
+    [GeneratedRegex(@"\.Config\b(?!\s*=)")]
+    private static partial Regex ConfigAccess();
+}
