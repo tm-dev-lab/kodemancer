@@ -160,8 +160,8 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 - [x] **M2-19** Deliver to the user's branch (O4): at COMPLETED fast-forward the user's base branch
   only if it has not moved and the checkout is clean, else leave the branch and say so; never
   touches a dirty checkout. Tier normal, Win CI. Deps M2-13. Est. 150.
-- [ ] **M2-20** Plan and docs sync: rulebook ch03/ch04 notes, BLUEPRINT wording after O1-O5. Tier
-  mechanical. Deps owner answers.
+- [ ] **M2-20** Plan and docs sync: rulebook ch03/ch04 notes, BLUEPRINT wording after O1-O5
+  (principle 5 loses the line number). Tier mechanical. Deps owner answers (given 2026-12-10).
 - [ ] **M2-21** Real-model exit run (owner): plan a 5-task spec on a sample repo, approve,
   `deliver`; kill the process tree mid-executor, mid-review and mid-integration, `deliver` again;
   record cost, receipts, reruns, loop extras on/off (M1 Q6), M2-17/M2-18 on/off. Deps M2-14, M2-16.
@@ -176,24 +176,31 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   own concurrent loads must never make a save or a load fail; robust retry or in-process
   coordination, stronger sharing test. Tier normal, Win CI. Deps M2-04. Est. 80.
 
+- [ ] **M2-24** Escalation policy per O2: default `TierEscalation.FromSecondRejection` (a test-gate
+  block counts as a rejection); when the human resumes a BLOCKED task, the tier resets to the
+  planned tier. Tier normal. Deps M2-11. Est. 60.
+- [ ] **M2-25** Advance a checked-out base (O4): when the user's base branch is checked out, has not
+  moved, and the checkout is clean (no tracked changes, no untracked or ignored files the
+  fast-forward would overwrite), fast-forward it and update the working tree; any doubt → keep the
+  printed command (M2-19). Never overwrite a user file. Tier complex, Win CI. Deps M2-19. Est. 200.
+- [ ] **M2-26** Automatic final fix in Autonomous mode (O5): the `final_fix` task is created and
+  delivered without confirmation in Autonomous mode; other modes keep the confirmation; the second
+  failure still completes with the failure reported. Tier normal. Deps M2-18. Est. 80.
+
 ## Open decisions (owner)
 
-- **O1 Line budget (principle 5).** ~24.7k raw lines (~19.3k non-blank) before M2; M2 adds ~6.5k;
-  M3 to come. (a) count non-blank, non-comment shipped lines and raise the v1 target to ~35k;
-  (b) keep 25k raw and cut (providers, Nants-only loop extras after the M1 eval); (c) 25k as a soft
-  guide, reported per milestone. Recommended (a).
-- **O2 Tier escalation (Q13, DLV-071).** (a) every rejection (BLUEPRINT today); (b) from the 2nd
-  rejection or a test-gate block, reset to the planned tier when the human resumes; (c) never.
-  Recommended (b). M2-11 makes it a policy parameter.
-- **O3 May the reviewer run commands?** (a) read-only; the app's proof output is the evidence;
-  reword §4.1; (b) may run the task's proof commands only. Recommended (a); M2-09 implements (a).
-- **O4 Where delivery lands (ch03 q2).** (a) integrate into `kodemancer/<spec>` (not checked out);
-  at COMPLETED fast-forward the user's base if unmoved and clean, else leave the branch; (b) into the
-  checked-out branch, updating the checkout per task; (c) leave the spec branch for the user to
-  merge. Also: spec, tasks and receipts committed or untracked. Recommended (a) with committed
-  receipts. Only M2-19 depends on it.
-- **O5 Final verification (Q17, DLV-095).** (a) keep, fix task always human-confirmed, flag,
-  measured in M2-21; (b) automatic fix task in Autonomous; (c) drop for v1. Recommended (a).
+Answered by the owner on 2026-12-10 (see Decision Log):
+
+- **O1 Line budget:** dropped. The product is not limited by a line count; principle 5 keeps
+  "small on purpose" as a design value without a number (M2-20 rewords the BLUEPRINT).
+- **O2 Tier escalation:** (b) from the 2nd rejection or a test-gate block; reset to the planned
+  tier when the human resumes (M2-24).
+- **O3 Reviewer commands:** (a) read-only; the app's proof output is the evidence (as built).
+- **O4 Where delivery lands:** (a) as built, plus: also fast-forward a checked-out base when it is
+  safe (M2-25).
+- **O5 Final verification:** (b) in Autonomous mode the `final_fix` task is created and run
+  without asking (M2-26); in other modes it stays human-confirmed. Still behind the flag until
+  M2-21.
 
 ## Progress
 
@@ -458,6 +465,9 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 
 ## Decision Log
 
+- 2026-12-10 (owner answers O1-O5): O1 no line budget at all ("limiting the product by lines of
+  code makes no sense"); O2 (b); O3 (a); O4 auto-advance a checked-out base too, when safe; O5
+  automatic fix task in Autonomous mode. Follow-ups M2-24, M2-25, M2-26; M2-20 rewords the docs.
 - 2026-12-10 (market check, `docs/research/nants-market-audit.md`): the items below follow the
   audit's recommendation without asking; each simplifies Nants-only machinery or matches the
   BLUEPRINT and the ch03 Dropped list. The owner may veto.
