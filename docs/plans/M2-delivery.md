@@ -172,7 +172,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   deny a force push through a `+refspec`; mask the credential after `Authorization: Basic`;
   have `HeadTailBuffer` return the real head/tail cut positions so `DropCutLines` cannot be fooled
   by a forged marker. Tier complex. Deps M2-06. Before M2-05 reuses `ProofEntryCheck`.
-- [ ] **M2-23** State file contention on Windows (follow-up from the M2-18 CI flake, DLV-006): our
+- [x] **M2-23** State file contention on Windows (follow-up from the M2-18 CI flake, DLV-006): our
   own concurrent loads must never make a save or a load fail; robust retry or in-process
   coordination, stronger sharing test. Tier normal, Win CI. Deps M2-04. Est. 80.
 
@@ -235,6 +235,17 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-23 done after one review round (fixed one tier up, complex). Root cause of the
+  M2-18 CI flake: starvation, a reader looping Load reopened the file right after each close, so a
+  save's bounded retry (~0.45 s) kept meeting an open handle (a Windows replace fails with any handle
+  open). `SharedFile.Guard(path)`: one in-process lock per full path (case-insensitive on
+  Windows/macOS) around each load's open+read and each save's compare+replace; across processes a
+  3 s jittered exponential retry, then `file_busy` as before. Compare-before-write (DLV-005) is now the
+  only compare, under the guard right before the move. Round 1 F1: a nested retry slept up to 3 s
+  while holding the guard and read contention never reached the outer retry; now a retry under the
+  held guard runs once and propagates, only the outermost one sleeps (after releasing). Tests: 2
+  readers x 500 saves, read-side contention during a save, nested retry, `SleepsUnderGuard == 0`.
+  Notes: an external_edit save may leave an empty folder; `Locks` never pruned. Windows CI green.
 - 2026-12-10: M2-15 done after one review round (fixed one tier up, complex) plus a merge of main.
   The runner now keeps the request on the parked task (`TaskState.HostSetup`, fields redacted at park
   time; a verify changed by redaction is `VerifyWithheld` and never run). `HostSetupResume` behind

@@ -14,7 +14,8 @@ public sealed record FileSnapshot(bool Exists, byte[] Bytes, string? Hash)
 /// file to have now (null: the file must not exist); if the file changed underneath, nothing is written and the
 /// result is <c>external_edit</c>. The content is written to a temp file in the same folder and moved over the target.
 /// Sharing (see <see cref="SharedFile"/>): on Windows any open handle, ours included, blocks the replace; it is
-/// retried briefly (our reads are short) and then is <c>file_busy</c>, never a half-written file.
+/// done under the in-process lock our reads take, retried for a few seconds against other processes, and then is
+/// <c>file_busy</c>, never a half-written file.
 /// </summary>
 public static class AtomicFile
 {
@@ -25,16 +26,7 @@ public static class AtomicFile
     {
         try
         {
-            if (!File.Exists(path))
-            {
-                return FileSnapshot.Missing;
-            }
-            var bytes = SharedFile.ReadAllBytes(path);
-            return new FileSnapshot(true, bytes, Hash(bytes));
-        }
-        catch (FileNotFoundException)
-        {
-            return FileSnapshot.Missing; // Removed between the check and the open.
+            return Snapshot(path, SharedFile.ReadAllBytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -42,13 +34,27 @@ public static class AtomicFile
         }
     }
 
+    /// <summary>The file read with <paramref name="read"/>; I/O failures other than a missing file throw.</summary>
+    private static FileSnapshot Snapshot(string path, Func<string, byte[]> read)
+    {
+        if (!File.Exists(path))
+        {
+            return FileSnapshot.Missing;
+        }
+        try
+        {
+            var bytes = read(path);
+            return new FileSnapshot(true, bytes, Hash(bytes));
+        }
+        catch (FileNotFoundException)
+        {
+            return FileSnapshot.Missing; // Removed between the check and the open.
+        }
+    }
+
     /// <summary>Writes <paramref name="bytes"/> if the file still has <paramref name="expectedHash"/>; returns the new hash.</summary>
     public static Result<string, DeliveryError> Write(string path, ReadOnlySpan<byte> bytes, string? expectedHash)
     {
-        if (Compare(path, expectedHash) is { } changed)
-        {
-            return changed;
-        }
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
         var temp = Path.Combine(dir, "." + Path.GetFileName(path) + "." + Guid.NewGuid().ToString("N") + ".tmp");
         try
@@ -59,12 +65,16 @@ public static class AtomicFile
                 fs.Write(bytes);
                 fs.Flush(flushToDisk: true);
             }
-            // On Windows any open handle blocks the replace, even one sharing Delete: the move is retried briefly
-            // (our reads are short) and then reported as file_busy with the target unchanged. The compare is
-            // repeated right before every move: whoever held the file during a retry may have changed it (DLV-005).
-            var refused = SharedFile.Retry(() =>
+            // On Windows any open handle blocks the replace, even one sharing Delete. Our own reads of this path take
+            // the same in-process lock, so they cannot hold it during the move; other processes' handles are retried
+            // (bounded, jittered) and then reported as file_busy with the target unchanged. The compare runs right
+            // before every move attempt, under the lock: whoever held the file meanwhile may have changed it (DLV-005).
+            // It is the only compare, so every read-side contention of a save meets it: the read is a single attempt
+            // whose contention throws to this Retry, which releases the lock to sleep. A changed file is reported
+            // after the temp file was written; the temp file is then removed.
+            var refused = SharedFile.Retry(path, () =>
             {
-                if (Compare(path, expectedHash) is { } error)
+                if (Changed(path, Snapshot(path, SharedFile.ReadOnce), expectedHash) is { } error)
                 {
                     return error;
                 }
@@ -85,14 +95,9 @@ public static class AtomicFile
         }
     }
 
-    /// <summary>Null when the file still has <paramref name="expectedHash"/>; else <c>external_edit</c> or the read error.</summary>
-    private static DeliveryError? Compare(string path, string? expectedHash)
+    /// <summary>Null when the file <paramref name="now"/> still has <paramref name="expectedHash"/>; else <c>external_edit</c>.</summary>
+    private static DeliveryError? Changed(string path, FileSnapshot now, string? expectedHash)
     {
-        var current = Read(path);
-        if (!current.TryGetValue(out var now))
-        {
-            return current.Error;
-        }
         if (string.Equals(now.Hash, expectedHash, StringComparison.Ordinal))
         {
             return null;

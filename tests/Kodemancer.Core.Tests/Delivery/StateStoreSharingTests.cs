@@ -1,4 +1,5 @@
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Models;
 
 namespace Kodemancer.Core.Tests.Delivery;
 
@@ -55,7 +56,7 @@ public sealed class StateStoreSharingTests : IDisposable
         var hash = store.Save(State(SpecStatus.Draft), null).Value.Hash;
         using var stop = new CancellationTokenSource();
         var loadErrors = new System.Collections.Concurrent.ConcurrentBag<string>();
-        var reader = new Thread(() =>
+        var readers = Enumerable.Range(0, 2).Select(_ => new Thread(() =>
         {
             while (!stop.IsCancellationRequested)
             {
@@ -65,10 +66,10 @@ public sealed class StateStoreSharingTests : IDisposable
                     loadErrors.Add(r.Error.ToString());
                 }
             }
-        });
-        reader.Start();
+        })).ToList();
+        readers.ForEach(t => t.Start());
         var saveErrors = new List<string>();
-        for (var i = 0; i < 200; i++)
+        for (var i = 0; i < 500; i++)
         {
             var r = store.Save(State(i % 2 == 0 ? SpecStatus.InProgress : SpecStatus.Draft), hash);
             if (r.IsSuccess)
@@ -81,8 +82,73 @@ public sealed class StateStoreSharingTests : IDisposable
             }
         }
         stop.Cancel();
-        Assert.True(reader.Join(TimeSpan.FromSeconds(30)));
+        Assert.All(readers, t => Assert.True(t.Join(TimeSpan.FromSeconds(30))));
         Assert.Empty(saveErrors);
         Assert.Empty(loadErrors);
     }
+
+    /// <summary>
+    /// Another handle that shares nothing (Windows: FileShare.None; Unix: .NET's advisory lock, which our shared read
+    /// also takes) makes the save's compare-before-write read contend. The contention reaches the outermost retry,
+    /// which sleeps without holding the in-process lock, so the save goes through once the handle closes and a
+    /// concurrent Load is not stalled behind the save's sleeps for the whole budget.
+    /// </summary>
+    [Fact]
+    public async Task Save_WhileReadSideIsContendedThenReleased_SucceedsWithoutSleepingUnderTheGuard_DLV006()
+    {
+        var store = new StateStore(Paths);
+        var file = Paths.StateFile("M2");
+        var first = store.Save(State(SpecStatus.Draft), null).Value;
+        var sleepsBefore = Volatile.Read(ref SharedFile.Sleeps);
+        var holder = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
+        var release = Task.Delay(300).ContinueWith(_ => holder.Dispose());
+        var load = Task.Run(() =>
+        {
+            Thread.Sleep(50); // Starts while the save is already retrying.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var r = new StateStore(Paths).Load("M2");
+            return (r.IsSuccess ? null : r.Error.ToString(), clock.Elapsed);
+        });
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Result<StateSnapshot, DeliveryError> saved;
+        try
+        {
+            saved = store.Save(State(SpecStatus.InProgress), first.Hash);
+        }
+        finally
+        {
+            await release; // The handle is closed before any assert (and before Dispose deletes the folder).
+        }
+        var saveTime = clock.Elapsed;
+        var (loadError, loadTime) = await load;
+
+        Assert.True(saved.IsSuccess, saved.IsSuccess ? null : saved.Error.ToString());
+        Assert.True(saveTime < TimeSpan.FromSeconds(3), $"save took {saveTime}");
+        Assert.True(loadError is null, loadError);
+        Assert.True(loadTime < TimeSpan.FromSeconds(2), $"load took {loadTime}");
+        Assert.True(Volatile.Read(ref SharedFile.Sleeps) > sleepsBefore); // The contention was retried, not absent.
+        Assert.Equal(0, Volatile.Read(ref SharedFile.SleepsUnderGuard));
+        Assert.Equal(SpecStatus.InProgress, store.Load("M2").Value.State!.Status);
+        Assert.Empty(Directory.GetFiles(Paths.StateDir, "*.tmp"));
+    }
+
+    [Fact]
+    public void Retry_NestedUnderTheGuard_RunsOnceAndPropagatesContentionWithoutSleeping_DLV006()
+    {
+        var path = Path.Combine(_repo, "nested.json");
+        var attempts = 0;
+        var outer = 0;
+        var result = SharedFile.Retry(path, () =>
+        {
+            outer++;
+            // The inner retry must not sleep under the outer attempt's lock: it throws straight to the outer retry.
+            return SharedFile.Retry(path, () => ++attempts < 3 ? throw Contention() : attempts);
+        });
+        Assert.Equal(3, result);
+        Assert.Equal(3, outer); // Each contention was retried by the outermost retry, one attempt per inner call.
+        Assert.Equal(0, Volatile.Read(ref SharedFile.SleepsUnderGuard));
+    }
+
+    private static IOException Contention() =>
+        new("busy", OperatingSystem.IsWindows() ? 32 : OperatingSystem.IsMacOS() ? 35 : 11);
 }
