@@ -410,6 +410,17 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   and one always-reachable Pause for everything; (10) the dangerous class is enforced by the Job Object and
   the project-folder boundary, not by matching command text alone; network access stays as in Full auto
   today (package installs need it). Tier complex. Deps M3-08. Est. 650.
+- [ ] **M3-25** CLI fixes from the owner's first Windows run (2026-12-10; Core + Hosting + Cli, Linux):
+  (1) the model catalog gains the Claude 5 family (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`,
+  lab anthropic) with limits and prices from a verified source (models.dev or the provider's page; never from
+  memory), so `--max-usd`, spend and reports work (today: `pricing_unknown`, cost shown as $0);
+  (2) `plan <spec> "<new request>"` on a spec with pending questions says so and offers to restart planning
+  instead of silently repeating the old questions (the request is ignored today);
+  (3) `plan` on a repository with no commits says so plainly (today it asks where the code is);
+  (4) `key set` refuses an empty key and warns on an unexpected shape; `config check --test-keys` makes one
+  minimal request per connection and reports a refused key (401) before the first run;
+  (5) review the `scope_cite` warning for a task citing a tool name such as `Node.js` (noise for the user).
+  Tier normal. Deps none. Est. 300.
 
 ## Open decisions (owner)
 
@@ -914,6 +925,11 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   Job Object and folder boundary rather than text matching. Not added: network off by default (agents need
   package registries; owner chose Full auto inside the app's limits); a per-feature try cap (attempt limits
   per task already exist, and the stuck rule bounds tries). Sources in the research note of this session.
+- 2026-12-10 (owner, CLI hand test on Windows 11): the owner ran the headless flow end to end with real
+  Anthropic models (deep `claude-opus-5-5`, standard `claude-sonnet-5-5`, fast `claude-haiku-5-5`, one lab, so
+  `requireDifferentLab` false): `run` on an empty repo stopped honestly; `plan 002` → `approve` → `deliver` →
+  `report` completed 2 tasks, each with its proof passed and reviewed, and fast-forwarded `master`. This closes
+  the pending CLI hand test and is the first real-model delivery (M2-21's run). Findings became M3-25.
 - 2026-12-10 (owner, M3-00b batch 1): approved the gap frames in `docs/design/mockups/gap1/` with their
   recommended proposals (NeedsYou, ApprovalComposite, Escalations, BlockedRetry, BlockedEditTask,
   HostSetupCopy, CloseRunning). Owner answers: (1) frame 6 has no "Copy all"; each command has its own Copy,
