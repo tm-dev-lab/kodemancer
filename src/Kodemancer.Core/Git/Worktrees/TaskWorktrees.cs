@@ -122,7 +122,15 @@ public static class TaskWorktrees
                 if (GitRefs.PruneWorktree(main, name, evenIfValid: true) is { IsSuccess: false } pruned)
                     return pruned.Error;
             }
-            else if (Exists(path) && !File.Exists(marker))
+            else if (File.Exists(marker))
+            {
+                // M2-14: a kill inside Add leaves a valid-looking admin dir on Add's stray branch, which a plain prune refuses
+                // forever; marked debris is dropped as CreateOrAttach drops it (DLV-026: only inside the app's root). What a
+                // held file leaves is reported below as cleanup_incomplete, as before.
+                if (layout.Contains(path))
+                    _ = Undo(main, name, path);
+            }
+            else if (Exists(path))
             {
                 return new GitError(WorktreeCodes.Unverified, "the task path is not a registered worktree; it is kept", [path]);
             }

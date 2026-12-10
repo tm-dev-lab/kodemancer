@@ -9,6 +9,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Kodemancer.Cli.Tests/Kodemancer.Cli.Tests.csproj" />
     <Project Path="tests/Kodemancer.Core.Tests/Kodemancer.Core.Tests.csproj" />
+    <Project Path="tests/Kodemancer.EvalHost/Kodemancer.EvalHost.csproj" />
     <Project Path="tests/Kodemancer.PowerShell.Tests/Kodemancer.PowerShell.Tests.csproj" />
     <Project Path="tests/Kodemancer.Shell.Tests/Kodemancer.Shell.Tests.csproj" />
     <Project Path="tests/Kodemancer.Testing.Tests/Kodemancer.Testing.Tests.csproj" />

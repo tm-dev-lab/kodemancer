@@ -27,6 +27,12 @@ public sealed class CliHost
     /// <summary>Replaces the resolved backend (tests: the fake provider; no network, no real key).</summary>
     public Func<ResolvedModel, IModelBackend>? BackendOverride { get; init; }
 
+    /// <summary>Tests only (M2-14): called at each named crash point of the runner, reconcile and integration; throwing simulates a kill.</summary>
+    public Action<string>? CrashPoint { get; init; }
+
+    /// <summary>Tests only (M2-14): the local data folder that holds the task worktrees; null uses the user's.</summary>
+    public string? LocalDataRoot { get; init; }
+
     /// <summary>
     /// Optional limit on an approval prompt, then Deny (LTP-076). Null, the default, waits for the answer
     /// (market audit Q3); Ctrl+C still denies.

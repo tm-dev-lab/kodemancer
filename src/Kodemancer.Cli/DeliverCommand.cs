@@ -94,19 +94,21 @@ public static class DeliverCommand
         SpecBudget = cli.MaxUsd is { } usd ? new RunBudget(MaxUsd: usd) : null,
         // M2-15: after a host-setup wait, commands see what the setup installed (the registry on Windows; tests fake it).
         RefreshHostEnvironment = () => HostSetupResume.ApplyToProcess(host.HostEnvironment),
+        CrashPoint = host.CrashPoint,
     };
 
     /// <param name="binder">Null for <c>unblock</c>/<c>accept</c>: they never reach a model.</param>
     private static Result<DeliveryRunner, string> Build(CliArgs cli, CliHost host, GitRepository main, DeliveryPaths paths, ModelBinder? binder)
     {
-        var layout = WorktreeLayout.For(main);
+        var layout = WorktreeLayout.For(main, host.LocalDataRoot);
         var identity = GitIdentity.Resolve(main);
         if (!layout.TryGetValue(out var wt) || !identity.TryGetValue(out var who))
             return Result.Fail<DeliveryRunner, string>($"git: {(layout.IsSuccess ? identity.Error.ToString() : layout.Error.ToString())}");
         // The same proof settings as setup-done (M2-15): the project's denied patterns narrow what may run.
         var proof = new ProofRunner(host.CommandRunner(), new ProofOptions { Policy = RunCommand.PolicyStoreFor(host, main.WorkingDirectory ?? main.OpenedPath).Load().Policy });
         // DLV-068: the base proof of an integration is never cancelled mid-way.
-        var integration = new IntegrationService(main, wt, new StateStore(paths), who, (p, w, sha) => proof.RunAsync(p, w, sha, false, CancellationToken.None));
+        var integration = new IntegrationService(main, wt, new StateStore(paths), who, (p, w, sha) => proof.RunAsync(p, w, sha, false, CancellationToken.None),
+            new IntegrationOptions { CrashPoint = host.CrashPoint });
         var resolve = (Tier t) => Bound(host, binder!.Resolve(t));
         var executor = new LoggedExecutor(tier => !resolve(TierPolicy.ModelTier(tier)).TryGetValue(out var m) ? null : new ExecutorHost
         {

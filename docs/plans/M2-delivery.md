@@ -131,7 +131,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   --option <id>`, `accept` (Supervised), `receipt`, `report` (code-generated from receipts: cost,
   pending; RPL-011 facts); exit code 11 "needs you"; one JSONL log per task session; README and
   `--help`. Tier normal. Deps M2-11, M2-12. Est. 450.
-- [ ] **M2-14** Scripted exit eval (CI): keyed fake backend answering from (role, task, attempt,
+- [x] **M2-14** Scripted exit eval (CI): keyed fake backend answering from (role, task, attempt,
   cycle), correct after restart; fixture repo and 5-task spec with dependencies (one proof failure
   once, one rejection once, then pass), proofs from data via `{tool:<id>}` (principle 8); asserts 5
   DONE, one `feat(...)` per task, receipts consistent with Git, no leftover worktrees/branches,
@@ -242,6 +242,12 @@ Answered by the owner on 2026-12-10 (see Decision Log):
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-14 done after two review rounds and one Windows CI failure. Round 1 (F-01): the
+  leftover check was too narrow (stray Add branch, admin dir without gitdir); now exact branch set,
+  `.git/worktrees` read on disk, recursive worktree-root listing (only the empty per-repo folder is
+  allowed). Windows: `{tool:check}` was substituted unescaped into a double-quoted YAML proof, so a
+  backslash path broke YamlDotNet and `approve` exited 2; now JSON-escaped as in
+  `ToolSpecs.Substitute`. PruneWorktree keeps `locked` entries. Merged tree: Core 2737, Cli 158.
 - 2026-12-10: M2-19 done after two review rounds (fixed one tier up, complex). `approve` records
   `BaseBranch`/`BaseSha` (new state only; a resumed approve takes the plan commit's parent). At
   COMPLETED, under the run lock, `BaseHandoff` decides once per integration tip (`HandoffState.Tip`):

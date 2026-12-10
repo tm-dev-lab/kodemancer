@@ -21,6 +21,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Kodemancer.Cli\Kodemancer.Cli.csproj" />
     <ProjectReference Include="..\..\src\Kodemancer.Testing\Kodemancer.Testing.csproj" />
+    <!-- M2-14: the exit eval host (in-process for crash points, as a process for real kills). -->
+    <ProjectReference Include="..\Kodemancer.EvalHost\Kodemancer.EvalHost.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- M2-14: the exit eval's fixture spec, read as data next to the tests. -->
+    <None Include="..\..\evals\delivery\**\*" LinkBase="evals\delivery" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- M1-18c: commands run through the shell helper; on Windows it sits in shell\ next to the tests. -->

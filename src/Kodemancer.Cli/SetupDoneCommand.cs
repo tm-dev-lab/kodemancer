@@ -21,7 +21,7 @@ public static class SetupDoneCommand
             return ExitCodes.Usage;
         }
         using var repository = main;
-        var layout = WorktreeLayout.For(main);
+        var layout = WorktreeLayout.For(main, host.LocalDataRoot);
         if (!layout.TryGetValue(out var worktrees))
         {
             host.Err.WriteLine($"error: {layout.Error}");

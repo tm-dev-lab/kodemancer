@@ -119,6 +119,41 @@ public sealed class TaskWorktreesTests : IDisposable
     }
 
     [Fact]
+    public void Remove_KilledInsideAdd_DropsTheDebrisInsteadOfRefusingThePrune_M214()
+    {
+        var first = _fx.Create();
+        File.Delete(Path.Combine(first.Path, "a.txt"));
+        File.WriteAllText(first.Path + ".removing", "");
+        using (var repo = new Repository(_fx.RepoPath))
+            repo.Branches.Add(first.AdminName, repo.Head.Tip);
+        // Still on Add's stray branch: not registered as the task's worktree, yet a plain prune sees a valid one.
+        File.WriteAllText(Path.Combine(_fx.Main.GitDir, "worktrees", first.AdminName, "HEAD"), $"ref: refs/heads/{first.AdminName}\n");
+
+        var removed = TaskWorktrees.Remove(_fx.Main, _fx.Layout, "S1", "T1");
+
+        Assert.True(removed.IsSuccess, removed.IsSuccess ? null : removed.Error.ToString());
+        Assert.False(Directory.Exists(first.Path));
+        Assert.False(File.Exists(first.Path + ".removing"));
+        Assert.False(Directory.Exists(Path.Combine(_fx.Main.GitDir, "worktrees", first.AdminName)));
+        Assert.False(_fx.RefExists("refs/heads/" + first.AdminName));
+        Assert.False(_fx.RefExists("refs/heads/" + first.Branch));
+    }
+
+    [Fact]
+    public void Remove_AdminWithoutGitdirAndFolderGone_PrunesItInsteadOfFailingForever_M214()
+    {
+        var first = _fx.Create();
+        Directory.Delete(first.Path, recursive: true);
+        File.Delete(Path.Combine(_fx.AdminDir("S1", "T1"), "gitdir")); // a kill inside a prune (or inside Add)
+
+        var removed = TaskWorktrees.Remove(_fx.Main, _fx.Layout, "S1", "T1");
+
+        Assert.True(removed.IsSuccess, removed.IsSuccess ? null : removed.Error.ToString());
+        Assert.False(Directory.Exists(_fx.AdminDir("S1", "T1")));
+        Assert.False(_fx.RefExists("refs/heads/" + first.Branch));
+    }
+
+    [Fact]
     public void Create_Again_AttachesAndKeepsWork_DLV021()
     {
         var first = _fx.Create();

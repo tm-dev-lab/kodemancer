@@ -164,6 +164,10 @@ internal static class ReconcileStep
         var path = parts.Layout.TaskPath(specId, taskId);
         if (!TaskWorktrees.Exists(path))
             return WorktreeView.Absent;
+        // M2-14: a marked folder is our own unfinished create (a kill inside the checkout leaves files missing) or removal:
+        // debris, never work. Its status must not become a WIP commit, which would commit the missing files as deleted.
+        if (File.Exists(WorktreeLayout.RemovalMarker(path)))
+            return WorktreeView.Removing;
         var admin = WorktreeAdmin.Dir(parts.Main, WorktreeLayout.AdminName(specId, taskId));
         if (Directory.Exists(admin) && WorktreeAdmin.IsRegistered(admin, path, branchRef))
             return TaskWorktrees.Dirt(path) switch
@@ -172,7 +176,7 @@ internal static class ReconcileStep
                 { Code: WorktreeCodes.Dirty } => WorktreeView.Dirty,
                 _ => WorktreeView.Unreadable,
             };
-        return File.Exists(WorktreeLayout.RemovalMarker(path)) ? WorktreeView.Removing : WorktreeView.Unregistered;
+        return WorktreeView.Unregistered;
     }
 
     private static DeliveryError Error(GitError error) => new(error.Code, error.ToString());

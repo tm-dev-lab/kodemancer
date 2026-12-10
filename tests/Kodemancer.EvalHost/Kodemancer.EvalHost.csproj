@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- M2-14: the exit eval's test-only host (runs `deliver` with the keyed fake) and its proof tool. Never shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Kodemancer.Cli\Kodemancer.Cli.csproj" />
+  </ItemGroup>
+
+</Project>

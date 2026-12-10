@@ -84,6 +84,21 @@ public sealed class WorktreeSweepTests : IDisposable
     }
 
     [Fact]
+    public void Run_MarkerOfACreateKilledInsideAdd_DropsAddsStrayBranchSoTheTaskCanBeCreated_M214()
+    {
+        var name = WorktreeLayout.AdminName("S1", "T1");
+        Directory.CreateDirectory(_fx.Layout.SpecDir("S1"));
+        File.WriteAllText(_fx.Layout.TaskPath("S1", "T1") + ".removing", ""); // killed before Add made the folder
+        using (var repo = new Repository(_fx.RepoPath))
+            repo.Branches.Add(name, repo.Head.Tip); // but after it made its stray branch
+
+        _ = WorktreeSweep.Run(_fx.Main, _fx.Layout).Value;
+
+        Assert.False(_fx.RefExists("refs/heads/" + name));
+        Assert.False(_fx.Create().Attached); // no worktree_name_taken
+    }
+
+    [Fact]
     public void Run_MarkedOrphan_IsRemovedWithMarkerAndEmptySpecFolder_DLV027()
     {
         var orphan = _fx.Layout.TaskPath("S1", "T9");

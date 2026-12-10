@@ -165,6 +165,25 @@ public sealed class ReconcileRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Run_KilledInsideTheWorktreeCheckout_RebuildsItAndCommitsNoWip_M214()
+    {
+        _fx.Executor.Script.Enqueue(r =>
+        {
+            // As a kill inside Add's checkout leaves it: the create marker, and files not checked out yet.
+            File.Delete(Path.Combine(r.Worktree.Path, "a.txt"));
+            File.WriteAllText(WorktreeLayout.RemovalMarker(r.Worktree.Path), "");
+            throw new InvalidOperationException("killed in the checkout");
+        });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run());
+
+        var report = await Run();
+
+        Assert.Equal(RunEnd.Completed, report.End);
+        using var repo = new LibGit2Sharp.Repository(_fx.RepoPath);
+        Assert.NotNull(repo.Branches[WorktreeLayout.IntegrationBranch(RunnerFixture.Spec)].Tip["a.txt"]); // never committed as deleted
+    }
+
+    [Fact]
     public async Task Run_ReviewerStopsOnBudget_ParksBudgetAndContinueReviewsAgain()
     {
         _fx.Reviewer.Script.Enqueue(r => FakeReviewer.Result(ReviewSessionStatus.Failed, r, null) with

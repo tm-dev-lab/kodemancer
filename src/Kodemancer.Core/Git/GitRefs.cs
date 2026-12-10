@@ -61,6 +61,15 @@ public static class GitRefs
             return invalid;
         return GitBoundary.Run(() =>
         {
+            // M2-14: an entry without its gitdir file (a kill inside Add or inside a prune) is prunable for Git itself ("gitdir
+            // file does not exist"), but libgit2 cannot even look it up; it is deleted here, or every later prune fails. A
+            // locked entry is kept, as Git checks the lock before anything else: it goes on to libgit2, which reports it.
+            var admin = Path.Combine(main.GitDir, "worktrees", name);
+            if (Directory.Exists(admin) && !File.Exists(Path.Combine(admin, "gitdir")) && !File.Exists(Path.Combine(admin, "locked")))
+            {
+                Directory.Delete(admin, recursive: true);
+                return Result.Ok<bool, GitError>(true);
+            }
             var (code, valid, message) = NativeGit.PruneWorktree(main.GitDir, name, evenIfValid ? 1u : 0u);
             if (code == NativeGit.Ok)
                 return Result.Ok<bool, GitError>(true);

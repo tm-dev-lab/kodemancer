@@ -154,6 +154,24 @@ public sealed class GitRefsTests : IDisposable
     }
 
     [Fact]
+    public void PruneWorktree_LockedWithoutGitdir_IsNotDeleted_M214()
+    {
+        _repo.Branches.Add("task", _c0);
+        var wtPath = Path.Combine(_fx.Root, "wt");
+        _repo.Worktrees.Add("task", "wt", wtPath, false);
+        Directory.Delete(wtPath, recursive: true);
+        var admin = Path.Combine(_fx.Root, "repo", ".git", "worktrees", "wt");
+        File.Delete(Path.Combine(admin, "gitdir"));
+        File.WriteAllText(Path.Combine(admin, "locked"), "someone else's\n");
+        using var repo = Open();
+
+        var r = GitRefs.PruneWorktree(repo, "wt");
+
+        Assert.False(r.IsSuccess);
+        Assert.True(File.Exists(Path.Combine(admin, "locked")));
+    }
+
+    [Fact]
     public void PruneWorktree_Unknown_IsNotFound()
     {
         using var repo = Open();

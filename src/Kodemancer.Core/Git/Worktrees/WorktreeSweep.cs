@@ -74,8 +74,16 @@ public static class WorktreeSweep
 
                 foreach (var marker in Directory.EnumerateFiles(specDir, "*" + MarkerSuffix))
                 {
-                    if (!TaskWorktrees.Exists(marker[..^MarkerSuffix.Length]))
-                        File.Delete(marker);
+                    var task = marker[..^MarkerSuffix.Length];
+                    if (TaskWorktrees.Exists(task))
+                        continue;
+                    // M2-14: the marker is the only proof that Add's stray branch is ours (a kill inside Add leaves it); it goes
+                    // with the marker, as Undo drops it, or the task's next create is refused (worktree_name_taken).
+                    var (specId, taskId) = (Path.GetFileName(specDir), Path.GetFileName(task));
+                    if (GitNames.CheckId(specId, "spec") is null && GitNames.CheckId(taskId, "task") is null
+                        && main.Repo.Refs["refs/heads/" + WorktreeLayout.AdminName(specId, taskId)] is { } stray)
+                        main.Repo.Refs.Remove(stray);
+                    File.Delete(marker);
                 }
 
                 WorktreeAdmin.DeleteIfEmpty(specDir);

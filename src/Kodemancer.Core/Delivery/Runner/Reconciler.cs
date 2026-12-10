@@ -16,7 +16,10 @@ public enum WorktreeView
     /// <summary>Registered with uncommitted changes (DLV-025).</summary>
     Dirty,
 
-    /// <summary>Unregistered, with the removal marker that proves it was clean when its removal began.</summary>
+    /// <summary>
+    /// Carries the removal marker: a removal that began on a clean worktree, or a create that never finished (M2-14: a kill
+    /// inside the checkout leaves files missing). Debris either way, never work to save; registered or not.
+    /// </summary>
     Removing,
 
     /// <summary>A folder Git does not register and nothing proves clean: kept, never deleted (DLV-026).</summary>
