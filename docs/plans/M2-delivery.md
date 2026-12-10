@@ -172,6 +172,9 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   deny a force push through a `+refspec`; mask the credential after `Authorization: Basic`;
   have `HeadTailBuffer` return the real head/tail cut positions so `DropCutLines` cannot be fooled
   by a forged marker. Tier complex. Deps M2-06. Before M2-05 reuses `ProofEntryCheck`.
+- [ ] **M2-23** State file contention on Windows (follow-up from the M2-18 CI flake, DLV-006): our
+  own concurrent loads must never make a save or a load fail; robust retry or in-process
+  coordination, stronger sharing test. Tier normal, Win CI. Deps M2-04. Est. 80.
 
 ## Open decisions (owner)
 
