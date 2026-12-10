@@ -784,6 +784,13 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   guarantee holds); the budget cap stops only that feature and the queue goes on; a feature with no way out
   alone (administrator step, still failing after the rewrite) is parked and the queue goes on. Supersedes
   the "still stop in every mode" part of the entry above. Task M3-24 rewritten.
+- 2026-12-10 (owner, simplicity): "it must be easy to use; a junior developer or a business person may
+  use it; no course needed." New BLUEPRINT principle 10 (Simple first): plain words and one primary action
+  per screen, technical detail behind "Show details" (closed by default), advanced options in Settings.
+  The M3-00b batch 1 frames are redrawn under this rule and go back to the owner before any task uses
+  them (their earlier approval is superseded); batch 2 follows it from the start. Default mode stays
+  Guided, with Autonomous one click away (the app suggests it after a first delivery); Supervised moves
+  to advanced settings.
 - 2026-12-10 (owner, M3-00b batch 1): approved the gap frames in `docs/design/mockups/gap1/` with their
   recommended proposals (NeedsYou, ApprovalComposite, Escalations, BlockedRetry, BlockedEditTask,
   HostSetupCopy, CloseRunning). Owner answers: (1) frame 6 has no "Copy all"; each command has its own Copy,

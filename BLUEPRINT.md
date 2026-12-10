@@ -58,6 +58,11 @@ Not a "describe your app and we build it" tool for non-developers.
    and documented in the project (the task file, and the project's own docs when it is a
    lasting convention). Kodemancer runs exactly what is documented and records it; it never
    stores or imposes a test command per project.
+10. **Simple first.** The app is for a junior developer or a business person as much as for an
+    expert, and needs no course. Every screen says in plain words what happened and offers one
+    primary action; technical detail (command parts, attempts and tiers, diffs, ids, codes) sits
+    behind "Show details", closed by default. Fewer options beat more options; an advanced choice
+    lives in Settings, not on the main path. (Owner, 2026-12-10.)
 
 ## 3. Decisions
 
