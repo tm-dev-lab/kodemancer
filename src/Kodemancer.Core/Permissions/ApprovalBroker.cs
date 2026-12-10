@@ -296,6 +296,7 @@ public sealed class ApprovalBroker : IApprovalBroker
         {
             Reason = Request.Reason is null ? null : SecretRedactor.ForEvent(Request.Reason),
             OnceOnly = Request.OnceOnly,
+            IsFileWrite = Request.IsFileWrite,
         };
     }
 }

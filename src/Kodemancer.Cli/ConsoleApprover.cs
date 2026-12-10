@@ -43,8 +43,10 @@ public sealed class ConsoleApprover(CliHost host, RunObserver observer) : IPermi
         }
         if (!host.Input.IsInteractive)
         {
-            observer.Progress($"  approval needed for `{request.Command}`, but stdin is not interactive: denied. "
-                + "Run in a terminal, add the command to the project's allowed_commands, or use --mode full-auto.");
+            observer.Progress(request.IsFileWrite
+                ? $"  approval needed to change `{request.Command}` ({request.Reason}), but stdin is not interactive: denied. Run in a terminal."
+                : $"  approval needed for `{request.Command}`, but stdin is not interactive: denied. "
+                    + "Run in a terminal, add the command to the project's allowed_commands, or use --mode full-auto.");
             broker.Resolve(request.ProjectId, request.RequestId, ApprovalDecision.Deny);
             return;
         }
@@ -95,7 +97,8 @@ public sealed class ConsoleApprover(CliHost host, RunObserver observer) : IPermi
         host.Input.DiscardPending();
         var always = request.AlwaysAllowed ? "  [a] always" : string.Empty;
         var limit = host.ApprovalTimeout is { } t ? $"   (no answer in {t.TotalSeconds:0}s = deny)" : string.Empty;
-        observer.Progress($"? approve command: {request.Command}");
+        // M1-20: a protected file change shows the tool and the relative path; it is always once-only.
+        observer.Progress(request.IsFileWrite ? $"? approve file change: {request.Command}" : $"? approve command: {request.Command}");
         if (request.Reason is { } reason)
         {
             observer.Progress($"  asked because {reason}");

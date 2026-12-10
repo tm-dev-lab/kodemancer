@@ -27,6 +27,9 @@ public sealed record ApprovalRequest(ApprovalContext Context, string CommandText
 
     /// <summary>Market audit Q7: only "once" or "deny" apply; no run grant, no "always", never auto-run.</summary>
     public bool OnceOnly { get; init; }
+
+    /// <summary>M1-20: a file change under a protected path; <see cref="CommandText"/> is the tool and the relative path.</summary>
+    public bool IsFileWrite { get; init; }
 }
 
 /// <summary>What the requester gets back. Once, Run and Always all execute (LTP-074).</summary>
@@ -34,6 +37,9 @@ public sealed record ApprovalOutcome(bool Approved, ApprovalDecision Applied, bo
 {
     /// <summary>LTP-074: the denial text the model sees.</summary>
     public const string DeniedMessage = "Command execution denied by user policy. Proceed without this command or use an alternative.";
+
+    /// <summary>M1-20: the denial text for a file change under a protected path (LTP-074 wording).</summary>
+    public const string WriteDeniedMessage = "File change denied by user policy. Proceed without this change or use an alternative.";
 
     public static ApprovalOutcome Denied(string reason) => new(false, ApprovalDecision.Deny, false, reason);
 }
@@ -56,6 +62,9 @@ public sealed record PendingApproval(string RequestId, string ProjectId, AgentRo
 
     /// <summary>Only "once" and "deny" are offered (market audit Q7).</summary>
     public bool OnceOnly { get; init; }
+
+    /// <summary>M1-20: a file change, not a command.</summary>
+    public bool IsFileWrite { get; init; }
 }
 
 /// <summary>Permission events for the UI and the session log. Command text is always redacted (LTP-077, LTP-085).</summary>

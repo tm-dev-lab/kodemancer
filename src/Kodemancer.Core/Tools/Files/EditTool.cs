@@ -57,7 +57,7 @@ public sealed class EditTool : ITool
           "replace_all":{"type":"boolean","default":false,"description":"Replace every exact occurrence instead of exactly one."}}}
         """);
 
-    public Task<ToolOutput> ExecuteAsync(JsonElement args, ToolContext ctx, CancellationToken ct)
+    public async Task<ToolOutput> ExecuteAsync(JsonElement args, ToolContext ctx, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         ct.ThrowIfCancellationRequested();
@@ -67,12 +67,12 @@ public sealed class EditTool : ITool
         var replaceAll = err is null && _allowReplaceAll && ToolArgs.Bool(args, "replace_all", false, out err);
         if (err is not null || old is null || replacement is null)
         {
-            return Task.FromResult(ToolOutput.Error(err ?? "field `old` (string) is required"));
+            return ToolOutput.Error(err ?? "field `old` (string) is required");
         }
-        return Task.FromResult(Run(ctx, raw, old, replacement, replaceAll));
+        return await RunAsync(ctx, raw, old, replacement, replaceAll, ct).ConfigureAwait(false);
     }
 
-    private static ToolOutput Run(ToolContext ctx, string? raw, string old, string replacement, bool replaceAll)
+    private async Task<ToolOutput> RunAsync(ToolContext ctx, string? raw, string old, string replacement, bool replaceAll, CancellationToken ct)
     {
         var resolved = ctx.Sandbox.ResolveForWrite(raw);
         if (!resolved.TryGetValue(out var p))
@@ -87,6 +87,15 @@ public sealed class EditTool : ITool
         if (new FileInfo(p.Real).Length > TextFile.WholeFileCap)
         {
             return ToolOutput.Error($"`{p.Relative}` is larger than 1 MiB; patching is limited to 1 MiB");
+        }
+        // M1-20: ask before reading, so the patch applies to the file as it is after the human answered.
+        if (await FileChecks.AskIfProtectedAsync(ctx, Name, p, ct).ConfigureAwait(false) is { } denied)
+        {
+            return denied;
+        }
+        if (p.Protected is not null && ctx.Ledger.CheckBeforeChange(p.Real, requireRead: false) is { } changed)
+        {
+            return ToolOutput.Error(changed);
         }
         var text = TextFile.DecodeStrict(TextFile.ReadAllBytes(p.Real));
         if (text is null)

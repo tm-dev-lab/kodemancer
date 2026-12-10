@@ -140,12 +140,22 @@ public static class PathFacts
     /// A protected name among <paramref name="segments"/>, or a <see cref="ProtectedPaths"/> entry as consecutive
     /// segments. A path ending at the entry's parent (<c>.github</c>) also counts, since it covers the entry.
     /// </summary>
-    public static bool HasProtected(IReadOnlyList<string> segments, bool windows)
+    public static bool HasProtected(IReadOnlyList<string> segments, bool windows) => ProtectedEntry(segments, windows) is not null;
+
+    /// <summary>
+    /// The protected entry <paramref name="segments"/> fall under, in its canonical spelling (<c>.vscode</c>,
+    /// <c>.github/workflows</c>), or null. Same matching as <see cref="HasProtected"/>: any case, 8.3 aliases on
+    /// Windows, and a path ending at <c>.github</c> covers <c>.github/workflows</c> (M1-16, M1-20).
+    /// </summary>
+    public static string? ProtectedEntry(IReadOnlyList<string> segments, bool windows)
     {
         ArgumentNullException.ThrowIfNull(segments);
-        if (segments.Any(s => IsProtectedName(s, windows)))
+        foreach (var s in segments)
         {
-            return true;
+            if (ProtectedFolders.FirstOrDefault(n => n.Equals(s, StringComparison.OrdinalIgnoreCase) || (windows && IsShortAliasOf(s, n))) is { } name)
+            {
+                return name;
+            }
         }
         foreach (var entry in ProtectedPaths)
         {
@@ -158,11 +168,11 @@ public static class PathFacts
                 }
                 if (matched == entry.Count || (matched > 0 && i + matched == segments.Count))
                 {
-                    return true;
+                    return string.Join('/', entry);
                 }
             }
         }
-        return false;
+        return null;
     }
 
     private static bool NameMatches(string segment, string name, bool windows) =>

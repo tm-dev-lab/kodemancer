@@ -71,6 +71,7 @@ public sealed class LoopAgentRunner : IAgentRunner
         ArgumentNullException.ThrowIfNull(backend);
         ArgumentNullException.ThrowIfNull(proof);
         var run = Interlocked.Increment(ref _runs).ToString(CultureInfo.InvariantCulture);
+        // M1-20: no human in the eval harness, so protected file writes are denied (the default write gate).
         var context = ToolContext.ForWorkspace(workspace);
         var gate = new PolicyCommandGate(
             new InMemoryPolicyStore(CommandPolicy.Empty),

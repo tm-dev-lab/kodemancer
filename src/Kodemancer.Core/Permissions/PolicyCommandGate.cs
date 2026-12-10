@@ -8,7 +8,7 @@ namespace Kodemancer.Core.Permissions;
 /// modes of BLUEPRINT 4.1 and the approval broker. Structural checks (LTP-053, LTP-054) already
 /// ran in <see cref="CommandPreparer"/>; approval wait time is outside the command time limit (LTP-059).
 /// </summary>
-public sealed class PolicyCommandGate : ICommandGate
+public sealed class PolicyCommandGate : ICommandGate, IWriteGate
 {
     private readonly IPolicyStore _store;
     private readonly IApprovalBroker _broker;
@@ -100,6 +100,32 @@ public sealed class PolicyCommandGate : ICommandGate
             return CommandGateDecision.Allow;
         }
         return ToDecision(await _broker.RequestAsync(new ApprovalRequest(ctx, text, Windows), ct).ConfigureAwait(false), null);
+    }
+
+    /// <summary>
+    /// M1-20: a file change under a protected path asks the human once, in every mode. Same rules as the M1-16
+    /// once-only asks: no "always", no run grant, never cleared by Full auto or the judge (LTP-084). Deny, Stop or
+    /// cancel is a denial (LTP-018). The settings are not read: no allowlist can widen a protected write.
+    /// </summary>
+    public async ValueTask<WriteGateDecision> CheckWriteAsync(WriteGateRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var ctx = _context();
+        var approval = new ApprovalRequest(ctx, $"{request.Tool} {request.RelativePath}", Windows)
+        {
+            Reason = request.Reason,
+            OnceOnly = true,
+            IsFileWrite = true,
+        };
+        var outcome = await _broker.RequestAsync(approval, ct).ConfigureAwait(false);
+        if (outcome.Approved)
+        {
+            return WriteGateDecision.Allow;
+        }
+        var message = outcome.Reason is null or ApprovalOutcome.DeniedMessage
+            ? ApprovalOutcome.WriteDeniedMessage
+            : $"{ApprovalOutcome.WriteDeniedMessage} ({outcome.Reason})";
+        return WriteGateDecision.Deny($"{message} The human was asked because of a {request.Reason}.");
     }
 
     /// <summary>

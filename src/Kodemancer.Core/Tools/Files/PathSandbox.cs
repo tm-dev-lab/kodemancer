@@ -6,7 +6,14 @@ namespace Kodemancer.Core.Tools.Files;
 /// <param name="Relative"><c>/</c>-joined path relative to the root, as the model wrote it.</param>
 /// <param name="Physical">Canonical parent plus the final name, not following a final link.</param>
 /// <param name="Real">Fully canonical path, every link followed.</param>
-public sealed record ResolvedPath(string Relative, string Physical, string Real);
+public sealed record ResolvedPath(string Relative, string Physical, string Real)
+{
+    /// <summary>
+    /// Set by <see cref="PathSandbox.ResolveForWrite"/>: the protected entry (<c>.vscode</c>, <c>.github/workflows</c>, ...)
+    /// the written spelling or the real target falls under. Writes there ask the human once (M1-20).
+    /// </summary>
+    public string? Protected { get; init; }
+}
 
 /// <summary>
 /// Confines paths to a workspace root (LTP-040, LTP-041, DLV-089): lexical rules first, then the
@@ -100,7 +107,19 @@ public sealed class PathSandbox
         {
             return $"`{p.Relative}` is a symbolic link; write to its target path instead";
         }
-        return p;
+        return p with { Protected = ProtectedEntry(p.Relative, realRel) };
+    }
+
+    /// <summary>
+    /// M1-20: the protected entry of the written spelling or the real (long-name) target, through the one list in
+    /// <see cref="Permissions.PathFacts"/> (LTP-041, LTP-082). 8.3 aliases are matched on every OS: asking more is safe.
+    /// </summary>
+    private static string? ProtectedEntry(string relative, string realRelative)
+    {
+        static List<string> Split(string path) =>
+            path.Split('/', '\\').Where(s => s.Length > 0 && s != ".").ToList();
+        return Permissions.PathFacts.ProtectedEntry(Split(relative), windows: true)
+            ?? Permissions.PathFacts.ProtectedEntry(Split(realRelative), windows: true);
     }
 
     /// <summary>Relative <c>/</c>-joined form of a real path under the root.</summary>

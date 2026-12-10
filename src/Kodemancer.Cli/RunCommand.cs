@@ -65,6 +65,8 @@ public static class RunCommand
         approver.Broker = broker;
         const string projectId = "cli";
         var gate = new PolicyCommandGate(store, broker, approver, () => new ApprovalContext(projectId, runId, AgentRole.Developer) { ProofCommands = cli.Proof });
+        // M1-20: protected file writes ask through the same broker, once-only.
+        context.WriteGate = gate;
         var tools = FileTools.All()
             .Append(new RunCommandTool(CommandRunners.ForCurrentOs(), gate, new RunCommandOptions
             {

@@ -22,7 +22,7 @@ public sealed class WriteFileTool : ITool
           "content":{"type":"string","description":"The complete new content of the file."}}}
         """));
 
-    public Task<ToolOutput> ExecuteAsync(JsonElement args, ToolContext ctx, CancellationToken ct)
+    public async Task<ToolOutput> ExecuteAsync(JsonElement args, ToolContext ctx, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         ct.ThrowIfCancellationRequested();
@@ -30,21 +30,33 @@ public sealed class WriteFileTool : ITool
         var content = err is null ? ToolArgs.Text(args, "content", required: true, out err) : null;
         if (err is not null || content is null)
         {
-            return Task.FromResult(ToolOutput.Error(err ?? "field `content` (string) is required"));
+            return ToolOutput.Error(err ?? "field `content` (string) is required");
         }
         if (Encoding.UTF8.GetByteCount(content) > TextFile.WholeFileCap)
         {
-            return Task.FromResult(ToolOutput.Error("content is larger than 1 MiB"));
+            return ToolOutput.Error("content is larger than 1 MiB");
         }
         var resolved = ctx.Sandbox.ResolveForWrite(raw);
         if (!resolved.TryGetValue(out var p))
         {
-            return Task.FromResult(ToolOutput.Error(resolved.Error));
+            return ToolOutput.Error(resolved.Error);
         }
         var refusal = FileChecks.RequireWritable(p) ?? ctx.Ledger.CheckBeforeChange(p.Real, requireRead: true);
         if (refusal is not null)
         {
-            return Task.FromResult(ToolOutput.Error(refusal));
+            return ToolOutput.Error(refusal);
+        }
+        if (p.Protected is not null)
+        {
+            if (await FileChecks.AskIfProtectedAsync(ctx, Name, p, ct).ConfigureAwait(false) is { } denied)
+            {
+                return denied;
+            }
+            // The human may have taken a while: the file must still be as it was read (LTP-045).
+            if (ctx.Ledger.CheckBeforeChange(p.Real, requireRead: true) is { } changed)
+            {
+                return ToolOutput.Error(changed);
+            }
         }
         var existed = File.Exists(p.Real);
         var parent = Path.GetDirectoryName(p.Real);
@@ -55,6 +67,6 @@ public sealed class WriteFileTool : ITool
         TextFile.WriteAllText(p.Real, content);
         ctx.Ledger.Record(p.Real);
         var bytes = Encoding.UTF8.GetByteCount(content);
-        return Task.FromResult(ToolOutput.Ok($"{(existed ? "wrote" : "created")} {p.Relative} ({bytes} bytes)"));
+        return ToolOutput.Ok($"{(existed ? "wrote" : "created")} {p.Relative} ({bytes} bytes)");
     }
 }

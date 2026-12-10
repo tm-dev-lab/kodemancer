@@ -19,4 +19,19 @@ internal static class FileChecks
         EntryKind.Directory => $"`{p.Relative}` is a directory; give a file path",
         _ => $"`{p.Relative}` exists but is not a regular file",
     };
+
+    /// <summary>
+    /// M1-20: a write under a protected path asks the human once through <see cref="ToolContext.WriteGate"/>.
+    /// Null when the write may go ahead; otherwise the denial, flagged for LTP-018.
+    /// </summary>
+    public static async Task<ToolOutput?> AskIfProtectedAsync(ToolContext ctx, string tool, ResolvedPath p, CancellationToken ct)
+    {
+        if (p.Protected is not { } entry)
+        {
+            return null;
+        }
+        var decision = await ctx.WriteGate.CheckWriteAsync(new WriteGateRequest(tool, p.Relative, $"protected path: {entry}"), ct)
+            .ConfigureAwait(false);
+        return decision.Allowed ? null : ToolOutput.Denied(decision.Reason ?? "file change denied");
+    }
 }

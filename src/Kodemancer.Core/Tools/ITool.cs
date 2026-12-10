@@ -55,5 +55,8 @@ public sealed class ToolContext
 
     public FileLedger Ledger { get; }
 
+    /// <summary>M1-20: asked before a write under a protected path. Defaults to no human (denied).</summary>
+    public IWriteGate WriteGate { get; set; } = NoHumanWriteGate.Instance;
+
     public static ToolContext ForWorkspace(string root) => new(new PathSandbox(root), new FileLedger());
 }

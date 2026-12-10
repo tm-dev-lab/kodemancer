@@ -110,7 +110,7 @@ Order is the dispatch order; `deps` must be done first.
   whether a key exists, never values) and `key remove <connection>`. README, config sample and
   `--help` updated. Tier normal.
   Deps M1-16.
-- [ ] **M1-20** Approval seam for file writes to protected paths: `write_file`, `apply_patch` and
+- [x] **M1-20** Approval seam for file writes to protected paths: `write_file`, `apply_patch` and
   `str_replace` on `.kodemancer`, `.vscode`, `.husky`, `.gitmodules`, `.github/workflows` ask the
   human (once-only, never "always", never Full auto) instead of writing freely; `.git` stays
   refused. Market: Claude Code asks for these. Found in M1-16. Tier normal. Deps M1-16.
@@ -138,6 +138,7 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-10: M1-16 done after one review round, fixed one tier up (complex): F-01 HIGH `eval` let agent commands see `env:` provider key variables whose names had no secret word (now scrubbed in `run` and `eval` through one helper); F-02 HIGH in Full auto the judge could clear once-only asks that are LTP-081 exclusions or out-of-root (now always the human, LTP-084); F-03 git variables that run programs or move the repository were inherited. Windows CI green (740 mapping, env tests).
 - 2026-12-10: M1-17 done after one review round, fixed one tier up (complex): F-01 an explicit path inside an ignored directory was searched/listed as empty; F-02 a crafted `.gitignore` rule caused catastrophic backtracking (rules now use the linear NonBacktracking engine); F-03 `.git/info/exclude` and nested ignore files were read through links leaving the root; F-04 `--loop-off reminder` also removed the post-compaction and summary reminders. Windows CI green.
 - 2026-12-10: M1-19 done after one review round, fixed one tier up (complex): F-01 a connection with no keyRef whose id had a space or colon made the whole config fail with a misleading keyRef error. Windows CI first failed the real Credential Manager round trip (test bug: hand-built host without %APPDATA%); after the fix the real CredWrite/CredRead/CredDelete round trip passes on windows-latest.
+- 2026-12-10: M1-20 done, approved on first review. File writes to protected paths are once-only asks through the broker, checked on the written spelling and the resolved target. Windows CI green. Noted, outside scope: in-place writes follow an existing hard link (applies to `.git` too); creating one needs `run_command`, which is gated. Rename/delete tools, when added, must call `FileChecks.AskIfProtectedAsync`.
 
 ## Decision Log
 
