@@ -81,7 +81,7 @@ public sealed class RecentProjectsTests : IDisposable
     {
         using var repo = AppFixtures.Live();
 
-        Assert.Equal(("012 running", RecentStatusTone.Plain), RecentProjectRow.StatusOf(AppFixtures.Read(repo)));
+        Assert.Equal(("Building", RecentStatusTone.Plain), RecentProjectRow.StatusOf(AppFixtures.Read(repo)));
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class RecentProjectsTests : IDisposable
     {
         using var repo = AppFixtures.Blocked();
 
-        Assert.Equal(("012 stuck · 1 needs you", RecentStatusTone.Attention), RecentProjectRow.StatusOf(AppFixtures.Read(repo)));
+        Assert.Equal(("Stuck · 1 needs you", RecentStatusTone.Attention), RecentProjectRow.StatusOf(AppFixtures.Read(repo)));
     }
 
     [Fact]

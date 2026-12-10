@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The Board page host: header ("Board", the project line, New feature) and the shell's states: S4 new project, S5
-  reading (skeleton after 300 ms), S7 a damaged state file, and a coded error when nothing could be read. The lane's
-  cards, the queue and the ideas are M3-06's; this host keeps the lane's seven columns as empty slots.
+  reading (skeleton after 300 ms), S7 a damaged state file, and a coded error when nothing could be read. M3-06 puts the
+  read-only content in its two hosts: the lane (LaneView) and In line with Ideas (BoardListsView).
 -->
 <UserControl
     x:Class="Kodemancer.App.Views.BoardView"
@@ -222,11 +222,9 @@
                     </Grid>
                 </Border>
 
-                <!-- Content: the lane's columns (M3-06 draws the feature and its cards into them). -->
-                <Border Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
-                        Background="{ThemeResource KmBackgroundBrush}" Visibility="{x:Bind local:Ui.Lane(ViewModel.State, ViewModel.ErrorCard), Mode=OneWay}">
-                    <Grid x:Name="ContentColumns" ColumnSpacing="8" />
-                </Border>
+                <!-- Content (M3-06): the lane or "No feature is running" (LaneView), then In line and Ideas (BoardListsView). -->
+                <Grid x:Name="LaneHost" Visibility="{x:Bind local:Ui.LaneArea(ViewModel.Lane.HasLane, ViewModel.ShowNoFeature), Mode=OneWay}" />
+                <Grid x:Name="ListsHost" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowLists), Mode=OneWay}" />
 
                 <!-- Nothing could be read (no frame: the code and the reader's words). -->
                 <Border Style="{StaticResource KmCardStyle}" BorderBrush="{ThemeResource KmErrorBrush}" Padding="16"

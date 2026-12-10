@@ -1,3 +1,4 @@
+using Kodemancer.Core.Delivery;
 using Kodemancer.Presentation.Shell;
 using Kodemancer.Testing.Repos;
 
@@ -12,6 +13,7 @@ internal sealed class SceneWorld : IDisposable
 {
     private readonly string _root;
     private readonly List<string> _placed = [];
+    private readonly List<RunLock> _locks = [];
 
     public SceneWorld(string scene)
     {
@@ -52,6 +54,29 @@ internal sealed class SceneWorld : IDisposable
         File.WriteAllText(Path.Combine(target, "todo.md"), "- milk\n");
         _placed.Add(target);
         return target;
+    }
+
+    /// <summary>
+    /// A run lock on <paramref name="specId"/> held by this test host, as a CLI run holds it. The fixture's lock names
+    /// PID 4242, which the app's real probe reads as stopped (M3-06). Released when the scene ends.
+    /// </summary>
+    public void LiveRun(string project, string specId)
+    {
+        var path = Path.Combine(project, ".kodemancer", "state", specId + ".lock");
+        Assert.True(RunLock.Acquire(path, new SystemProcessProbe()).TryGetValue(out var held), $"run lock not taken: {path}");
+        _locks.Add(held);
+    }
+
+    /// <summary>
+    /// Replaces a project file with a fixture layer's copy the way the CLI saves state: a temporary file beside it, then
+    /// a rename over the old one.
+    /// </summary>
+    public static void Replace(string project, string layer, string relative)
+    {
+        var target = Path.Combine(project, relative);
+        var temp = target + ".tmp";
+        File.Copy(Path.Combine(Layer(layer), "files", relative), temp, overwrite: true);
+        File.Move(temp, target, overwrite: true);
     }
 
     public void Recent(string path, DateTimeOffset when) => Assert.True(new RecentProjectsStore(DataDir).Add(path, when).IsSuccess);
@@ -102,6 +127,8 @@ internal sealed class SceneWorld : IDisposable
 
     public void Dispose()
     {
+        foreach (var held in _locks)
+            held.Dispose();
         foreach (var path in _placed)
             Remove(path);
         Remove(Scratch);

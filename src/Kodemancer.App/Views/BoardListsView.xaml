@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-06: "In line" and "Ideas" under the lane (frames 2 and 5). Read-only: each row's Open is drawn disabled (M3-14 opens
+  the plan); Move up was dropped by the Simple first frames. A row is a Border (no automation peer), so it carries no
+  name: Narrator reads its texts in order.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.BoardListsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:shell="using:Kodemancer.Presentation.Shell">
+
+    <StackPanel Spacing="20">
+        <StackPanel Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:ShellText.Queue}" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind ViewModel.QueueCaption, Mode=OneWay}" />
+            </StackPanel>
+            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Queue, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasQueue), Mode=OneWay}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="8" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="shell:QueueRow">
+                        <Border Padding="12,8,12,8" CornerRadius="6" BorderThickness="1" Background="{ThemeResource KmSurfaceBrush}"
+                                BorderBrush="{ThemeResource KmBorderBrush}">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="22" Height="22" CornerRadius="11" VerticalAlignment="Center" Background="{ThemeResource KmSurfaceRaisedBrush}">
+                                    <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{ThemeResource KmTextBrush}" Text="{x:Bind Position}" />
+                                </Border>
+                                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="NoWrap"
+                                           VerticalAlignment="Center" Text="{x:Bind Title}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" Text="{x:Bind Detail}" />
+                                <TextBlock Grid.Column="3" Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}" TextWrapping="NoWrap"
+                                           VerticalAlignment="Center" Text="{x:Bind Status}" Visibility="{x:Bind local:Ui.Hide(StatusIsInfo)}" />
+                                <TextBlock Grid.Column="3" Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmInfoBrush}" TextWrapping="NoWrap"
+                                           VerticalAlignment="Center" Text="{x:Bind Status}" Visibility="{x:Bind local:Ui.Show(StatusIsInfo)}" />
+                                <Button Grid.Column="4" Style="{StaticResource KmSubtleButtonStyle}" MinHeight="28" Padding="8,3,8,3" FontSize="12.5"
+                                        IsEnabled="False" Content="{x:Bind shell:BoardText.Open}" AutomationProperties.Name="{x:Bind OpenName}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid Visibility="{x:Bind local:Ui.Hide(ViewModel.HasQueue), Mode=OneWay}">
+                <Rectangle RadiusX="6" RadiusY="6" StrokeThickness="1" StrokeDashArray="4,3" Stroke="{ThemeResource KmBorderBrush}" />
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Margin="14,12,14,12" Text="{x:Bind shell:ShellText.NothingQueued}" />
+            </Grid>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+            <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:ShellText.Ideas}" AutomationProperties.HeadingLevel="Level2" />
+            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Ideas, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasIdeas), Mode=OneWay}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="228" ItemHeight="64" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="shell:IdeaRow">
+                        <Border Width="220" Margin="0,0,8,8" Padding="10,8,10,8" CornerRadius="6" BorderThickness="1" VerticalAlignment="Top"
+                                Background="{ThemeResource KmSurfaceBrush}" BorderBrush="{ThemeResource KmBorderBrush}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" LineHeight="18" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{x:Bind Title}" />
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontSize="11.5" LineHeight="16" Text="{x:Bind Added}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid Visibility="{x:Bind local:Ui.Hide(ViewModel.HasIdeas), Mode=OneWay}">
+                <Rectangle RadiusX="6" RadiusY="6" StrokeThickness="1" StrokeDashArray="4,3" Stroke="{ThemeResource KmBorderBrush}" />
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Margin="14,12,14,12" Text="{x:Bind shell:ShellText.NoIdeas}" />
+            </Grid>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -81,13 +81,16 @@ public sealed record RecentProjectRow(string Name, string Path, string Status, R
         return new(name, recent.Path, status, tone, when);
     }
 
-    /// <summary>"012 running · 1 needs you" (attention), "No active feature", or the chip's words for the active feature.</summary>
+    /// <summary>
+    /// "Stuck · 1 needs you" (attention), "Building", "No active feature": the chip's words for the active feature, without
+    /// its number (Simple first).
+    /// </summary>
     public static (string Text, RecentStatusTone Tone) StatusOf(ProjectSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.Active is not { } lane)
             return (ShellText.NoActiveFeature, RecentStatusTone.Plain);
-        var feature = lane.SpecId + " " + (lane.Running?.Kind == RunningKind.Running ? "running" : TitleChip.StateWord(lane));
+        var feature = TitleChip.StateWord(lane);
         var needs = snapshot.NeedsYou.Count;
         return needs > 0
             ? (ShellText.Join([feature, NeedsYouCount(needs)]), RecentStatusTone.Attention)

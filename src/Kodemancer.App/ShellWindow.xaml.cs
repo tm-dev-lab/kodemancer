@@ -21,11 +21,12 @@ public sealed partial class ShellWindow : Window
     private readonly Dictionary<ShellPage, FrameworkElement> _pages;
     private readonly CreateGitDialog _dialog;
     private bool _syncingNav;
-    private bool _reducedMotion;
+    private readonly MotionGate _motion;
 
     public ShellWindow(LaunchOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _motion = new MotionGate(options.Screenshot);
         var dataDir = AppData.Directory(options.DataDir);
         TimeProvider time = options.Now is { } now ? new FixedClock(now) : TimeProvider.System;
         var services = new ShellServices(
@@ -42,7 +43,7 @@ public sealed partial class ShellWindow : Window
         InitializeComponent();
 
         _start = new StartView(ViewModel.Start);
-        _board = new BoardView(ViewModel.Board);
+        _board = new BoardView(ViewModel.Board, _motion);
         _dialog = new CreateGitDialog(ViewModel.Start);
         _pages = new()
         {
@@ -92,7 +93,7 @@ public sealed partial class ShellWindow : Window
                 Appear(Chip, MotionMoment.TitleBarChip);
                 break;
             case nameof(ShellViewModel.Preferences):
-                _reducedMotion = MotionCatalog.IsReduced(Motion.SystemAnimationsEnabled, ViewModel.Preferences.ReducedMotion);
+                _motion.Reduced = MotionCatalog.IsReduced(Motion.SystemAnimationsEnabled, ViewModel.Preferences.ReducedMotion);
                 WriteReport();
                 break;
             case nameof(ShellViewModel.SceneState):
@@ -118,6 +119,8 @@ public sealed partial class ShellWindow : Window
     {
         if (e.PropertyName is nameof(BoardHostViewModel.State))
             Appear(_board, MotionMoment.LoadingToContent);
+        if (e.PropertyName is nameof(BoardHostViewModel.Digest))
+            WriteReport(); // the harness waits for a reload (a card moved) while the scene word stays board:content
     }
 
     /// <summary>Puts the page in the host, selects its navigation item and plays the page motion (premium bar 6).</summary>
@@ -218,6 +221,6 @@ public sealed partial class ShellWindow : Window
     private void Appear(UIElement element, MotionMoment moment)
     {
         if (!_options.Screenshot)
-            Motion.Appear(element, moment, _reducedMotion);
+            Motion.Appear(element, moment, _motion.Reduced);
     }
 }

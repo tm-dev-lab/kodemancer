@@ -137,6 +137,45 @@ internal sealed class AppSession : IDisposable
         return last!.Value;
     }
 
+    /// <summary>Waits (bounded) until the report's <paramref name="field"/> contains <paramref name="text"/>; the M3-06 lane digest.</summary>
+    public JsonElement WaitForReport(string field, string text)
+    {
+        var reached = Retry.WhileFalse(
+            () => Report() is { } r && r.TryGetProperty(field, out var value) && (value.GetString() ?? string.Empty).Contains(text, StringComparison.Ordinal),
+            TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(100)).Success;
+        var last = Report();
+        Assert.True(reached, $"{field} never held \"{text}\"; last report: {last?.ToString() ?? "none"}; {CrashText(DataDir)}");
+        return last!.Value;
+    }
+
+    /// <summary>
+    /// Waits (bounded, polled; no fixed sleep) until <paramref name="condition"/> holds, e.g. a card's on-screen place after
+    /// a reload; on time-out fails with <paramref name="failure"/>, built from the last values the condition saw.
+    /// </summary>
+    public void WaitUntil(Func<bool> condition, Func<string> failure)
+    {
+        var reached = Retry.WhileFalse(condition, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(100)).Success;
+        Assert.True(reached, failure() + "; " + CrashText(DataDir));
+    }
+
+    /// <summary>
+    /// The on-screen bounds of the first element whose name starts with <paramref name="prefix"/> (of this control type, if
+    /// given), or null when none is there now. One look, no wait: call it inside <see cref="WaitUntil"/>.
+    /// </summary>
+    public System.Drawing.Rectangle? BoundsOf(string prefix, FlaUI.Core.Definitions.ControlType? type = null)
+    {
+        try
+        {
+            var element = (type is { } t ? Window.FindAllDescendants(cf => cf.ByControlType(t)) : Window.FindAllDescendants())
+                .FirstOrDefault(e => (e.Properties.Name.ValueOrDefault ?? string.Empty).StartsWith(prefix, StringComparison.Ordinal));
+            return element?.BoundingRectangle;
+        }
+        catch (Exception ex) when (ex is COMException or FlaUI.Core.Exceptions.PropertyNotSupportedException)
+        {
+            return null; // the tree changed while it was walked (a reload re-laying the lane): the next look tells
+        }
+    }
+
     /// <summary>Invokes the button with this exact name (the frames' words are the buttons' names).</summary>
     public void Press(string name)
     {

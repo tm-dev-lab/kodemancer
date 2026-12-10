@@ -1,0 +1,15 @@
+namespace Kodemancer.App.Platform;
+
+/// <summary>
+/// What the views ask before they animate: screenshot runs show settled states only (M3-01 f), so they never animate;
+/// otherwise motion is full or reduced (<see cref="Presentation.Shell.MotionCatalog.IsReduced"/>). One instance per window,
+/// kept current by the shell when the preference changes.
+/// </summary>
+internal sealed class MotionGate(bool screenshot)
+{
+    public bool Screenshot { get; } = screenshot;
+
+    public bool Reduced { get; set; }
+
+    public bool Animates => !Screenshot;
+}

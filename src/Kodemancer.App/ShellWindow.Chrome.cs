@@ -40,7 +40,7 @@ public sealed partial class ShellWindow
             ThemeChoice.System => ElementTheme.Default,
             _ => ElementTheme.Dark,
         };
-        _reducedMotion = MotionCatalog.IsReduced(Motion.SystemAnimationsEnabled, ViewModel.Preferences.ReducedMotion);
+        _motion.Reduced = MotionCatalog.IsReduced(Motion.SystemAnimationsEnabled, ViewModel.Preferences.ReducedMotion);
         Root.ActualThemeChanged += (_, _) => ApplyCaptionColors();
         ApplyCaptionColors();
         ApplyBackdrop();
@@ -178,14 +178,15 @@ public sealed partial class ShellWindow
             Application.Current.RequestedTheme.ToString(),
             _backdrop,
             Motion.SystemAnimationsEnabled,
-            _reducedMotion,
+            _motion.Reduced,
             AppWindow.ClientSize.Width,
             AppWindow.ClientSize.Height,
             AppWindow.Size.Width,
             AppWindow.Size.Height,
             GetDpiForWindow(hwnd),
             Nav.IsPaneOpen && Nav.DisplayMode == Microsoft.UI.Xaml.Controls.NavigationViewDisplayMode.Expanded ? "expanded" : "rail",
-            _activation).Write(file);
+            _activation,
+            ViewModel.Board.Digest).Write(file);
     }
 
     [LibraryImport("user32.dll")]

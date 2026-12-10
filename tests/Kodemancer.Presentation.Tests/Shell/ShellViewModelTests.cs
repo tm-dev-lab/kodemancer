@@ -31,7 +31,7 @@ public sealed class ShellViewModelTests : IDisposable
         await shell.InitializeAsync();
 
         Assert.Equal((ShellPage.Board, "board:content"), (shell.Page, shell.SceneState));
-        Assert.Equal(("invoicer", "012 live"), (shell.TitleProject, shell.Chip.Text));
+        Assert.Equal(("invoicer", "Building"), (shell.TitleProject, shell.Chip.Text));
         Assert.EndsWith("/ $15.00", shell.Chip.Spend, StringComparison.Ordinal);
         Assert.Equal("main", shell.Branch);
     }

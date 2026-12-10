@@ -30,7 +30,7 @@ public sealed class ShellStatusTests
 
         var chip = TitleChip.For(Ready(repo));
 
-        Assert.Equal((ChipKind.Live, "012 live"), (chip.Kind, chip.Text));
+        Assert.Equal((ChipKind.Live, "Building"), (chip.Kind, chip.Text));
         Assert.EndsWith(" / $15.00", chip.Spend, StringComparison.Ordinal);
         Assert.StartsWith("$", chip.Spend, StringComparison.Ordinal);
         Assert.InRange(chip.Fraction!.Value, 0, 1);
@@ -49,11 +49,14 @@ public sealed class ShellStatusTests
     }
 
     [Fact]
-    public void Chip_BlockedFixture_IsBlocked()
+    public void Chip_BlockedFixture_IsStuckWithoutTheFeatureNumber()
     {
         using var repo = AppFixtures.Blocked();
 
-        Assert.Equal("012 stuck", TitleChip.For(Ready(repo)).Text);
+        var chip = TitleChip.For(Ready(repo));
+
+        Assert.Equal((ChipKind.Error, "Stuck"), (chip.Kind, chip.Text));
+        Assert.EndsWith(" / $15.00", chip.Spend, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -88,13 +91,14 @@ public sealed class ShellStatusTests
 
         var summary = NeedsYouSummary.For(Ready(repo));
 
-        Assert.Equal(new NeedsYouSummary(NeedsYouTone.Attention, "Stuck task · 012", 1), summary);
-        Assert.Equal("Needs you, 1 item: Stuck task · 012", summary.AutomationName);
+        Assert.Equal(new NeedsYouSummary(NeedsYouTone.Attention, "A task is stuck · Export invoices as CSV", 1), summary);
+        Assert.Equal("Needs you, 1 item: A task is stuck · Export invoices as CSV", summary.AutomationName);
     }
 
     [Fact]
     public void Describe_PendingApproval_IsTheFramesWords() =>
-        Assert.Equal("Approve a command · 012", NeedsYouSummary.Describe(new NeedsYouItem("012", "T03", NeedsYouKind.PendingApproval, "pending_approval")));
+        Assert.Equal("Run a command? · Export invoices as CSV",
+            NeedsYouSummary.Describe(new NeedsYouItem("012", "T03", NeedsYouKind.PendingApproval, "pending_approval"), "Export invoices as CSV"));
 
     [Fact]
     public void NeedsYou_NoProjectOrNothingWaiting_IsNothingWaits()
@@ -119,17 +123,17 @@ public sealed class ShellStatusTests
     {
         using var repo = AppFixtures.Live();
 
-        Assert.Equal("invoicer · 1 active feature · 2 in line", BoardHeader.Subtitle(Ready(repo)));
+        Assert.Equal("invoicer · 1 being built · 2 in line", BoardHeader.Subtitle(Ready(repo)));
     }
 
     [Fact]
-    public void Subtitle_BlockedFixture_SaysBlockedAndNeedsYou()
+    public void Subtitle_BlockedFixture_IsFrame5sLine()
     {
         using var repo = AppFixtures.Blocked();
 
         var subtitle = BoardHeader.Subtitle(Ready(repo));
 
-        Assert.StartsWith("invoicer · 1 active feature (stuck) · ", subtitle, StringComparison.Ordinal);
+        Assert.Equal("invoicer · 1 being built · 2 in line · 1 needs you", subtitle);
         Assert.EndsWith(" · 1 needs you", subtitle, StringComparison.Ordinal);
     }
 

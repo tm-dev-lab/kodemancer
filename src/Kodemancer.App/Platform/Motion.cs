@@ -16,10 +16,50 @@ internal static class Motion
     /// <summary>Whether Windows asks for fewer animations ("Animation effects" off; CI runners have it off).</summary>
     public static bool SystemAnimationsEnabled => new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
 
+    /// <summary>
+    /// M3-06, "Card changes column": while on, any change of the element's layout offset (a card arranged in another
+    /// column) slides there on the composition thread, 240 ms decelerate (Composition implicit animation). Off: it jumps.
+    /// </summary>
+    public static void Moves(UIElement element, bool on)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!on)
+        {
+            visual.ImplicitAnimations = null;
+            return;
+        }
+        var spec = MotionCatalog.For(MotionMoment.CardChangesColumn, reduced: false);
+        var compositor = visual.Compositor;
+        var (x1, y1, x2, y2) = spec.Bezier;
+        var slide = compositor.CreateVector3KeyFrameAnimation();
+        slide.Target = "Offset";
+        slide.InsertExpressionKeyFrame(1f, "this.FinalValue", compositor.CreateCubicBezierEasingFunction(new Vector2(x1, y1), new Vector2(x2, y2)));
+        slide.Duration = spec.Duration;
+        var implicitAnimations = compositor.CreateImplicitAnimationCollection();
+        implicitAnimations["Offset"] = slide;
+        visual.ImplicitAnimations = implicitAnimations;
+    }
+
+    /// <summary>
+    /// M3-06, "Card reaches Delivered" (Confirm): the success layer over a muted one fades in, so the colour resolves muted
+    /// to success, 240 ms decelerate after the 40 ms stagger; reduced motion sets it within 100 ms (S10).
+    /// </summary>
+    public static void Confirm(UIElement successLayer, bool reduced)
+    {
+        ArgumentNullException.ThrowIfNull(successLayer);
+        var spec = MotionCatalog.For(MotionMoment.CardReachesDelivered, reduced);
+        Fade(successLayer, spec with { Delay = reduced ? TimeSpan.Zero : MotionCatalog.ConfirmStagger });
+    }
+
     public static void Appear(UIElement element, MotionMoment moment, bool reduced)
     {
         ArgumentNullException.ThrowIfNull(element);
-        var spec = MotionCatalog.For(moment, reduced);
+        Fade(element, MotionCatalog.For(moment, reduced));
+    }
+
+    private static void Fade(UIElement element, MotionSpec spec)
+    {
         var visual = ElementCompositionPreview.GetElementVisual(element);
         var compositor = visual.Compositor;
         if (spec.Kind == MotionKind.Instant || spec.Duration <= TimeSpan.Zero)

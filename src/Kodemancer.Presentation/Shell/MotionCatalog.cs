@@ -1,6 +1,6 @@
 namespace Kodemancer.Presentation.Shell;
 
-/// <summary>The shell's moments of the approved storyboard (S10) that M3-05 implements.</summary>
+/// <summary>The moments of the approved storyboard (S10): the shell's (M3-05) and the Board's (M3-06).</summary>
 public enum MotionMoment
 {
     /// <summary>New page fades in, rises 6 px (Fluent entrance), 180 ms decelerate.</summary>
@@ -20,6 +20,15 @@ public enum MotionMoment
 
     /// <summary>Empty and error states replace the lane in place, 6 px rise, 180 ms.</summary>
     EmptyOrErrorState,
+
+    /// <summary>A card slides to its new column (Composition implicit offset), 240 ms decelerate; reduced: appears in place, 100 ms.</summary>
+    CardChangesColumn,
+
+    /// <summary>Confirm: a card reaching Delivered resolves muted to success, 240 ms decelerate, its parts 40 ms apart; reduced: set at once, 100 ms.</summary>
+    CardReachesDelivered,
+
+    /// <summary>"2 of 5 delivered" and the spend figures cross-fade, 120 ms linear; no counting up.</summary>
+    ProgressAndSpend,
 }
 
 public enum MotionKind
@@ -61,7 +70,7 @@ public sealed record MotionSpec(MotionKind Kind, TimeSpan Duration, MotionEasing
 }
 
 /// <summary>
-/// M3-05: the shell's motion catalog (brand guide §7, storyboard S10, premium bar 2). With reduced motion (Windows'
+/// M3-05 and M3-06: the motion catalog (brand guide §7, storyboard S10, premium bar 2). With reduced motion (Windows'
 /// <c>UISettings.AnimationsEnabled</c> off, or the app's switch on) every translation and slide becomes a 100 ms
 /// opacity cross-fade, and the navigation indicator moves at once, as S10's last column says.
 /// </summary>
@@ -73,6 +82,9 @@ public static class MotionCatalog
     public static readonly TimeSpan SkeletonDelay = TimeSpan.FromMilliseconds(300);
 
     public const double RisePx = 6;
+
+    /// <summary>Confirm's stagger between a card's parts (S10, "Card reaches Delivered").</summary>
+    public static readonly TimeSpan ConfirmStagger = TimeSpan.FromMilliseconds(40);
 
     public static IReadOnlyList<MotionMoment> All { get; } = Enum.GetValues<MotionMoment>();
 
@@ -91,7 +103,10 @@ public static class MotionCatalog
                 new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx),
             MotionMoment.LoadingToContent => new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx, SkeletonDelay),
             MotionMoment.NavigationSelection => new MotionSpec(MotionKind.Slide, ms180, MotionEasing.Decelerate),
-            MotionMoment.TitleBarChip => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),
+            MotionMoment.TitleBarChip or MotionMoment.ProgressAndSpend =>
+                new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),
+            MotionMoment.CardChangesColumn => new MotionSpec(MotionKind.Slide, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
+            MotionMoment.CardReachesDelivered => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
             _ => throw new ArgumentOutOfRangeException(nameof(moment), moment, null),
         };
     }

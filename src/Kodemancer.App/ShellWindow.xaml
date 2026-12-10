@@ -54,9 +54,9 @@
                                   Foreground="{ThemeResource KmBrandBrush}" AutomationProperties.AccessibilityView="Raw"
                                   Visibility="{x:Bind views:Ui.ChipSpinner(ViewModel.Chip.Kind), Mode=OneWay}" />
                     <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" VerticalAlignment="Center"
-                               Foreground="{ThemeResource KmTextBrush}" Text="{x:Bind ViewModel.Chip.Text, Mode=OneWay}" />
-                    <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12" VerticalAlignment="Center"
-                               Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind ViewModel.Chip.Spend, Mode=OneWay}"
+                               Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind ViewModel.Chip.Text, Mode=OneWay}" />
+                    <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"
+                               Foreground="{ThemeResource KmTextBrush}" Text="{x:Bind ViewModel.Chip.Spend, Mode=OneWay}"
                                Visibility="{x:Bind views:Ui.ShowIfText(ViewModel.Chip.Spend), Mode=OneWay}" />
                     <Grid Width="72" Height="4" VerticalAlignment="Center" CornerRadius="2" Background="{ThemeResource KmBorderBrush}"
                           Visibility="{x:Bind views:Ui.ShowIf(ViewModel.Chip.Fraction), Mode=OneWay}">

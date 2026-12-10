@@ -52,23 +52,28 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
                 ? ShellText.Usd(lane.Spend.Usd) + " / " + ShellText.Usd(cap)
                 : ShellText.Usd(lane.Spend.Usd);
             var fraction = lane.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : (double?)null;
-            return new(ChipKind.Live, lane.SpecId + " " + StateWord(lane), spend, fraction);
+            // No feature number on the main path (Simple first): the frames' chip says only the state.
+            var kind = lane.Running?.Kind == RunningKind.Blocked ? ChipKind.Error : ChipKind.Live;
+            return new(kind, StateWord(lane), spend, fraction);
         }
         return project.StateProblem is { } problem
             ? new(ChipKind.Error, ShellText.CantBeRead(problem.SpecId), null, null)
             : new(ChipKind.Plain, ShellText.NoActiveFeature, null, null);
     }
 
-    /// <summary>"live" while the run lock is held (frame 2), else what holds the feature (frame 5: "stuck").</summary>
+    /// <summary>
+    /// The active feature's state in one or two words: "Building" while the run lock is held (main/Settings), "Waiting for
+    /// you" (frame 2), "Stuck" (frame 5), "Stopped" when no run is live and nothing waits.
+    /// </summary>
     public static string StateWord(LaneView lane)
     {
         ArgumentNullException.ThrowIfNull(lane);
         return lane.Running?.Kind switch
         {
-            RunningKind.Running => "live",
-            RunningKind.Blocked => "stuck",
-            RunningKind.WaitingForYou => "waiting for you",
-            _ => "stopped",
+            RunningKind.Running => ShellText.Building,
+            RunningKind.Blocked => BoardText.Stuck,
+            RunningKind.WaitingForYou => BoardText.WaitingForYou,
+            _ => ShellText.Stopped,
         };
     }
 }
@@ -101,37 +106,47 @@ public sealed record NeedsYouSummary(NeedsYouTone Tone, string Text, int Count)
         if (project.Snapshot is not { } snapshot)
             return new(NeedsYouTone.Error, ShellText.CantBeRead(project.Name), 0);
         if (snapshot.NeedsYou.Count > 0)
-            return new(NeedsYouTone.Attention, Describe(snapshot.NeedsYou[0]), snapshot.NeedsYou.Count);
+            return new(NeedsYouTone.Attention, Describe(snapshot.NeedsYou[0], FeatureTitle(snapshot, snapshot.NeedsYou[0].SpecId)), snapshot.NeedsYou.Count);
         return project.StateProblem is { } problem
             ? new(NeedsYouTone.Error, ShellText.CantBeRead(problem.SpecId), 0)
             : Nothing;
     }
 
     /// <summary>
-    /// "Approve a command · 012" (frame 2), "Stuck task · 012" (frame 5). The other kinds are not drawn yet (M3-10 and
-    /// M3-00b draw them); until then they use the plain words below.
+    /// "Run a command? · Export invoices as CSV" (frame 2), "A task is stuck · Export invoices as CSV" (frame 5), "Set up
+    /// your computer" (gap1 HostSetupCopy). The feature is named by its title, never its number (Simple first); the
+    /// kinds no frame draws use the plain words below until M3-10 draws them.
     /// </summary>
-    public static string Describe(NeedsYouItem item)
+    public static string Describe(NeedsYouItem item, string feature)
     {
         ArgumentNullException.ThrowIfNull(item);
         var what = item.Kind switch
         {
-            NeedsYouKind.PendingApproval => "Approve a command",
-            NeedsYouKind.HostSetup => "Host setup",
-            NeedsYouKind.NeedsScope => "Scope change",
+            NeedsYouKind.PendingApproval => "Run a command?",
+            NeedsYouKind.HostSetup => "Set up your computer",
+            NeedsYouKind.NeedsScope => "A change outside the task",
             NeedsYouKind.Question => "A question",
             NeedsYouKind.ExternalEdit => "Files changed outside",
             NeedsYouKind.Acceptance => "Accept and deliver",
             NeedsYouKind.Budget => "Spending limit reached",
-            NeedsYouKind.WeakenedChecks => "Weakened checks",
+            NeedsYouKind.WeakenedChecks => "Weaker checks",
             null when item.Code == RunnerCodes.FinalFixProposed => "Final fix",
-            _ => "Stuck task",
+            _ => "A task is stuck",
         };
-        return what + " · " + item.SpecId;
+        return what + " · " + feature;
+    }
+
+    /// <summary>A feature's title from the snapshot (the lane, then the line); its id only when neither names it.</summary>
+    public static string FeatureTitle(ProjectSnapshot snapshot, string specId)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.Active is { } lane && lane.SpecId == specId)
+            return lane.Title;
+        return snapshot.Queue.FirstOrDefault(q => q.SpecId == specId)?.Title ?? specId;
     }
 }
 
-/// <summary>The Board page's header line: "invoicer · 1 active feature · 2 in line · 1 needs you" (frames 2, 5, S4-S7).</summary>
+/// <summary>The Board page's header line: "invoicer · 1 being built · 2 in line · 1 needs you" (frames 2 and 5, S4-S7).</summary>
 public static class BoardHeader
 {
     public static string Subtitle(ProjectView project)
@@ -144,8 +159,8 @@ public static class BoardHeader
         if (!s.HasDeliveryFolder)
             return ShellText.Join([project.Name, "no feature yet"]);
         var parts = new List<string> { project.Name };
-        if (s.Active is { } lane)
-            parts.Add(lane.Running?.Kind == RunningKind.Blocked ? "1 active feature (stuck)" : "1 active feature");
+        if (s.Active is not null)
+            parts.Add("1 being built"); // frame 5 says it of a stuck feature too
         var unreadable = s.Problems.Select(p => p.SpecId).Distinct(StringComparer.Ordinal).Count();
         if (unreadable > 0)
             parts.Add(unreadable == 1 ? "1 feature can't be read" : $"{unreadable.ToString(CultureInfo.InvariantCulture)} features can't be read");

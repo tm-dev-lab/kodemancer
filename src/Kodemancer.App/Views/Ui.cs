@@ -24,8 +24,28 @@ public static class Ui
 
     public static Visibility NewProject(BoardHostState state) => Show(state == BoardHostState.NewProject);
 
-    /// <summary>The lane's columns: content without a damaged feature (S7 leaves the lane out instead of guessing).</summary>
-    public static Visibility Lane(BoardHostState state, StateErrorCard? card) => Show(state == BoardHostState.Content && card is null);
+    /// <summary>The lane area: the active lane, or "No feature is running" (S7 leaves both out instead of guessing).</summary>
+    public static Visibility LaneArea(bool hasLane, bool noFeature) => Show(hasLane || noFeature);
+
+    /// <summary>Text for a binding whose value may be absent (a card's try, spend or badge).</summary>
+    public static string Text(string? value) => value ?? string.Empty;
+
+    public static Visibility CardWaiting(CardTone tone) => Show(tone == CardTone.Waiting);
+
+    public static Visibility CardStuck(CardTone tone) => Show(tone == CardTone.Stuck);
+
+    public static Visibility CardInfo(CardTone tone) => Show(tone == CardTone.Info);
+
+    /// <summary>The running line in the text colour with a dot: working (success dot) or waiting (warning dot).</summary>
+    public static Visibility RunningPlain(RunningTone tone) => Show(tone is RunningTone.Working or RunningTone.Waiting);
+
+    public static Visibility RunningWorking(RunningTone tone) => Show(tone == RunningTone.Working);
+
+    public static Visibility RunningWaiting(RunningTone tone) => Show(tone == RunningTone.Waiting);
+
+    public static Visibility RunningStuck(RunningTone tone) => Show(tone == RunningTone.Stuck);
+
+    public static Visibility RunningStopped(RunningTone tone) => Show(tone == RunningTone.Stopped);
 
     public static Visibility Failed(BoardHostState state) => Show(state == BoardHostState.Failed);
 

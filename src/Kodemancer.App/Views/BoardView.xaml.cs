@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Kodemancer.App.Platform;
 using Kodemancer.Presentation.Shell;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -6,16 +7,17 @@ using Microsoft.UI.Xaml.Shapes;
 
 namespace Kodemancer.App.Views;
 
-/// <summary>The Board page host. M3-06 replaces the empty column slots with the lane, the queue and the ideas.</summary>
+/// <summary>The Board page host: the shell states (M3-05) and the read-only lane, In line and Ideas (M3-06).</summary>
 public sealed partial class BoardView : UserControl
 {
-    public BoardView(BoardHostViewModel viewModel)
+    internal BoardView(BoardHostViewModel viewModel, MotionGate motion)
     {
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
         FillColumns(NewProjectColumns);
-        FillColumns(ContentColumns);
         FillColumns(SkeletonColumns);
+        LaneHost.Children.Add(new LaneView(viewModel, motion));
+        ListsHost.Children.Add(new BoardListsView(viewModel));
         // Inline text (named Runs) is set here, not with x:Bind on Run (M3-05).
         ReadingRun.Text = ShellText.Reading;
         ReadingRestRun.Text = ShellText.ReadingRest;

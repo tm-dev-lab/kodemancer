@@ -1,0 +1,173 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
+using Kodemancer.App.Platform;
+using Kodemancer.Presentation.Shell;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Shapes;
+
+namespace Kodemancer.App.Views;
+
+/// <summary>
+/// The lane: one <see cref="CardView"/> per card view model, kept across reloads, placed in <see cref="LanePanel"/> by its
+/// column. Motion (S10, premium bar 2) comes from <see cref="MotionCatalog"/>: a card that changes column slides through a
+/// Composition implicit offset animation (or, reduced, cross-fades in place), a card that reaches Delivered confirms, and
+/// the progress and spend figures cross-fade and are announced. No rule lives here: the moves come from
+/// <see cref="LaneViewModel.Moved"/>, the really changed figures from <see cref="LaneViewModel.FiguresChanged"/>.
+/// </summary>
+public sealed partial class LaneView : UserControl
+{
+    private readonly MotionGate _motion;
+    private readonly Dictionary<string, CardView> _cards = new(StringComparer.Ordinal);
+    private readonly Rectangle[] _slots = new Rectangle[LanePanel.ColumnCount];
+
+    internal LaneView(BoardHostViewModel viewModel, MotionGate motion)
+    {
+        ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _motion = motion ?? throw new ArgumentNullException(nameof(motion));
+        InitializeComponent();
+        ColumnHeaders(HeaderColumns, rule: false);
+        ColumnHeaders(NoFeatureColumns, rule: true);
+        for (var i = 0; i < LanePanel.ColumnCount; i++)
+        {
+            _slots[i] = Slot();
+            LanePanel.SetIsSlot(_slots[i], true);
+            LanePanel.SetColumn(_slots[i], i);
+            Cards.Children.Add(_slots[i]);
+        }
+        Sync();
+        ViewModel.Lane.Cards.CollectionChanged += OnCardsChanged;
+        ViewModel.Lane.Moved += OnMoved;
+        ViewModel.Lane.FiguresChanged += OnFiguresChanged;
+    }
+
+    public BoardHostViewModel ViewModel { get; }
+
+    private void OnCardsChanged(object? sender, NotifyCollectionChangedEventArgs e) => Sync();
+
+    /// <summary>Adds and removes card elements to match the view model; an element already there is kept (its move can animate).</summary>
+    private void Sync()
+    {
+        var live = ViewModel.Lane.Cards.ToDictionary(c => c.Key, StringComparer.Ordinal);
+        foreach (var gone in _cards.Keys.Where(k => !live.TryGetValue(k, out var vm) || !ReferenceEquals(vm, _cards[k].ViewModel)).ToList())
+        {
+            var view = _cards[gone];
+            view.ViewModel.PropertyChanged -= OnCardChanged;
+            Cards.Children.Remove(view);
+            _cards.Remove(gone);
+        }
+        foreach (var card in ViewModel.Lane.Cards)
+        {
+            if (_cards.ContainsKey(card.Key))
+                continue;
+            var view = new CardView(card);
+            _cards[card.Key] = view;
+            card.PropertyChanged += OnCardChanged;
+            Place(view);
+            Cards.Children.Add(view);
+            // Only moves animate, never the first placement: the implicit offset is switched on once the card has its place.
+            // Low priority: after the layout pass that gives the card its first offset, so that one does not slide.
+            view.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () => Motion.Moves(view, _motion.Animates && !_motion.Reduced));
+        }
+        UpdateSlots();
+    }
+
+    private void OnCardChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is CardViewModel card && _cards.TryGetValue(card.Key, out var view))
+        {
+            Place(view);
+            UpdateSlots();
+        }
+    }
+
+    private static void Place(CardView view)
+    {
+        LanePanel.SetColumn(view, view.ViewModel.Display.Column);
+        LanePanel.SetOrder(view, view.ViewModel.Display.Order);
+    }
+
+    private void UpdateSlots()
+    {
+        var used = ViewModel.Lane.Cards.Select(c => c.Display.Column).ToHashSet();
+        for (var i = 0; i < _slots.Length; i++)
+            _slots[i].Visibility = used.Contains(i) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnMoved(IReadOnlyList<CardMove> moves)
+    {
+        foreach (var view in _cards.Values)
+        {
+            Canvas.SetZIndex(view, 0);
+            // Every card, not only the moved ones: neighbours shift too, and reduced motion may have changed meanwhile.
+            if (_motion.Animates && view.IsLoaded) // a card added by this reload gets its own after its first layout
+                Motion.Moves(view, !_motion.Reduced);
+        }
+        foreach (var move in moves)
+        {
+            if (!_cards.TryGetValue(move.Key, out var view))
+                continue;
+            Canvas.SetZIndex(view, 1); // "stays above its neighbours" while it slides (S10)
+            if (!_motion.Animates)
+                continue;
+            if (_motion.Reduced)
+                Motion.Appear(view, MotionMoment.CardChangesColumn, reduced: true);
+            if (move.ToDelivered)
+                view.Confirm(_motion);
+        }
+    }
+
+    /// <summary>
+    /// F-01 and F-02: only a group whose figures really changed cross-fades (no counting up, tabular figures; S10 "Progress
+    /// and spend") and is announced once through its live region (premium bar 5). The announcement does not depend on
+    /// motion: a reduced or still screen is read all the same.
+    /// </summary>
+    private void OnFiguresChanged(LaneFigures changed)
+    {
+        if (changed.HasFlag(LaneFigures.Progress))
+            Changed(ProgressRow, ProgressLive);
+        if (changed.HasFlag(LaneFigures.Spend))
+            Changed(SpendFigures, SpendLive);
+    }
+
+    private void Changed(UIElement figures, FrameworkElement live)
+    {
+        if (_motion.Animates)
+            Motion.Appear(figures, MotionMoment.ProgressAndSpend, _motion.Reduced);
+        // A TextBlock's peer may not exist yet (no client walked the tree): create it so the first change is announced too.
+        var peer = FrameworkElementAutomationPeer.FromElement(live) ?? FrameworkElementAutomationPeer.CreatePeerForElement(live);
+        peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private Rectangle Slot() => new() { Style = (Style)Resources["LaneSlotStyle"], StrokeDashArray = [4, 3] };
+
+    /// <summary>The seven column headers (frames 2, 5 and S6); with <paramref name="rule"/>, the rule and an empty slot under each.</summary>
+    private void ColumnHeaders(Grid grid, bool rule)
+    {
+        var header = (Style)Resources["LaneHeaderStyle"];
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        if (rule)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowSpacing = 10;
+            var line = new Border { Style = (Style)Resources["LaneRuleStyle"] };
+            Grid.SetColumnSpan(line, ShellText.Columns.Count);
+            grid.Children.Add(line);
+        }
+        for (var i = 0; i < ShellText.Columns.Count; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var top = new TextBlock { Style = header, Text = ShellText.Columns[i], Margin = new Thickness(2, 0, 0, rule ? 8 : 0) };
+            Grid.SetColumn(top, i);
+            grid.Children.Add(top);
+            if (!rule)
+                continue;
+            var slot = Slot();
+            Grid.SetColumn(slot, i);
+            Grid.SetRow(slot, 1);
+            grid.Children.Add(slot);
+        }
+    }
+}

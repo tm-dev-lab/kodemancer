@@ -92,6 +92,10 @@ public static class ShellText
     public const string OpenStateFolder = "Open the state folder";
     public const string NoActiveFeature = "No active feature";
 
+    // The active feature's state word (title bar chip and recent rows; main/Settings, frames 2 and 5).
+    public const string Building = "Building";
+    public const string Stopped = "Stopped";
+
     // Settings (no frame yet: the switch the M3-05 task names; M3-15 draws the page).
     public const string ReduceMotion = "Reduce motion";
     public const string ReduceMotionBody = "Fades replace movement. Windows' Animation effects setting does the same when it is off.";

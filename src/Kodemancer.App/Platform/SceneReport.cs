@@ -5,7 +5,8 @@ namespace Kodemancer.App.Platform;
 
 /// <summary>
 /// What the UI-test harness reads next to each capture: the scene on screen, the theme asked for and the one applied, the
-/// backdrop in use, the motion settings and the window's sizes. Written only when the harness passes <c>--report</c>.
+/// backdrop in use, the motion settings and the window's sizes, and (M3-06) the lane's digest, which changes on every move
+/// a reload brings (<c>T03:Testing,...</c>). Written only when the harness passes <c>--report</c>.
 /// </summary>
 internal sealed record SceneReport(
     string Scene,
@@ -21,7 +22,8 @@ internal sealed record SceneReport(
     int WindowHeight,
     uint Dpi,
     string Pane,
-    string Activation)
+    string Activation,
+    string Board)
 {
     private static readonly JsonSerializerOptions Json = new()
     {

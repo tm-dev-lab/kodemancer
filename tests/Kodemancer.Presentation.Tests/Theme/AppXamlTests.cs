@@ -27,6 +27,17 @@ public sealed partial class AppXamlTests
         ["StartView.xaml"] = typeof(StartViewModel),
         ["CreateGitDialog.xaml"] = typeof(StartViewModel),
         ["BoardView.xaml"] = typeof(BoardHostViewModel),
+        ["LaneView.xaml"] = typeof(BoardHostViewModel),
+        ["BoardListsView.xaml"] = typeof(BoardHostViewModel),
+        ["CardView.xaml"] = typeof(CardViewModel),
+    };
+
+    /// <summary>The static classes whose members the XAML binds (<c>shell:ShellText.Board</c>).</summary>
+    private static readonly Dictionary<string, Type> StaticTypes = new(StringComparer.Ordinal)
+    {
+        ["ShellText"] = typeof(ShellText),
+        ["ShellCodes"] = typeof(ShellCodes),
+        ["BoardText"] = typeof(BoardText),
     };
 
     [Fact]
@@ -97,7 +108,7 @@ public sealed partial class AppXamlTests
         {
             foreach (Match m in StaticMember().Matches(File.ReadAllText(file)))
             {
-                var type = m.Groups[1].Value == "ShellText" ? typeof(ShellText) : typeof(ShellCodes);
+                var type = StaticTypes[m.Groups[1].Value];
                 Assert.True(type.GetField(m.Groups[2].Value, BindingFlags.Public | BindingFlags.Static) is not null
                             || type.GetProperty(m.Groups[2].Value, BindingFlags.Public | BindingFlags.Static) is not null,
                     $"{Path.GetFileName(file)}: {type.Name}.{m.Groups[2].Value} does not exist");
@@ -146,6 +157,31 @@ public sealed partial class AppXamlTests
         var template = text[text.IndexOf("x:DataType=\"shell:RecentProjectRow\"", StringComparison.Ordinal)..];
         foreach (Match m in TemplateBinding().Matches(template))
             Assert.NotNull(typeof(RecentProjectRow).GetProperty(m.Groups[1].Value));
+    }
+
+    /// <summary>Every <c>DataTemplate x:DataType="shell:T"</c>: each plain path and each function argument is a property of T (M3-06 rows).</summary>
+    [Fact]
+    public void Bindings_EveryDataTemplateMemberExists()
+    {
+        var checkedTemplates = 0;
+        foreach (var file in XamlFiles())
+        {
+            foreach (var template in XDocument.Load(file).Descendants().Where(e => e.Name.LocalName == "DataTemplate"))
+            {
+                var dataType = template.Attributes().FirstOrDefault(a => a.Name.LocalName == "DataType")?.Value;
+                if (dataType?.StartsWith("shell:", StringComparison.Ordinal) != true)
+                    continue;
+                var type = typeof(ShellText).Assembly.GetType("Kodemancer.Presentation.Shell." + dataType["shell:".Length..]);
+                Assert.True(type is not null, $"{Path.GetFileName(file)}: {dataType} is not a Presentation.Shell type");
+                var xml = template.ToString();
+                var members = TemplateBinding().Matches(xml).Select(m => m.Groups[1].Value)
+                    .Concat(TemplateFunctionArgument().Matches(xml).Select(m => m.Groups[1].Value));
+                foreach (var member in members)
+                    Assert.True(type.GetProperty(member) is not null, $"{Path.GetFileName(file)}: {type.Name}.{member} does not exist");
+                checkedTemplates++;
+            }
+        }
+        Assert.True(checkedTemplates >= 3, "the recent row, In line and Ideas templates are checked");
     }
 
     [Fact]
@@ -215,7 +251,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"shell:(ShellText|ShellCodes)\.(\w+)")]
+    [GeneratedRegex(@"shell:(ShellText|ShellCodes|BoardText)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]
@@ -226,6 +262,9 @@ public sealed partial class AppXamlTests
 
     [GeneratedRegex(@"\{x:Bind (\w+)(?:[,}])")]
     private static partial Regex TemplateBinding();
+
+    [GeneratedRegex(@"\{x:Bind (?:local|views):Ui\.\w+\((\w+)\)")]
+    private static partial Regex TemplateFunctionArgument();
 
     [GeneratedRegex("(?:Click|Toggled|SelectionChanged|ItemInvoked|DisplayModeChanged|PaneOpened|PaneClosed|Loaded)=\"(\\w+)\"")]
     private static partial Regex Handler();

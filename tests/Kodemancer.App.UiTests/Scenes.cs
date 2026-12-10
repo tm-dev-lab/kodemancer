@@ -37,7 +37,7 @@ public sealed class Scenes
             world.Connections(3);
             world.Recent(@"D:\work\docs-site", Now.AddDays(-30));
             world.Recent(world.Project("billing-api", "invoicer"), Now.AddDays(-2));
-            world.Recent(world.Project("invoicer", "invoicer", "invoicer-live"), Now.AddMinutes(-3));
+            world.Recent(Running(world), Now.AddMinutes(-3));
             return new Launch(theme, 1440, 900);
         });
 
@@ -115,15 +115,71 @@ public sealed class Scenes
     [InlineData(1024, 640)]
     public void Board_Live(int width, int height) =>
         Run("board", "live", new Launch("dark", width, height), "board:content",
-            world => new Launch("dark", width, height) { Path = world.Project("invoicer", "invoicer", "invoicer-live"), SpendCap = 15.00m });
+            world => new Launch("dark", width, height) { Path = Running(world), SpendCap = 15.00m },
+            settle: app => app.WaitForReport("board", "T03:Building"));
 
     [Fact]
     public void Board_Blocked() =>
         Run("board", "blocked", Light, "board:content", world => Light with { Path = world.Project("invoicer", "invoicer", "invoicer-blocked"), SpendCap = 15.00m });
 
+    /// <summary>S6: no feature is running; the in-line list and the ideas still show.</summary>
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("light")]
+    public void Board_NoFeature(string theme) =>
+        Run("board", "no-feature", new Launch(theme, 1440, 900), "board:no-feature",
+            world => new Launch(theme, 1440, 900) { Path = world.Project("invoicer", "invoicer"), SpendCap = 15.00m });
+
+    /// <summary>
+    /// The live board (M3-06): the state file changes on disk the way a CLI run saves it (T03 goes to review, PROVING),
+    /// the file watcher reloads, and the same card now stands under Testing. Waits are bounded on the report's lane
+    /// digest, then on the card's place (polled through UIA); the capture is taken after the move.
+    /// </summary>
+    [Fact]
+    public void Board_LiveUpdate_MovesTheCardToTesting()
+    {
+        var project = string.Empty;
+        Run("board", "live-update", Dark, "board:content", world =>
+        {
+            project = Running(world);
+            return Dark with { Path = project, SpendCap = 15.00m };
+        }, act: app =>
+        {
+            app.WaitForReport("board", "T03:Building");
+            SceneWorld.Replace(project, "invoicer-live-proving", Path.Combine(".kodemancer", "state", "012.json"));
+        }, settle: app =>
+        {
+            app.WaitForReport("board", "T03:Testing");
+            // The report can be written before the lane's layout (and, outside screenshot mode, its slide) has settled:
+            // look again, bounded, until the card stands under Testing.
+            var seen = "not found yet";
+            app.WaitUntil(() =>
+            {
+                var card = app.BoundsOf(T03 + " · Testing");
+                var testing = app.BoundsOf("Testing", FlaUI.Core.Definitions.ControlType.Text);
+                var reviewing = app.BoundsOf("Reviewing", FlaUI.Core.Definitions.ControlType.Text);
+                if (card is not { } c || testing is not { } t || reviewing is not { } r)
+                    return false;
+                var centre = c.Left + c.Width / 2;
+                seen = $"centre {centre}, Testing {t.Left}..{r.Left}";
+                return centre >= t.Left && centre < r.Left;
+            }, () => $"the card never stood under Testing ({seen})");
+        });
+    }
+
+    private const string T03 = "Stream large exports in pages of 1,000";
+
+    /// <summary>The live fixture with its run lock held by a live process (this test host), so the board reads as running.</summary>
+    private static string Running(SceneWorld world)
+    {
+        var path = world.Project("invoicer", "invoicer", "invoicer-live");
+        world.LiveRun(path, "012");
+        return path;
+    }
+
     /// <summary>One scene: world, launch, optional steps, wait, capture, then the checks.</summary>
     private static void Run(string screen, string state, Launch launch, string scene, Func<SceneWorld, Launch>? arrange = null,
-        Action<AppSession>? act = null, string? before = null, Action<SceneWorld>? check = null)
+        Action<AppSession>? act = null, string? before = null, Action<SceneWorld>? check = null, Action<AppSession>? settle = null)
     {
         var name = $"{screen}-{state}-{launch.Theme}-{launch.Size}";
         using var world = new SceneWorld(name);
@@ -135,6 +191,11 @@ public sealed class Scenes
             act(app);
         }
         var report = app.WaitFor(scene);
+        if (settle is not null)
+        {
+            settle(app); // a state the scene word alone does not tell (the lane digest), then the report as it is now
+            report = app.WaitFor(scene);
+        }
         var file = Path.Combine(ScreensDir, name + ".png");
         var captured = WindowImages.CaptureClient(app.Handle, file);
         File.WriteAllText(Path.Combine(ScreensDir, name + ".json"), report.ToString());

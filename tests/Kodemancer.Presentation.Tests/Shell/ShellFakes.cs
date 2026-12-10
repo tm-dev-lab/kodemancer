@@ -79,17 +79,26 @@ internal sealed class RecordingRunner : IProcessRunner
     }
 }
 
-/// <summary>A watch that never fires: the tests reload by hand.</summary>
-internal sealed class SilentWatch : IFileWatch
+/// <summary>A watch that fires only when a test calls <see cref="Raise"/> (a file a CLI <c>deliver</c> would write).</summary>
+internal sealed class ManualWatch : IFileWatch
 {
-    public Result<IDisposable, PresentationError> Watch(string folder, Action<FileChange> changed) =>
-        Result.Ok<IDisposable, PresentationError>(new Nothing());
+    private readonly List<Action<FileChange>> _listeners = [];
 
-    private sealed class Nothing : IDisposable
+    public Result<IDisposable, PresentationError> Watch(string folder, Action<FileChange> changed)
     {
-        public void Dispose()
-        {
-        }
+        _listeners.Add(changed);
+        return Result.Ok<IDisposable, PresentationError>(new Stop(() => _listeners.Remove(changed)));
+    }
+
+    public void Raise(string path)
+    {
+        foreach (var listener in _listeners.ToList())
+            listener(new FileChange(path));
+    }
+
+    private sealed class Stop(Action stop) : IDisposable
+    {
+        public void Dispose() => stop();
     }
 }
 
@@ -123,11 +132,13 @@ internal sealed class ShellHarness : IDisposable
 
     public List<BoardFeed> Feeds { get; } = [];
 
-    /// <summary>The real reader with the fixtures' process probe (PID 4242 alive), never the file system watcher.</summary>
+    public ManualWatch Watch { get; } = new();
+
+    /// <summary>The real reader with the fixtures' process probe (PID 4242 alive) and the manual watch, never the file system watcher.</summary>
     private BoardFeed Feed(string root, SnapshotOptions options)
     {
         var probe = AppFixtures.Options(options.CapUsd);
-        var feed = new BoardFeed(root, () => ProjectSnapshotReader.Read(root, probe), new SilentWatch(), Time);
+        var feed = new BoardFeed(root, () => ProjectSnapshotReader.Read(root, probe), Watch, Time);
         Feeds.Add(feed);
         return feed;
     }

@@ -206,7 +206,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   `screens/<screen>-<state>-<theme>-<size>.png` uploaded as `kodemancer-screens-<sha>`; UIA checks
   that every focusable element has a name. Premium bar 1-9 for the shell. Tier complex, Win CI.
   Deps M3-00a, M3-01, M3-04. Est. 700.
-- [ ] **M3-06** Board, read-only (frames 2 and 5 without actions; Win CI). **Vertical slice:** the
+- [x] **M3-06** Board, read-only (frames 2 and 5 without actions; Win CI). **Vertical slice:** the
   app opens a real `.kodemancer` project and shows the active lane, cards, queue and ideas, live
   from the file watcher while a CLI `deliver` runs on the same repository. Motion: a card moving
   column uses a Composition implicit offset animation (240 ms decelerate) with the Confirm colour
@@ -777,9 +777,114 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   - Caption buttons are Windows' 32 px standard height inside a 40 px bar.
   - Icons are Segoe Fluent Icons glyphs (the same design as Fluent System Icons).
   - 2560 px stays an owner check (M3-01).
+- 2026-12-10: M3-06 written on `worktree-agent-a2408173399da8cee` (not yet run on Windows CI, not reviewed). The board
+  is read-only and live: every reload from `BoardFeed` (debounced file watch) projects through `BoardMapping` and
+  `QueueOrder` into display records, and the lane view model updates its cards in place by task id.
+  **Presentation (Linux).**
+  - `BoardText` holds every board word, taken from the main frames (`Board.png`, `BoardLight.png`) and the slices.
+    The main path uses plain words only: "in line", "First try", "Stuck", "Waiting for you", "spending limit". It shows
+    no spec or task ids, model names, tiers or tokens; `BoardPlainWordsTests` guards this on the three fixtures.
+  - `BoardDisplay` is the pure projection: lane, cards, queue rows, ideas and the no-feature body.
+    - Cards follow slice S8. A task in flight (Building, Testing, Reviewing) or with a badge is full; the rest are one
+      line.
+    - Badges: NEEDS_YOU is "Waiting for you" (warning), BLOCKED is "Stuck" (error), CHANGES_REQUESTED is
+      "Changes requested" (info).
+    - A stuck card shows "Turned down n times" when it has rejections; otherwise the try. Spend shows only when above
+      zero.
+  - `LaneViewModel` keeps one `CardViewModel` per task id across reloads and raises `Moved` for column changes within
+    the same feature; a different feature starts fresh. `Digest` (`T03:Testing,...`) goes into the scene report.
+  - `BoardHostViewModel` adds the lane, the in-line list, the ideas and the S6 no-feature state (scene word
+    `board:no-feature`). An S7 error card keeps the lists and leaves the lane out. The M3-05 states (S4, S5, S7,
+    loading) are unchanged.
+  - The feature number is gone from the title-bar chip, the recent rows and the Needs-you card. The chip says
+    "Building", "Waiting for you", "Stuck" or "Stopped"; the card says "A task is stuck · <feature name>". The header
+    reads "invoicer · 1 being built · 2 in line · 1 needs you".
+  - `MotionCatalog` adds three S10 moments:
+    - a card changes column: slide, 240 ms, decelerate;
+    - a card reaches Delivered: cross-fade, 240 ms, decelerate, with a 40 ms Confirm stagger;
+    - progress and spend: cross-fade, 120 ms, linear.
+    Reduced motion is the existing 100 ms cross-fade for all three.
+  **App (Windows).**
+  - `LanePanel` is one panel for all cards: seven equal columns and a dashed slot in each empty column. A card keeps its
+    element when it changes column, so `Motion.Moves`' implicit Composition `Offset` animation (`this.FinalValue`) slides
+    it. The implicit animation is switched on after the card's first layout, so a card never slides into its first place.
+  - `LaneView` handles the moves. A moved card sits above its neighbours; under reduced motion it cross-fades in place.
+    A card reaching Delivered runs `Confirm`, the success check fading in after the 40 ms stagger. Progress and spend
+    cross-fade with tabular figures and never count. The Needs-you slot is reserved and empty (M3-10).
+  - `CardView` is focusable, named "title · column · badge · try · spend", in compact and full sizes.
+  - `BoardListsView` shows the in-line rows (position, title, detail, status, a disabled "Open") and the idea cards.
+  - The Guided | Autonomous switch is drawn read-only.
+  - `MotionGate` carries screenshot mode and reduced motion: nothing animates in screenshot mode.
+  - The chip's spend uses tabular figures.
+  **UI tests.**
+  - The live scenes hold a real run lock from the test host (`SceneWorld.LiveRun`), so the board reads as running. The
+    fixture lock names PID 4242, which the real probe reads as stopped.
+  - New: `board-no-feature` dark and light, and `board-live-update-dark-1440x900`.
+  - In the live-update scene, the scene renames a copy of the new `invoicer-live-proving` 012.json (T03 IN_REVIEW,
+    PROVING) over the state file. It then waits, bounded, for the digest `T03:Testing`, checks through UIA that the card
+    named "Stream large exports in pages of 1,000 · Testing…" is centred between the Testing and Reviewing headers, and
+    captures. It uses no sleeps beyond the existing settle check.
+  - Board live (1440 x 900 and the 1024 x 640 rail) and the light blocked board keep their M3-05 names. That makes
+    22 captures.
+  **Linux checks.**
+  - `AppXamlTests` now also checks every `x:DataType` template's paths and `Ui` arguments, and `BoardText` members.
+  - The App and UI-test C# compiled against the real Windows App SDK with stubs for the generated parts.
+  - Full suite green: Core 2820, Cli 146, Hosting 64, PowerShell 264, Testing 83, Shell 14, Presentation 273.
+  **Size.** About 1,230 product lines added (Presentation about 560, App about 670) and 830 test lines, against an
+  estimate of 600. That is over the 30% rule: a decision for the orchestrator.
+  **Deviations from the mockups (open for review).**
+  - Cards keep the fixture's task titles ("CSV serializer"), not the frames' short ones ("CSV rows"). The lane names the
+    feature by its spec title, not "CSV export".
+  - In-line details omit "about $4 – $6 · limit $10.00": no estimate is on disk.
+  - The approval and stuck panels (prose and buttons) are not drawn; their slot is reserved (M3-10). Frame 2's "Waiting
+    for you: a command" needs the broker.
+  - "Open" is drawn disabled and the mode switch read-only.
+  - Confirm resolves the check's colour only, not the border's: S10 names both, but the main frame's Delivered cards
+    keep the plain border with a success check.
+  - The S6 no-feature panel has plain words and no actions, and no "Last delivered" line (nothing on disk names it).
+  - The running chip says "Building" (main/Settings frame). A stopped run says "Not running right now" and the chip
+    says "Stopped"; no frame draws either.
+  - S7 error chips keep "012 can't be read" (M3-05's state).
+  **Windows CI must confirm.**
+  - The XAML compile of the four new views.
+  - `Typography.NumeralAlignment` applies.
+  - The lane at 1024 px, and `VariableSizedWrapGrid` as the ideas' items panel.
+  - The UIA names of cards (`CardView` has its own automation peer, a Group). Rows have no name of their own since
+    review round 1 (Narrator reads their texts). The disabled "Open" is not focusable, so the name check does not
+    reach it.
+  - That the live lock reads as running in the app.
+  **Owner or manual check (CI cannot see it).** Every scene runs in screenshot mode, where nothing animates. So CI never
+  runs the implicit `Offset` slide on a `LanePanel` arrange change, the Confirm fade, the progress and spend
+  cross-fades, or reduced motion switched on mid-session.
+- 2026-12-10: M3-06 review round 1 (CHANGES_REQUESTED), fixed on the same branch.
+  - **F-01** (figures blinked on every reload). `LaneDisplay` holds a fresh card list, so each reload replaced
+    `Display` and `LaneView` cross-faded the progress row and the spend every time a state file was saved, even when
+    nothing shown had changed. Fix: `LaneViewModel.Compare(before, after)` names the groups whose shown figures really
+    differ (`LaneFigures.Progress`: Progress, Running, RunningTone; `LaneFigures.Spend`: Spent, Limit, SpendFraction).
+    `Apply` raises `FiguresChanged` once, after `Display` holds the new words, only for the same feature read again
+    (never on a first read, another feature or a cleared lane, like `Moved`). `LaneView` fades only those groups.
+    Tests: a fresh identical read reports nothing, a spend-only change reports only Spend, a card move with the same
+    figures reports only the move, each field maps to its group.
+  - **F-02** (live regions never announced; premium bar 5). `LiveSetting` and `Name` sat on StackPanels, which have no
+    automation peer, and nothing raised `LiveRegionChanged`. Fix: the live regions are now the "Spent" TextBlock
+    (`SpendLive`) and the progress TextBlock (`ProgressLive`); `LaneView` raises `LiveRegionChanged` on their peers on
+    the same `FiguresChanged` condition, once per real change and whether or not motion is on. The spend name is plain
+    words: "Spent $4.68 of the $15.00 spending limit" (was "Spent $4.68 / $15.00"); `LaneDisplay` now carries the limit
+    (`Limit`, "$15.00") and draws `Cap` ("/ $15.00") from it.
+  - Notes fixed: `Apply` no longer throws on a task id read twice (the first wins; `LaneView.Sync` is safe too, as the
+    lane never holds a duplicate); the In line and idea rows lost their `AutomationProperties.Name` on a Border (no
+    peer; Narrator reads the row's texts), and with it `QueueRow.AutomationName` and `IdeaRow.AutomationName`; the
+    mode switch's name moved from its Border to the "Guided" text; the live-update scene checks the card's place inside
+    a bounded poll (`AppSession.WaitUntil`, 30 s) instead of one look.
+  - Linux checks: full suite green (Core 2820, Cli 146, Hosting 64, PowerShell 264, Testing 83, Shell 14,
+    Presentation 285); the UI-test project builds on Linux (`EnableWindowsTargeting`); `LaneView` and `CardView` code-behind
+    compiled against Windows App SDK 2.7.2 with stubs for the XAML-generated fields. XAML compile, the Narrator
+    announcements and the fades stay Windows CI and owner checks.
 
 ## Decision Log
 
+- 2026-12-10 (orchestrator, M3-06 size): about 1,230 product lines against the estimate of 600, over the 30% rule,
+  accepted. The excess is four new WinUI views (lane, card, lists, lane panel) and the UI scenes, not scope creep.
 - 2026-12-10 (owner): first run is guided without locking: the S1 checklist leads Connect a model,
   Open project, then Analyze project or the first plan; the analysis and planning need a tested
   connection and say so with a "Connect a model" action; opening a project and reading its Board
@@ -1020,6 +1125,14 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   `ShellGateCorpusTests`, `ShellGateShadowTests…LTP070`. Each passed on rerun; they are not tied to the tasks
   that saw them. To do before M3-18: make the limits CPU-independent (bounded work counts, or generous limits
   that still catch a hang) instead of wall-clock budgets.
+- 2026-12-10 (M3-06 review, follow-ups):
+  - (a) M3-05's live regions in `BoardView`, `StartView` and `CreateGitDialog` sit on StackPanels (no automation
+    peer) and nothing raises `LiveRegionChanged`, so they never announce. Same fix as M3-06's F-02; a separate task.
+  - (b) The Guided | Autonomous switch always shows Guided until M3-24 draws the real mode.
+  - (c) The S7 damaged-state text shows the spec id ("012 can't be read"), against the plain-vocabulary rule. An
+    owner vocabulary question for later.
+  - (d) The implicit `Offset` animation slides a card on any offset change, so cards also slide on window resize or
+    re-layout, not only on a column change. Owner hand check.
 
 ## Outcomes
 

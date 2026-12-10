@@ -46,6 +46,28 @@ public sealed class MotionCatalogTests
     }
 
     [Theory]
+    [InlineData(MotionMoment.CardChangesColumn, MotionKind.Slide, 240.0, MotionEasing.Decelerate)]
+    [InlineData(MotionMoment.CardReachesDelivered, MotionKind.CrossFade, 240.0, MotionEasing.Decelerate)]
+    [InlineData(MotionMoment.ProgressAndSpend, MotionKind.CrossFade, 120.0, MotionEasing.Linear)]
+    public void For_BoardMoments_FollowStoryboardS10(MotionMoment moment, MotionKind kind, double ms, MotionEasing easing)
+    {
+        var spec = MotionCatalog.For(moment, reduced: false);
+
+        Assert.Equal((kind, ms, easing), (spec.Kind, spec.Duration.TotalMilliseconds, spec.Easing));
+    }
+
+    [Fact]
+    public void For_CardChangesColumnReduced_IsAShortCrossFadeInPlace()
+    {
+        var spec = MotionCatalog.For(MotionMoment.CardChangesColumn, reduced: true);
+
+        Assert.Equal((MotionKind.CrossFade, 100.0), (spec.Kind, spec.Duration.TotalMilliseconds));
+    }
+
+    [Fact]
+    public void ConfirmStagger_Is40ms() => Assert.Equal(40.0, MotionCatalog.ConfirmStagger.TotalMilliseconds);
+
+    [Theory]
     [InlineData(true, false, false)]
     [InlineData(false, false, true)]
     [InlineData(true, true, true)]

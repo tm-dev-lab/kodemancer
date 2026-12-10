@@ -110,7 +110,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             BoardHostState.Opening => Board.ShowSkeleton ? "board:loading" : "board:opening",
             BoardHostState.NewProject => "board:new-project",
             BoardHostState.Failed => "board:failed",
-            _ => Board.ErrorCard is null ? "board:content" : "board:error",
+            _ when Board.ErrorCard is not null => "board:error",
+            _ => Board.ShowNoFeature ? "board:no-feature" : "board:content",
         },
         _ => Page.ToString().ToLowerInvariant(),
     };
@@ -189,7 +190,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Project = project;
         Chip = TitleChip.For(project);
         NeedsYou = NeedsYouSummary.For(project);
-        Board.Apply(project, _skeleton);
+        Board.Apply(project, _skeleton, _services.Time.GetLocalNow());
         OnPropertyChanged(nameof(SceneState));
     }
 
