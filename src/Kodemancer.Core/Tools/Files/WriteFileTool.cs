@@ -41,6 +41,11 @@ public sealed class WriteFileTool : ITool
         {
             return ToolOutput.Error(resolved.Error);
         }
+        // M2-07: scope first, so an out-of-scope file is never "read it first" and then refused.
+        if (await FileChecks.CheckScopeAsync(ctx, Name, p, ct).ConfigureAwait(false) is { } outOfScope)
+        {
+            return outOfScope;
+        }
         var refusal = FileChecks.RequireWritable(p) ?? ctx.Ledger.CheckBeforeChange(p.Real, requireRead: true);
         if (refusal is not null)
         {

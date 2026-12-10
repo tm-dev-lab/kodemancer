@@ -109,7 +109,7 @@ public static class VerdictParser
             : null;
 
     /// <summary>Typed field access that records a coded error instead of throwing; absent fields read as null.</summary>
-    private sealed class Reader
+    internal sealed class Reader
     {
         public List<DeliveryError> Errors { get; } = [];
 
@@ -125,7 +125,7 @@ public static class VerdictParser
             var known = spec.Select(f => f.TrimEnd('?')).ToHashSet(StringComparer.Ordinal);
             foreach (var p in e.EnumerateObject().Where(p => !known.Contains(p.Name)))
             {
-                Errors.Add(new(DeliveryCodes.UnknownField, $"`{path}.{p.Name}` is not part of the verdict schema"));
+                Errors.Add(new(DeliveryCodes.UnknownField, $"`{path}.{p.Name}` is not part of the schema"));
             }
             // JsonDocument keeps one copy of a repeated key silently; the contract rejects it (RPL-006 strictness).
             foreach (var name in e.EnumerateObject().GroupBy(p => p.Name, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key))

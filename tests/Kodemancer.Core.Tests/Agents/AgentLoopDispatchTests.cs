@@ -106,14 +106,14 @@ public sealed class AgentLoopDispatchTests : IDisposable
     public async Task RunAsync_StopBetweenCalls_PairsEveryCallAndEndsCancelled_LTP006_LTP007()
     {
         using var cts = new CancellationTokenSource();
-        var stopper = new ScriptedTool("ask_architect", _ =>
+        var stopper = new ScriptedTool("submit_result", _ =>
         {
             cts.Cancel();
             return ToolOutput.Ok("answer");
         });
         using var h = new LoopHarness(stopper, _cmd);
         var backend = FakeScript.Create()
-            .ToolCalls(new FakeToolCall("s", "ask_architect", "{}"), Cmd("c", "never")).Text("done").Build();
+            .ToolCalls(new FakeToolCall("s", "submit_result", "{}"), Cmd("c", "never")).Text("done").Build();
 
         var result = await h.Run(backend, ct: cts.Token);
 

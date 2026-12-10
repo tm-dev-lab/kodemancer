@@ -4,7 +4,11 @@ namespace Kodemancer.Core.Tools.Files;
 /// <param name="Tool">The tool that writes (<c>write_file</c>, <c>str_replace</c>, <c>apply_patch</c>).</param>
 /// <param name="RelativePath">The path as the model wrote it, relative to the workspace root.</param>
 /// <param name="Reason">Why the human is asked, e.g. <c>protected path: .github/workflows</c>.</param>
-public sealed record WriteGateRequest(string Tool, string RelativePath, string Reason);
+public sealed record WriteGateRequest(string Tool, string RelativePath, string Reason)
+{
+    /// <summary>The real target (every link followed), relative to the root: scope is checked on both paths (LTP-041).</summary>
+    public string? RealRelativePath { get; init; }
+}
 
 /// <summary>Allow, or deny with the model-facing text. A denial counts for LTP-018.</summary>
 public sealed record WriteGateDecision(bool Allowed, string? Reason)

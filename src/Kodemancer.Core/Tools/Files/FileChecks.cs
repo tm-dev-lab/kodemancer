@@ -21,6 +21,21 @@ internal static class FileChecks
     };
 
     /// <summary>
+    /// M2-07: every write is checked against <see cref="ToolContext.ScopeGate"/> on the written and the real path (LTP-041).
+    /// A refusal is a plain error, not an LTP-018 denial: the model is told to ask for scope, not stopped.
+    /// </summary>
+    public static async Task<ToolOutput?> CheckScopeAsync(ToolContext ctx, string tool, ResolvedPath p, CancellationToken ct)
+    {
+        if (ctx.ScopeGate is not { } gate)
+        {
+            return null;
+        }
+        var request = new WriteGateRequest(tool, p.Relative, "task scope") { RealRelativePath = ctx.Sandbox.ToRelative(p.Real) };
+        var decision = await gate.CheckWriteAsync(request, ct).ConfigureAwait(false);
+        return decision.Allowed ? null : ToolOutput.Error(decision.Reason ?? "the path is outside the task scope");
+    }
+
+    /// <summary>
     /// M1-20: a write under a protected path asks the human once through <see cref="ToolContext.WriteGate"/>.
     /// Null when the write may go ahead; otherwise the denial, flagged for LTP-018.
     /// </summary>

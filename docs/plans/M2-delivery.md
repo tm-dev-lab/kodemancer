@@ -83,7 +83,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   rerun per attempt, recorded, reviewer must acknowledge (DLV-037); unresolvable/unspawnable
   program = Environmental `missing_program` (DLV-039, Windows signals). Tier normal, Win CI. Deps
   M2-04. Est. 400.
-- [ ] **M2-07** Executor session: brief (objective, criteria, scope, proof list, task skills 2 KiB
+- [x] **M2-07** Executor session: brief (objective, criteria, scope, proof list, task skills 2 KiB
   each, open findings, last failure tail, progress block after interruption; RPL-003, RPL-022);
   scope write gate on `IWriteGate` (outside scope → refused with a hint to submit `needs_scope`);
   `submit_result` (RPL-004: per-criterion status and evidence, finding answers fixed/test_added/
@@ -232,6 +232,20 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-07 done after one review round (same complex executor). `Delivery/Executor`:
+  pure brief (objective, criteria, scope, proof list, skills cut at 2 KiB, open findings, failure
+  tail, progress block; all free text through the fail-closed redactor, DLV-048), 29-line prompt
+  (RPL-060), strict `submit_result` (RPL-004; duplicate ids refused), RPL-020 a-c gaps through
+  `IFinalCheck` (d dropped: the app runs the proof), scope write gate on every write tool (globs
+  anchored at the worktree root, real path checked, `.kodemancer/` always refused; refusal points
+  to `needs_scope`), leftovers committed after every ending by CAS on a verified linked worktree
+  (DLV-022), budget from persisted `spend.jsonl`, parking (host setup, `needs_scope`, `question`,
+  pending approval) as Needs you, not an attempt. `ask_architect` removed from every role.
+  Review round 1: F-01 brief and returned progress were not redacted. +~640 code lines (accepted).
+  Windows CI green. For M2-11: persist contested finding ids, progress and the executor result;
+  `BaseSha` = the task branch's creation SHA. Open: files written by `run_command` outside the
+  scope are committed as leftovers without a flag; the M1 loop reminder still mentions a Criteria
+  section.
 - 2026-12-10: M2-09 done after one review round (same complex executor). `Delivery/Review`:
   facts built by the app from the reviewed commit (DLV-050: criteria, smallest-first diff within a
   48 KiB budget with omitted patches listed, proof as `$ cmd` plus output, executor claims labelled

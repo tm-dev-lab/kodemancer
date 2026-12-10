@@ -79,6 +79,10 @@ public sealed class EditTool : ITool
         {
             return ToolOutput.Error(resolved.Error);
         }
+        if (await FileChecks.CheckScopeAsync(ctx, Name, p, ct).ConfigureAwait(false) is { } outOfScope)
+        {
+            return outOfScope;
+        }
         var refusal = FileChecks.RequireRegular(p) ?? ctx.Ledger.CheckBeforeChange(p.Real, requireRead: false);
         if (refusal is not null)
         {

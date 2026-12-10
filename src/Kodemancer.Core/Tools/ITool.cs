@@ -58,5 +58,8 @@ public sealed class ToolContext
     /// <summary>M1-20: asked before a write under a protected path. Defaults to no human (denied).</summary>
     public IWriteGate WriteGate { get; set; } = NoHumanWriteGate.Instance;
 
+    /// <summary>M2-07: asked before every write (the task scope); null allows every path the sandbox allows.</summary>
+    public IWriteGate? ScopeGate { get; set; }
+
     public static ToolContext ForWorkspace(string root) => new(new PathSandbox(root), new FileLedger());
 }

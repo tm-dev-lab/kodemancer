@@ -15,13 +15,14 @@ public static class RoleToolMatrix
 
     private static readonly IReadOnlySet<string> Developer = new HashSet<string>(StringComparer.Ordinal)
     {
-        "read_file", "list_dir", "search", "write_file", "apply_patch", "str_replace", "run_command", "run_browser_tests", "ask_architect",
+        "read_file", "list_dir", "search", "write_file", "apply_patch", "str_replace", "run_command", "run_browser_tests",
         "request_host_setup", // Decision Log Q2, LTP-058 Kodemancer override.
+        "submit_result", // M2-07 (RPL-004); Q9: no live ask_architect, needs_scope and question are typed results.
     };
 
     private static readonly IReadOnlySet<string> Reviewer = new HashSet<string>(StringComparer.Ordinal)
     {
-        "read_file", "list_dir", "search", "diff_file", "ask_architect",
+        "read_file", "list_dir", "search", "diff_file",
     };
 
     public static IReadOnlySet<string> ToolsFor(AgentRole role) => role switch
