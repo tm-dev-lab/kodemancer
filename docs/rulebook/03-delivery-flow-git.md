@@ -8,7 +8,7 @@ Vocabulary used here:
 - **reviewer**: an independent, read-only judge of the delivered diff.
 - **gate**: a check the app runs itself. Model output can never satisfy a gate.
 - **receipt**: the per-task record that proves delivery (see DLV-090).
-- **base**: the integration branch for the spec. In Nants this was `settings.base_branch`; per CLAUDE.md the project later used a per-spec `spec/<id>` branch.
+- **base**: the integration branch for the spec. In Nants this was `settings.base_branch`; per CLAUDE.md the project later used a per-spec `spec/<id>` branch. In Kodemancer it is `kodemancer/<spec>`; at COMPLETED the user's base branch is fast-forwarded to it when safe, including a checked-out base, otherwise the app prints the command (owner decision O4).
 - **tier**: the model tier (Deep, Standard or Fast) assigned to the executor for an attempt.
 
 Nants names map to Kodemancer roles as follows: "Arquiteto" = planner, "Desenvolvedor"/"developer" = executor, "Revisor"/"reviewer" = reviewer.
@@ -711,7 +711,7 @@ If it fails, the app MAY create one final-fix task (kind `final_fix`, next id, u
 ## Open questions
 
 1. **INTEGRATING without a commit**: the Nants reconciler proposes going back to APPROVED (reconciler.rs:140-145), while the runner keeps INTEGRATING and re-runs the gates (runner.rs:3878-3883). Pick one. The recommendation is to keep INTEGRATING and re-check everything (verdict and SHA included).
-2. **Base vs spec branch**: Nants integrated into `base_branch`; the project's process later used `spec/<id>` and a `--no-ff` merge into main at spec end. Does Kodemancer integrate tasks into a spec branch (and gate the final merge per DLV-066) or straight into main?
+2. **Base vs spec branch**: Nants integrated into `base_branch`; the project's process later used `spec/<id>` and a `--no-ff` merge into main at spec end. **Resolved (owner O4):** tasks integrate into `kodemancer/<spec>`; at COMPLETED the base is fast-forwarded to it when safe (a checked-out base too, when clean and unmoved), otherwise the command is printed.
 3. **Squash with LibGit2Sharp**: there is no `merge --squash`. Proposal: a three-way merge into the index (`ObjectDatabase.MergeCommits` plus tree), then a commit with a single parent. Conflicts must yield the same "captured index" model for rollback, or rollback becomes "discard the in-memory merge", which removes the need for DLV-064 when nothing was written to the working tree. Decide whether base tests run in a scratch worktree of the merged tree. That would make rollback trivial and remove the "human edits during base tests" class entirely.
 4. **Worktrees in LibGit2Sharp**: `Worktrees.Add`/`Prune` exist, but locked or prunable states and Windows file locks need real tests. Should worktrees live outside the repo (for example `%LOCALAPPDATA%`) to avoid antivirus and indexer locks, and to keep them out of the user's tree entirely?
 5. **Resume and attempts vs tiers**: when a human resumes a BLOCKED task (attempts reset to 0), does the tier reset to the planned tier or stay at Deep?

@@ -146,7 +146,7 @@ Kodemancer's motion language is **Mechanical Calm** — modeled on precision ins
 - **The Proof & Integration Moment (`320 ms` — Signature Moment):** When all tests pass and the independent reviewer approves a task:
   1. A single `1 px` top-edge hairline across the receipt card performs one controlled left-to-right **Brand Teal → Success Emerald** sweep (`320 ms`).
   2. The `PROVEN` badge locks into place and the SHA-256 receipt hash settles cleanly (`tabular-nums`, no slot-machine scramble).
-  3. Clicking **Integrate** slides the card's border to neutral and logs the receipt to the project ledger in `200 ms`.
+  3. Clicking **Deliver** slides the card's border to neutral and logs the proof to the project ledger in `200 ms`.
 - **Accessibility:** Honor Windows' `UISettings.AnimationsEnabled` (`prefers-reduced-motion: reduce`): replace all translations and sweeps with instant `100 ms` opacity cross-fades.
 
 ---
@@ -156,16 +156,16 @@ Kodemancer's motion language is **Mechanical Calm** — modeled on precision ins
 Kodemancer speaks like a principal engineer handing over a verified pull request: calm, specific, accountable, and respectful of the reader's time.
 
 1. **Lead with proof, never promises.** State what was tested, checked, and verified instead of claiming intelligence or magic.
-   - *Do:* `"42 of 42 tests passed. Independent review approved with 0 blockers. Receipt #418 sealed."`
+   - *Do:* `"42 of 42 tests passed. Independent review approved with 0 blockers. Proof #418 sealed."`
    - *Don't:* `"Magic! Our AI worked hard and built something awesome for you!"`
 2. **Name the exact state and the next control.** Never hide failures behind vague reassurance; show what failed and give the developer the lever.
-   - *Do:* `"Integration blocked: 2 tests failed in RetryPolicyTests.cs. Inspect diff or revert task."`
+   - *Do:* `"Delivery blocked: 2 tests failed in RetryPolicyTests.cs. Inspect diff or revert task."`
    - *Don't:* `"Oops! Something went wrong while running your task. Please try again."`
 3. **Stay quiet when everything works.** Brevity is respect. Eliminate filler, exclamation points, and celebratory confetti copy.
-   - *Do:* `"Integrated to main. 3 files changed (+84 / -19). Receipt saved."`
+   - *Do:* `"Delivered to main. 3 files changed (+84 / -19). Proof saved."`
    - *Don't:* `"Woohoo! You're all set! Your changes are now live in your repository!"`
-4. **Use precise engineering nouns.** Say *task*, *diff*, *test suite*, *reviewer*, *receipt*, and *integrate* — never *spells*, *potions*, *summon*, or *enchant*.
-   - *Do:* `"Delegate task to agent"` / `"Inspect proof receipt"`
+4. **Use precise engineering nouns.** Say *task*, *diff*, *test suite*, *reviewer*, *proof*, and *deliver* — never *spells*, *potions*, *summon*, or *enchant*.
+   - *Do:* `"Delegate task to agent"` / `"Inspect proof"`
    - *Don't:* `"Cast a new coding spell"` / `"Summon your wizard"`
 
 ---

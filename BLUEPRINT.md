@@ -42,7 +42,8 @@ Not a "describe your app and we build it" tool for non-developers.
 3. **State lives in the user's repository**, in readable files (Markdown + front matter, JSON),
    and Git is the source of truth: a task is DONE only when its integration commit exists.
 4. **Provider-agnostic by construction.** No feature may depend on one vendor's API.
-5. **Small on purpose.** Target: at most ~25k lines of production code for v1.
+5. **Small on purpose.** A design value, not a number: no feature, layer or abstraction without a
+   reason. The product is not limited by a line count.
 6. **English only** in the product, code and docs. No localization layer.
 7. **Design before build.** Every visual or UX change (screens, flows, logo, icons, motion) is
    first sketched as a high-fidelity mockup and approved by the product owner. Implementation
@@ -93,14 +94,28 @@ Not a "describe your app and we build it" tool for non-developers.
    3. the app runs the task's proof commands, as written in the task file, and records the
       output (the model's claim is never evidence);
    4. tests fail: back to the executor with the output;
-   5. tests pass: the reviewer (read-only, fresh context) judges the diff against the criteria,
-      and whether the proof really covers them (a proof that proves nothing is a finding);
-   6. rejected: findings go back to the executor and the task moves up one tier;
+   5. tests pass: the reviewer (read-only, fresh context) judges the diff against the criteria
+      using the app's proof output as evidence (it runs no commands of its own), and whether
+      the proof really covers them (a proof that proves nothing is a finding);
+   6. rejected: findings go back to the executor. The first rejection stays on the planned tier;
+      from the second rejection the next attempt moves one tier up. A reopen
+      by the human returns to the planned tier; "retry one tier up" raises it;
    7. third rejection, or the same failure twice: the task is **BLOCKED** and waits for the user;
-   8. approved: squash into the base branch, write the receipt, DONE comes from the commit.
-5. **Report.** A final report lists receipts, total cost and pending items.
-6. **Acceptance.** Optional review of the delivered feature. Delivery to the base branch never
+   8. approved: squash into the spec's integration branch `kodemancer/<spec>`, write the receipt,
+      DONE comes from the commit.
+5. **Final verification** (behind a flag). The reviewer checks the spec's global criteria against
+   the integrated base. In Autonomous mode a proposed final fix is confirmed automatically; in
+   the other modes it waits for the human.
+6. **Landing.** At COMPLETED the app fast-forwards the user's base branch to `kodemancer/<spec>`
+   when that is safe, including a checked-out base whose working tree is clean and unmoved; in any
+   doubt it leaves the base alone and prints the command.
+7. **Report.** A final report lists receipts, total cost and pending items.
+8. **Acceptance.** Optional review of the delivered feature. Delivery to the base branch never
    waits for a human click except in Supervised mode: the code gates are the proof.
+
+Only one feature (spec) is delivered at a time per project. The others wait in a queue, and a
+blocked feature does not let another one start. Approvals and blocks appear inline under the
+feature's lane, plus a "Needs you" count in the navigation.
 
 Model switches happen only between tasks, never inside one: prompt caches and signed reasoning
 do not transfer between models.

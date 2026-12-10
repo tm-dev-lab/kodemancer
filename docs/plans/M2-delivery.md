@@ -160,7 +160,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 - [x] **M2-19** Deliver to the user's branch (O4): at COMPLETED fast-forward the user's base branch
   only if it has not moved and the checkout is clean, else leave the branch and say so; never
   touches a dirty checkout. Tier normal, Win CI. Deps M2-13. Est. 150.
-- [ ] **M2-20** Plan and docs sync: rulebook ch03/ch04 notes, BLUEPRINT wording after O1-O5
+- [x] **M2-20** Plan and docs sync: rulebook ch03/ch04 notes, BLUEPRINT wording after O1-O5
   (principle 5 loses the line number). Tier mechanical. Deps owner answers (given 2026-12-10).
 - [ ] **M2-21** Real-model exit run (owner): plan a 5-task spec on a sample repo, approve,
   `deliver`; kill the process tree mid-executor, mid-review and mid-integration, `deliver` again;
@@ -193,6 +193,11 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 - [x] **M2-28** Stale lock of the worktree-add branch after a kill (found by the M2-14 kill eval on
   Windows): after a proven takeover, clear `refs/heads/<AdminName(spec, task)>.lock` for the spec's
   task ids only; never `packed-refs.lock` or the main `index.lock`. Tier normal. Deps M2-12, M2-14.
+- [ ] **M2-29** One feature at a time per project (owner, mockup review): a project-level delivery
+  lock so only one spec delivers at a time; `deliver` on another spec while one is active (running,
+  or BLOCKED/needs-you) refuses with a coded error naming the active spec, or queues it (the CLI
+  refuses; the app's queue is M3); crash takeover follows the existing run-lock rules. Tier normal.
+  Deps M2-12, M2-13.
 
 ## Open decisions (owner)
 
@@ -211,6 +216,15 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 
 ## Progress
 
+- 2026-12-10: M2-20 done (docs only; follow-up commit: no test-gate escalation wording, README licence line, owner mockup decisions). BLUEPRINT: principle 5 without a line count; §4 step 6
+  escalation from the second rejection, human reopen returns to the planned tier; reviewer reads the
+  app's proof output (O3); new steps for final verification (flag; Autonomous confirms the fix) and
+  landing on `kodemancer/<spec>` with a safe fast-forward of the base (O4); no licence text in
+  BLUEPRINT. Rulebook ch03: glossary "base" and open question 2 record O4; DLV-071, DLV-095 and the
+  reviewer entries (DLV-045 area, RPL-014) already agree. Repo `CLAUDE.md` left unchanged: its tier
+  line is the orchestrator's process rule, not the product's runner behaviour. README licence line now reads
+  "Closed source, free to use. Licence terms will ship with the installer." (licence decision of
+  2026-12-10).
 - 2026-12-10: plan written (drafted by a planning agent from the BLUEPRINT, the rulebook, the
   market audit and the M1 Decision Log; reviewed by the orchestrator).
 - 2026-12-10: M2-00 done (`scripts/loc.sh`; src 24,659 raw / 19,265 code lines). Approved first
@@ -504,6 +518,12 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 
 ## Decision Log
 
+- 2026-12-10 (owner, mockup review): (1) one feature (spec) is delivered at a time per project; the
+  others wait in a queue, and a blocked feature does not let another start. Not enforced yet: run locks are per spec, so two specs can run at
+  once today; M2-29 adds the project-level queue. (2) On-screen words
+  follow the BLUEPRINT table ("Proof", "Delivered"); the brand voice examples no longer say
+  "receipt" or "Integrate". (3) Approvals and blocks appear inline under the feature's lane, plus a
+  "Needs you" count in the navigation.
 - 2026-12-10 (owner): keep the name Kodemancer. INPI Brazil searched directly (exata and radical,
   classes 9 and 42, database to 2026-12-08): no conflict. USPTO, EUIPO and WIPO sit behind bot
   challenges, so the owner checks them by hand before the beta. Known prior use without a registration
