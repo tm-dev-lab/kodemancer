@@ -518,6 +518,12 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 
 ## Decision Log
 
+- 2026-12-10 (owner, mockups approved; second review of the new screens): the next approved
+  feature in the queue starts by itself when the active one is delivered; host setup offers an
+  "Open administrator terminal" button (elevated PowerShell via the Windows prompt, command typed
+  but not run; the app itself never runs anything elevated), plus Copy; the final-fix task is not
+  editable before it runs; the base-branch fallback offers "Check again" and never a stash. The
+  owner notes the project is built by agents, so fallback reasons must not assume human edits.
 - 2026-12-10 (owner, mockup review): (1) one feature (spec) is delivered at a time per project; the
   others wait in a queue, and a blocked feature does not let another start. Not enforced yet: run locks are per spec, so two specs can run at
   once today; M2-29 adds the project-level queue. (2) On-screen words
