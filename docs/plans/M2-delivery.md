@@ -199,7 +199,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   refuses; the app's queue is M3); crash takeover follows the existing run-lock rules. Tier normal.
   Deps M2-12, M2-13.
 
-- [ ] **M2-30** Final fix runs by itself in Guided (owner, revises O5): the automatic confirmation of
+- [x] **M2-30** Final fix runs by itself in Guided (owner, revises O5): the automatic confirmation of
   M2-26 applies to every mode except Supervised; `ConfirmedBy` stays `Mode`; rulebook DLV-095 and
   BLUEPRINT step text updated. Tier normal. Deps M2-26, M2-29.
 
@@ -264,6 +264,11 @@ Answered by the owner on 2026-12-10 (see Decision Log):
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-30 done after two review rounds (round-1 fix one tier up: README `deliver` bullet
+  still told Guided users to answer `unblock`). The automatic final-fix confirmation now skips only
+  Supervised; Guided and Autonomous confirm the one fix themselves. `FinalVerificationState.ConfirmedMode`
+  names the mode in status/report text (old states read "by the run's mode"). DLV-095, BLUEPRINT and
+  README updated. Windows CI: one unrelated CheckEvaluatorTests flake (pids not recorded), green on rerun.
 - 2026-12-10: M2-29 done after two review rounds (round-1 fix one tier up, complex). A project lock
   (`.kodemancer/state/project.runlock`, a RunLock) is taken before the spec lock; a spec that has not
   started is refused (`another_feature_active`, exit 2) while another is active (state not

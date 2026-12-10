@@ -51,7 +51,7 @@ public sealed class DeliveryRunner
             if (state.State.Tasks.Any(t => t.NeedsYou.Any(n => n.Kind == NeedsYouKind.HostSetup)))
                 _parts.Options.RefreshHostEnvironment?.Invoke(); // Q2: a fresh process still holds the old environment
             RunReport report;
-            // M2-26: at most two passes; the second only after Autonomous mode confirmed the single fix task itself.
+            // M2-26: at most two passes; the second only after the mode (any but Supervised, M2-30) confirmed the single fix task itself.
             for (var autoConfirmed = false; ; autoConfirmed = true)
             {
                 // M2-18: a confirmed final-fix task lives only in the state (added on confirmation); it joins the run last.
@@ -66,10 +66,10 @@ public sealed class DeliveryRunner
                 report = report with { Warnings = warnings };
                 if (report.End == RunEnd.Completed && _parts.Options.FinalVerification && spec is { GlobalCriteria.Count: > 0 })
                     report = await new FinalVerification(_parts, state, spec, tasks, order, ct).RunAsync(report).ConfigureAwait(false);
-                if (autoConfirmed || report.Code != RunnerCodes.FinalFixProposed || _parts.Options.Mode != AutonomyMode.Autonomous)
+                if (autoConfirmed || report.Code != RunnerCodes.FinalFixProposed || _parts.Options.Mode == AutonomyMode.Supervised)
                     break;
                 warnings = [.. report.Warnings];
-                if (ApplyFixAnswer(state, "confirm_final_fix", FinalFixConfirmedBy.Mode) is { } notConfirmed)
+                if (ApplyFixAnswer(state, "confirm_final_fix", FinalFixConfirmedBy.Mode, _parts.Options.Mode) is { } notConfirmed)
                     return report with { Warnings = [.. warnings, new DeliveryWarning(notConfirmed.Code, notConfirmed.Detail)] };
                 _parts.Options.CrashPoint?.Invoke(RunnerCrashPoints.AfterFinalFixAutoConfirmed);
                 warnings.Add(new DeliveryWarning(RunnerCodes.FinalFixConfirmedByMode, FinalVerification.ConfirmedText(state.State.Final!)!));
@@ -195,13 +195,13 @@ public sealed class DeliveryRunner
         }
     }
 
-    /// <summary>M2-26: the status and report line for a confirmed fix task (the human or Autonomous mode); null otherwise.</summary>
+    /// <summary>M2-26: the status and report line for a confirmed fix task (the human or the mode); null otherwise.</summary>
     public static string? FinalFixConfirmedText(FinalVerificationState final) => FinalVerification.ConfirmedText(final);
 
     /// <summary>Confirms or declines the proposed fix, under the run lock the caller holds.</summary>
-    private static DeliveryError? ApplyFixAnswer(RunState state, string optionId, FinalFixConfirmedBy by)
+    private static DeliveryError? ApplyFixAnswer(RunState state, string optionId, FinalFixConfirmedBy by, AutonomyMode? mode = null)
     {
-        var applied = FinalVerification.Confirm(state.State.Final, optionId, by);
+        var applied = FinalVerification.Confirm(state.State.Final, optionId, by, mode);
         if (!applied.TryGetValue(out var final))
             return applied.Error;
         var fix = final.Fix!;

@@ -104,8 +104,7 @@ Not a "describe your app and we build it" tool for non-developers.
    8. approved: squash into the spec's integration branch `kodemancer/<spec>`, write the receipt,
       DONE comes from the commit.
 5. **Final verification** (behind a flag). The reviewer checks the spec's global criteria against
-   the integrated base. In Autonomous mode a proposed final fix is confirmed automatically; in
-   the other modes it waits for the human.
+   the integrated base. Guided and Autonomous confirm the fix themselves; Supervised asks.
 6. **Landing.** At COMPLETED the app fast-forwards the user's base branch to `kodemancer/<spec>`
    when that is safe, including a checked-out base whose working tree is clean and unmoved; in any
    doubt it leaves the base alone and prints the command.

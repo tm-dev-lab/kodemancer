@@ -117,8 +117,10 @@ kodemancer setup-done <spec> <task> [--repo <path>]
   hash and resumes the tasks parked for an external edit (`external_edit`); the branch keeps the first approved copy.
 - `deliver` reconciles the state with Git, then runs the tasks one at a time. Running it again resumes.
   `--autonomy supervised` waits before each integration (`accept`). `--max-usd` caps the whole spec.
-  `--final-verification` checks the spec's global criteria at the end; a failure proposes one final-fix task, which
-  you answer with `unblock <spec> <fix task> --option confirm_final_fix|complete_with_failure`.
+  `--final-verification` checks the spec's global criteria at the end. On a failure, Guided and Autonomous create and
+  run one final-fix task themselves and verify once more; a second failure completes the spec with the failure
+  reported. Only `--autonomy supervised` waits for your answer:
+  `unblock <spec> <fix task> --option confirm_final_fix|complete_with_failure`.
 - `status` shows the stored state and each waiting task's options. `receipt` prints a task's committed receipt;
   `report` lists status, cost (from the spend log), receipts and pending items, all from recorded facts.
 - `setup-done` answers a host-setup wait (exit 10): after you run the printed setup, it re-reads the environment,

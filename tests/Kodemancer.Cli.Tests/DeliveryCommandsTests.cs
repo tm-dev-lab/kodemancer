@@ -168,6 +168,28 @@ public sealed class DeliveryCommandsTests : IDisposable
         Assert.Contains("not delivered", report, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task StatusAndReport_FixConfirmedByGuided_NameTheMode_M2_30()
+    {
+        Assert.Equal(0, await Cli("approve", "S1"));
+        var snap = new StateStore(Paths).Load("S1").Value;
+        var final = new FinalVerificationState(FinalVerificationStatus.FixConfirmed, "G1 unmet", ["G1"], [], DateTimeOffset.UnixEpoch)
+        {
+            Fix = new FinalFixTask("T2", TaskTier.Normal, ["T1"], ["src/**"], ["tool check"], ["G1"]),
+            ConfirmedBy = FinalFixConfirmedBy.Mode,
+            ConfirmedMode = AutonomyMode.Guided,
+        };
+        Assert.True(new StateStore(Paths).Save(snap.State! with { Final = final }, snap.Hash).IsSuccess);
+
+        Assert.Equal(0, await Cli("status", "S1"));
+        Assert.Equal(0, await Cli("report", "S1"));
+
+        var text = "the final-fix task T2 was confirmed automatically by Guided mode";
+        var output = _box.Out.ToString();
+        Assert.Equal(2, output.Split(text).Length - 1);
+        Assert.DoesNotContain("Autonomous", output, StringComparison.Ordinal);
+    }
+
     private const string AllTiers = """
         {
           "connections": [

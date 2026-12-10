@@ -211,7 +211,7 @@ public static class RunnerCrashPoints
     public const string AfterProofPersisted = "after_proof_persisted";
     public const string AfterReviewPersisted = "after_review_persisted";
 
-    /// <summary>M2-26: after Autonomous mode saved its confirmation of the fix task, before the fix starts (not in <see cref="All"/>).</summary>
+    /// <summary>M2-26: after the mode (Guided or Autonomous, M2-30) saved its confirmation of the fix task, before the fix starts (not in <see cref="All"/>).</summary>
     public const string AfterFinalFixAutoConfirmed = "after_final_fix_auto_confirmed";
 
     public static readonly IReadOnlyList<string> All = [AfterAttemptStarted, AfterExecutorPersisted, AfterProofPersisted, AfterReviewPersisted];

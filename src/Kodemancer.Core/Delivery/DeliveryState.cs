@@ -1,4 +1,5 @@
 using Kodemancer.Core.Delivery.Executor;
+using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Proof;
 using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Core.Models;
@@ -116,9 +117,12 @@ public sealed record FinalVerificationState(FinalVerificationStatus Status, stri
 
     /// <summary>M2-26: who confirmed the fix task; null while proposed, declined or never proposed.</summary>
     public FinalFixConfirmedBy? ConfirmedBy { get; init; }
+
+    /// <summary>M2-30: the mode that confirmed the fix itself (Guided or Autonomous); null unless <see cref="ConfirmedBy"/> is <c>Mode</c>.</summary>
+    public AutonomyMode? ConfirmedMode { get; init; }
 }
 
-/// <summary>M2-26 (O5 b): the human (<c>confirm_final_fix</c>) or Autonomous mode, which confirms the fix itself.</summary>
+/// <summary>M2-26 (O5 b): the human (<c>confirm_final_fix</c>) or the mode, which confirms the fix itself in every mode except Supervised (M2-30).</summary>
 public enum FinalFixConfirmedBy
 {
     Human,
