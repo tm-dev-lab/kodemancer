@@ -522,6 +522,11 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 
 ## Decision Log
 
+- 2026-12-10 (owner): M3 mockups approved (artifact "Kodemancer v1 app mockups"). Quality bar for
+  the M3 implementation: premium UI and UX, not a basic form app. Polished motion and transitions
+  (purposeful, not showy), fluid state changes on the Board and Review, careful typography and
+  spacing from the brand tokens, Fluent/Mica on Windows 11. The M3 plan carries this as acceptance
+  criteria per screen (motion spec, states, empty/loading/error, keyboard, high-DPI, light/dark).
 - 2026-12-10 (owner): the default flow is agent-driven; the human looks only if they want to. In
   Guided the final fix now runs by itself (once), as in Autonomous; only Supervised asks (follow-up
   M2-30, revises O5). Guided keeps the human only for plan approval, commands outside the allowed
