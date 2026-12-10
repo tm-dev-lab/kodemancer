@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Kodemancer.Core\Kodemancer.Core.csproj" />
+    <ProjectReference Include="..\Kodemancer.Hosting\Kodemancer.Hosting.csproj" />
     <ProjectReference Include="..\Kodemancer.Testing\Kodemancer.Testing.csproj" />
     <ProjectReference Include="..\Kodemancer.PowerShell\Kodemancer.PowerShell.csproj" />
   </ItemGroup>

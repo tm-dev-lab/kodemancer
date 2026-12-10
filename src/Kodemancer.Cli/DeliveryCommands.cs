@@ -7,6 +7,8 @@ using Kodemancer.Core.Git;
 using Kodemancer.Core.Git.Worktrees;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Permissions;
+using Kodemancer.Hosting;
+using Kodemancer.Hosting.Delivery;
 
 namespace Kodemancer.Cli;
 
@@ -20,77 +22,20 @@ public static class DeliveryCommands
     {
         ArgumentNullException.ThrowIfNull(cli);
         ArgumentNullException.ThrowIfNull(host);
-        return WithRepo(cli, host, (main, paths) =>
-        {
-            if (!SpecFolder.Load(paths, cli.SpecId!).TryGetValue(out var folder))
-                return Fail(host, SpecFolder.Load(paths, cli.SpecId!).Error.ToString());
-            var check = PlanCheck.Run(folder.Spec, folder.Tasks);
-            foreach (var w in check.Warnings)
-                host.Err.WriteLine($"warning: {w.Code}{(w.TaskId is null ? "" : " [" + w.TaskId + "]")}: {w.Detail}");
-            var problems = folder.Tasks.Problems.Select(p => $"{p.FileName}: {p.Error}").Concat(check.Errors.Select(e => $"{e.Code}: {e.Detail}")).ToList();
-            if (problems.Count > 0)
-                return Fail(host, "the plan has errors: " + string.Join("; ", problems));
-            return Approve(host, main, paths, folder);
-        });
+        return Print(host, ApprovalService.Approve(host.Context, cli.Repo!, cli.SpecId!));
     }
 
-    /// <summary>
-    /// Commits the plan onto <c>kodemancer/&lt;spec&gt;</c> (M2-05) and writes the approval and each task's hash into the
-    /// state (DLV-005). With a state already there (a task revised after <c>unblock --option revise_task</c>), only the hashes
-    /// are refreshed and a task parked as <c>external_edit</c> resumes; the branch keeps the first approved copy.
-    /// </summary>
-    internal static int Approve(CliHost host, GitRepository main, DeliveryPaths paths, SpecFolder folder)
+    /// <summary>Prints what <c>approve</c> (or a self-approving <c>plan</c>) did, in the order it happened.</summary>
+    internal static int Print(CliHost host, ApproveResult result)
     {
-        var spec = folder.SpecId;
-        // M2-13 review F-02: the state (and the lock beside it) only ever lands in a git-ignored folder.
-        if (paths.EnsureGitIgnore() is { IsSuccess: false } ignore)
-            return Fail(host, $"{ignore.Error.Code}: {paths.GitIgnore} cannot be written, so no state is saved: {ignore.Error.Detail}");
-        using var held = RunLock.Acquire(paths.LockFile(spec), new SystemProcessProbe()).TryGetValue(out var l) ? l : null;
-        if (held is null)
-            return Fail(host, $"another kodemancer run holds the lock of {spec}");
-        var store = new StateStore(paths);
-        if (!store.Load(spec).TryGetValue(out var snapshot))
-            return Fail(host, store.Load(spec).Error.ToString());
-        var who = GitIdentity.Resolve(main).TryGetValue(out var id) ? id : GitIdentity.From(null, null);
-        string? baseBranch = null, baseSha = null;
-        if (snapshot.State is null)
-        {
-            if (!GitTreeReader.Head(main).TryGetValue(out var head))
-                return Fail(host, "the repository has no commit to build on");
-            var files = PlanApproval.Files(spec, folder.SpecBytes, folder.TaskFiles);
-            var approved = PlanApproval.Approve(main, spec, head, files, who, DateTimeOffset.UtcNow);
-            if (!approved.TryGetValue(out var outcome))
-                return Fail(host, $"{approved.Error.Code}: {approved.Error.Detail}");
+        foreach (var w in result.Warnings)
+            host.Err.WriteLine($"warning: {w.Code}{(w.TaskId is null ? "" : " [" + w.TaskId + "]")}: {w.Detail}");
+        if (result.Committed is { } outcome)
             host.Err.WriteLine($"{outcome.Branch} at {outcome.Tip[..8]}{(outcome.AlreadyApproved ? " (already approved)" : "")}");
-            // M2-19: the user's branch and where it was, for the fast-forward at COMPLETED (null when HEAD is detached). A
-            // resumed approval started from the plan commit's parent, whatever HEAD is now.
-            var from = outcome.AlreadyApproved && GitBranches.FirstParent(main, outcome.Tip).TryGetValue(out var parent) && parent is not null ? parent : head;
-            if (GitBranches.HeadRef(main).TryGetValue(out var headRef) && headRef?.StartsWith("refs/heads/", StringComparison.Ordinal) == true)
-                (baseBranch, baseSha) = (headRef["refs/heads/".Length..], from);
-        }
-        var state = snapshot.State ?? new SpecState { SpecId = spec, Status = SpecStatus.InProgress, BaseBranch = baseBranch, BaseSha = baseSha };
-        var tasks = folder.Tasks.Tasks.Select(t => Refresh(state.Tasks.FirstOrDefault(s => s.TaskId == t.Id) ?? new TaskState { TaskId = t.Id }, folder.Hash(t.Id)));
-        var next = state with
-        {
-            Approval = new SpecApproval(DateTimeOffset.UtcNow, who.Name, AtomicFile.Hash(folder.SpecBytes)),
-            Tasks = [.. tasks, .. state.Tasks.Where(s => folder.Tasks.Tasks.All(t => t.Id != s.TaskId))],
-        };
-        var saved = store.Save(next, snapshot.Hash);
-        if (!saved.IsSuccess)
-            return Fail(host, saved.Error.ToString());
-        host.Out.WriteLine($"approved {spec}: {folder.Tasks.Tasks.Count} task(s); run `kodemancer deliver {spec}`");
+        if (result.Error is { } error)
+            return Fail(host, error);
+        host.Out.WriteLine($"approved {result.SpecId}: {result.TaskCount} task(s); run `kodemancer deliver {result.SpecId}`");
         return ExitCodes.Done;
-    }
-
-    private static TaskState Refresh(TaskState task, string hash)
-    {
-        var parked = task is { Status: DeliveryTaskStatus.NeedsYou, NeedsYou: [.., { Kind: NeedsYouKind.ExternalEdit }] };
-        return task with
-        {
-            ApprovalHash = hash,
-            Status = parked ? task.ResumeStatus ?? DeliveryTaskStatus.Todo : task.Status,
-            ResumeStatus = parked ? null : task.ResumeStatus,
-        };
     }
 
     /// <summary>Read-only: the state as stored (no reconcile; <c>deliver</c> reconciles), with each waiting task's options (Q12).</summary>
@@ -114,7 +59,7 @@ public static class DeliveryCommands
                     host.Out.WriteLine($"    needs you ({t.NeedsYou[^1].Kind}): {R(t.NeedsYou[^1].Detail)}");
                     // Executor approvals are not asked in the terminal during delivery: widen the allowed list, then continue.
                     if (t.NeedsYou[^1].Kind == NeedsYouKind.PendingApproval)
-                        host.Out.WriteLine($"    to allow it, add the command to \"allowed_commands\" in {RunCommand.PolicyFile(host, main.WorkingDirectory ?? main.OpenedPath) ?? "the project's command settings"}"
+                        host.Out.WriteLine($"    to allow it, add the command to \"allowed_commands\" in {ProjectPolicy.FileFor(host.Context, main.WorkingDirectory ?? main.OpenedPath) ?? "the project's command settings"}"
                             + " (or approve it once with `kodemancer run ... --repo` and answer \"always\"), then `unblock --option continue`");
                 }
                 foreach (var o in Unblock.OptionsFor(t, planned.GetValueOrDefault(t.TaskId, TaskTier.Normal)))
@@ -211,7 +156,7 @@ public static class DeliveryCommands
 
     internal static int WithRepo(CliArgs cli, CliHost host, Func<GitRepository, DeliveryPaths, int> body)
     {
-        var opened = DeliveryRepo.Open(host, cli.Repo!);
+        var opened = DeliveryRepo.Open(host.Context, cli.Repo!);
         if (!opened.TryGetValue(out var main))
             return Fail(host, opened.Error);
         using (main)
@@ -223,6 +168,9 @@ public static class DeliveryCommands
     private static string Short(string sha) => sha.Length > 8 ? sha[..8] : sha;
 
     private static string R(string text) => SecretRedactor.Redact(text);
+
+    /// <summary>A service error: a binding error is worded like every other command's (names only, never a key).</summary>
+    internal static int Fail(CliHost host, HostingError error) => Fail(host, error.Binding is { } b ? CliApp.Describe(b) : error.Message);
 
     internal static int Fail(CliHost host, string message)
     {

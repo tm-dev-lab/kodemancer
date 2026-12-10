@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    M3-02: what the CLI and the app share (config, key store, model binding, backend services, delivery services).
+    Cross-platform: Windows-only APIs stay behind their guards, so it builds and tests on Linux. Writes nothing to the
+    console: services return results and the caller prints them.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Kodemancer.Hosting</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kodemancer.Core\Kodemancer.Core.csproj" />
+    <ProjectReference Include="..\Kodemancer.PowerShell\Kodemancer.PowerShell.csproj" />
+  </ItemGroup>
+
+</Project>

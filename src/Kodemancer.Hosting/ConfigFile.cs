@@ -2,15 +2,15 @@ using Kodemancer.Core.Binding;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Providers.Transport;
 
-namespace Kodemancer.Cli;
+namespace Kodemancer.Hosting;
 
 /// <summary>Per-OS locations of the config file and the user data folder.</summary>
-public static class CliPaths
+public static class HostPaths
 {
     /// <summary>Windows <c>%APPDATA%\Kodemancer\config.json</c>; else <c>$XDG_CONFIG_HOME/kodemancer/config.json</c> or <c>~/.config/kodemancer/config.json</c>.</summary>
-    public static string? DefaultConfigFile(CliHost host) => ConfigDirectory(host) is { } dir ? Path.Combine(dir, "config.json") : null;
+    public static string? DefaultConfigFile(HostContext host) => ConfigDirectory(host) is { } dir ? Path.Combine(dir, "config.json") : null;
 
-    public static string? ConfigDirectory(CliHost host)
+    public static string? ConfigDirectory(HostContext host)
     {
         ArgumentNullException.ThrowIfNull(host);
         if (host.IsWindows)
@@ -25,7 +25,7 @@ public static class CliPaths
     }
 
     /// <summary>Windows <c>%LOCALAPPDATA%\Kodemancer\sessions</c>; else <c>$XDG_DATA_HOME/kodemancer/sessions</c> or <c>~/.local/share/kodemancer/sessions</c>.</summary>
-    public static string? SessionsDirectory(CliHost host)
+    public static string? SessionsDirectory(HostContext host)
     {
         ArgumentNullException.ThrowIfNull(host);
         if (host.IsWindows)
@@ -105,10 +105,10 @@ public static class CliPaths
 }
 
 /// <summary>
-/// Resolves <c>credman:TARGET</c> key references through <see cref="CliHost.Credentials"/> (M1-19: keys live only in
+/// Resolves <c>credman:TARGET</c> key references through <see cref="HostContext.Credentials"/> (M1-19: keys live only in
 /// Windows Credential Manager). Errors name the connection, never a key.
 /// </summary>
-public sealed class KeyResolver(CliHost host)
+public sealed class KeyResolver(HostContext host)
 {
     /// <summary>The Credential Manager target of a key reference, or null when it is not <c>credman:</c>.</summary>
     public static string? Target(string keyRef)
@@ -165,18 +165,19 @@ public sealed class KeyResolver(CliHost host)
 }
 
 /// <summary>Finds, refuses and parses the config file.</summary>
-public static class ConfigFile
+public static partial class ConfigFile
 {
-    public static Result<(ModelConfig Config, string Path), BindingError> Load(CliHost host, string? explicitPath, string? repo)
+    /// <summary>The config, its path and the hash of the bytes read (what <see cref="Save"/> compares against).</summary>
+    public static Result<(ModelConfig Config, string Path, string Hash), BindingError> Load(HostContext host, string? explicitPath, string? repo)
     {
         ArgumentNullException.ThrowIfNull(host);
-        var path = explicitPath is null ? CliPaths.DefaultConfigFile(host) : Path.GetFullPath(explicitPath, host.CurrentDirectory);
+        var path = explicitPath is null ? HostPaths.DefaultConfigFile(host) : Path.GetFullPath(explicitPath, host.CurrentDirectory);
         if (path is null)
         {
             return new BindingError("config_location_unknown");
         }
         // Keys never live in the repo: a config inside the target repository is refused, whatever it holds.
-        if (repo is not null && CliPaths.IsInside(path, Path.GetFullPath(repo, host.CurrentDirectory), host.IsWindows))
+        if (repo is not null && HostPaths.IsInside(path, Path.GetFullPath(repo, host.CurrentDirectory), host.IsWindows))
         {
             return new BindingError("config_in_repo", path);
         }
@@ -184,20 +185,27 @@ public static class ConfigFile
         {
             return new BindingError("config_not_found", path);
         }
-        string json;
+        byte[] bytes;
         try
         {
-            json = File.ReadAllText(path);
+            bytes = File.ReadAllBytes(path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return new BindingError("config_unreadable", path);
         }
-        var parsed = ModelConfigLoader.Parse(json);
+        var parsed = ModelConfigLoader.Parse(Decode(bytes));
         if (!parsed.TryGetValue(out var config))
         {
             return parsed.Error;
         }
-        return (config, path);
+        return (config, path, Kodemancer.Core.Delivery.AtomicFile.Hash(bytes));
+    }
+
+    /// <summary>The text of the file's bytes as <see cref="File.ReadAllText(string)"/> reads it (a byte order mark is honoured and dropped).</summary>
+    private static string Decode(byte[] bytes)
+    {
+        using var reader = new StreamReader(new MemoryStream(bytes), System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
     }
 }

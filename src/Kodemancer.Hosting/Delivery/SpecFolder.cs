@@ -6,13 +6,13 @@ using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Core.Git;
 using Kodemancer.Core.Models;
 
-namespace Kodemancer.Cli;
+namespace Kodemancer.Hosting.Delivery;
 
 /// <summary>
 /// M2-13: a spec folder as on disk (<c>.kodemancer/specs/&lt;spec&gt;/</c>): the spec, every task file with its bytes and
 /// SHA-256 (the same hash at <c>approve</c> and at <c>deliver</c>, DLV-005), and the skills each task names.
 /// </summary>
-internal sealed record SpecFolder(string SpecId, byte[] SpecBytes, SpecDocument Spec, TaskSet Tasks, IReadOnlyList<(string FileName, byte[] Content)> TaskFiles)
+public sealed record SpecFolder(string SpecId, byte[] SpecBytes, SpecDocument Spec, TaskSet Tasks, IReadOnlyList<(string FileName, byte[] Content)> TaskFiles)
 {
     public static Result<SpecFolder, DeliveryError> Load(DeliveryPaths paths, string specId)
     {
@@ -60,9 +60,9 @@ internal sealed record SpecFolder(string SpecId, byte[] SpecBytes, SpecDocument 
 }
 
 /// <summary>Opens the target repository for a delivery command; every failure is one line for the user.</summary>
-internal static class DeliveryRepo
+public static class DeliveryRepo
 {
-    public static Result<GitRepository, string> Open(CliHost host, string repo)
+    public static Result<GitRepository, string> Open(HostContext host, string repo)
     {
         var full = Path.GetFullPath(repo, host.CurrentDirectory);
         var opened = GitRepository.Open(full);

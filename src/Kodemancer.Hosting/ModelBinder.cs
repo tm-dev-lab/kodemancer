@@ -4,7 +4,7 @@ using Kodemancer.Core.Catalog;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Providers.Transport;
 
-namespace Kodemancer.Cli;
+namespace Kodemancer.Hosting;
 
 /// <summary>Binds a tier to a backend: key check with typed errors first, then the core <see cref="TierResolver"/>.</summary>
 public sealed class ModelBinder
@@ -13,12 +13,12 @@ public sealed class ModelBinder
     private readonly KeyResolver _keys;
     private readonly TierResolver _resolver;
 
-    public ModelBinder(ModelConfig config, ModelCatalog catalog, CliHost host, Action<TransportNotice>? onNotice)
+    public ModelBinder(ModelConfig config, ModelCatalog catalog, HostContext host, Action<TransportNotice>? onNotice)
     {
         ArgumentNullException.ThrowIfNull(host);
         _config = config;
         _keys = new KeyResolver(host);
-        _resolver = new TierResolver(config, catalog, r => _keys.Resolve(r, r).TryGetValue(out var k) ? k : null, CliHost.Services(onNotice));
+        _resolver = new TierResolver(config, catalog, r => _keys.Resolve(r, r).TryGetValue(out var k) ? k : null, Backends.Services(onNotice));
     }
 
     public TierResolver Resolver => _resolver;

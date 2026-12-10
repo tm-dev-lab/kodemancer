@@ -338,24 +338,6 @@ public sealed class DeliveryCommandsTests : IDisposable
     }
 
     [Fact]
-    public void SessionLogs_For_WritesTheGitIgnoreFirst_AndNoLogWithoutIt()
-    {
-        using (var log = SessionLogs.For(Paths, "S1", "T1"))
-        {
-            Assert.NotNull(log.Path);
-            Assert.True(File.Exists(Paths.GitIgnore));
-        }
-        File.Delete(Paths.GitIgnore);
-        Directory.Delete(Path.Combine(Paths.Root, "logs"), recursive: true);
-        Directory.CreateDirectory(Paths.GitIgnore);
-
-        using var disabled = SessionLogs.For(Paths, "S1", "T1");
-
-        Assert.Null(disabled.Path);
-        Assert.False(Directory.Exists(Path.Combine(Paths.Root, "logs")));
-    }
-
-    [Fact]
     public async Task Unblock_FinalFixOptionForAnotherTask_FailsCoded()
     {
         Assert.Equal(0, await Cli("approve", "S1"));

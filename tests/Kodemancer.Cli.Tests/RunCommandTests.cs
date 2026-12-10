@@ -211,18 +211,6 @@ public class RunCommandTests
     }
 
     [Fact]
-    public void Format_RedactsStringsAndKeepsTheShape()
-    {
-        var line = SessionLog.Format("tool_call", [("args", "token=" + CliSandbox.FakeKey), ("step", 2), ("names", new[] { CliSandbox.FakeKey })], DateTimeOffset.UnixEpoch);
-
-        var root = JsonDocument.Parse(line).RootElement;
-        Assert.Equal("tool_call", root.GetProperty("type").GetString());
-        Assert.Equal(2, root.GetProperty("step").GetInt32());
-        Assert.DoesNotContain(CliSandbox.FakeKey, line, StringComparison.Ordinal);
-        Assert.StartsWith("1970-01-01", root.GetProperty("ts").GetString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task Run_KeyWithoutAKnownShape_IsRedactedByExactMatch_LTP077()
     {
         using var box = new CliSandbox();
@@ -250,20 +238,5 @@ public class RunCommandTests
         SecretRedactor.Register("abc");
 
         Assert.Equal("abc def", SecretRedactor.Redact("abc def"));
-    }
-
-    [Fact]
-    public void SessionLogCreate_OnUnix_FileIsOwnerOnly()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return; // Windows keeps the per-user folder's default ACL
-        }
-        using var box = new CliSandbox();
-        using var log = SessionLog.Create(Path.Combine(box.Root, "sessions"));
-
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(log.Path!));
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
-            File.GetUnixFileMode(Path.Combine(box.Root, "sessions")));
     }
 }

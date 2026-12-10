@@ -1,0 +1,149 @@
+using Kodemancer.Core.Agents;
+using Kodemancer.Core.Binding;
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Executor;
+using Kodemancer.Core.Delivery.Integration;
+using Kodemancer.Core.Delivery.Plan;
+using Kodemancer.Core.Delivery.Proof;
+using Kodemancer.Core.Delivery.Review;
+using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Git;
+using Kodemancer.Core.Git.Worktrees;
+using Kodemancer.Core.Models;
+using Kodemancer.Core.Permissions;
+using Kodemancer.PowerShell;
+
+namespace Kodemancer.Hosting.Delivery;
+
+/// <summary>What a delivery run is asked for (the CLI's flags, the app's choices).</summary>
+public sealed record DeliverySettings(string SpecId)
+{
+    public AutonomyMode? Autonomy { get; init; }
+
+    /// <summary>The command mode in force for the executors (null: the project's settings).</summary>
+    public PermissionMode? Mode { get; init; }
+
+    public decimal? MaxUsd { get; init; }
+
+    /// <summary>M2-18, off by default (O5 until M2-21).</summary>
+    public bool FinalVerification { get; init; }
+}
+
+/// <summary>
+/// M2-13 (moved by M3-02): a thin composition of the Core runner (M2-11/12), the executor, proof, reviewer and
+/// integration services, bound to models exactly as <c>run</c> binds them.
+/// </summary>
+public static class DeliveryComposer
+{
+    /// <summary>The one place <see cref="RunnerOptions"/> is built.</summary>
+    public static RunnerOptions Options(DeliverySettings settings, HostContext host)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(host);
+        return new()
+        {
+            Mode = settings.Autonomy ?? AutonomyMode.Guided,
+            FinalVerification = settings.FinalVerification,
+            SpecBudget = settings.MaxUsd is { } usd ? new RunBudget(MaxUsd: usd) : null,
+            // M2-15: after a host-setup wait, commands see what the setup installed (the registry on Windows; tests fake it).
+            RefreshHostEnvironment = () => HostSetupResume.ApplyToProcess(host.HostEnvironment),
+            CrashPoint = host.CrashPoint,
+        };
+    }
+
+    /// <param name="binder">Null for <c>unblock</c>/<c>accept</c>: they never reach a model.</param>
+    public static Result<DeliveryRunner, string> Build(DeliverySettings settings, HostContext host, GitRepository main, DeliveryPaths paths, ModelBinder? binder)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(host);
+        ArgumentNullException.ThrowIfNull(main);
+        var layout = WorktreeLayout.For(main, host.LocalDataRoot);
+        var identity = GitIdentity.Resolve(main);
+        if (!layout.TryGetValue(out var wt) || !identity.TryGetValue(out var who))
+            return Result.Fail<DeliveryRunner, string>($"git: {(layout.IsSuccess ? identity.Error.ToString() : layout.Error.ToString())}");
+        // The same proof settings as setup-done (M2-15): the project's denied patterns narrow what may run.
+        var proof = new ProofRunner(host.CommandRunner(), new ProofOptions { Policy = ProjectPolicy.StoreFor(host, main.WorkingDirectory ?? main.OpenedPath).Load().Policy });
+        // DLV-068: the base proof of an integration is never cancelled mid-way.
+        var integration = new IntegrationService(main, wt, new StateStore(paths), who, (p, w, sha) => proof.RunAsync(p, w, sha, false, CancellationToken.None),
+            new IntegrationOptions { CrashPoint = host.CrashPoint });
+        var resolve = (Tier t) => Bound(host, binder!.Resolve(t));
+        var executor = new LoggedExecutor(tier => !resolve(TierPolicy.ModelTier(tier)).TryGetValue(out var m) ? null : new ExecutorHost
+        {
+            Backend = m.Backend,
+            Model = m.Model,
+            Connection = m.ConnectionId,
+            Pricer = m.Pricing is { } price ? price.Price : null,
+            PolicyFor = r => new ModeOverrideStore(ProjectPolicy.StoreFor(host, r), settings.Mode),
+            Shell = ShellParser.Instance,
+            Identity = who,
+            Configure = o => m.Apply(o).TryGetValue(out var applied) ? applied : o,
+        }, paths);
+        var reviewer = new LoggedReviewer(t => Bound(host, binder!.Resolver.ResolveReviewer(t)), paths, settings.SpecId);
+        return new DeliveryRunner(main, wt, who, executor, proof, reviewer, integration, Options(settings, host));
+    }
+
+    /// <summary>
+    /// Every executor tier the escalation ladder can reach (the planned tier up to complex, by rejection or by
+    /// <c>retry_higher_tier</c>) and its reviewer must bind before the run starts; the first that does not is returned.
+    /// </summary>
+    public static BindingError? Unbound(ModelBinder binder, IReadOnlyList<TaskDocument> tasks)
+    {
+        ArgumentNullException.ThrowIfNull(binder);
+        ArgumentNullException.ThrowIfNull(tasks);
+        if (tasks.Count == 0)
+            return null;
+        for (var t = tasks.Min(x => x.Tier); t <= TaskTier.Complex; t++)
+        {
+            var tier = TierPolicy.ModelTier(t);
+            var problem = binder.Resolve(tier) is { IsSuccess: false } e ? e.Error
+                : binder.Resolver.ResolveReviewer(tier) is { IsSuccess: false } r ? r.Error : null;
+            if (problem is not null)
+                return problem;
+        }
+        return null;
+    }
+
+    /// <summary>The resolved model, with its backend replaced when the host says so (tests).</summary>
+    public static Result<ResolvedModel, BindingError> Bound(HostContext host, Result<ResolvedModel, BindingError> r)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        return r.TryGetValue(out var m) && host.BackendOverride is { } fake ? m with { Backend = fake(m) } : r;
+    }
+}
+
+/// <summary>
+/// One JSONL log per executor session, under <c>.kodemancer/logs/&lt;spec&gt;/&lt;task&gt;/</c> (git-ignored). A tier that
+/// stopped binding after the up-front check (a key removed mid-run) ends the session as a coded failure, never an exception.
+/// </summary>
+internal sealed class LoggedExecutor(Func<TaskTier, ExecutorHost?> hostFor, DeliveryPaths paths) : ITaskExecutor
+{
+    public const string TierUnbound = "tier_unbound";
+
+    public string ModelFor(TaskTier tier) => hostFor(tier)?.Model ?? TierUnbound;
+
+    public async Task<ExecutorOutcome> RunAsync(ExecutorRequest request, TaskTier tier, CancellationToken ct)
+    {
+        if (hostFor(tier) is not { } host)
+            return new ExecutorOutcome(ExecutorEnd.Failed, TierUnbound) { Detail = $"no model is bound for the {tier} tier; check the config" };
+        using var log = SessionLogs.For(paths, request.SpecId, request.Brief.Task.Id);
+        var onEvent = SessionLogs.LoopEvents(log);
+        log.Write("session_start", ("role", "executor"), ("task", request.Brief.Task.Id), ("model", host.Model), ("tier", tier.ToString()));
+        var outcome = await new ExecutorSession(host with { Configure = o => (host.Configure?.Invoke(o) ?? o) with { OnEvent = onEvent } })
+            .RunAsync(request, ct).ConfigureAwait(false);
+        log.Write("session_end", ("end", outcome.End.ToString()), ("code", outcome.Code));
+        return outcome;
+    }
+}
+
+/// <summary>One JSONL log per reviewer session, next to the executor's.</summary>
+internal sealed class LoggedReviewer(Func<Tier, Result<ResolvedModel, BindingError>> resolve, DeliveryPaths paths, string specId) : ITaskReviewer
+{
+    public async Task<ReviewSessionResult> RunAsync(ReviewRequest request, CancellationToken ct)
+    {
+        using var log = SessionLogs.For(paths, specId, request.Task.Id);
+        log.Write("session_start", ("role", "reviewer"), ("task", request.Task.Id));
+        var result = await new ReviewerSession(resolve, new ReviewSessionOptions { OnEvent = SessionLogs.LoopEvents(log) }).RunAsync(request, ct).ConfigureAwait(false);
+        log.Write("session_end", ("status", result.Status.ToString()), ("model", result.ReviewerModel));
+        return result;
+    }
+}

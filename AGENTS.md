@@ -12,7 +12,8 @@ a receipt per task. Read `BLUEPRINT.md` for the what and why.
 | `docs/rulebook/` | Hard-won rules distilled from the previous product. Read the chapter for the area you touch. |
 | `docs/plans/` | Living plan per milestone: tasks, progress, decision log, surprises. |
 | `src/Kodemancer.Core` | Cross-platform core: providers, agent loop, tools, flow. No Windows APIs. |
-| `src/Kodemancer.Cli` | Headless CLI over the core. |
+| `src/Kodemancer.Hosting` | What the CLI and the app share, console-free: config load and atomic save, key store (`ICredentialStore`, `WindowsCredentialStore`), `ModelBinder`, backend services, delivery services (`plan`, `approve`, `deliver`, `unblock`/`accept`, `setup-done`) returning results. |
+| `src/Kodemancer.Cli` | Headless CLI: a thin shell over Hosting and the core (parses, prints, maps exit codes). |
 | `src/Kodemancer.PowerShell` | The PowerShell 7.6 parser: shell text to the core's `ShellPlan` (no runspace). |
 | `src/Kodemancer.Shell` | The shell helper exe `run_command` runs per command (Windows; copied to `shell\` next to the app). |
 | `tests/` | xUnit tests, one project per source project. |

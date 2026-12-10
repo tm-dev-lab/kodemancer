@@ -154,7 +154,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   non-elevated (the runner cannot answer UAC) and reads the prompt buffer; the owner runs it once
   through UAC on Windows 11. Stop and ask if the prompt cannot be filled reliably. Tier complex,
   Win CI. Deps none. Est. 150 (throwaway).
-- [ ] **M3-02** `Kodemancer.Hosting`: move from the CLI the config model and its atomic save
+- [x] **M3-02** `Kodemancer.Hosting`: move from the CLI the config model and its atomic save
   (unknown fields kept), `ICredentialStore`/`WindowsCredentialStore` (`Kodemancer/<connection>`,
   `CRED_PERSIST_LOCAL_MACHINE`; M1-19), `ModelBinder`, backend services, and the delivery
   composition behind `deliver`/`approve`/`plan`/`unblock`/`setup-done`/`accept` as services
@@ -436,6 +436,22 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   size; verdicts (a), (d), (e) and (g) corrected or hedged; recorded-only probes for theme, activation, foreground
   at capture and PrintWindow off screen and oversize. Run 48545702790 (`ff5410f`) carried them; the results are
   folded into (a), (d) and (e) above.
+- 2026-12-10: M3-02 written. New `src/Kodemancer.Hosting` (`net10.0`, Core + PowerShell, no console) and
+  `tests/Kodemancer.Hosting.Tests`, both in `Kodemancer.slnx` (so `scripts/test.sh` runs them unchanged). Moved with
+  `git mv`: `CredentialStore.cs` (`ICredentialStore`, the guarded `WindowsCredentialStore`), `ModelBinder.cs`,
+  `ConfigFile.cs` (was `CliConfig.cs`: `CliPaths` renamed `HostPaths`, `KeyResolver`, `ConfigFile.Load`),
+  `SessionLog.cs` (plus `SessionLogs`), `Delivery/SpecFolder.cs`; lifted from the commands: `ProjectPolicy` and
+  `ModeOverrideStore` (from `RunCommand`), `Delivery/DeliveryComposer.cs` (runner options, composition,
+  `LoggedExecutor`/`LoggedReviewer`), `ApprovalService`, `DeliveryService` (`Prepare` then `RunAsync`, so the
+  CLI's header still prints before the run; `Unblock`), `PlanService` (loop events to a caller sink) and
+  `SetupDoneService`. Services take a console-free `HostContext` (`CliHost.Context` builds it from the CLI's host)
+  and return results that carry warnings and the approval commit alongside any error, so the CLI prints the same
+  lines in the same order; `HostingError.Binding` keeps config errors worded by the CLI. New: `ConfigFile.Save`,
+  an atomic save (temp file and replace through `AtomicFile`, refused as `config_changed` when the file's hash moved)
+  that edits the file's JSON tree and keeps every unknown field; comments are not kept, a byte order mark is read
+  and not written back, a root that is not an object is refused. `ConfigFile.Load` now also returns the hash of the
+  bytes it read, for `Save` to compare. 15 tests moved from `Kodemancer.Cli.Tests`, 21 new. Full suite green:
+  Core 2792, Cli 146, Hosting 36, PowerShell 264, Testing 69, Shell 14. Windows not run here (needs `ci/M3-02`).
 
 ## Decision Log
 

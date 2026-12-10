@@ -1,6 +1,7 @@
 using System.Globalization;
 using Kodemancer.Core.Models;
 using Kodemancer.Testing.Evals;
+using Kodemancer.Hosting;
 
 namespace Kodemancer.Cli;
 
@@ -22,7 +23,7 @@ public static class EvalCommand
             host.Err.WriteLine("error: cannot find evals/scenarios; pass --scenarios-dir <dir>");
             return ExitCodes.Usage;
         }
-        var loaded = ConfigFile.Load(host, cli.Config, repo: null);
+        var loaded = ConfigFile.Load(host.Context, cli.Config, repo: null);
         if (!loaded.TryGetValue(out var file))
         {
             host.Err.WriteLine("error: " + CliApp.Describe(loaded.Error));
@@ -42,7 +43,7 @@ public static class EvalCommand
         }
         var catalog = CliApp.Catalog(host, warn: true);
         var observer = new RunObserver(TextWriter.Null, SessionLog.Disabled);
-        var binder = new ModelBinder(file.Config, catalog, host, n => host.Err.WriteLine("  notice: " + n));
+        var binder = new ModelBinder(file.Config, catalog, host.Context, n => host.Err.WriteLine("  notice: " + n));
         var resolved = binder.Resolve(cli.Tier);
         if (!resolved.TryGetValue(out var model))
         {

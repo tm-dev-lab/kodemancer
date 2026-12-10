@@ -1,6 +1,7 @@
 using Kodemancer.Core;
 using Kodemancer.Core.Binding;
 using Kodemancer.Core.Catalog;
+using Kodemancer.Hosting;
 
 namespace Kodemancer.Cli;
 

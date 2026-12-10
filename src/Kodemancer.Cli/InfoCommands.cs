@@ -1,6 +1,7 @@
 using System.Globalization;
 using Kodemancer.Core.Binding;
 using Kodemancer.Core.Catalog;
+using Kodemancer.Hosting;
 
 namespace Kodemancer.Cli;
 
@@ -45,7 +46,7 @@ public static class ConfigCheckCommand
     {
         ArgumentNullException.ThrowIfNull(cli);
         ArgumentNullException.ThrowIfNull(host);
-        var loaded = ConfigFile.Load(host, cli.Config, repo: null);
+        var loaded = ConfigFile.Load(host.Context, cli.Config, repo: null);
         if (!loaded.TryGetValue(out var file))
         {
             host.Err.WriteLine("error: " + CliApp.Describe(loaded.Error));
@@ -54,7 +55,7 @@ public static class ConfigCheckCommand
         var config = file.Config;
         host.Out.WriteLine("config: " + file.Path);
         var catalog = CliApp.Catalog(host, warn: true);
-        var binder = new ModelBinder(config, catalog, host, onNotice: null);
+        var binder = new ModelBinder(config, catalog, host.Context, onNotice: null);
         var ok = true;
         host.Out.WriteLine("connections:");
         foreach (var c in config.Connections)

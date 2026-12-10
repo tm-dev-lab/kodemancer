@@ -6,6 +6,7 @@ using Kodemancer.Core.Permissions;
 using Kodemancer.Core.Providers.Transport;
 using Kodemancer.Core.Tools;
 using SecretRedactor = Kodemancer.Core.Permissions.SecretRedactor;
+using Kodemancer.Hosting;
 
 namespace Kodemancer.Cli;
 

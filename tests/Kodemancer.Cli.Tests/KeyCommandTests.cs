@@ -136,7 +136,7 @@ public sealed class KeyCommandTests
         Assert.Equal(ExitCodes.Done, await CliApp.RunAsync(["key", "set", id], box.Host(new ScriptedInput(false, CliSandbox.FakeKey)), CancellationToken.None));
         Assert.Equal(CliSandbox.FakeKey, box.Keys.Items[target]);
         var keyRef = ModelConfigLoader.Parse(File.ReadAllText(box.ConfigPath)).Value.Connections[0].KeyRef!;
-        Assert.Equal(CliSandbox.FakeKey, new KeyResolver(box.Host()).Resolve(keyRef, id).Value.Reveal());
+        Assert.Equal(CliSandbox.FakeKey, new KeyResolver(box.Host().Context).Resolve(keyRef, id).Value.Reveal());
         Assert.Equal(ExitCodes.Done, await CliApp.RunAsync(["key", "list"], box.Host(), CancellationToken.None));
         Assert.Contains($"{id}  {target}  set", box.Out.ToString(), StringComparison.Ordinal);
         Assert.Equal(ExitCodes.Done, await CliApp.RunAsync(["key", "remove", id], box.Host(), CancellationToken.None));
@@ -204,7 +204,7 @@ public sealed class KeyCommandTests
         {
             Assert.True(ExitCodes.Done == await CliApp.RunAsync(["key", "set", connection, "--config", config], host, CancellationToken.None), box.Err.ToString());
             Assert.Equal(key, store.Read(target));
-            Assert.Equal(key, new KeyResolver(host).Resolve("credman:" + target, connection).Value.Reveal());
+            Assert.Equal(key, new KeyResolver(host.Context).Resolve("credman:" + target, connection).Value.Reveal());
             Assert.True(ExitCodes.Done == await CliApp.RunAsync(["key", "list", "--config", config], host, CancellationToken.None), box.Err.ToString());
             Assert.Contains($"{connection}  {target}  set", box.Out.ToString(), StringComparison.Ordinal);
             Assert.True(ExitCodes.Done == await CliApp.RunAsync(["key", "remove", connection, "--config", config], host, CancellationToken.None), box.Err.ToString());

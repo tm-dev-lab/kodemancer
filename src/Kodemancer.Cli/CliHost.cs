@@ -1,6 +1,6 @@
 using Kodemancer.Core.Binding;
 using Kodemancer.Core.Models;
-using Kodemancer.Core.Providers.Transport;
+using Kodemancer.Hosting;
 using Kodemancer.Testing.Evals;
 
 namespace Kodemancer.Cli;
@@ -59,10 +59,19 @@ public sealed class CliHost
         Credentials = OperatingSystem.IsWindows() ? new WindowsCredentialStore() : null,
     };
 
-    /// <summary>The HTTP client of real backends: no redirects (PRV common layer).</summary>
-    internal static HttpClient CreateHttpClient() =>
-        new(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
+    private HostContext? _context;
 
-    internal static BackendServices Services(Action<TransportNotice>? onNotice) =>
-        new(CreateHttpClient()) { OnNotice = onNotice };
+    /// <summary>M3-02: the console-free part of this host, for the shared services in <c>Kodemancer.Hosting</c>.</summary>
+    public HostContext Context => _context ??= new HostContext
+    {
+        GetEnv = GetEnv,
+        IsWindows = IsWindows,
+        Credentials = Credentials,
+        BackendOverride = BackendOverride,
+        CrashPoint = CrashPoint,
+        LocalDataRoot = LocalDataRoot,
+        CurrentDirectory = CurrentDirectory,
+        HostEnvironment = HostEnvironment,
+        CommandRunner = CommandRunner,
+    };
 }

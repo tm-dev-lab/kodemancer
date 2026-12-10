@@ -1,4 +1,5 @@
 using Kodemancer.Core.Binding;
+using Kodemancer.Hosting;
 
 namespace Kodemancer.Cli;
 
@@ -127,7 +128,7 @@ public static class KeyCommand
     private static int? Load(CliArgs cli, CliHost host, out ModelConfig config)
     {
         config = null!;
-        var loaded = ConfigFile.Load(host, cli.Config, repo: null);
+        var loaded = ConfigFile.Load(host.Context, cli.Config, repo: null);
         if (!loaded.TryGetValue(out var file))
         {
             host.Err.WriteLine("error: " + CliApp.Describe(loaded.Error));

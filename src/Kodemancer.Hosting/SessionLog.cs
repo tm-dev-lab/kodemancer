@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Kodemancer.Core.Agents;
+using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Permissions;
 
-namespace Kodemancer.Cli;
+namespace Kodemancer.Hosting;
 
 /// <summary>
 /// One JSONL file per run: <c>{"ts":..,"type":..,...}</c> per line. Every string value passes through
@@ -148,4 +150,31 @@ public sealed class SessionLog : IDisposable
             _failed = true;
         }
     }
+}
+
+/// <summary>Session logs of a delivery, under <c>.kodemancer/logs/&lt;spec&gt;/&lt;task&gt;/</c> (git-ignored).</summary>
+public static class SessionLogs
+{
+    /// <summary>M2-13 review F-02: a log only ever lands in a git-ignored folder; without the ignore file, no log.</summary>
+    public static SessionLog For(DeliveryPaths paths, string spec, string task)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        if (!paths.EnsureGitIgnore().IsSuccess)
+            return SessionLog.Disabled;
+        try
+        {
+            return SessionLog.Create(System.IO.Path.Combine(paths.Root, "logs", spec, task));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return SessionLog.Disabled;
+        }
+    }
+
+    /// <summary>Writes each loop event to <paramref name="log"/>, as the CLI's observer does.</summary>
+    public static Action<LoopEvent> LoopEvents(SessionLog log) => e =>
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        log.Write("loop_event", ("event", e.GetType().Name), ("detail", e.ToString()));
+    };
 }

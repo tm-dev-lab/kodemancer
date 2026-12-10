@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using Kodemancer.Core.Agents;
 using Kodemancer.Core.Agents.Spill;
@@ -7,6 +6,7 @@ using Kodemancer.Core.Permissions;
 using Kodemancer.Core.Tools;
 using Kodemancer.Core.Tools.Commands;
 using Kodemancer.Core.Tools.Files;
+using Kodemancer.Hosting;
 using Kodemancer.PowerShell;
 
 namespace Kodemancer.Cli;
@@ -24,17 +24,17 @@ public static class RunCommand
             host.Err.WriteLine($"error: the repository folder {repo} does not exist");
             return ExitCodes.Usage;
         }
-        var loaded = ConfigFile.Load(host, cli.Config, repo);
+        var loaded = ConfigFile.Load(host.Context, cli.Config, repo);
         if (!loaded.TryGetValue(out var file))
         {
             host.Err.WriteLine("error: " + CliApp.Describe(loaded.Error));
             return ExitCodes.Usage;
         }
         var catalog = CliApp.Catalog(host, warn: true);
-        var sessions = CliPaths.SessionsDirectory(host);
+        var sessions = HostPaths.SessionsDirectory(host.Context);
         using var log = sessions is null ? SessionLog.Disabled : SessionLog.Create(sessions, m => host.Err.WriteLine("warning: " + m));
         var observer = new RunObserver(host.Err, log);
-        var binder = new ModelBinder(file.Config, catalog, host, observer.Notice);
+        var binder = new ModelBinder(file.Config, catalog, host.Context, observer.Notice);
         var resolved = binder.Resolve(cli.Tier);
         if (!resolved.TryGetValue(out var model))
         {
@@ -60,7 +60,7 @@ public static class RunCommand
         {
             host.Err.WriteLine("warning: --max-usd uses catalog prices that are unverified; the cap may be off");
         }
-        var store = new ModeOverrideStore(PolicyStoreFor(host, repo), cli.Mode);
+        var store = new ModeOverrideStore(ProjectPolicy.StoreFor(host.Context, repo), cli.Mode);
         var approver = new ConsoleApprover(host, observer);
         var broker = new ApprovalBroker(_ => store, approver) { Timeout = host.ApprovalTimeout };
         approver.Broker = broker;
@@ -134,42 +134,4 @@ public static class RunCommand
         host.Err.WriteLine("error: " + message);
         return ExitCodes.Usage;
     }
-
-    /// <summary>
-    /// The project's command settings (allowed/denied commands, "always" decisions) live with the user's config,
-    /// never in the repo: <c>&lt;config dir&gt;/projects/&lt;sha256(repo)[16]&gt;.commands.json</c>.
-    /// </summary>
-    internal static IPolicyStore PolicyStoreFor(CliHost host, string repo)
-    {
-        if (PolicyFile(host, repo) is not { } file)
-        {
-            return new InMemoryPolicyStore(CommandPolicy.Empty);
-        }
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        return new FilePolicyStore(file);
-    }
-
-    /// <summary>The project's command settings file, or null when the config folder is unknown.</summary>
-    internal static string? PolicyFile(CliHost host, string repo)
-    {
-        if (CliPaths.ConfigDirectory(host) is not { } dir)
-        {
-            return null;
-        }
-        var key = host.IsWindows ? repo.ToUpperInvariant() : repo;
-        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..16];
-        return Path.Combine(dir, "projects", hash + ".commands.json");
-    }
-}
-
-/// <summary>The project's settings with the mode given on the command line (when given) in force.</summary>
-internal sealed class ModeOverrideStore(IPolicyStore inner, PermissionMode? mode) : IPolicyStore
-{
-    public PolicyLoad Load()
-    {
-        var load = inner.Load();
-        return mode is { } m && load.Warning is null ? load with { Policy = load.Policy with { Mode = m } } : load;
-    }
-
-    public bool TryAddAllowed(string pattern) => inner.TryAddAllowed(pattern);
 }

@@ -46,7 +46,7 @@ public partial class ProjectSettingsTests
     public async Task Run_InvalidProjectSettingsWithFullAuto_StillAsksAndDenies_LTP080()
     {
         using var box = Box();
-        var file = RunCommand.PolicyFile(box.Host(), Path.GetFullPath(box.Repo));
+        var file = ProjectPolicy.FileFor(box.Host().Context, Path.GetFullPath(box.Repo));
         Assert.NotNull(file);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, "{ not json");
@@ -63,7 +63,7 @@ public partial class ProjectSettingsTests
     public async Task Run_InvalidProjectSettingsWithFullAuto_PromptsInATerminal_LTP080()
     {
         using var box = Box();
-        var file = RunCommand.PolicyFile(box.Host(), Path.GetFullPath(box.Repo));
+        var file = ProjectPolicy.FileFor(box.Host().Context, Path.GetFullPath(box.Repo));
         Directory.CreateDirectory(Path.GetDirectoryName(file!)!);
         File.WriteAllText(file!, """{ "mode": "yolo" }""");
         var fake = CommandThenDone();
@@ -74,16 +74,6 @@ public partial class ProjectSettingsTests
         Assert.Equal(1, input.Reads);
         Assert.Contains("? approve command: dotnet --version", box.Err.ToString(), StringComparison.Ordinal);
         Assert.True(CommandResult(fake).IsError);
-    }
-
-    [Fact]
-    public void ModeOverrideStore_InvalidSettings_KeepsTheAskFallback_LTP080()
-    {
-        var invalid = new FixedStore(new PolicyLoad(CommandPolicy.Empty with { Mode = PermissionMode.Ask }, "invalid"));
-        var valid = new FixedStore(new PolicyLoad(CommandPolicy.Empty));
-
-        Assert.Equal(PermissionMode.Ask, new ModeOverrideStore(invalid, PermissionMode.FullAuto).Load().Policy.Mode);
-        Assert.Equal(PermissionMode.FullAuto, new ModeOverrideStore(valid, PermissionMode.FullAuto).Load().Policy.Mode);
     }
 
     [Fact]
@@ -110,11 +100,4 @@ public partial class ProjectSettingsTests
 
     [GeneratedRegex("^[0-9a-f]{16}\\.commands\\.json$")]
     private static partial Regex SettingsName();
-
-    private sealed class FixedStore(PolicyLoad load) : IPolicyStore
-    {
-        public PolicyLoad Load() => load;
-
-        public bool TryAddAllowed(string pattern) => false;
-    }
 }

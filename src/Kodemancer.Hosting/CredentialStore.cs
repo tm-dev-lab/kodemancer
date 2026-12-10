@@ -2,11 +2,11 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 
-namespace Kodemancer.Cli;
+namespace Kodemancer.Hosting;
 
 /// <summary>
 /// Generic credentials of Windows Credential Manager (M1-19: the only home of provider keys). Tests use an in-memory
-/// fake; <see cref="CliHost.System"/> supplies <see cref="WindowsCredentialStore"/> on Windows only.
+/// fake; <see cref="HostContext.System"/> supplies <see cref="WindowsCredentialStore"/> on Windows only.
 /// </summary>
 public interface ICredentialStore
 {

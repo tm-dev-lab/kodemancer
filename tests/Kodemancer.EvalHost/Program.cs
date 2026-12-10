@@ -1,5 +1,6 @@
 using Kodemancer.Cli;
 using Kodemancer.Core.Models;
+using Kodemancer.Hosting;
 using Kodemancer.Testing.Fakes;
 
 namespace Kodemancer.EvalHost;
