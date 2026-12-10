@@ -522,6 +522,10 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 
 ## Decision Log
 
+- 2026-12-10 (owner): the repository is made public to keep GitHub Actions free (private repos hit
+  90% of the minutes). It is still not open source: `LICENSE` reserves all rights (source visible
+  for reference only); the app stays free to use. History scanned before the switch: no keys, no
+  personal data, all commits by noreply@anthropic.com.
 - 2026-12-10 (owner): M3 mockups approved (artifact "Kodemancer v1 app mockups"). Quality bar for
   the M3 implementation: premium UI and UX, not a basic form app. Polished motion and transitions
   (purposeful, not showy), fluid state changes on the Board and Review, careful typography and

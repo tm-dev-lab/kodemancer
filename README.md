@@ -148,4 +148,4 @@ kodemancer setup-done <spec> <task> [--repo <path>]
    the standard tier pointed at a second provider. The stderr header names the tools it resolved; `0 skipped` in the
    summary confirms every scenario ran.
 
-Copyright TM Dev Lab. Closed source, free to use. Licence terms will ship with the installer.
+Copyright TM Dev Lab. All rights reserved (see LICENSE); the source is visible, not open source. Free to use. Licence terms will ship with the installer.
