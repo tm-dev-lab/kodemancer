@@ -435,6 +435,18 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   The consent text states what is and is not confined. Linux (`PosixCommandRunner`): Landlock where available,
   else documented as unconfined (dev only). Tier complex. Deps M3-24. Before M3-17. Est. 500.
 
+- [ ] **M3-27** Live model catalog (owner, 2026-12-10; Core + Hosting + Cli + app Settings, Linux + Win CI): the
+  app and CLI read prices and limits from models.dev at run time instead of only the embedded snapshot. A local
+  copy (`%LOCALAPPDATA%\Kodemancer\catalog.json`, with the fetch date and source) is refreshed when older than
+  24 h (at app start or before a run) and fetched at once when a configured model is not in it (setting a
+  model, `config check`). Offline or a failed fetch never blocks a run: the local copy, else the embedded
+  snapshot, is used, and the age is shown behind "Show details" ("prices as of <date>"). Each task receipt
+  records the price source and date, so the spend is provable. Fetch: one GET of the public JSON, bounded size
+  and time, parsed by the existing tolerant loader (a bad entry is skipped, a bad document keeps the old copy);
+  no keys, no telemetry. `config check` shows the catalog's source and age; a `catalog refresh` CLI command
+  forces a fetch. The embedded snapshot stays as the first-run offline fallback. Tier normal. Deps M3-25.
+  Before M3-17. Est. 300.
+
 ## Open decisions (owner)
 
 None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
@@ -1203,6 +1215,13 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10 (M3-25 review round 1, F-01): `plan` refusals made before any model call exit 2 (usage), not 5, which
   the table keeps for provider failures; a planner `io_error` exits 1 (retryable, as for `deliver`). The table and
   README gained a `plan` line.
+- 2026-12-10 (owner, live catalog): prices and models change often, so the embedded snapshot alone is wrong for
+  users. The app reads models.dev at run time with a local copy refreshed once a day and fetched at once for a
+  model it does not know; the snapshot is only the offline fallback. Before the test package: M3-27. Market
+  check: tools built on models.dev (e.g. OpenCode) fetch it at run time with a local cache.
+- 2026-12-10 (owner, spending limit): Autonomous has no spending limit by default; the person sets one only if
+  they want (optional field in the consent dialog). An unpriced model is refused in Autonomous only when a limit
+  is set.
 ## Surprises
 
 - 2026-12-10 (M3-01): the CI research entry held on build (plain `dotnet build`, Windows App SDK 2.x) and on the
