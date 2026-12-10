@@ -142,12 +142,14 @@ independent review, approved SHA equals delivered SHA) are what make delivery sa
   performs in their own admin terminal; the app then refreshes the environment, runs the verify
   command and resumes the task. Only that task waits; it is not a denial or a failed attempt.
 
-In **Autonomous** mode, three of these are resolved without stopping, and each decision is recorded
-in the task's receipt (owner, 2026-12-10): a change outside the allowed scope is accepted when the
-reviewer approves the task; a BLOCKED task is rewritten once by the planner and gets one more attempt
-before it escalates; a blocking question from the agent is answered with the most conservative option.
-Budget, weakened checks, dangerous or unlisted commands (per the permission setting) and administrator
-steps escalate in every mode.
+In **Autonomous** mode nothing waits for a person (owner, 2026-12-10). Turning it on shows a consent
+dialog the user accepts. Commands run in Full auto inside the Job Object limits; only the irreversible
+outside the project is denied, and the agent goes another way. A change outside the scope is accepted
+when the reviewer approves; a BLOCKED task is rewritten once by the planner and retried; an agent
+question gets the most conservative option; weakened checks become an automatic rejection, so nothing
+unproven is integrated. The budget cap stops only that feature. A feature with no way out alone (an
+administrator step, which the app never runs, or a task still failing after the rewrite) is parked in
+Needs you, and the queue goes on with the next feature. Every such decision is in the task's receipt.
 
 **Command permissions** (what agents run on the machine), per project:
 - Ask: every command beyond reading files asks first.

@@ -385,16 +385,27 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   plan the first feature. Nothing is locked: a project opens and its Board reads without a model;
   "Analyze project" and planning are disabled with the reason and a "Connect a model" action until
   a connection tests green. The intake mockups (M3-00b) draw this, including the disabled state.
-- [ ] **M3-24** Autonomous resolves three exceptions itself (owner, 2026-12-10; Core + Presentation,
-  Linux): in Autonomous mode only, and each recorded in the task's receipt and shown on its card:
-  (1) scope: a change outside the task's allowed scope is accepted when the reviewer approves the
-  task; the receipt lists the files; (2) blocked: after the third rejection (or the same failure
-  twice) the planner rewrites the task once, with the findings, and the task gets one more attempt
-  before it stops in Needs you; (3) agent question: the agent takes the most conservative option,
-  goes on and records the question and its choice. Budget, weakened checks, dangerous commands and
-  administrator steps still stop in every mode. Supervised and Guided are unchanged. Market check
-  before delegating (Claude Code auto mode, Codex full-auto, Cursor background agents, Devin).
-  Tier complex. Deps M3-08. Est. 400.
+- [ ] **M3-24** Autonomous is autonomous (owner, 2026-12-10; Core + Hosting + Presentation, Linux; the
+  consent dialog with its M3-00b mockup on Win CI). In Autonomous mode nothing waits for a person; every
+  decision taken alone is recorded in the task's receipt and shown on its card:
+  (0) turning Autonomous on (project or feature) shows a consent dialog the user accepts: what runs alone,
+  what it may cost (the cap), how to stop; the acceptance is recorded;
+  (1) commands: Autonomous implies Full auto: every command runs inside the Job Object limits and the
+  project folder; only the irreversible outside the project (the dangerous class) is denied automatically
+  and the agent goes another way;
+  (2) scope: a change outside the task's scope is accepted when the reviewer approves; the receipt lists
+  the files;
+  (3) blocked: after the third rejection (or the same failure twice) the planner rewrites the task once
+  with the findings, and it gets one more attempt;
+  (4) agent question: the most conservative option, recorded;
+  (5) weakened checks: an automatic rejection with the reason; the agent redoes the work without
+  weakening the check (nothing weakened is ever integrated);
+  (6) budget cap: the feature stops at the cap the user set and the queue goes on with the next feature;
+  (7) no way out alone (an administrator step, which the app never runs; a task still failing after the
+  rewrite; the cap): the feature is parked in Needs you and the queue goes on (changes M3-08's hold rule
+  for Autonomous only).
+  Supervised and Guided are unchanged. Market check before delegating (Claude Code auto and bypass modes,
+  Codex full-auto, Cursor background agents, Devin). Tier complex. Deps M3-08. Est. 600.
 
 ## Open decisions (owner)
 
@@ -766,6 +777,13 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   is recorded in the receipt. Budget, weakened checks, dangerous commands and administrator steps still stop
   in every mode. Not chosen: keeping every escalation in every mode (the owner: autonomy is what developers
   value most in these tools). Task M3-24; BLUEPRINT 4.1 updated.
+- 2026-12-10 (owner, autonomy, second answer): "Autonomous must be autonomous; that is how the other tools
+  work; the user accepted the warning when turning it on." So nothing waits for a person in Autonomous: a
+  consent dialog on activation; Full auto commands inside the app's limits (only the irreversible outside
+  the project is denied, and the agent goes on); weakened checks become an automatic rejection (the proof
+  guarantee holds); the budget cap stops only that feature and the queue goes on; a feature with no way out
+  alone (administrator step, still failing after the rewrite) is parked and the queue goes on. Supersedes
+  the "still stop in every mode" part of the entry above. Task M3-24 rewritten.
 - 2026-12-10 (owner, M3-00b batch 1): approved the gap frames in `docs/design/mockups/gap1/` with their
   recommended proposals (NeedsYou, ApprovalComposite, Escalations, BlockedRetry, BlockedEditTask,
   HostSetupCopy, CloseRunning). Owner answers: (1) frame 6 has no "Copy all"; each command has its own Copy,
