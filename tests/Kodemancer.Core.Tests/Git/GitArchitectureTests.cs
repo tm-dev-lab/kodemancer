@@ -41,6 +41,18 @@ public sealed partial class GitArchitectureTests
         Assert.Matches(Squashing(), "GitSquash.WithFile(_main, c)");
     }
 
+    /// <summary>M2-05 N-02: only plan approval builds commits through <c>GitFileCommit.Create</c>.</summary>
+    [Fact]
+    public void Sources_CreateFileCommitsOnlyInPlanApproval()
+    {
+        var offenders = Sources("src")
+            .Where(f => !f.EndsWith(Path.Combine("Plan", "PlanApproval.cs"), StringComparison.Ordinal))
+            .Where(f => FileCommit().IsMatch(File.ReadAllText(f)))
+            .ToList();
+        Assert.Empty(offenders);
+        Assert.Matches(FileCommit(), "GitFileCommit.Create(main, p)");
+    }
+
     [Fact]
     public void Scan_FindsTheStagingCallsItGuards()
     {
@@ -67,6 +79,9 @@ public sealed partial class GitArchitectureTests
 
     [GeneratedRegex(@"GitSquash\s*\.\s*(Squash|WithFile)\s*\(")]
     private static partial Regex Squashing();
+
+    [GeneratedRegex(@"GitFileCommit\s*\.\s*Create\s*\(")]
+    private static partial Regex FileCommit();
 
     [GeneratedRegex(@"\.Config\b(?!\s*=)")]
     private static partial Regex ConfigAccess();

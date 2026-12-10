@@ -67,7 +67,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   call; atomic writes with compare-before-write (DLV-005/006); run lock (PID + start time);
   `.kodemancer/.gitignore` for `state/` and logs; receipt model (§6, DLV-090). YamlDotNet (MIT) for
   front matter. Tier normal. Deps none. Est. 550.
-- [ ] **M2-05** Plan checks and approval: topological order with natural-id ties (DLV-010);
+- [x] **M2-05** Plan checks and approval: topological order with natural-id ties (DLV-010);
   missing deps and cycles, cycle members only (DLV-011); 6+ criteria = `too_large` (RPL-018); scope
   cites and coverage are warnings (RPL-030/031, DLV-091); scope never covers `.kodemancer/` or
   `.git/`; every task has at least one proof entry that is one command, not denied by the built-in
@@ -232,6 +232,18 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-05 done, approved first round; two follow-up rounds on the reviewer's notes (the
+  first fix of the reserved-scope check over-matched file names). `Delivery/Plan`: natural-id
+  topological order (DLV-010), missing deps and SCC cycle members only (DLV-011), `too_large` at 6+
+  counted criteria (RPL-018), scope cites and coverage as warnings (RPL-030/031, DLV-091),
+  `scope_reserved` when a folder segment reaches `.git`/`.kodemancer`, proof entries checked with
+  `ProofEntryCheck` in the runner's order. §4.1: Guided/Supervised wait; Autonomous self-approves
+  only with no open question, no threshold flag and every proof Allow (Ask and FullAuto without
+  allowlist never count). Approval commits spec and tasks onto `kodemancer/<spec>` by
+  create-only-if-absent CAS, idempotent on resume, `integration_branch_differs` and
+  `spec_folder_exists` otherwise; `GitFileCommit.Create` restricted to `PlanApproval` by an
+  architecture test. Windows CI green. For M2-13: write the approval hash into state; the cost
+  threshold is a caller flag (no setting yet).
 - 2026-12-10: M2-07 done after one review round (same complex executor). `Delivery/Executor`:
   pure brief (objective, criteria, scope, proof list, skills cut at 2 KiB, open findings, failure
   tail, progress block; all free text through the fail-closed redactor, DLV-048), 29-line prompt
