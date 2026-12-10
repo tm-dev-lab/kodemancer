@@ -18,6 +18,9 @@ public sealed record PlanRequest(string Repo, string SpecId)
 
     public bool Decide { get; init; }
 
+    /// <summary>M3-25 <c>--restart</c>: discard this spec's pending planning first (never an approved spec).</summary>
+    public bool Restart { get; init; }
+
     /// <summary>M2-17: one advisory review pass, off by default.</summary>
     public bool PlanReview { get; init; }
 
@@ -41,6 +44,9 @@ public sealed record PlanResult(PlannerOutcome Outcome, string? SpecDir, PlanApp
 /// </summary>
 public static class PlanService
 {
+    /// <summary>M3-25: the repository has no commit yet, so there is no code to plan against.</summary>
+    public const string NoCommits = "repo_no_commits";
+
     public static async Task<Result<PlanResult, HostingError>> RunAsync(HostContext host, PlanRequest request, Func<ModelCatalog> catalog,
         Action<LoopEvent>? onEvent, CancellationToken ct)
     {
@@ -52,6 +58,8 @@ public static class PlanService
             return HostingError.Of(opened.Error);
         using (main)
         {
+            if (main.IsHeadUnborn().TryGetValue(out var unborn) && unborn)
+                return new HostingError(NoCommits, "This repository has no commits yet. Commit your code first, then plan.");
             var repo = main.WorkingDirectory ?? main.OpenedPath;
             var loaded = ConfigFile.Load(host, request.ConfigPath, repo);
             if (!loaded.TryGetValue(out var file))
@@ -75,7 +83,8 @@ public static class PlanService
                 Budget = request.MaxUsd is { } usd ? new RunBudget(MaxUsd: usd) : null,
                 PlanReview = request.PlanReview ? new PlanReviewer(t => DeliveryComposer.Bound(host, binder.Resolver.ResolveReviewer(t))) : null,
             });
-            var outcome = await session.RunAsync(new PlannerRequest(repo, spec, request.Task ?? "", answers.Count > 0 ? answers : null, request.Decide), ct)
+            var outcome = await session.RunAsync(new PlannerRequest(repo, spec, request.Task ?? "", answers.Count > 0 ? answers : null, request.Decide,
+                request.Restart), ct)
                 .ConfigureAwait(false);
             log.Write("plan_end", ("end", outcome.End.ToString()), ("code", outcome.Code), ("usd", outcome.Cost.Amount));
             var paths = new DeliveryPaths(repo);

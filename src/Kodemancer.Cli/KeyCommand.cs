@@ -15,11 +15,14 @@ public static class KeyCommand
     /// <summary>CRED_MAX_CREDENTIAL_BLOB_SIZE holds 1280 UTF-16 characters.</summary>
     public const int MaxKeyChars = 1280;
 
+    /// <summary>M3-25: an empty or whitespace-only key is refused.</summary>
+    public const string KeyEmpty = "key_empty";
+
     public static int Set(CliArgs cli, CliHost host)
     {
         ArgumentNullException.ThrowIfNull(cli);
         ArgumentNullException.ThrowIfNull(host);
-        if (Writable(cli, host, out var store, out var connection, out var target) is { } failed)
+        if (Writable(cli, host, out var store, out var connection, out var target, out var config) is { } failed)
         {
             return failed;
         }
@@ -30,7 +33,7 @@ public static class KeyCommand
         var key = host.Input.ReadSecret()?.Trim();
         if (string.IsNullOrEmpty(key))
         {
-            host.Err.WriteLine("error: empty key; nothing stored");
+            host.Err.WriteLine($"error: {KeyEmpty}: the key is empty; nothing stored");
             return ExitCodes.Usage;
         }
         if (key.Length > MaxKeyChars)
@@ -40,6 +43,12 @@ public static class KeyCommand
         }
         // Registered before the write, so even an unexpected failure message cannot carry it (LTP-077).
         Kodemancer.Core.Permissions.SecretRedactor.Register(key);
+        // M3-25: an unexpected shape is a warning, never a refusal (labs change formats); the key is never echoed.
+        if (config.Connection(connection) is { } c && KeyChecks.ShapeWarning(c, key) is { } shape)
+        {
+            host.Err.WriteLine($"warning: {shape}: keys for connection {connection} usually start with \"{KeyChecks.ExpectedPrefix(c)}\"; "
+                + "stored anyway. Check it with `kodemancer config check --test-keys`");
+        }
         return Guarded(host, () =>
         {
             store.Write(target, key);
@@ -79,7 +88,7 @@ public static class KeyCommand
     {
         ArgumentNullException.ThrowIfNull(cli);
         ArgumentNullException.ThrowIfNull(host);
-        if (Writable(cli, host, out var store, out var connection, out var target) is { } failed)
+        if (Writable(cli, host, out var store, out var connection, out var target, out _) is { } failed)
         {
             return failed;
         }
@@ -91,12 +100,12 @@ public static class KeyCommand
     }
 
     /// <summary>Checks shared by set and remove: config, store, connection and a Kodemancer-owned target.</summary>
-    private static int? Writable(CliArgs cli, CliHost host, out ICredentialStore store, out string connection, out string target)
+    private static int? Writable(CliArgs cli, CliHost host, out ICredentialStore store, out string connection, out string target, out ModelConfig config)
     {
         store = null!;
         connection = cli.Connection ?? string.Empty;
         target = string.Empty;
-        if (Load(cli, host, out var config) is { } failed)
+        if (Load(cli, host, out config) is { } failed)
         {
             return failed;
         }

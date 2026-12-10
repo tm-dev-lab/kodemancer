@@ -26,7 +26,7 @@ kodemancer run "<task>" --repo <path> [--tier deep|standard|fast] [--mode ask|al
                         [--max-usd N] [--max-steps N] [--config <file>] [--proof "<command>"]...
 kodemancer eval [--tier ...] [--scenario <id>] [--scenarios-dir <dir>] [--max-steps N] [--config <file>]
 kodemancer models [--provider <id>]
-kodemancer config check [--config <file>]
+kodemancer config check [--test-keys] [--config <file>]
 kodemancer key set <connection> | key list | key remove <connection>   [--config <file>]
 ```
 
@@ -56,9 +56,13 @@ kodemancer key set <connection> | key list | key remove <connection>   [--config
 - `models` lists the catalog (limits, prices in USD per million tokens, lab) and warns when the snapshot
   is unverified.
 - `config check` validates the config, shows whether each connection's key is available (never the key),
-  and resolves each tier and the reviewer (cross-lab rule).
+  and resolves each tier and the reviewer (cross-lab rule). `--test-keys` also sends one short request per
+  connection (through a tier that uses it) and reports OK, `KEY REFUSED` (HTTP 401/403) or `UNREACHABLE`. A 401/403
+  is never retried; a 429, 5xx or failed connection may be retried on the transport's usual schedule within the 30 s
+  limit. At the limit the last answer is reported, or `UNREACHABLE (timeout)` when a retry was still in flight.
 - `key set <connection>` asks for the connection's key with hidden input (with stdin redirected it reads one
-  line, for scripts), trims it, refuses an empty one and stores it in Windows Credential Manager as the
+  line, for scripts), trims it, refuses an empty one (`key_empty`), warns (`key_shape_unexpected`, still stored)
+  when it does not look like the lab's keys (Anthropic `sk-ant-`, OpenAI `sk-`) and stores it in Windows Credential Manager as the
   generic credential `Kodemancer/<connection>` (local machine, never roams). `key list` prints each
   connection's target and `set` or `missing`, never a value. `key remove <connection>` deletes it. An unknown
   connection exits 2.
@@ -97,7 +101,7 @@ keys resolved for the run) under `%LOCALAPPDATA%\Kodemancer\sessions\` or `~/.lo
 ### Delivery commands
 
 ```
-kodemancer plan <spec> ["<request>"] --repo <path> [--answer <question>=<option>]... [--decide] [--plan-review]
+kodemancer plan <spec> ["<request>"] --repo <path> [--answer <question>=<option>]... [--decide] [--restart] [--plan-review]
                 [--autonomy guided|supervised|autonomous] [--max-usd N] [--config <file>]
 kodemancer approve <spec> --repo <path>
 kodemancer deliver <spec> --repo <path> [--autonomy ...] [--mode ...] [--max-usd N] [--final-verification] [--config <file>]
@@ -110,7 +114,12 @@ kodemancer setup-done <spec> <task> [--repo <path>]
 ```
 
 - `plan` runs the planner (Deep tier) and writes `.kodemancer/specs/<spec>/`. Questions are printed and the command
-  exits 11; answer them on the next `plan` with `--answer` or take the recommendations with `--decide`. With
+  exits 11; answer them on the next `plan` with `--answer` or take the recommendations with `--decide`. A new request while questions are
+  pending is not used (`planning_pending`): answer the questions, or start over with `--restart "<request>"`, which
+  discards that spec's pending planning and its draft, including your edits (refused on an approved spec,
+  `restart_refused_approved`; without a request, `restart_needs_request`; with `--answer` or `--decide`,
+  `restart_with_answer`; nothing is discarded when refused). A repository with
+  no commits is refused (`repo_no_commits`). With
   `--autonomy autonomous` the plan approves itself when §4.1 allows. `--plan-review` adds one advisory review pass.
 - `approve` checks the plan, commits it to `kodemancer/<spec>` and records each task file's hash. Run it again after
   editing a task (`unblock --option revise_task`). On a spec that already has a state, `approve` refreshes every task's
@@ -136,6 +145,10 @@ kodemancer setup-done <spec> <task> [--repo <path>]
   setup (also after a failed verify), 11 needs you,
   2 not approved, invalid plan, another feature active or the project paused (`project_paused`, also when a pause
   stops a run at its next safe point), 1 a retryable stop (run again).
+- `plan` exit codes: 0 planned (and approved in Autonomous), 11 questions or approval needed, 4 budget, 6 cancelled,
+  2 refused before any model call (`restart_refused_approved`, `spec_in_delivery`, `restart_needs_request`,
+  `restart_with_answer`, `repo_no_commits`, an invalid spec id or a spec folder the planner did not write), 1 an I/O
+  error (run again), 5 the planner stopped or its tier could not be bound (`planner_stopped`, `planner_unavailable`).
 
 ### Windows quick start with real keys
 

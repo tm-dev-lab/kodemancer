@@ -58,6 +58,9 @@ kodemancer config check
 
 It prints each connection (key available or missing), each tier and the reviewer. Exit 0 means config OK;
 exit 2 means a problem (for example a missing key, or a reviewer that needs a second lab).
+`kodemancer config check --test-keys` also makes one short (paid, tiny) request per connection and reports OK,
+`KEY REFUSED` (the provider answered 401/403) or `UNREACHABLE`, so a wrong key shows before the first run. A refused
+key is never retried; a 429, 5xx or failed connection may be retried on the usual schedule within the 30 s limit.
 
 ## 4. First run
 

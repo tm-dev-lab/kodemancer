@@ -1,4 +1,5 @@
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Planner;
 using Kodemancer.Hosting;
 using Kodemancer.Hosting.Delivery;
@@ -20,6 +21,7 @@ public static class PlanCommand
             Task = cli.Task,
             Answers = cli.Answers,
             Decide = cli.Flags.Contains("--decide"),
+            Restart = cli.Flags.Contains("--restart"),
             PlanReview = cli.Flags.Contains("--plan-review"), // M2-17: off by default
             Autonomy = cli.Autonomy,
             MaxUsd = cli.MaxUsd,
@@ -40,9 +42,22 @@ public static class PlanCommand
             PlannerEnd.BudgetExceeded => Stop(host, outcome, ExitCodes.Budget),
             PlannerEnd.Cancelled => Stop(host, outcome, ExitCodes.Cancelled),
             PlannerEnd.PlanHasErrors => Stop(host, outcome, ExitCodes.NeedsYou),
-            _ => Stop(host, outcome, ExitCodes.ProviderFailed),
+            _ => Stop(host, outcome, FailedExit(outcome.Code)),
         };
     }
+
+    /// <summary>
+    /// M3-25 review F-01: 5 is kept for the model or provider. A refusal before any model call (approved spec, restart
+    /// misuse, invalid id, a spec folder the planner did not write) is a usage error, 2; a disk error is 1, a
+    /// retryable stop (as for <c>deliver</c>).
+    /// </summary>
+    internal static int FailedExit(string code) => code switch
+    {
+        PlannerCodes.RestartApproved or PlannerCodes.SpecInDelivery or PlannerCodes.RestartNeedsRequest or PlannerCodes.RestartWithAnswer
+            or DeliveryCodes.InvalidId or ApprovalCodes.SpecFolderExists => ExitCodes.Usage,
+        DeliveryCodes.IoError => ExitCodes.Internal,
+        _ => ExitCodes.ProviderFailed,
+    };
 
     private static int Planned(CliArgs cli, CliHost host, PlanResult result)
     {
@@ -59,7 +74,15 @@ public static class PlanCommand
 
     private static int Questions(CliArgs cli, CliHost host, PlannerOutcome outcome)
     {
-        if (outcome.Detail is { } detail)
+        if (outcome.Code == PlannerCodes.PendingQuestions)
+        {
+            // M3-25: the new request is not silently dropped; say so and how to go on or start over.
+            host.Err.WriteLine($"{outcome.Code}: {cli.SpecId} has {outcome.Questions.Count} pending question(s) from an earlier request. "
+                + "Your new request was not used.");
+            host.Err.WriteLine($"To start over with the new request: `kodemancer plan {cli.SpecId} --repo <path> --restart \"<request>\"` "
+                + "(discards the draft, including your edits)");
+        }
+        else if (outcome.Detail is { } detail)
             host.Err.WriteLine($"{outcome.Code}: {detail}");
         foreach (var q in outcome.Questions)
         {

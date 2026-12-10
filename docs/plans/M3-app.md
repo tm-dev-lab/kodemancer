@@ -976,6 +976,24 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     recorded decision. Comments that said opaque text is "left to the Job Object and the folder boundary" now say what
     each one does. Guided and Supervised are unchanged. Newly denied in Autonomous, by the rule as written: any `$` under
     an interpreter or build tool (`awk '{print $1}'`, `sed 's/a$/b/'`) and `sed -e` scripts with `..` or `/x`.
+- 2026-12-10: M3-25 items 2-5 written on the task branch (box not ticked; item 1, the Claude 5 family prices, on hold
+  until the owner provides a verified source).
+- 2026-12-10: M3-25 review round 1: F-01 and F-02 fixed in one commit on the task branch (box not ticked; item 1
+  still on hold).
+  - F-01 `restart_refused_approved` and `spec_in_delivery` came back as `PlannerEnd.Failed` and `plan` exited 5,
+    which the table reserves for provider failures. `PlanCommand.FailedExit` maps refusals made before any model
+    call (those two, the two new restart codes, `invalid_id`, `spec_folder_exists`) to 2 and a planner `io_error` to
+    1; other failures keep 5. The exit table and README list the `plan` codes. Open: `planner_unavailable` (the Deep
+    tier cannot be bound, e.g. a missing key) still exits 5 while the table's row 2 says a missing key is 2; left for
+    the orchestrator.
+  - F-02 `plan S1 --restart` with no request discarded the planner state and the draft folder, then paid for a model
+    call on an empty request; `--restart` with `--answer`/`--decide` also discarded and ignored the answers.
+    `PlannerSession` now refuses both before anything is deleted: `restart_needs_request` and `restart_with_answer`
+    (exit 2). Tests check that the state file and the draft folder survive and that no model turn ran.
+  - Notes: N-2 README and the CLI hint say `--restart` discards the draft, including your edits; N-3 the
+    `--test-keys` wording now says retries may apply within the 30 s limit (they do: same transport); N-1 recorded in
+    the Decision Log.
+
 
 ## Decision Log
 
@@ -1166,6 +1184,25 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   also shows in Guided whenever something runs (saved per project); a pause is not a Needs-you item; a parked
   feature is labelled "Stopped, waits for you"; a feature-only approval lets the next feature start in Guided;
   after the limit is raised the stopped feature waits for the active one ("Limit raised · goes on next").
+- 2026-12-10 (M3-25, items 2-5): `plan` with a new request while questions are pending says so (`planning_pending`)
+  and offers `--restart`, which discards the spec's planner state and draft (refused with `restart_refused_approved`
+  on an approved spec); `plan` on a repository without commits stops with `repo_no_commits`; `key set` refuses an
+  empty key (`key_empty`) and warns on an unexpected shape (`key_shape_unexpected`, Anthropic `sk-ant-`, OpenAI
+  `sk-`); `config check --test-keys` sends one short request per connection (through the first tier bound to it)
+  and reports OK / refused (401/403) / unreachable; `scope_cite` no longer flags tool names (`Node.js`, `socket.io`,
+  capitalized `Name.js`) while bare files (`Program.cs`) and folder paths still count. Item (1), the Claude 5 family
+  prices, is on hold until the owner provides a verified source; the box stays unticked.
+- 2026-12-10 (M3-25 review round 1): "one request per connection" for `--test-keys` holds for a refused key (401/403
+  is final in `RetryPolicy`), but the test goes through the normal transport, so a 429, 5xx or failed connection may
+  be retried on the usual schedule (throttle 5 s, 15 s...; transient 2 s, 8 s...) until the 30 s limit (the 120 s
+  request timeout never fires first). At the limit the last answer is reported, or `UNREACHABLE (timeout)` when a
+  retry was in flight. Accepted and documented (README, TESTING-WINDOWS) rather than bypassing the retry executor.
+- 2026-12-10 (M3-25 review round 1, N-1): the `scope_cite` skip for a capitalized `Name.js` also skips a bare
+  component file such as `App.js` cited without a folder. Accepted: the check is a warning only, and a folder path
+  (`src/App.js`) still counts.
+- 2026-12-10 (M3-25 review round 1, F-01): `plan` refusals made before any model call exit 2 (usage), not 5, which
+  the table keeps for provider failures; a planner `io_error` exits 1 (retryable, as for `deliver`). The table and
+  README gained a `plan` line.
 ## Surprises
 
 - 2026-12-10 (M3-01): the CI research entry held on build (plain `dotnet build`, Windows App SDK 2.x) and on the

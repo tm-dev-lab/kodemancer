@@ -16,9 +16,9 @@ public static class CliApp
           kodemancer eval [--tier ...] [--scenario <id>] [--scenarios-dir <dir>] [--max-steps N] [--config <file>]
                           [--loop-off <extra>]...
           kodemancer models [--provider <id>]
-          kodemancer config check [--config <file>]
+          kodemancer config check [--test-keys] [--config <file>]
           kodemancer key set <connection> | key list | key remove <connection>   [--config <file>]
-          kodemancer plan <spec> ["<request>"] --repo <path> [--answer <question>=<option>]... [--decide] [--plan-review]
+          kodemancer plan <spec> ["<request>"] --repo <path> [--answer <question>=<option>]... [--decide] [--restart] [--plan-review]
                           [--autonomy guided|supervised|autonomous] [--max-usd N] [--config <file>]
           kodemancer approve <spec> --repo <path>
           kodemancer deliver <spec> --repo <path> [--autonomy ...] [--mode ...] [--max-usd N] [--final-verification] [--config <file>]
@@ -72,7 +72,7 @@ public static class CliApp
                 CliCommand.Run => await RunCommand.ExecuteAsync(cli, host, ct).ConfigureAwait(false),
                 CliCommand.Eval => await EvalCommand.ExecuteAsync(cli, host, ct).ConfigureAwait(false),
                 CliCommand.Models => ModelsCommand.Execute(cli, host),
-                CliCommand.ConfigCheck => ConfigCheckCommand.Execute(cli, host),
+                CliCommand.ConfigCheck => await ConfigCheckCommand.ExecuteAsync(cli, host, ct).ConfigureAwait(false),
                 CliCommand.KeySet => KeyCommand.Set(cli, host),
                 CliCommand.KeyList => KeyCommand.List(cli, host),
                 CliCommand.KeyRemove => KeyCommand.Remove(cli, host),

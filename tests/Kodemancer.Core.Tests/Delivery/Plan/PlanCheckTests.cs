@@ -123,6 +123,17 @@ public sealed class PlanCheckTests
     }
 
     [Fact]
+    public void Run_CitesToolNames_AreNotPathCitations_M325()
+    {
+        var task = Task("T1", scope: ["src/**"], objective: "Use Node.js 22 and socket.io with Vue.js; keep Program.cs as is.",
+            criteria: ["Runs under `node.js` and Next.js", "Updates web/app.js"]);
+        var cites = Run(task).Warnings.Where(w => w.Code == PlanCodes.ScopeCite).Select(w => w.Detail).ToList();
+        Assert.Equal(2, cites.Count);
+        Assert.Contains(cites, c => c.Contains("`Program.cs`", StringComparison.Ordinal));
+        Assert.Contains(cites, c => c.Contains("web/app.js", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Run_CoverageGaps_AreWarnings_DLV091()
     {
         var report = PlanCheck.Run(Spec(globals: 2), new TaskSet([Task("T1", covers: ["G1", "G9"])], []));

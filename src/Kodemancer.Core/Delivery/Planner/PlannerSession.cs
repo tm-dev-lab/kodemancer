@@ -14,9 +14,12 @@ namespace Kodemancer.Core.Delivery.Planner;
 
 /// <summary>
 /// One planning call. <paramref name="Answers"/> answer the questions of an earlier call; <paramref name="Decide"/>
-/// takes every recommended option instead (RPL-033 <c>--decide</c>). On resume the stored request is used.
+/// takes every recommended option instead (RPL-033 <c>--decide</c>). On resume the stored request is used; a different
+/// new request while questions are pending is reported (<see cref="PlannerCodes.PendingQuestions"/>), never silently dropped
+/// (M3-25). <paramref name="Restart"/> discards the pending planning (state and draft) of this spec first; never an approved one.
 /// </summary>
-public sealed record PlannerRequest(string RepoRoot, string SpecId, string UserRequest, IReadOnlyList<PlanAnswer>? Answers = null, bool Decide = false);
+public sealed record PlannerRequest(string RepoRoot, string SpecId, string UserRequest, IReadOnlyList<PlanAnswer>? Answers = null, bool Decide = false,
+    bool Restart = false);
 
 public sealed record PlannerOptions
 {
@@ -88,6 +91,18 @@ public static class PlannerCodes
     public const string SpecInDelivery = "spec_in_delivery";
     public const string PlannerUnavailable = "planner_unavailable";
     public const string PlannerStopped = "planner_stopped";
+
+    /// <summary>M3-25: a new request came while the earlier request's questions wait; nothing ran.</summary>
+    public const string PendingQuestions = "planning_pending";
+
+    /// <summary>M3-25: <c>--restart</c> on a spec that is already approved (it has delivery state).</summary>
+    public const string RestartApproved = "restart_refused_approved";
+
+    /// <summary>M3-25 review F-02: <c>--restart</c> without a request; refused before anything is discarded.</summary>
+    public const string RestartNeedsRequest = "restart_needs_request";
+
+    /// <summary>M3-25 review F-02: <c>--restart</c> with answers or <c>--decide</c>; refused before anything is discarded.</summary>
+    public const string RestartWithAnswer = "restart_with_answer";
 }
 
 /// <summary>
@@ -106,12 +121,22 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
         ArgumentNullException.ThrowIfNull(request);
         if (!DeliveryIds.IsValid(request.SpecId))
             return Failed(DeliveryCodes.InvalidId, $"spec id '{request.SpecId}' is not valid (DLV-007)");
+        // M3-25 review F-02: a restart discards the draft, so a request that cannot be planned is refused first.
+        if (request.Restart && (request.Answers is not null || request.Decide))
+            return Failed(PlannerCodes.RestartWithAnswer,
+                "--restart starts over with a new request; it cannot take answers or --decide (answer without --restart, or restart without answers)");
+        if (request.Restart && string.IsNullOrWhiteSpace(request.UserRequest))
+            return Failed(PlannerCodes.RestartNeedsRequest, $"--restart needs the new request for `{request.SpecId}`; nothing was discarded");
         var paths = new DeliveryPaths(request.RepoRoot);
         var delivery = new StateStore(paths).Load(request.SpecId);
         if (!delivery.TryGetValue(out var existing))
             return Failed(delivery.Error.Code, delivery.Error.Detail);
+        if (existing.State is not null && request.Restart)
+            return Failed(PlannerCodes.RestartApproved, $"`{request.SpecId}` is already approved; its planning cannot be restarted");
         if (existing.State is not null)
             return Failed(PlannerCodes.SpecInDelivery, $"`{request.SpecId}` already has delivery state; it is not re-planned (RPL-002)");
+        if (request.Restart && Discard(paths, request.SpecId) is { } notDiscarded)
+            return Failed(notDiscarded.Code, notDiscarded.Detail);
         var store = new PlannerStore(paths, request.SpecId);
         var loaded = store.Load();
         if (!loaded.TryGetValue(out var stored))
@@ -123,6 +148,13 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
         if (state.Phase == PlannerPhase.AwaitingAnswers)
         {
             var answers = request.Decide ? PlanQuestions.Decide(state.Questions) : request.Answers;
+            if (answers is null && !string.IsNullOrWhiteSpace(request.UserRequest)
+                && !string.Equals(Redact(request.UserRequest).Trim(), state.Request.Trim(), StringComparison.Ordinal))
+                return new(PlannerEnd.NeedsYou, PlannerCodes.PendingQuestions)
+                {
+                    Questions = state.Questions,
+                    Detail = $"`{request.SpecId}` has {state.Questions.Count} pending question(s) from an earlier request; the new request was not used",
+                };
             if (answers is null)
                 return new(PlannerEnd.NeedsYou, "questions") { Questions = state.Questions };
             if (PlanQuestions.Validate(state.Questions, answers) is { } invalid)
@@ -142,6 +174,29 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
         if (!ignore.IsSuccess)
             return Failed(ignore.Error.Code, ignore.Error.Detail);
         return await PlanAsync(paths, store, state, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// M3-25 restart: removes the planner state and, when the planner wrote it (state present), the draft spec folder.
+    /// A folder the planner did not write is left alone (the later check refuses it).
+    /// </summary>
+    private static DeliveryError? Discard(DeliveryPaths paths, string specId)
+    {
+        try
+        {
+            var file = paths.PlannerFile(specId);
+            if (!File.Exists(file))
+                return null;
+            var dir = paths.SpecDir(specId);
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+            File.Delete(file);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new DeliveryError(DeliveryCodes.IoError, ex.Message);
+        }
     }
 
     private async Task<PlannerOutcome> PlanAsync(DeliveryPaths paths, PlannerStore store, PlannerState state, CancellationToken ct)

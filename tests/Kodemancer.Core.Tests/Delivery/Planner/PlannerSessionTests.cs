@@ -244,6 +244,83 @@ public sealed class PlannerSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_NewRequestWhileQuestionsPending_SaysSoWithoutAModelCall_M325()
+    {
+        var (first, _) = Session(Call("ask_questions", new { questions = new[] { PlanQuestionsTests.Question() } }), ScriptedTurn.FromText("Asked."));
+        await first.RunAsync(Request(), default);
+
+        var (again, idle) = Session();
+        var r = await again.RunAsync(Request(text: "Something else entirely."), default);
+
+        Assert.Equal(PlannerEnd.NeedsYou, r.End);
+        Assert.Equal(PlannerCodes.PendingQuestions, r.Code);
+        Assert.Equal("Q1", Assert.Single(r.Questions).Id);
+        Assert.Contains("1 pending question", r.Detail, StringComparison.Ordinal);
+        Assert.Equal(0, idle.TurnsPlayed);
+        Assert.Equal("Add report export.", State()!.Request);
+    }
+
+    [Fact]
+    public async Task RunAsync_RestartWhileQuestionsPending_DiscardsStateAndDraftAndPlansTheNewRequest_M325()
+    {
+        var (first, _) = Session(Call("ask_questions", new { questions = new[] { PlanQuestionsTests.Question() } }), WritePlan(WritePlanToolTests.Task()), Done());
+        await first.RunAsync(Request(), default);
+        Assert.Equal(PlannerPhase.AwaitingAnswers, State()!.Phase);
+
+        var (second, backend) = Session(WritePlan(WritePlanToolTests.Task()), Done());
+        var r = await second.RunAsync(Request(text: "Export as CSV instead.") with { Restart = true }, default);
+
+        Assert.Equal(PlannerEnd.Planned, r.End);
+        Assert.Equal("Export as CSV instead.", State()!.Request);
+        Assert.Empty(State()!.Questions);
+        Assert.Contains("Export as CSV instead.", backend.Requests[0].Messages[1].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RunAsync_RestartOnAnApprovedSpec_RefusedWithItsCode_M325()
+    {
+        var paths = new DeliveryPaths(_ws.Root);
+        Assert.True(new StateStore(paths).Save(new SpecState { SpecId = "S1", Status = SpecStatus.InProgress }, null).IsSuccess);
+        var (session, backend) = Session();
+        var r = await session.RunAsync(Request() with { Restart = true }, default);
+
+        Assert.Equal(PlannerCodes.RestartApproved, r.Code);
+        Assert.Equal(0, backend.TurnsPlayed);
+    }
+
+    public static TheoryData<string, string?, bool, string> RestartMisuse => new()
+    {
+        { "no request", "", false, PlannerCodes.RestartNeedsRequest },
+        { "blank request", "   ", false, PlannerCodes.RestartNeedsRequest },
+        { "with --answer", "Export as CSV instead.", false, PlannerCodes.RestartWithAnswer },
+        { "with --decide", "Export as CSV instead.", true, PlannerCodes.RestartWithAnswer },
+    };
+
+    [Theory]
+    [MemberData(nameof(RestartMisuse))]
+    public async Task RunAsync_RestartMisuse_RefusedBeforeAnythingIsDiscarded_M325F02(string why, string? text, bool decide, string code)
+    {
+        var (first, _) = Session(Call("ask_questions", new { questions = new[] { PlanQuestionsTests.Question() } }), ScriptedTurn.FromText("Asked."));
+        await first.RunAsync(Request(), default);
+        var paths = new DeliveryPaths(_ws.Root);
+        var stateBefore = File.ReadAllText(paths.PlannerFile("S1"));
+        Directory.CreateDirectory(paths.SpecDir("S1"));
+        var marker = Path.Combine(paths.SpecDir("S1"), "spec.md");
+        File.WriteAllText(marker, "the user's own edit");
+        IReadOnlyList<PlanAnswer>? answers = why == "with --answer" ? [new PlanAnswer("Q1", "a")] : null;
+
+        var (session, backend) = Session(WritePlan(WritePlanToolTests.Task()), Done());
+        var r = await session.RunAsync(Request(answers, decide, text!) with { Restart = true }, default);
+
+        Assert.Equal(PlannerEnd.Failed, r.End);
+        Assert.Equal(code, r.Code);
+        Assert.Equal(0, backend.TurnsPlayed);
+        Assert.Equal(stateBefore, File.ReadAllText(paths.PlannerFile("S1")));
+        Assert.Equal("the user's own edit", File.ReadAllText(marker));
+        Assert.Equal(PlannerPhase.AwaitingAnswers, State()!.Phase);
+    }
+
+    [Fact]
     public async Task RunAsync_SpecAlreadyInDelivery_RefusedBeforeAnyCall_RPL002()
     {
         var paths = new DeliveryPaths(_ws.Root);

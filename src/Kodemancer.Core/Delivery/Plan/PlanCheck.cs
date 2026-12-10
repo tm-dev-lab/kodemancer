@@ -148,10 +148,25 @@ public static class PlanCheck
                 t = t[2..];
             if (t.Length == 0 || t.Contains("://", StringComparison.Ordinal) || t.IndexOfAny(['*', '?', '@', ':', '<', '>', '{', '=']) >= 0)
                 continue;
-            if (t.EndsWith('/') ? t.Length > 1 : HasExtension(t))
+            if (t.EndsWith('/') ? t.Length > 1 : HasExtension(t) && !IsProductName(t))
                 yield return t;
         }
     }
+
+    /// <summary>
+    /// M3-25: a bare word that names a tool or library (`Node.js`, `Vue.js`, `socket.io`), not a file. Without a slash, a
+    /// well-known library name or a capitalized <c>Name.js</c> is a product; bare files such as <c>Program.cs</c> or
+    /// <c>README.md</c> and any path with a folder still count.
+    /// </summary>
+    private static bool IsProductName(string token) =>
+        !token.Contains('/', StringComparison.Ordinal)
+        && (ProductNames.Contains(token) || (char.IsAsciiLetterUpper(token[0]) && token.EndsWith(".js", StringComparison.Ordinal)));
+
+    private static readonly HashSet<string> ProductNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "node.js", "vue.js", "next.js", "nuxt.js", "nest.js", "express.js", "react.js", "three.js", "d3.js", "chart.js",
+        "ember.js", "backbone.js", "alpine.js", "solid.js", "svelte.js", "deno.js", "bun.js", "socket.io",
+    };
 
     private static bool HasExtension(string token)
     {

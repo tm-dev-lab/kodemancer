@@ -78,7 +78,10 @@ public sealed record CliArgs(CliCommand Command)
     /// <summary><c>plan --answer &lt;question&gt;=&lt;option&gt;</c>, repeatable (RPL-033).</summary>
     public IReadOnlyList<string> Answers { get; init; } = [];
 
-    /// <summary>Value-less switches: <c>--decide</c>, <c>--plan-review</c> (M2-17), <c>--final-verification</c> (M2-18); all off by default.</summary>
+    /// <summary>
+    /// Value-less switches: <c>--decide</c>, <c>--plan-review</c> (M2-17), <c>--final-verification</c> (M2-18), <c>plan --restart</c> and
+    /// <c>config check --test-keys</c> (M3-25); all off by default.
+    /// </summary>
     public IReadOnlySet<string> Flags { get; init; } = new HashSet<string>();
 }
 
@@ -90,12 +93,12 @@ public static class CliArgsParser
         [CliCommand.Run] = ["--repo", "--proof", "--tier", "--mode", "--max-usd", "--max-steps", "--config"],
         [CliCommand.Eval] = ["--tier", "--scenario", "--scenarios-dir", "--max-steps", "--config", "--loop-off"],
         [CliCommand.Models] = ["--provider"],
-        [CliCommand.ConfigCheck] = ["--config"],
+        [CliCommand.ConfigCheck] = ["--config", "--test-keys"],
         [CliCommand.KeySet] = ["--config"],
         [CliCommand.KeyList] = ["--config"],
         [CliCommand.KeyRemove] = ["--config"],
         [CliCommand.SetupDone] = ["--repo"],
-        [CliCommand.Plan] = ["--repo", "--config", "--answer", "--decide", "--plan-review", "--autonomy", "--max-usd"],
+        [CliCommand.Plan] = ["--repo", "--config", "--answer", "--decide", "--plan-review", "--restart", "--autonomy", "--max-usd"],
         [CliCommand.Approve] = ["--repo"],
         [CliCommand.Deliver] = ["--repo", "--config", "--autonomy", "--mode", "--max-usd", "--final-verification"],
         [CliCommand.Status] = ["--repo"],
@@ -105,7 +108,7 @@ public static class CliArgsParser
         [CliCommand.Report] = ["--repo"],
     };
 
-    private static readonly string[] Switches = ["--decide", "--plan-review", "--final-verification"];
+    private static readonly string[] Switches = ["--decide", "--plan-review", "--restart", "--final-verification", "--test-keys"];
 
     private static readonly Dictionary<string, CliCommand> DeliveryVerbs = new(StringComparer.Ordinal)
     {

@@ -68,6 +68,10 @@ public static class ExitCodes
         Delivery (`deliver`): 0 completed, 4 a budget cap parked a task, 8 stalled on a dependency, 10 host
         setup, 11 needs you, 2 not approved, invalid plan, another feature active (one at a time) or the project paused
         (project_paused), 1 a retryable stop (I/O, Git, lock): run again.
+        Planning (`plan`): 0 planned and approved, 11 questions or approval needed, 4 budget, 6 cancelled, 2 refused
+        before any model call (approved spec, restart_needs_request, restart_with_answer, repo_no_commits), 1 an I/O
+        error (run again), 5 the planner stopped or could not be bound (planner_stopped,
+        planner_unavailable).
         """;
 
     public static int For(LoopOutcome outcome) => outcome switch

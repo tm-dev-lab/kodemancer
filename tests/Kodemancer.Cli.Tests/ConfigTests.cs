@@ -39,6 +39,48 @@ public class ConfigTests
     }
 
     [Fact]
+    public async Task ConfigCheck_TestKeys_ReportsOkAndRefusedPerConnectionWithoutAnyKey_M325()
+    {
+        using var box = new CliSandbox();
+        box.WriteConfig(CliSandbox.AnthropicConfig);
+        box.SetKey("claude", CliSandbox.FakeKey);
+        box.SetKey("openai", "sk-" + "test");
+        var asked = new List<string>();
+        var fake = new Kodemancer.Testing.Fakes.FakeModelBackend((request, _) =>
+        {
+            asked.Add(request.Model);
+            return request.Model == "gpt-5-mini"
+                ? Kodemancer.Testing.Fakes.ScriptedTurn.FromError(new Kodemancer.Core.Models.ProviderError.HttpStatus(401))
+                : Kodemancer.Testing.Fakes.ScriptedTurn.FromText("OK");
+        });
+
+        var code = await CliApp.RunAsync(["config", "check", "--test-keys"], box.Host(backend: () => fake), CancellationToken.None);
+
+        var all = box.Out.ToString() + box.Err.ToString();
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Equal(["claude-sonnet-4-5", "gpt-5-mini"], asked);
+        Assert.Contains("claude (claude-sonnet-4-5): OK", all, StringComparison.Ordinal);
+        Assert.Contains("openai (gpt-5-mini): KEY REFUSED (http_401)", all, StringComparison.Ordinal);
+        Assert.Contains("config has problems", all, StringComparison.Ordinal);
+        Assert.DoesNotContain(CliSandbox.FakeKey, all, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ConfigCheck_TestKeysUnreachable_SaysUnreachable_M325()
+    {
+        using var box = new CliSandbox();
+        box.WriteConfig(CliSandbox.AnthropicConfig);
+        box.SetKey("claude", CliSandbox.FakeKey);
+        box.SetKey("openai", "sk-" + "test");
+
+        var code = await CliApp.RunAsync(["config", "check", "--test-keys"], box.Host(backend: () => new Kodemancer.Testing.Fakes.FakeModelBackend(
+            [Kodemancer.Testing.Fakes.ScriptedTurn.FromError(new Kodemancer.Core.Models.ProviderError.ConnectFailed())])), CancellationToken.None);
+
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("claude (claude-sonnet-4-5): UNREACHABLE (connect_failed)", box.Out.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ConfigCheck_MissingKey_ExitsTwoNamingTheConnectionAndKeySet_M119()
     {
         using var box = new CliSandbox();

@@ -55,7 +55,33 @@ public sealed class KeyCommandTests
 
         Assert.Equal(ExitCodes.Usage, code);
         Assert.Empty(box.Keys.Items);
-        Assert.Contains("empty key", box.Err.ToString(), StringComparison.Ordinal);
+        Assert.Contains("error: key_empty: the key is empty", box.Err.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task KeySet_UnexpectedShapeForAKnownLab_WarnsStoresAndNeverEchoes_M325()
+    {
+        using var box = Box();
+        var odd = "sk-" + "test" + Guid.NewGuid().ToString("N")[..8];
+
+        var code = await CliApp.RunAsync(["key", "set", "claude"], box.Host(new ScriptedInput(false, odd)), CancellationToken.None);
+
+        Assert.Equal(ExitCodes.Done, code);
+        Assert.Equal(odd, box.Keys.Items["Kodemancer/claude"]);
+        Assert.Contains("warning: key_shape_unexpected", box.Err.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"sk-ant-\"", box.Err.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(odd, All(box), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task KeySet_ExpectedShape_NoWarning_M325()
+    {
+        using var box = Box();
+
+        var code = await CliApp.RunAsync(["key", "set", "claude"], box.Host(new ScriptedInput(false, CliSandbox.FakeKey)), CancellationToken.None);
+
+        Assert.Equal(ExitCodes.Done, code);
+        Assert.DoesNotContain("warning", box.Err.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

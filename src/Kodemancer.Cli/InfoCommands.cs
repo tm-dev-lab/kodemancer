@@ -42,7 +42,10 @@ public static class ModelsCommand
 /// </summary>
 public static class ConfigCheckCommand
 {
-    public static int Execute(CliArgs cli, CliHost host)
+    /// <summary>M3-25: how long one <c>--test-keys</c> request may take.</summary>
+    public static readonly TimeSpan KeyTestTimeout = TimeSpan.FromSeconds(30);
+
+    public static async Task<int> ExecuteAsync(CliArgs cli, CliHost host, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(cli);
         ArgumentNullException.ThrowIfNull(host);
@@ -85,8 +88,34 @@ public static class ConfigCheckCommand
             host.Out.WriteLine($"reviewer (executor standard, {rule}): "
                 + (reviewer.TryGetValue(out var rm) ? $"{Name(rm.Tier)} {Describe(rm)}" : "ERROR " + CliApp.Describe(reviewer.Error)));
         }
+        if (cli.Flags.Contains("--test-keys"))
+            ok &= await TestKeysAsync(host, config, binder, ct).ConfigureAwait(false);
         host.Out.WriteLine(ok ? "config OK" : "config has problems");
         return ok ? ExitCodes.Done : ExitCodes.Usage;
+    }
+
+    /// <summary>
+    /// M3-25: one minimal request per connection (the transport may retry a 429, 5xx or failed connection within <see cref="KeyTestTimeout"/>);
+    /// prints OK, refused key or unreachable. Never a key.
+    /// </summary>
+    private static async Task<bool> TestKeysAsync(CliHost host, ModelConfig config, ModelBinder binder, CancellationToken ct)
+    {
+        host.Out.WriteLine("key test (one short request per connection):");
+        var ok = true;
+        foreach (var r in await KeyChecks.TestAsync(host.Context, config, binder, KeyTestTimeout, ct).ConfigureAwait(false))
+        {
+            ok &= r.Status is KeyTestStatus.Ok or KeyTestStatus.NotTested;
+            var what = r.Status switch
+            {
+                KeyTestStatus.Ok => "OK",
+                KeyTestStatus.Refused => $"KEY REFUSED ({r.Code}): the provider did not accept the key; set it again with `kodemancer key set {r.ConnectionId}`",
+                KeyTestStatus.Unreachable => $"UNREACHABLE ({r.Code}): check the network and the connection's URL",
+                KeyTestStatus.NotTested => "not tested: no tier uses this connection",
+                _ => $"FAILED ({r.Code})",
+            };
+            host.Out.WriteLine($"  {r.ConnectionId}{(r.Model is null ? "" : " (" + r.Model + ")")}: {what}");
+        }
+        return ok;
     }
 
     private static string Name(Tier tier) => tier.ToString().ToLowerInvariant();
