@@ -405,7 +405,11 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   rewrite; the cap): the feature is parked in Needs you and the queue goes on (changes M3-08's hold rule
   for Autonomous only).
   Supervised and Guided are unchanged. Market check before delegating (Claude Code auto and bypass modes,
-  Codex full-auto, Cursor background agents, Devin). Tier complex. Deps M3-08. Est. 600.
+  Codex full-auto, Cursor background agents, Devin; done 2026-12-10, Decision Log). Also, from that check:
+  (8) the card warns at 80% of the spending limit; (9) a visible "Autonomous" badge on the lane and project,
+  and one always-reachable Pause for everything; (10) the dangerous class is enforced by the Job Object and
+  the project-folder boundary, not by matching command text alone; network access stays as in Full auto
+  today (package installs need it). Tier complex. Deps M3-08. Est. 650.
 
 ## Open decisions (owner)
 
@@ -900,6 +904,16 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   services, how features run, spending limits, Advanced at the end), not a sub-nav; (4) the Autonomous
   consent is the button only, no checkbox; (5) an approval never times out. Supervised screens (Review,
   FinalCheck) are drawn again under Advanced when their task starts.
+- 2026-12-10 (M3-24 market check): Claude Code (bypass/auto modes: a settings opt-in, deny rules hold in
+  every mode, no built-in spend cap outside headless), Codex CLI (full-auto: workspace-write sandbox, network
+  off by default; yolo removes both), Cursor (run modes; its denylist proved bypassable, the allowlist is
+  "best effort"), Devin (cloud VM, ACU caps that stop work), Cline/Roo (auto-approve; Roo's Max Requests and
+  Max Cost pause). M3-24 matches the market on consent, command limits, budget stop and parking, and is
+  stricter on scope (reviewer gate), stuck tasks (one rewrite) and weakened checks (no tool does it). Added
+  from the check: 80% warning, an Autonomous badge and a global Pause, the dangerous class enforced by the
+  Job Object and folder boundary rather than text matching. Not added: network off by default (agents need
+  package registries; owner chose Full auto inside the app's limits); a per-feature try cap (attempt limits
+  per task already exist, and the stuck rule bounds tries). Sources in the research note of this session.
 - 2026-12-10 (owner, M3-00b batch 1): approved the gap frames in `docs/design/mockups/gap1/` with their
   recommended proposals (NeedsYou, ApprovalComposite, Escalations, BlockedRetry, BlockedEditTask,
   HostSetupCopy, CloseRunning). Owner answers: (1) frame 6 has no "Copy all"; each command has its own Copy,
