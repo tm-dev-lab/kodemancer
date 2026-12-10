@@ -38,6 +38,15 @@ public enum MotionMoment
 
     /// <summary>M3-24: the dialog leaves. S10's exit ("Needs-you panel leaves"): fade out, 120 ms accelerate; no movement.</summary>
     DialogLeaves,
+
+    /// <summary>M3-14: a planner message (questions, the plan line, a state panel) Appears: fade, 6 px rise, 180 ms decelerate.</summary>
+    PlannerMessage,
+
+    /// <summary>M3-14: an answered option resolves with Confirm, muted to brand, 240 ms decelerate, questions 40 ms apart.</summary>
+    AnswerResolves,
+
+    /// <summary>M3-14: the plan pane fills its task rows: each Appears (180 ms, 6 px rise), 40 ms after the one above.</summary>
+    PlanRowFills,
 }
 
 public enum MotionKind
@@ -108,17 +117,30 @@ public static class MotionCatalog
         }
         return moment switch
         {
-            MotionMoment.PageNavigation or MotionMoment.FirstRunAppear or MotionMoment.EmptyOrErrorState or MotionMoment.DialogEnters =>
+            MotionMoment.PageNavigation or MotionMoment.FirstRunAppear or MotionMoment.EmptyOrErrorState or MotionMoment.DialogEnters
+                or MotionMoment.PlannerMessage or MotionMoment.PlanRowFills =>
                 new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx),
             MotionMoment.LoadingToContent => new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx, SkeletonDelay),
             MotionMoment.NavigationSelection => new MotionSpec(MotionKind.Slide, ms180, MotionEasing.Decelerate),
             MotionMoment.TitleBarChip or MotionMoment.ProgressAndSpend =>
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),
             MotionMoment.CardChangesColumn => new MotionSpec(MotionKind.Slide, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
-            MotionMoment.CardReachesDelivered => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
+            MotionMoment.CardReachesDelivered or MotionMoment.AnswerResolves =>
+                new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
             MotionMoment.DialogLeaves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Accelerate),
             _ => throw new ArgumentOutOfRangeException(nameof(moment), moment, null),
         };
+    }
+
+    /// <summary>
+    /// M3-14: the moment for the <paramref name="index"/>-th item of a staggered group (plan rows, answered questions): 40 ms
+    /// after the one before. Reduced motion has no stagger: everything cross-fades together in 100 ms.
+    /// </summary>
+    public static MotionSpec Staggered(MotionMoment moment, int index, bool reduced)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        var spec = For(moment, reduced);
+        return reduced ? spec : spec with { Delay = spec.Delay + (ConfirmStagger * index) };
     }
 
     /// <summary>Reduced when Windows turned animations off or the user's switch is on.</summary>

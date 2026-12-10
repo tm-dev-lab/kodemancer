@@ -30,6 +30,12 @@ public sealed record PlannerState(
 {
     public const int CurrentVersion = 1;
 
+    /// <summary>
+    /// M3-14 "Ask for changes": the changes the human asked for after a plan was written, oldest first, stored redacted
+    /// (DLV-048). Rendered in the snapshot so the next turn rewrites the plan; a file written before M3-14 loads with none.
+    /// </summary>
+    public IReadOnlyList<string> Changes { get; init; } = [];
+
     public static PlannerState Start(string specId, string request) => new(CurrentVersion, specId, request, PlannerPhase.Planning, [], [], 0);
 }
 
@@ -107,6 +113,13 @@ public static class PlannerSnapshot
                 var option = q.Options.First(o => o.Id == a.OptionId);
                 b.Append(CultureInfo.InvariantCulture, $"- {q.Text} -> {option.Text}{(a.OptionId == q.Recommended ? " (recommended)" : "")}{(a.Note is null ? "" : $"; note: {a.Note}")}\n");
             }
+        }
+        if (state.Changes.Count > 0)
+        {
+            // M3-14: what the human asked to change in the written plan; the plan is rewritten with write_plan.
+            b.Append("\n## Changes the user asked for (oldest first; rewrite the plan with write_plan to apply them)\n");
+            foreach (var change in state.Changes)
+                b.Append("- ").Append(change.ReplaceLineEndings(" ")).Append('\n');
         }
         return b.ToString();
     }

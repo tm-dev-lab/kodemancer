@@ -18,6 +18,7 @@ public sealed partial class ShellWindow : Window
     private readonly LaunchOptions _options;
     private readonly StartView _start;
     private readonly BoardView _board;
+    private readonly ConversationView _conversation;
     private readonly Dictionary<ShellPage, FrameworkElement> _pages;
     private readonly CreateGitDialog _dialog;
     private bool _syncingNav;
@@ -39,18 +40,23 @@ public sealed partial class ShellWindow : Window
             new SystemProcessRunner(),
             time,
             dataDir,
-            ShellServices.RealFeed);
+            ShellServices.RealFeed)
+        {
+            // M3-14: the planner in-process; a UI scene's --planner word scripts it (no model is called).
+            Planner = options.PlannerScript is { } script ? new ScriptedPlanner(script) : new HostedPlanner(HostContext.System()),
+        };
         ViewModel = new ShellViewModel(services, options, AppPreferences.Load(dataDir));
         InitializeComponent();
 
         _start = new StartView(ViewModel.Start);
-        _board = new BoardView(ViewModel.Board, _motion);
+        _board = new BoardView(ViewModel.Board, ViewModel.NewFeature, _motion);
+        _conversation = new ConversationView(ViewModel.Conversation, _motion);
         _dialog = new CreateGitDialog(ViewModel.Start);
         _pages = new()
         {
             [ShellPage.Start] = _start,
             [ShellPage.Board] = _board,
-            [ShellPage.Conversation] = new PageHost(ShellText.Conversation),
+            [ShellPage.Conversation] = _conversation,
             [ShellPage.Review] = new PageHost(ShellText.Review),
             [ShellPage.Settings] = new SettingsView(ViewModel),
         };
@@ -236,6 +242,8 @@ public sealed partial class ShellWindow : Window
             _start.FocusPrimary();
         else if (ViewModel.Page == ShellPage.Board)
             _board.FocusPrimary();
+        else if (ViewModel.Page == ShellPage.Conversation)
+            _conversation.FocusPrimary();
     });
 
     /// <summary>

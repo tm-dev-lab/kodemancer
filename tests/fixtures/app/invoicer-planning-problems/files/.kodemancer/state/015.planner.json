@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "spec_id": "015",
+  "request": "Customers need a monthly statement as a PDF with every invoice and payment, so they can reconcile without asking support. Some customers have 5,000 invoices a month.",
+  "phase": "PLANNING",
+  "questions": [
+    {
+      "id": "Q1",
+      "text": "What goes in the statement?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Every invoice and payment of the month"
+        },
+        {
+          "id": "b",
+          "text": "Only invoices that are still unpaid"
+        },
+        {
+          "id": "c",
+          "text": "Let each customer choose in the app"
+        }
+      ],
+      "recommended": "a",
+      "why": "One list matches what accountants reconcile, and no new screen is needed."
+    },
+    {
+      "id": "Q2",
+      "text": "How do customers get it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An email on the 1st, and a download button"
+        },
+        {
+          "id": "b",
+          "text": "Only a download button"
+        },
+        {
+          "id": "c",
+          "text": "Only an email"
+        }
+      ],
+      "recommended": "a",
+      "why": "Most customers never open the app; the button covers lost emails."
+    }
+  ],
+  "answers": [
+    {
+      "question_id": "Q1",
+      "option_id": "a"
+    },
+    {
+      "question_id": "Q2",
+      "option_id": "a",
+      "note": "Send from billing@ so replies reach the billing team."
+    }
+  ],
+  "turns": 2
+}

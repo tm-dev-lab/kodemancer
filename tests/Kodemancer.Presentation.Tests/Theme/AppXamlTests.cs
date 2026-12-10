@@ -31,6 +31,8 @@ public sealed partial class AppXamlTests
         ["BoardListsView.xaml"] = typeof(BoardHostViewModel),
         ["CardView.xaml"] = typeof(CardViewModel),
         ["AutonomyConsentDialog.xaml"] = typeof(AutonomyConsentViewModel),
+        ["ConversationView.xaml"] = typeof(ConversationViewModel),
+        ["NewFeaturePanel.xaml"] = typeof(NewFeatureViewModel),
         ["PausedBanner.xaml"] = typeof(BoardHostViewModel),
         ["SpendNoticeView.xaml"] = typeof(BoardHostViewModel),
         ["StoppedView.xaml"] = typeof(BoardHostViewModel),
@@ -44,6 +46,7 @@ public sealed partial class AppXamlTests
         ["ShellCodes"] = typeof(ShellCodes),
         ["BoardText"] = typeof(BoardText),
         ["AutonomyText"] = typeof(AutonomyText),
+        ["ConversationText"] = typeof(ConversationText),
     };
 
     [Fact]
@@ -179,7 +182,10 @@ public sealed partial class AppXamlTests
                     continue;
                 var type = typeof(ShellText).Assembly.GetType("Kodemancer.Presentation.Shell." + dataType["shell:".Length..]);
                 Assert.True(type is not null, $"{Path.GetFileName(file)}: {dataType} is not a Presentation.Shell type");
-                var xml = template.ToString();
+                // A template nested in this one (M3-14: a question's options) binds its own type: checked on its own.
+                var own = new XElement(template);
+                own.Descendants().Where(e => e.Name.LocalName == "DataTemplate").ToList().ForEach(e => e.Remove());
+                var xml = own.ToString();
                 var members = TemplateBinding().Matches(xml).Select(m => m.Groups[1].Value)
                     .Concat(TemplateFunctionArgument().Matches(xml).Select(m => m.Groups[1].Value));
                 foreach (var member in members)
@@ -257,7 +263,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"shell:(ShellText|ShellCodes|BoardText|AutonomyText)\.(\w+)")]
+    [GeneratedRegex(@"shell:(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]

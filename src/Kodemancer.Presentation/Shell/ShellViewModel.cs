@@ -42,9 +42,34 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Preferences = _saved.With(options);
         Start = new StartViewModel(new StartActions(() => OpenProjectCommand.ExecuteAsync(null), OpenPathAsync,
             () => Navigate(ShellPage.Settings)), services);
-        Board = new BoardHostViewModel(services.Launcher, () => Navigate(ShellPage.Conversation),
+        Board = new BoardHostViewModel(services.Launcher, OpenNewFeature,
             new AutonomyConsentViewModel(services.Processes, services.Time), () => TogglePauseCommand.Execute(null),
-            new RaiseLimitViewModel(services.Time, services.ContinueWait));
+            new RaiseLimitViewModel(services.Time, services.ContinueWait))
+        {
+            OpenFeature = OpenFeature,
+            PlanIdea = PlanIdea,
+        };
+        Conversation = new ConversationViewModel(services.Planner, services.Connections, services.Launcher, services.Dispatcher,
+            new ConversationActions(() => Navigate(ShellPage.Board), () => Navigate(ShellPage.Settings), OpenNewFeature),
+            new AutonomyConsentViewModel(services.Processes, services.Time));
+        NewFeature = new NewFeatureViewModel(services.Connections, services.Time, StartPlanningAsync, () => { });
+        Conversation.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ConversationViewModel.Scene))
+            {
+                OnPropertyChanged(nameof(IsModalOpen));
+                OnPropertyChanged(nameof(SceneState));
+            }
+            else if (e.PropertyName is nameof(ConversationViewModel.IsBusy))
+            {
+                SyncPlanning();
+            }
+        };
+        NewFeature.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(NewFeatureViewModel.IsOpen))
+                OnPropertyChanged(nameof(SceneState));
+        };
         Board.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(BoardHostViewModel.ConsentScene))
@@ -53,6 +78,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(SceneState));
             }
         };
+        SyncPlanning();
         Chip = TitleChip.None;
         NeedsYou = NeedsYouSummary.Nothing;
         Pause = PauseControl.Hidden;
@@ -61,6 +87,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public StartViewModel Start { get; }
 
     public BoardHostViewModel Board { get; }
+
+    /// <summary>M3-14: the Conversation page (frame 1): the planner, its questions and the proposed feature.</summary>
+    public ConversationViewModel Conversation { get; }
+
+    /// <summary>M3-14: the Board's New feature flyout (gap2/NewFeature).</summary>
+    public NewFeatureViewModel NewFeature { get; }
 
     /// <summary>Theme and the reduced-motion switch for this run (saved preference, then the command line).</summary>
     [ObservableProperty]
@@ -99,7 +131,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public bool HasProject => Project is not null;
 
     /// <summary>A dialog covers the page (S3b, or M3-24's consent): only Esc acts, and focus stays inside it.</summary>
-    public bool IsModalOpen => Start.IsCreateGitOpen || Board.Consent.IsOpen;
+    public bool IsModalOpen => Start.IsCreateGitOpen || Board.Consent.IsOpen || Conversation.Consent.IsOpen;
 
     /// <summary>The title bar's second word: the project name, or "No project open" (S1).</summary>
     public string TitleProject => Project?.Name ?? ShellText.NoProjectOpen;
@@ -120,6 +152,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         },
         ShellPage.Start => Start.RecentLoaded ? "start" : "start:reading",
         ShellPage.Board when Board.ConsentScene is { } consent => "board:" + consent,
+        ShellPage.Board when NewFeature.IsOpen => "board:new-feature",
         ShellPage.Board => Board.State switch
         {
             BoardHostState.Opening => Board.ShowSkeleton ? "board:loading" : "board:opening",
@@ -128,6 +161,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             _ when Board.ErrorCard is not null => "board:error",
             _ => Board.ShowNoFeature ? "board:no-feature" : "board:content",
         },
+        ShellPage.Conversation => "conversation:" + Conversation.Scene,
         _ => Page.ToString().ToLowerInvariant(),
     };
 
@@ -207,6 +241,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Chip = TitleChip.For(project);
         NeedsYou = NeedsYouSummary.For(project);
         Board.Apply(project, _skeleton, _services.Time.GetLocalNow());
+        Conversation.Follow(project?.Root, project?.Snapshot, project?.Phase == ProjectPhase.Opening, _skeleton);
+        if (project is null)
+            NewFeature.Close();
         OnPropertyChanged(nameof(SceneState));
     }
 
@@ -256,10 +293,64 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void SetPage(ShellPage page, bool remember)
     {
         if (page != ShellPage.Board)
+        {
             Board.CloseDialogs(); // the consent dialog belongs to the Board; leaving the page closes it unanswered
+            NewFeature.Close();
+        }
+        if (page != ShellPage.Conversation)
+            Conversation.Consent.Cancel();
         if (remember && page != Page)
             _history.Push(Page);
         Page = page;
+        if (page == ShellPage.Board)
+            SyncPlanning(); // an AI service may have been set up in Settings
+    }
+
+    /// <summary>
+    /// M3-14: one plan at a time. While a planner call or an approval runs, Start planning and "Plan this" are off with the
+    /// reason, so a request is never dropped; without an AI service "Plan this" says so, as Start planning does.
+    /// </summary>
+    private void SyncPlanning()
+    {
+        NewFeature.PlannerBusy = Conversation.IsBusy;
+        Board.SetPlanning(_services.Connections.Count() == 0, Conversation.IsBusy);
+    }
+
+    /// <summary>New feature (the Board's button, Ctrl+N, Conversation's empty state): the Board's flyout opens (gap2/NewFeature).</summary>
+    private void OpenNewFeature()
+    {
+        if (Project is not { } project)
+            return;
+        Navigate(ShellPage.Board);
+        NewFeature.Open(project.Root, project.Snapshot?.Active is not null);
+        SyncPlanning();
+    }
+
+    /// <summary>"Start planning": Conversation opens on the new feature and the planner starts on the request.</summary>
+    private Task StartPlanningAsync(string root, string specId, string request)
+    {
+        // Start planning is off while a plan is worked on; a request that slips in still lands on its feature, kept with
+        // "Planning stopped" and Continue planning (never dropped: the flyout has already handed it on).
+        Navigate(ShellPage.Conversation);
+        return Conversation.StartNewAsync(root, specId, request);
+    }
+
+    /// <summary>In line's "Open": the feature's plan in Conversation.</summary>
+    private void OpenFeature(string specId)
+    {
+        if (Project is not { } project)
+            return;
+        Navigate(ShellPage.Conversation);
+        _ = Conversation.OpenAsync(project.Root, specId);
+    }
+
+    /// <summary>An idea's "Plan this": Conversation opens on it and the planner starts with its title as the request.</summary>
+    private void PlanIdea(string specId)
+    {
+        if (Project is not { } project || Conversation.IsBusy)
+            return; // busy: not reached, "Plan this" is off with the reason
+        Navigate(ShellPage.Conversation);
+        _ = Conversation.PlanIdeaAsync(project.Root, specId);
     }
 
     /// <summary>The branch named by <c>.git/HEAD</c>, read before the first snapshot so the title bar shows it while opening (S5).</summary>
@@ -282,6 +373,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        Conversation.Dispose();
         _feed?.Dispose();
         _skeletonTimer?.Dispose();
     }

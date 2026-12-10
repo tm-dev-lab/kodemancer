@@ -24,6 +24,7 @@ public enum ThemeChoice
 /// <param name="HoldLoading">The Board stays in its loading state (S5 capture).</param>
 /// <param name="ReportFile">Where the app writes the scene report (theme, backdrop, window, motion settings).</param>
 /// <param name="SpendCapUsd">The feature's cap until M3-07 reads it from the run (a run setting, not on disk).</param>
+/// <param name="PlannerScript">M3-14 scenes: <c>hold</c> or <c>busy</c> puts a <see cref="ScriptedPlanner"/> behind the Conversation (never a real model).</param>
 public sealed record LaunchOptions(
     string? Path,
     ThemeChoice? Theme,
@@ -34,7 +35,8 @@ public sealed record LaunchOptions(
     bool HoldLoading,
     bool? ReducedMotion,
     string? ReportFile,
-    decimal? SpendCapUsd)
+    decimal? SpendCapUsd,
+    string? PlannerScript = null)
 {
     public static readonly LaunchOptions Default = new(null, null, null, false, null, null, false, null, null, null);
 
@@ -88,6 +90,12 @@ public sealed record LaunchOptions(
                     if (!decimal.TryParse(Next(), NumberStyles.Number, CultureInfo.InvariantCulture, out var cap) || cap <= 0)
                         return Bad("expected a positive amount");
                     o = o with { SpendCapUsd = cap };
+                    break;
+                case "--planner":
+                    var script = Next();
+                    if (!ScriptedPlanner.IsKnown(script))
+                        return Bad("expected hold or busy");
+                    o = o with { PlannerScript = script };
                     break;
                 default:
                     if (a.StartsWith("--", StringComparison.Ordinal))

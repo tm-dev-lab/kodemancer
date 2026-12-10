@@ -226,6 +226,103 @@ public sealed partial class Scenes
             world => Dark with { Path = world.Project("invoicer", "invoicer", "invoicer-decided-alone"), SpendCap = 15.00m },
             settle: app => app.WaitForReport("mode", "autonomous"));
 
+    /// <summary>M3-14 (Main): the planner's two questions, waiting; reached through the Board's In line "Open".</summary>
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("light")]
+    public void Conversation_Questions(string theme) =>
+        Run("conversation", "questions", new Launch(theme, 1440, 900), "conversation:questions",
+            world => Planning(world, theme), app => app.Press("Open Multi-currency totals"), before: "board:no-feature");
+
+    /// <summary>M3-14 (Main): the answered questions, the plan on the right, Approve plan the one primary.</summary>
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("light")]
+    public void Conversation_Plan(string theme) =>
+        Run("conversation", "plan", new Launch(theme, 1440, 900), "conversation:plan",
+            world => Planning(world, theme), app => app.Press("Open Monthly statement for each customer"), before: "board:no-feature");
+
+    /// <summary>M3-14 (PlannerStates D): the plan's problems in plain words, Approve off with the reason beside it.</summary>
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("light")]
+    public void Conversation_Problems(string theme) =>
+        Run("conversation", "problems", new Launch(theme, 1440, 900), "conversation:problems",
+            world => Planning(world, theme, "invoicer-planning-problems"), app => app.Press("Open Monthly statement for each customer"), before: "board:no-feature");
+
+    /// <summary>M3-14 (PlannerStates A): the AI is working (scripted planner that holds); Stop is offered, the reply box waits.</summary>
+    [Fact]
+    public void Conversation_Thinking() =>
+        Run("conversation", "thinking", Dark, "conversation:thinking", world => Planning(world, "dark", "invoicer-planning-problems") with { Planner = "hold" },
+            app =>
+            {
+                app.Press("Open Monthly statement for each customer");
+                app.WaitFor("conversation:problems");
+                app.Press("Ask the AI to fix these");
+            }, before: "board:no-feature");
+
+    /// <summary>M3-14 (PlannerStates B): the AI service did not finish (scripted); Try again and another service are offered.</summary>
+    [Fact]
+    public void Conversation_ServiceBusy() =>
+        Run("conversation", "service-busy", Dark, "conversation:failed", world => Planning(world, "dark", "invoicer-planning-problems") with { Planner = "busy" },
+            app =>
+            {
+                app.Press("Open Monthly statement for each customer");
+                app.WaitFor("conversation:problems");
+                app.Press("Ask the AI to fix these");
+            }, before: "board:no-feature");
+
+    /// <summary>M3-14 (StatesA): nothing is being planned in a new project; New feature is the one action.</summary>
+    [Fact]
+    public void Conversation_Empty() =>
+        Run("conversation", "empty", Dark, "conversation:empty", world =>
+        {
+            world.Connections(1);
+            var path = world.Project("invoicer", "invoicer");
+            Directory.Delete(Path.Combine(path, ".kodemancer"), recursive: true);
+            return Dark with { Path = path, Planner = "hold" };
+        }, app => app.Navigate("Conversation"), before: "board:new-project");
+
+    /// <summary>M3-14 (gap2/NewFeature): the Board's New feature flyout.</summary>
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("light")]
+    public void NewFeature_Flyout(string theme) =>
+        Run("new-feature", "flyout", new Launch(theme, 1440, 900), "board:new-feature",
+            world => Planning(world, theme), app => app.Press("New feature"), before: "board:no-feature");
+
+    /// <summary>M3-14: "Save as idea" writes the idea (one line) and closes the flyout; nothing is planned.</summary>
+    [Fact]
+    public void NewFeature_SaveAsIdea_WritesTheIdea()
+    {
+        var project = string.Empty;
+        Run("new-feature", "idea-saved", Dark, "board:no-feature", world =>
+        {
+            var launch = Planning(world, "dark");
+            project = launch.Path!;
+            return launch;
+        }, app =>
+        {
+            app.Press("New feature");
+            app.WaitFor("board:new-feature");
+            app.Type("What should it do, and why? Write it the way you would tell a colleague.", "Archive invoices\nolder than 7 years");
+            app.Press("Save as idea");
+        }, before: "board:no-feature", check: _ =>
+        {
+            var spec = File.ReadAllText(Path.Combine(project, ".kodemancer", "specs", "016", "spec.md"));
+            Assert.Contains("Archive invoices older than 7 years", spec, StringComparison.Ordinal);
+            Assert.Contains("status: IDEA", spec, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>The planning fixtures with one AI service set up. The planner is always scripted (hold unless a scene says otherwise), so no scene can reach a real model.</summary>
+    private static Launch Planning(SceneWorld world, string theme, string? extra = null)
+    {
+        world.Connections(1);
+        var path = extra is null ? world.Project("invoicer", "invoicer", "invoicer-planning") : world.Project("invoicer", "invoicer", "invoicer-planning", extra);
+        return new Launch(theme, 1440, 900) { Path = path, SpendCap = 15.00m, Planner = "hold" };
+    }
+
     private static string ConsentFile(string project) => Path.Combine(project, ".kodemancer", "state", "project.autonomy.json");
 
     private const string T03 = "Stream large exports in pages of 1,000";

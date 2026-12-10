@@ -52,6 +52,13 @@ internal static class Motion
         Fade(successLayer, spec with { Delay = reduced ? TimeSpan.Zero : MotionCatalog.ConfirmStagger });
     }
 
+    /// <summary>M3-14: the <paramref name="index"/>-th item of a staggered group (plan rows fill, answered options resolve).</summary>
+    public static void Staggered(UIElement element, MotionMoment moment, int index, bool reduced)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        Fade(element, MotionCatalog.Staggered(moment, index, reduced));
+    }
+
     public static void Appear(UIElement element, MotionMoment moment, bool reduced)
     {
         ArgumentNullException.ThrowIfNull(element);

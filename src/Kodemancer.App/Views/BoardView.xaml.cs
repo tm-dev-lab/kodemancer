@@ -20,13 +20,27 @@ public sealed partial class BoardView : UserControl
     private readonly MotionGate _motion;
     private readonly LaneView _lane;
     private readonly AutonomyConsentDialog _consent;
+    private readonly NewFeatureViewModel _newFeature;
+    private readonly NewFeaturePanel _newFeaturePanel;
+    private readonly Flyout _newFeatureFlyout;
     private int _consentGeneration;
 
-    internal BoardView(BoardHostViewModel viewModel, MotionGate motion)
+    internal BoardView(BoardHostViewModel viewModel, NewFeatureViewModel newFeature, MotionGate motion)
     {
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _newFeature = newFeature ?? throw new ArgumentNullException(nameof(newFeature));
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
         InitializeComponent();
+        _newFeaturePanel = new NewFeaturePanel(newFeature);
+        _newFeatureFlyout = new Flyout
+        {
+            Content = _newFeaturePanel,
+            Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight,
+            FlyoutPresenterStyle = (Style)Resources["NewFeatureFlyoutStyle"],
+        };
+        _newFeatureFlyout.Opened += (_, _) => _newFeaturePanel.FocusInitial();
+        _newFeatureFlyout.Closed += (_, _) => _newFeature.Close(); // Esc or a click outside
+        newFeature.PropertyChanged += OnNewFeatureChanged;
         FillColumns(NewProjectColumns);
         FillColumns(SkeletonColumns);
         _lane = new LaneView(viewModel, motion);
@@ -67,6 +81,26 @@ public sealed partial class BoardView : UserControl
     }
 
     private void ShowProjectName() => ProjectNameRun.Text = ViewModel.ProjectName;
+
+    /// <summary>M3-14: the flyout follows the view model (opened by New feature or Ctrl+N, closed once planning starts).</summary>
+    private void OnNewFeatureChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not nameof(NewFeatureViewModel.IsOpen))
+            return;
+        if (_newFeature.IsOpen && !_newFeatureFlyout.IsOpen)
+        {
+            // After layout: the page may have just been put in the host by the navigation to the Board.
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                if (_newFeature.IsOpen && HeaderNewFeatureButton.XamlRoot is not null)
+                    _newFeatureFlyout.ShowAt(HeaderNewFeatureButton);
+            });
+        }
+        else if (!_newFeature.IsOpen && _newFeatureFlyout.IsOpen)
+        {
+            _newFeatureFlyout.Hide();
+        }
+    }
 
     private void OnConsentChanged(object? sender, PropertyChangedEventArgs e)
     {

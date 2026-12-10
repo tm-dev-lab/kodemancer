@@ -190,7 +190,7 @@ public sealed partial class BoardHostViewModel : ObservableObject
         Queue = snapshot is null ? [] : BoardDisplay.Queue(snapshot.Queue);
         ApplyAutonomy(snapshot, active);
         QueueCaption = BoardDisplay.QueueCaption(active, paused, Parked.Count > 0);
-        Ideas = snapshot is null ? [] : BoardDisplay.Ideas(snapshot.Ideas, now);
+        Ideas = snapshot is null ? [] : WithPlanning(BoardDisplay.Ideas(snapshot.Ideas, now));
         Digest = Lane.Digest;
     }
 
@@ -231,6 +231,41 @@ public sealed partial class BoardHostViewModel : ObservableObject
         }
         ModeProblem = null;
         IsAutonomous = false;
+    }
+
+    /// <summary>M3-14: In line's "Open" (the feature's plan in Conversation); set by the shell.</summary>
+    public Action<string>? OpenFeature { get; set; }
+
+    /// <summary>M3-14: an idea's "Plan this" (the planner starts on it in Conversation); set by the shell.</summary>
+    public Action<string>? PlanIdea { get; set; }
+
+    /// <summary>"Open" on an In line row.</summary>
+    public void OpenRow(string specId) => OpenFeature?.Invoke(specId);
+
+    /// <summary>
+    /// Why "Plan this" is off, one line above the ideas: no AI service, or another plan is being worked on (one call at a
+    /// time); empty when the ideas can be planned.
+    /// </summary>
+    [ObservableProperty]
+    public partial string PlanBlocked { get; private set; } = string.Empty;
+
+    /// <summary>M3-14: the shell says whether an idea can be planned now; the idea cards follow.</summary>
+    public void SetPlanning(bool needsService, bool busy)
+    {
+        var reason = needsService ? ConversationText.PlanThisNeedsService : busy ? ConversationText.PlanThisBusy : string.Empty;
+        if (reason == PlanBlocked)
+            return;
+        PlanBlocked = reason;
+        Ideas = WithPlanning(Ideas);
+    }
+
+    private List<IdeaRow> WithPlanning(IEnumerable<IdeaRow> rows) => rows.Select(r => r with { CanPlan = PlanBlocked.Length == 0 }).ToList();
+
+    /// <summary>"Plan this" on an idea card (nothing while it is off: the reason is on screen).</summary>
+    public void PlanIdeaRow(string specId)
+    {
+        if (PlanBlocked.Length == 0)
+            PlanIdea?.Invoke(specId);
     }
 
     /// <summary>The page is left or the window wants the dialog gone: closes it unanswered.</summary>

@@ -171,7 +171,7 @@ public sealed class BoardDisplayTests
 
         var ideas = BoardDisplay.Ideas(AppFixtures.Read(repo).Ideas, Now);
 
-        Assert.Equal([new IdeaRow("Dark theme for PDF invoices", "Idea · added 8 Dec")], ideas);
+        Assert.Equal([new IdeaRow("Dark theme for PDF invoices", "Idea · added 8 Dec") { SpecId = "014" }], ideas);
     }
 
     [Theory]

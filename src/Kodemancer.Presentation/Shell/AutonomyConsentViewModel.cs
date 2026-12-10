@@ -83,18 +83,26 @@ public sealed partial class AutonomyConsentViewModel(IProcessRunner runner, Time
     /// Opens the dialog for the lane's feature: the limit prefilled with the run's cap (none: empty, which is no limit, owner
     /// 2026-12-10), then Git's name is read in the project folder.
     /// </summary>
-    public async Task OpenAsync(string root, LaneDisplay lane)
+    public Task OpenAsync(string root, LaneDisplay lane)
+    {
+        ArgumentNullException.ThrowIfNull(lane);
+        return OpenAsync(root, lane.SpecId, lane.Title, lane.SpentUsd, lane.LimitUsd);
+    }
+
+    /// <summary>M3-14: the same dialog for a feature still being planned (the plan's "How it runs" switch).</summary>
+    public async Task OpenAsync(string root, string specId, string title, decimal spentUsd, decimal? capUsd)
     {
         ArgumentException.ThrowIfNullOrEmpty(root);
-        ArgumentNullException.ThrowIfNull(lane);
+        ArgumentException.ThrowIfNullOrEmpty(specId);
+        ArgumentNullException.ThrowIfNull(title);
         var generation = ++_generation;
         _root = root;
         _who = null;
-        _spent = lane.SpentUsd;
-        SpecId = lane.SpecId;
-        Intro = AutonomyText.Intro(lane.Title);
-        LimitNote = AutonomyText.LimitNote(lane.Spent);
-        LimitText = lane.LimitUsd is > 0m and { } cap ? ShellText.Usd(cap) : string.Empty;
+        _spent = spentUsd;
+        SpecId = specId;
+        Intro = AutonomyText.Intro(title);
+        LimitNote = AutonomyText.LimitNote(ShellText.Usd(spentUsd));
+        LimitText = capUsd is > 0m and { } cap ? ShellText.Usd(cap) : string.Empty;
         Problem = null;
         Identity = IdentityCheck.Checking;
         IsOpen = true;

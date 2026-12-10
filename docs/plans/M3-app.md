@@ -301,7 +301,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   not met with Confirm; the fix-task card Appears; "main advanced to" is the Proof moment (320 ms
   hairline sweep, SHA settles). Premium bar 1-9. Tier complex, Win CI. Deps M2-30, M3-00b, M3-12.
   Est. 500.
-- [ ] **M3-14** Conversation and plan (frame 1; Win CI): the planner (M2-16) in-process behind a
+- [x] **M3-14** Conversation and plan (frame 1; Win CI): the planner (M2-16) in-process behind a
   question seam (questions with 2-4 options, Recommended and why, answered ones stay visible, a
   note per answer), reply box, planning spend; the proposed feature pane (Done when, tasks in
   delivery order with tier, dependency and proof command, estimate, cap, skills, autonomy for this
@@ -1246,6 +1246,105 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     Testing 83, Shell 14). The XAML change (the notice's Raise button visibility) and the four scenes launched without
     `--spend-cap` stay Windows CI checks.
 
+- 2026-12-10: M3-14 Conversation and plan written (Core + Hosting + Presentation + App; not yet reviewed; box not
+  ticked). Spec: `main/Main.png` (it supersedes frame 1), `gap2/PlannerStates.png`, `gap2/StatesA.png`,
+  `gap2/NewFeature.png`.
+  - Seam: `IPlanner` (`Presentation/Shell/Planner.cs`). `HostedPlanner` runs Hosting's `PlanService` and
+    `ApprovalService` on background tasks. Keys come from Windows Credential Manager through `HostContext.System()`, and
+    the catalog is the local copy only (never fetched). `ScriptedPlanner` (`--planner hold|busy`) serves the UI scenes;
+    `NoPlanner` is the default when nothing is wired. Failures are coded results; IO errors are caught.
+  - Core: `PlannerRequest.Change` and `PlannerState.Changes` ("Ask for changes"). A change to a written plan runs the
+    planner again, with the changes listed in its snapshot, oldest first. The change is redacted and kept. A change
+    while questions wait, or with nothing planned, is refused with `change_not_now`. Old state files load with no
+    changes.
+  - Hosting: `PlanRequest.TypedAnswers` (so a note reaches the planner) and `PlanRequest.Change`; `IdeaService.NextId`
+    is now public.
+  - Presentation:
+    - `PlanReader` reads one feature's planning from disk: the planner's progress, the written plan with the M2-05
+      checks, whether it is approved, the planning spend (spec-level calls from `spend.jsonl`), the feature's own
+      consent, and a coded problem when a file cannot be read.
+    - `ConversationDisplay` turns that into words; `ConversationText` holds every word.
+    - `QuestionViewModel` and `OptionViewModel` keep a choice being made across reloads.
+    - `ConversationViewModel` handles: the questions (Send answers is off until each one has a choice); the reply box
+      (a change sent to the AI); Approve plan (the checks run again in `ApprovalService`; on success, the Board);
+      Ask for changes (focus to the reply box); Stop; one action per state panel; Ask the AI to fix these; Open task
+      files; Show details; Guided | Autonomous through M3-24's consent dialog. One call at a time, and a result lands
+      only on the feature that asked.
+    - `NewFeatureViewModel`: Start planning, and Save as idea (saved on one line).
+    - The Board's Open and an idea's "Plan this" open Conversation on that feature.
+    - With no feature chosen, Conversation follows the first In line item that is being planned or waits for approval.
+  - App: `ConversationView` (two columns as in Main; the states of PlannerStates A to D and StatesA; the consent
+    layer), the `NewFeaturePanel` flyout under the Board header's New feature, and Open and "Plan this" on the Board's
+    rows.
+  - Motion: planner messages Appear (`PlannerMessage`); answered options resolve with Confirm (`AnswerResolves`),
+    40 ms apart; plan rows fill 40 ms apart (`PlanRowFills`, `MotionCatalog.Staggered`). Under reduced motion, one
+    100 ms cross-fade with no stagger. No motion in screenshot mode. Live regions are raised only when the text changes.
+  - Fixture layers: `invoicer-planning` (015 checked after two answered questions, one with a note, $0.93 planning)
+    and `invoicer-planning-problems` (a cycle, a check with two commands, an unchecked goal).
+  - UI scenes (1440x900):
+    - `conversation-questions` and `conversation-plan`, dark and light;
+    - `conversation-problems`, dark and light;
+    - `conversation-thinking` and `conversation-service-busy` (scripted planner);
+    - `conversation-empty`;
+    - `new-feature-flyout`, dark and light;
+    - `new-feature-idea-saved` (checks the idea file).
+  - Deviations from the mockups:
+    - No "Read 14 files..." activity line and no planner prose. The planner state keeps no message text, so the app
+      writes "Two questions before I write the plan." and "The plan is on the right: N tasks." The thinking card has
+      no step list.
+    - No feature number. Tier, tests and files are behind Show details, as Main draws them.
+    - The busy service (B) reads "The AI service did not finish" (the planner reports `planner_stopped`, not a busy
+      service).
+    - The title-bar chip and the Needs-you card wording are unchanged. That work belongs to the title bar and M3-10,
+      and M3-24 part B is being integrated there in parallel.
+    - "One check runs two commands" (`proof_shell_operator`) is an error, as the code has it (frame D draws it as a
+      warning).
+  - Scope item not delivered: the feature's estimate. Neither the planner state, the plan files nor `PlanService`
+    carry a cost estimate, so the pane shows the spending limit ("No limit" by default), know-how and autonomy, and
+    leaves out the Estimate tile and "about $6 to $9" rather than invent a number. It needs a planner-side estimate
+    first.
+  - Not done here: approving does not start delivery (ProjectSession is not wired into the shell yet); the user
+    starts it as before.
+  - Size: about 1,920 lines of C# plus 770 lines of XAML in `src`, over the 800 estimate. The cause is the four planner
+    states and three page states, the flyout, and the change round-trip through Core and Hosting. The scope stayed
+    the task's. That is over the 30% rule: a decision for the orchestrator. `ConversationView.xaml` is 677 lines, over
+    the ~400-line guide; it is one page of two columns with its templates, and splitting it would scatter one screen.
+  - Every Conversation and New feature scene launches with a scripted planner (`--planner hold` unless the scene
+    asks for `busy`), so no scene can reach a real model; the data folder is the scene's own.
+  - Linux checks: after merging main (M3-24 UI part B) the full suite is green, 4148 tests (Core 2988, Presentation 462, PowerShell 291, Cli 175, Hosting 135, Testing 83, Shell 14). The UI-test project builds on Linux. All of the App code-behind compiles against
+    Windows App SDK 2.7.2, with generated stubs for the fields XAML creates. Windows CI and the owner still check the
+    XAML compile, the scenes, Narrator and the motion.
+  - Review round 1 (F-01 to F-04 and the notes), fixed:
+    - F-01: one plan at a time without losing a request. While a planner call or an approval runs, Start planning is
+      off with "Another plan is being worked on…" and the text stays. "Plan this" is off with its reason above the
+      ideas, as it is without an AI service (note). The flyout takes the new feature's id first; if the folder cannot
+      be read, it stays open with the text and the code ("Planning could not start."). `ConversationViewModel.IsBusy`
+      now raises a change, and the shell follows it. A request that slips in anyway still lands on its feature, kept
+      with "Planning stopped" and Continue planning.
+    - F-02: approving has its own state (`IsApproving`, scene `approving`). Approve says "Checking the plan…" beside
+      it, the reply box says it waits for the check, and there is no thinking card, spend line or Stop.
+    - F-03: `HostedPlanner` turns an unexpected exception into `internal_error`, with the type and the redacted message
+      (the CLI's catch-all shape). The view model does the same for any planner, and clears the call or the approval in
+      `finally`. The page shows "Something went wrong in Kodemancer" with Try again, or "The plan was not approved"
+      with its own sentence.
+    - F-04: the approved pane and the How it runs notes say that approving saves the plan, and that building is not
+      started yet. A test pins the wording (round 2 reworded it, F-05).
+    - Notes: the state panel's action is a plain button while Approve plan is the primary. The task row's Narrator name
+      and the code lines are built in `ConversationText`. Not done: showing the change just sent while the AI works.
+      Once the planner saves it, the change would show twice.
+  - Review round 2 (F-05 and two notes), fixed:
+    - F-05: the How it runs notes name no command: "Approving saves the plan. Building it from the app comes in a
+      later version." On an approved plan, Show details shows the full command, built in `ConversationText` from the
+      spec id and the repo path: `kodemancer deliver 015 --repo 'C:\…\invoicer'`, quoted for PowerShell (single
+      quotes, so `$` and backticks stay literal; a quote in the path is doubled). The text can be selected; there is
+      no Copy button, because the Conversation has no clipboard seam. The eyebrow is unchanged.
+    - While another feature's plan is worked on, Approve plan says "Another plan is being worked on. This waits until
+      it is done." beside it. The state panel's action and "Ask the AI to fix these" are off, with the same line.
+    - Linux checks: full suite green, 4168 tests (Presentation 482, the others as in round 1).
+    - Round 1 Linux checks: full suite green, 4162 tests (Core 2988, Presentation 476, PowerShell 291, Cli 175, Hosting 135,
+      Testing 83, Shell 14). The App code-behind compiles against Windows App SDK 2.7.2 with regenerated stubs. The
+      XAML changes (the busy line, the reason above the ideas, the panel's plain button) are checked on Windows CI.
+
 ## Decision Log
 
 - 2026-12-10 (orchestrator, M3-06 size): about 1,230 product lines against the estimate of 600, over the 30% rule,
@@ -1487,6 +1586,26 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10 (M3-24 UI part B, recommendation 5, decided simply): a stopped row's "See what's stuck" (M3-10's stuck
   panel) and "Set up your computer" (M3-11) are drawn disabled until those panels exist, as the queue rows' Open waits
   for M3-14; only "Raise the limit" acts now.
+- 2026-12-10 (M3-14): `main/Main.png` supersedes frame 1. Tier, tests, files and Open task files sit behind "Show
+  details"; the main path shows no feature number, task id, model or tier (principle 10, checked by a test).
+- 2026-12-10 (M3-14): "Ask for changes" goes through the planner, not inline editing (owner Q4). A change is stored in
+  the planner state and listed in the snapshot. `--restart` was not reused because it discards the answers. Market
+  check: Claude Code's plan mode, Cursor and Cline change a plan only by chatting with the agent.
+- 2026-12-10 (M3-14): the plan shows the feature's consent limit, else "No limit" (owner: no limit by default). The
+  plan model has no estimate, so the Estimate tile is left out rather than invented.
+- 2026-12-10 (M3-14): without an AI service, Start planning is off with the reason beside it, and Save as idea still
+  works (M3-05: nothing is locked). The planner's own questions are listed in Conversation and are not counted in
+  Needs you (owner).
+- 2026-12-10 (M3-14, review round 1, F-04): the app does not start delivery on approval yet (ProjectSession is not wired
+  into the shell). The approved pane and the How it runs notes say so; the full `deliver` command sits behind Show
+  details (round 2, F-05: a bare command in the notes would not run). When
+  ProjectSession is wired, restore the mockup wording ("waits for its turn on the Board", "You approve the plan, then it
+  runs.", "Once you approve the plan, it runs on its own.") and update the wording test in `ConversationBusyTests`.
+- 2026-12-10 (M3-14, review round 1, F-03): an unexpected exception in a planner or approval call is
+  `internal_error`, with the exception type and the redacted message as the detail. The CLI has no string code for its
+  catch-all, only exit code 1 and "internal error: Type: message", so the app reuses that shape under a code of its own.
+- 2026-12-10 (M3-14): Conversation reads everything back from disk on each reload. Only the call in flight and how the
+  last call ended live in memory, so a CLI `plan` run in the same project shows up the same way.
 ## Surprises
 
 - 2026-12-10 (M3-01): the CI research entry held on build (plain `dotnet build`, Windows App SDK 2.x) and on the
@@ -1599,6 +1718,14 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     They agree today; feed both from one source when M3-07 hosts the session in the shell.
   - (d) `ShellStatus.BoardHeader` still holds "1 being built", "no feature yet" and "no active feature" outside
     `BoardText` (pre-existing).
+- 2026-12-10 (M3-14 review, follow-ups):
+  - (a) No Copy button for the interim `kodemancer deliver` command (no clipboard seam in Conversation); the command
+    assumes `kodemancer` is on PATH, so M3-17's `docs/TESTING-WINDOWS.md` must say how to put it there.
+  - (b) `CanAct` also disables "Open the folder" in the Unreadable state while another call runs; opening a folder
+    never needs to wait.
+  - (c) A request that slipped past the busy check lives only in memory until Continue planning is pressed.
+  - (d) The disabled "Send answers" primary has low text contrast (M3-16 accessibility pass).
+  - (e) `ConversationView.xaml` (~680 lines) could split the plan pane into its own control.
 
 ## Outcomes
 

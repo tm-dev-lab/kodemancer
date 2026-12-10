@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  M3-06: "In line" and "Ideas" under the lane (frames 2 and 5). Read-only: each row's Open is drawn disabled (M3-14 opens
-  the plan); Move up was dropped by the Simple first frames. A row is a Border (no automation peer), so it carries no
+  M3-06: "In line" and "Ideas" under the lane (frames 2 and 5). Each row's Open shows its plan in Conversation and each
+  idea's "Plan this" plans it (M3-14); Move up was dropped by the Simple first frames. A row is a Border (no automation peer), so it carries no
   name: Narrator reads its texts in order.
 -->
 <UserControl
@@ -48,7 +48,7 @@
                                 <TextBlock Grid.Column="3" Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmInfoBrush}" TextWrapping="NoWrap"
                                            VerticalAlignment="Center" Text="{x:Bind Status}" Visibility="{x:Bind local:Ui.Show(StatusIsInfo)}" />
                                 <Button Grid.Column="4" Style="{StaticResource KmSubtleButtonStyle}" MinHeight="28" Padding="8,3,8,3" FontSize="12.5"
-                                        IsEnabled="False" Content="{x:Bind shell:BoardText.Open}" AutomationProperties.Name="{x:Bind OpenName}" />
+                                        Tag="{x:Bind SpecId}" Click="OnOpenRow" Content="{x:Bind shell:BoardText.Open}" AutomationProperties.Name="{x:Bind OpenName}" />
                             </Grid>
                         </Border>
                     </DataTemplate>
@@ -62,10 +62,12 @@
 
         <StackPanel Spacing="8">
             <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:ShellText.Ideas}" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontSize="12.5" Text="{x:Bind ViewModel.PlanBlocked, Mode=OneWay}"
+                       Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.PlanBlocked), Mode=OneWay}" />
             <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Ideas, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasIdeas), Mode=OneWay}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="228" ItemHeight="64" />
+                        <VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="228" ItemHeight="96" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
@@ -75,6 +77,8 @@
                             <StackPanel Spacing="2">
                                 <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" LineHeight="18" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{x:Bind Title}" />
                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontSize="11.5" LineHeight="16" Text="{x:Bind Added}" />
+                                <Button Style="{StaticResource KmSubtleButtonStyle}" MinHeight="26" Padding="8,2,8,2" Margin="-8,4,0,0" FontSize="12.5"
+                                        Tag="{x:Bind SpecId}" IsEnabled="{x:Bind CanPlan}" Click="OnPlanIdea" Content="{x:Bind shell:ConversationText.PlanThis}" AutomationProperties.Name="{x:Bind PlanName}" />
                             </StackPanel>
                         </Border>
                     </DataTemplate>

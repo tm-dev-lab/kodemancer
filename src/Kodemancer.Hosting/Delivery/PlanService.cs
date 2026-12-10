@@ -16,6 +16,12 @@ public sealed record PlanRequest(string Repo, string SpecId)
 
     public IReadOnlyList<string> Answers { get; init; } = [];
 
+    /// <summary>M3-14: the app's answers as data, each with its optional note; used instead of <see cref="Answers"/> when set.</summary>
+    public IReadOnlyList<PlanAnswer>? TypedAnswers { get; init; }
+
+    /// <summary>M3-14 "Ask for changes": a change to the written plan (<see cref="PlannerRequest.Change"/>).</summary>
+    public string? Change { get; init; }
+
     public bool Decide { get; init; }
 
     /// <summary>M3-25 <c>--restart</c>: discard this spec's pending planning first (never an approved spec).</summary>
@@ -64,7 +70,7 @@ public static class PlanService
             var loaded = ConfigFile.Load(host, request.ConfigPath, repo);
             if (!loaded.TryGetValue(out var file))
                 return HostingError.Of(loaded.Error);
-            var answers = new List<PlanAnswer>();
+            var answers = new List<PlanAnswer>(request.TypedAnswers ?? []);
             foreach (var a in request.Answers)
             {
                 var parts = a.Split('=', 2);
@@ -84,7 +90,7 @@ public static class PlanService
                 PlanReview = request.PlanReview ? new PlanReviewer(t => DeliveryComposer.Bound(host, binder.Resolver.ResolveReviewer(t))) : null,
             });
             var outcome = await session.RunAsync(new PlannerRequest(repo, spec, request.Task ?? "", answers.Count > 0 ? answers : null, request.Decide,
-                request.Restart), ct)
+                request.Restart, request.Change), ct)
                 .ConfigureAwait(false);
             log.Write("plan_end", ("end", outcome.End.ToString()), ("code", outcome.Code), ("usd", outcome.Cost.Amount));
             var paths = new DeliveryPaths(repo);

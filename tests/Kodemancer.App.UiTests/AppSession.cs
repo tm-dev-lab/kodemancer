@@ -14,6 +14,9 @@ internal sealed record Launch(string Theme, int Width, int Height)
 
     public bool HoldLoading { get; init; }
 
+    /// <summary>M3-14: the scripted planner (<c>hold</c> or <c>busy</c>); never a real model.</summary>
+    public string? Planner { get; init; }
+
     public decimal? SpendCap { get; init; }
 
     public string Size => $"{Width}x{Height}";
@@ -97,6 +100,11 @@ internal sealed class AppSession : IDisposable
         {
             yield return "--spend-cap";
             yield return cap.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        if (launch.Planner is { } planner)
+        {
+            yield return "--planner";
+            yield return planner;
         }
         if (launch.Path is { } path)
             yield return path;
@@ -191,6 +199,26 @@ internal sealed class AppSession : IDisposable
         {
             return null;
         }
+    }
+
+    /// <summary>Selects the navigation item with this exact name (M3-14: Conversation).</summary>
+    public void Navigate(string name)
+    {
+        var item = Retry.WhileNull(
+            () => Window.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem))),
+            TimeSpan.FromSeconds(10)).Result;
+        Assert.True(item is not null, $"no navigation item named \"{name}\"");
+        item.Patterns.SelectionItem.Pattern.Select();
+    }
+
+    /// <summary>Sets the text of the edit box with this exact name, as typing would (UIA ValuePattern).</summary>
+    public void Type(string name, string text)
+    {
+        var box = Retry.WhileNull(
+            () => Window.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit))),
+            TimeSpan.FromSeconds(10)).Result;
+        Assert.True(box is not null, $"no edit box named \"{name}\"");
+        box.Patterns.Value.Pattern.SetValue(text);
     }
 
     /// <summary>Invokes the button with this exact name (the frames' words are the buttons' names).</summary>

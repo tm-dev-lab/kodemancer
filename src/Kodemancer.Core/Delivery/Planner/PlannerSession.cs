@@ -17,9 +17,11 @@ namespace Kodemancer.Core.Delivery.Planner;
 /// takes every recommended option instead (RPL-033 <c>--decide</c>). On resume the stored request is used; a different
 /// new request while questions are pending is reported (<see cref="PlannerCodes.PendingQuestions"/>), never silently dropped
 /// (M3-25). <paramref name="Restart"/> discards the pending planning (state and draft) of this spec first; never an approved one.
+/// <paramref name="Change"/> (M3-14, "Ask for changes") is a change to a written plan, or to a draft that failed its checks:
+/// it is kept (redacted) with the earlier ones and the planner rewrites the plan; refused while questions wait.
 /// </summary>
 public sealed record PlannerRequest(string RepoRoot, string SpecId, string UserRequest, IReadOnlyList<PlanAnswer>? Answers = null, bool Decide = false,
-    bool Restart = false);
+    bool Restart = false, string? Change = null);
 
 public sealed record PlannerOptions
 {
@@ -103,6 +105,9 @@ public static class PlannerCodes
 
     /// <summary>M3-25 review F-02: <c>--restart</c> with answers or <c>--decide</c>; refused before anything is discarded.</summary>
     public const string RestartWithAnswer = "restart_with_answer";
+
+    /// <summary>M3-14: a change was asked while the planner's questions wait for answers, or with nothing planned yet; nothing ran.</summary>
+    public const string ChangeNotNow = "change_not_now";
 }
 
 /// <summary>
@@ -144,6 +149,13 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
         if (stored is null && Directory.Exists(paths.SpecDir(request.SpecId)) && Directory.EnumerateFileSystemEntries(paths.SpecDir(request.SpecId)).Any())
             return Failed(ApprovalCodes.SpecFolderExists, $"`{request.SpecId}` already has a spec folder the planner did not write; it is not overwritten");
         var state = stored ?? PlannerState.Start(request.SpecId, Redact(request.UserRequest));
+        if (request.Change is { } change && !string.IsNullOrWhiteSpace(change))
+        {
+            // M3-14: the questions come first; a change needs a planning already started (never a new request in disguise).
+            if (stored is null || state.Phase == PlannerPhase.AwaitingAnswers || request.Answers is not null || request.Decide)
+                return Failed(PlannerCodes.ChangeNotNow, $"`{request.SpecId}` cannot take a change now: answer its questions first, or start planning");
+            state = state with { Phase = PlannerPhase.Planning, Changes = [.. state.Changes, Redact(change.Trim())] };
+        }
 
         if (state.Phase == PlannerPhase.AwaitingAnswers)
         {

@@ -23,6 +23,9 @@ public sealed record ShellServices(
     string DataDir,
     Func<string, SnapshotOptions, BoardFeed> Feeds)
 {
+    /// <summary>M3-14: the planner behind the Conversation; none by default (planning reports that no AI service is ready).</summary>
+    public IPlanner Planner { get; init; } = NoPlanner.Instance;
+
     /// <summary>M3-24 UI part B: answers a stopped feature's spending-limit wait after its limit is raised (tests: a fake).</summary>
     public ContinueWait ContinueWait { get; init; } = RaiseLimitViewModel.Continue;
 

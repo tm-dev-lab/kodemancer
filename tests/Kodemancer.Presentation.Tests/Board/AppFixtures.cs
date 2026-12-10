@@ -35,6 +35,12 @@ internal static class AppFixtures
     /// <summary>Specs, the queued 011, the planning 013 and the idea; 012 is planned but not approved.</summary>
     public static FixtureRepo Base() => FixtureRepo.Build(Layer("invoicer"));
 
+    /// <summary>M3-14 (Main): 015 planned after two answered questions (one with a note), its plan checked, $0.93 spent planning.</summary>
+    public static FixtureRepo Planning() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-planning"));
+
+    /// <summary>M3-14 (PlannerStates D): 015's tasks T02 and T03 wait for each other, T03 chains two commands, goal 3 is unchecked.</summary>
+    public static FixtureRepo PlanningProblems() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-planning"), Layer("invoicer-planning-problems"));
+
     /// <summary>The run lock in <c>invoicer-live</c> names PID 4242 started at 13:00; this probe reports it alive.</summary>
     public static SnapshotOptions Options(decimal? cap = 15.00m, bool lockAlive = true) =>
         new() { CapUsd = cap, Probe = new FakeProbe(lockAlive) };

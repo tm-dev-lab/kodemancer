@@ -104,11 +104,24 @@ public sealed record LaneDisplay(
 /// </summary>
 public sealed record QueueRow(string Position, string Title, string Detail, string Status, bool StatusIsInfo)
 {
+    /// <summary>M3-14: the feature's key, for "Open" (never shown).</summary>
+    public string SpecId { get; init; } = string.Empty;
+
     public string OpenName => BoardText.Open + " " + Title;
 }
 
 /// <summary>An idea card (frame 2): the title and "Idea · added 8 Dec" (Narrator reads both texts).</summary>
-public sealed record IdeaRow(string Title, string Added);
+public sealed record IdeaRow(string Title, string Added)
+{
+    /// <summary>M3-14: the idea's key, for "Plan this" (never shown).</summary>
+    public string SpecId { get; init; } = string.Empty;
+
+    /// <summary>M3-14: "Plan this" is on (off without an AI service or while another plan is worked on; the reason shows above the ideas).</summary>
+    public bool CanPlan { get; init; } = true;
+
+    /// <summary>What Narrator reads for "Plan this": "Plan this: Dark theme for PDF invoices".</summary>
+    public string PlanName => ConversationText.PlanThis + ": " + Title;
+}
 
 /// <summary>
 /// M3-06: the Board's snapshot as display records. Pure: the same snapshot gives the same words, so every rule here is
@@ -220,7 +233,7 @@ public static class BoardDisplay
                 _ => (BoardText.PlanNotApproved, true),
             };
             nextShown |= item.Status == QueueStatus.Approved;
-            rows.Add(new QueueRow(item.Position.ToString(System.Globalization.CultureInfo.InvariantCulture), item.Title, detail, status, info));
+            rows.Add(new QueueRow(item.Position.ToString(System.Globalization.CultureInfo.InvariantCulture), ConversationViewModel.FirstLine(item.Title), detail, status, info) { SpecId = item.SpecId });
         }
         return rows;
     }
@@ -228,7 +241,7 @@ public static class BoardDisplay
     public static IReadOnlyList<IdeaRow> Ideas(IReadOnlyList<IdeaItem> ideas, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(ideas);
-        return ideas.Select(i => new IdeaRow(i.Title, BoardText.IdeaAdded(i.Date, now))).ToList();
+        return ideas.Select(i => new IdeaRow(i.Title, BoardText.IdeaAdded(i.Date, now)) { SpecId = i.SpecId }).ToList();
     }
 
     /// <summary>

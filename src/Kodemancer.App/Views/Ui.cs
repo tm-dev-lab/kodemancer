@@ -130,4 +130,52 @@ public static class Ui
     public static string SelectedUnless(bool autonomous) => Selected(!autonomous);
 
     public static string Detail(PresentationError? error) => error?.Detail ?? string.Empty;
+
+    // M3-14: the Conversation page.
+    public static Visibility ConversationEmpty(ConversationState state) => Show(state == ConversationState.Empty);
+
+    public static Visibility ConversationLoading(ConversationState state, bool skeleton) => Show(state == ConversationState.Loading && skeleton);
+
+    public static Visibility ConversationContent(ConversationState state) => Show(state == ConversationState.Content);
+
+    public static Visibility ConversationUnreadable(ConversationState state) => Show(state == ConversationState.Unreadable);
+
+    /// <summary>The plan pane's details toggle: "Show details · tests, AI models and files per task" or "Hide details".</summary>
+    public static string DetailsLabel(bool open) => open ? ConversationText.HideDetails : ConversationText.ShowDetails;
+
+    /// <summary>A panel's codes toggle: "Show details" or "Hide details".</summary>
+    public static string CodesLabel(bool open) => open ? ConversationText.HideCodes : ConversationText.ShowCodes;
+
+    /// <summary>The chevron of a details toggle: down when open, right when closed.</summary>
+    public static string Chevron(bool open) => open ? "\uE70D" : "\uE76C";
+
+    /// <summary>The panel's action as the page's primary button (no plan to approve is shown).</summary>
+    public static Visibility PanelPrimary(StatePanel? panel, bool primary) => Show(panel is { Action: not PanelAction.None } && primary);
+
+    /// <summary>Why the panel's action is off, beside it (only when the panel has an action).</summary>
+    public static Visibility PanelReason(StatePanel? panel, string reason) =>
+        Show(panel is { Action: not PanelAction.None } && !string.IsNullOrEmpty(reason));
+
+    /// <summary>The panel's action as a plain button: Approve plan is the one primary (one primary per page).</summary>
+    public static Visibility PanelPlain(StatePanel? panel, bool primary) => Show(panel is { Action: not PanelAction.None } && !primary);
+
+    public static Visibility PanelOffersService(StatePanel? panel) => Show(panel is { OffersService: true });
+
+    public static Visibility PanelError(StatePanel? panel) => Show(panel is { IsError: true });
+
+    public static Visibility PanelWarning(StatePanel? panel) => Show(panel is { IsError: false });
+
+    public static string PanelCode(StatePanel? panel) => panel?.CodeLine ?? string.Empty;
+
+    /// <summary>The plan pane's Approve footer: a plan not yet approved.</summary>
+    public static Visibility ApproveArea(bool hasPane, bool approved) => Show(hasPane && !approved);
+
+    /// <summary>The plan pane's placeholder while nothing is planned (PlannerStates A: "The plan will appear here").</summary>
+    public static Visibility NoPane(bool hasPane) => Hide(hasPane);
+
+    public static Visibility PaneErrors(PlanPane? pane) => Show(pane is { HasErrors: true });
+
+    public static Visibility PaneWarnings(PlanPane? pane) => Show(pane is { HasWarnings: true });
+
+    public static string ModeNote(bool autonomous) => autonomous ? ConversationText.AutonomousNote : ConversationText.GuidedNote;
 }

@@ -74,7 +74,8 @@ public static class IdeaService
         }
     }
 
-    private static string NextId(DeliveryPaths paths)
+    /// <summary>The next free numeric spec id ("001", "002"...) over spec folders and state files; also a new feature's (M3-14).</summary>
+    public static string NextId(DeliveryPaths paths)
     {
         var specsDir = Path.Combine(paths.Root, "specs");
         var names = Directory.Exists(specsDir) ? Directory.EnumerateDirectories(specsDir).Select(Path.GetFileName).OfType<string>() : [];

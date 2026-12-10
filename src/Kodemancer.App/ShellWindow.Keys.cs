@@ -40,6 +40,8 @@ public sealed partial class ShellWindow
                 ViewModel.Start.CloseCreateGitCommand.Execute(null);
             else if (ViewModel.Board.Consent.IsOpen)
                 ViewModel.Board.Consent.CancelCommand.Execute(null);
+            else if (ViewModel.Conversation.Consent.IsOpen)
+                ViewModel.Conversation.Consent.CancelCommand.Execute(null);
         });
         // The accelerators are not tooltips: their keys are shown where the frames draw them (keycaps).
         Root.KeyboardAcceleratorPlacementMode = Microsoft.UI.Xaml.Input.KeyboardAcceleratorPlacementMode.Hidden;

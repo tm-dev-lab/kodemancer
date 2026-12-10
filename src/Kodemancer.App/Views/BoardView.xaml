@@ -5,7 +5,8 @@
   read-only content in its two hosts: the lane (LaneView) and In line with Ideas (BoardListsView). M3-24: the modal layer
   of the Autonomous consent dialog covers the page; the scrim leaves the lane's header band lit (gap2/AutonomousConsent),
   and a transparent shield under it keeps that band from being clicked while the dialog is open. M3-24 UI part B (gap3): the
-  paused banner above the lane (PausedBanner) and "Stopped, waits for you" between the lane and In line (StoppedView).
+  paused banner above the lane (PausedBanner) and "Stopped, waits for you" between the lane and In line (StoppedView). M3-14: New
+  feature opens its flyout under the header's button.
 -->
 <UserControl
     x:Class="Kodemancer.App.Views.BoardView"
@@ -40,6 +41,16 @@
             <Setter Property="BorderBrush" Value="{ThemeResource KmBorderBrush}" />
             <Setter Property="Background" Value="{ThemeResource KmSurfaceBrush}" />
         </Style>
+        <!-- M3-14: the New feature flyout (gap2/NewFeature), under the header's button. -->
+        <Style x:Key="NewFeatureFlyoutStyle" TargetType="FlyoutPresenter">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MaxWidth" Value="520" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{ThemeResource KmBorderBrush}" />
+            <Setter Property="Background" Value="{ThemeResource KmSurfaceBrush}" />
+            <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+        </Style>
         <Style x:Key="SkeletonStyle" TargetType="Border">
             <Setter Property="Background" Value="{ThemeResource KmSurfaceRaisedBrush}" />
             <Setter Property="CornerRadius" Value="4" />
@@ -68,7 +79,7 @@
                 <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" VerticalAlignment="Bottom" Margin="0,0,0,3"
                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" />
             </Grid>
-            <Button Grid.Column="1" Style="{StaticResource KmButtonStyle}" VerticalAlignment="Center"
+            <Button x:Name="HeaderNewFeatureButton" Grid.Column="1" Style="{StaticResource KmButtonStyle}" VerticalAlignment="Center"
                     Command="{x:Bind ViewModel.NewFeatureCommand}" AutomationProperties.Name="{x:Bind shell:ShellText.NewFeature}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE710;" />
