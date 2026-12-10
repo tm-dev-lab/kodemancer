@@ -1,4 +1,5 @@
 using System.Globalization;
+using Kodemancer.Core.Agents;
 using Kodemancer.Core.Binding;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Permissions;
@@ -41,6 +42,9 @@ public sealed record CliArgs(CliCommand Command)
 
     /// <summary><c>run --proof</c>, repeatable: the run's proof commands (BLUEPRINT principle 9, LTP-074 a).</summary>
     public IReadOnlyList<string> Proof { get; init; } = [];
+
+    /// <summary><c>eval --loop-off</c>, repeatable (M1-17, Q6): the Nants-only loop extras switched off for the run.</summary>
+    public LoopExtras LoopExtras { get; init; } = LoopExtras.AllOn;
 }
 
 /// <summary>A small hand-written parser (no dependency): <c>--name value</c> or <c>--name=value</c>.</summary>
@@ -49,7 +53,7 @@ public static class CliArgsParser
     private static readonly Dictionary<CliCommand, string[]> Allowed = new()
     {
         [CliCommand.Run] = ["--repo", "--proof", "--tier", "--mode", "--max-usd", "--max-steps", "--config"],
-        [CliCommand.Eval] = ["--tier", "--scenario", "--scenarios-dir", "--max-steps", "--config"],
+        [CliCommand.Eval] = ["--tier", "--scenario", "--scenarios-dir", "--max-steps", "--config", "--loop-off"],
         [CliCommand.Models] = ["--provider"],
         [CliCommand.ConfigCheck] = ["--config"],
     };
@@ -92,6 +96,7 @@ public static class CliArgsParser
         var options = new Dictionary<string, string>(StringComparer.Ordinal);
         var positional = new List<string>();
         var proof = new List<string>();
+        var extras = LoopExtras.AllOn;
         for (var i = 0; i < rest.Count; i++)
         {
             var token = rest[i];
@@ -130,12 +135,21 @@ public static class CliArgsParser
                 proof.Add(value.Trim());
                 continue;
             }
+            if (name == "--loop-off")
+            {
+                if (extras.Without(value.Trim()) is not { } off)
+                {
+                    return Fail($"--loop-off must be one of: {string.Join(", ", LoopExtras.Names)}");
+                }
+                extras = off;
+                continue;
+            }
             if (!options.TryAdd(name, value))
             {
                 return Fail($"option `{name}` given twice");
             }
         }
-        return Build(command, options, positional, proof);
+        return Build(command, options, positional, proof).Map(a => a with { LoopExtras = extras });
     }
 
     private static Result<CliArgs, string> Build(CliCommand command, Dictionary<string, string> o, List<string> positional, List<string> proof)

@@ -74,6 +74,19 @@ public class EvalCommandTests
         Assert.Contains("PASS 001-write", stdout, StringComparison.Ordinal);
         Assert.Contains("1 passed, 0 failed, 0 skipped", stdout, StringComparison.Ordinal);
         Assert.Equal("claude-sonnet-4-5", model.Requests[0].Model);
+        Assert.Contains("loop extras: all on", stdout, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Eval_LoopOff_SummaryNamesTheExtrasOff_M1_17()
+    {
+        using var box = Box(("001.json", WriteScenario));
+        var model = Writes("from-model");
+
+        var code = await CliApp.RunAsync(Eval(box, "--loop-off", "final-check", "--loop-off", "alternation"), box.Host(backend: () => model), CancellationToken.None);
+
+        Assert.Equal(ExitCodes.Done, code);
+        Assert.Contains("loop extras off: alternation, final-check", box.Out.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

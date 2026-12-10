@@ -51,7 +51,8 @@ public static class EvalCommand
         }
         IModelBackend backend = new ObservedBackend(host.BackendOverride?.Invoke(model) ?? model.Backend, observer);
         var runner = new LoopAgentRunner(cli.MaxSteps ?? 30, backend,
-            o => ModelBinder.Options(model, o, null).TryGetValue(out var applied) ? applied : o with { Model = model.Model },
+            // M1-17 (Q6): --loop-off switches named Nants-only extras off for this eval run.
+            o => (ModelBinder.Options(model, o, null).TryGetValue(out var applied) ? applied : o with { Model = model.Model }) with { Extras = cli.LoopExtras },
             // M1-16: the configured key variables never reach an agent command, whatever their name.
             scrubVariables: KeyResolver.EnvVariables(file.Config));
         host.Err.WriteLine($"kodemancer eval: {selected.Count} scenario(s) on {model.ConnectionId}/{model.Model} ({cli.Tier})");
@@ -102,6 +103,7 @@ public static class EvalCommand
         }
         var skipped = selected.Count - passed - failed;
         host.Out.WriteLine($"{passed} passed, {failed} failed, {skipped} skipped");
+        host.Out.WriteLine(LoopExtrasLine(cli.LoopExtras));
         foreach (var (id, (tried, ids)) in missingTools)
         {
             host.Err.WriteLine($"  missing tool {id}: skipped {string.Join(", ", ids)}; tried {tried}");
@@ -115,6 +117,14 @@ public static class EvalCommand
             return ExitCodes.EvalFailed;
         }
         return failed == 0 ? ExitCodes.Done : ExitCodes.EvalFailed;
+    }
+
+    /// <summary>M1-17: which loop extras were off, so a summary is never read as the default loop by mistake.</summary>
+    public static string LoopExtrasLine(Kodemancer.Core.Agents.LoopExtras extras)
+    {
+        ArgumentNullException.ThrowIfNull(extras);
+        var off = extras.OffNames();
+        return off.Count == 0 ? "loop extras: all on" : "loop extras off: " + string.Join(", ", off);
     }
 
     private static string SkipReason(EvalScenario scenario, LoopAgentRunner runner) => string.Join("; ",

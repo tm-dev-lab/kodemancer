@@ -18,9 +18,10 @@ public sealed class ListSearchToolTests
     }
 
     [Fact]
-    public async Task Search_LiteralFindsHitsAndSkipsIgnoredDirs_LTP049()
+    public async Task Search_LiteralFindsHitsAndSkipsGitignoredDirs_LTP049_M1_17()
     {
         using var ws = new TempWorkspace();
+        ws.Write(".gitignore", "node_modules/\nbin/\nobj/\n");
         ws.Write("src/users.py", "def get_usr(x):\n    pass\n");
         ws.Write("src/report.py", "from users import get_usr\n");
         ws.Write("node_modules/m.js", "get_usr");

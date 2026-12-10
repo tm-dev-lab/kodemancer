@@ -141,7 +141,7 @@ public sealed partial class AgentLoop
         }
         _summaryFailures = 0;
         Reshape(rebuilt, PromptCacheKey.HeadCount(_history), "summary");
-        _reread.Reset(); // LTP-029: the cache resets after a summary
+        _reread?.Reset(); // LTP-029: the cache resets after a summary
         var after = _estimator.Estimate(_history);
         _nextSummaryAt = after + (_summaryThreshold / 2);
         _nextCompactAt = after + _options.Context.CompactLowWatermarkTokens;

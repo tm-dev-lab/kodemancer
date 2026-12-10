@@ -24,7 +24,7 @@ internal sealed record DispatchResult(
 /// then detector notes ride at the end of each result (LTP-020).
 /// </summary>
 internal sealed class ToolDispatcher(
-    ToolRegistry registry, ToolContext context, LoopGuard guard, RereadCache reread, IOutputSpillStore? spill, Action<LoopEvent> emit)
+    ToolRegistry registry, ToolContext context, LoopGuard guard, RereadCache? reread, IOutputSpillStore? spill, Action<LoopEvent> emit)
 {
     public async Task<DispatchResult> RunAsync(ChatMessage message, IReadOnlyList<ChatMessage> history, int step, CancellationToken ct)
     {
@@ -72,7 +72,7 @@ internal sealed class ToolDispatcher(
             {
                 emit(new LoopEvent.GuardNote(call.Id, kind));
             }
-            var content = reread.Observe(call, output.Content, output.IsError, history) ?? output.Content;
+            var content = reread?.Observe(call, output.Content, output.IsError, history) ?? output.Content;
             outputs[i] = (content, output.IsError, verdict.Notes);
             stop ??= verdict.Stop;
             hostSetup ??= output.HostSetup;

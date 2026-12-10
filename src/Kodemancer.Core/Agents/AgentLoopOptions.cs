@@ -71,16 +71,71 @@ public sealed record AgentLoopOptions
     /// <summary>Loop events (compaction, summary, spill, notes...). Must not throw.</summary>
     public Action<LoopEvent>? OnEvent { get; init; }
 
-    /// <summary>LTP-001 default ceilings per role.</summary>
+    /// <summary>
+    /// M1-17 (market audit Q6, BLUEPRINT principle 2): the Nants-only loop extras, each switchable so the
+    /// M1 exit eval can measure them. All on by default. The same-call repeat detector (LTP-014/015) and
+    /// the count-based trim (LTP-028) are not extras and always run.
+    /// </summary>
+    public LoopExtras Extras { get; init; } = LoopExtras.AllOn;
+
+    /// <summary>
+    /// LTP-001 default ceilings per role. M1-17 (market audit Q5): runaway guards, not a work limit; the
+    /// per-task cost cap is the real brake. Developer 300, Reviewer 80, every other role 50.
+    /// </summary>
     public static int DefaultSteps(AgentRole role) => role switch
     {
-        AgentRole.Developer => 150,
-        AgentRole.Reviewer => 40,
-        _ => 25,
+        AgentRole.Developer => 300,
+        AgentRole.Reviewer => 80,
+        _ => 50,
     };
 
     /// <summary>The ceiling in force: the role default, or the configured value clamped to 10..1000 (LTP-001).</summary>
     public int EffectiveMaxSteps => MaxSteps is { } n ? Math.Clamp(n, MinSteps, MaxStepsCeiling) : DefaultSteps(Role);
+}
+
+/// <summary>
+/// M1-17 (Q6): switches for the Nants-only loop extras. Each off removes exactly its behavior.
+/// </summary>
+/// <param name="Alternation">LTP-016 A,B,A,B,A,B note.</param>
+/// <param name="ExploreStreak">LTP-017 note after 10 reads in a row.</param>
+/// <param name="LateStall">LTP-019 stop as Stalled late in the session.</param>
+/// <param name="RereadCache">LTP-029 unchanged re-read marker.</param>
+/// <param name="FinalCheck">LTP-010 "Before finishing" check.</param>
+/// <param name="Reminder">LTP-021 reminder every 25 steps.</param>
+public sealed record LoopExtras(
+    bool Alternation = true, bool ExploreStreak = true, bool LateStall = true,
+    bool RereadCache = true, bool FinalCheck = true, bool Reminder = true)
+{
+    public static LoopExtras AllOn { get; } = new();
+
+    /// <summary>The names <c>kodemancer eval --loop-off</c> takes.</summary>
+    public static IReadOnlyList<string> Names { get; } =
+        ["alternation", "explore-streak", "late-stall", "reread-cache", "final-check", "reminder"];
+
+    /// <summary>A copy with the named extra off; null when the name is unknown.</summary>
+    public LoopExtras? Without(string name) => name switch
+    {
+        "alternation" => this with { Alternation = false },
+        "explore-streak" => this with { ExploreStreak = false },
+        "late-stall" => this with { LateStall = false },
+        "reread-cache" => this with { RereadCache = false },
+        "final-check" => this with { FinalCheck = false },
+        "reminder" => this with { Reminder = false },
+        _ => null,
+    };
+
+    /// <summary>Names of the extras that are off, in <see cref="Names"/> order.</summary>
+    public IReadOnlyList<string> OffNames() => Names.Where(IsOff).ToList();
+
+    private bool IsOff(string name) => name switch
+    {
+        "alternation" => !Alternation,
+        "explore-streak" => !ExploreStreak,
+        "late-stall" => !LateStall,
+        "reread-cache" => !RereadCache,
+        "final-check" => !FinalCheck,
+        _ => !Reminder,
+    };
 }
 
 /// <summary>Per-run cap. Reaching it, or a next call that would pass it, stops the run as an escalation.</summary>

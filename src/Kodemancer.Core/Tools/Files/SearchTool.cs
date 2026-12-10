@@ -8,16 +8,16 @@ namespace Kodemancer.Core.Tools.Files;
 /// <summary>
 /// search (LTP-049, named search_code there): literal by default, regex on request, glob filter,
 /// bounded results. Links are never followed; big and non-UTF-8 files are skipped (LTP-043).
+/// M1-17 (market audit Q8, like Claude Code's Grep over ripgrep): the workspace's .gitignore files decide
+/// what is skipped (<see cref="WorkspaceIgnore"/>); there is no fixed list of toolchain folders.
 /// </summary>
 public sealed class SearchTool : ITool
 {
     public const int MaxResults = 200;
     private const int MaxSummaryFiles = 20;
 
-    private static readonly HashSet<string> SkippedDirs = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".git", "target", "node_modules", OutputCap.SpillDirectoryName, "bin", "obj", ".vs", // LTP-034
-    };
+    /// <summary>Per-line regex match timeout; a pattern that exceeds it fails the call with a clear error.</summary>
+    public static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 
     public string Name => "search";
 
@@ -26,8 +26,9 @@ public sealed class SearchTool : ITool
     public ToolDefinition Definition { get; } = new(
         "search",
         "Search workspace files line by line. The pattern is a literal substring unless regex is true. Results are "
-        + "'<path>:<line>: <text>', capped at max_results (at most 200). Skips .git, node_modules, bin, obj, target, .vs, "
-        + "symbolic links, files over 1 MiB and non-UTF-8 files.",
+        + "'<path>:<line>: <text>', capped at max_results (at most 200). Regex is .NET syntax (like ripgrep: \\b, \\s, "
+        + "(a|b)...). Files ignored by the workspace's .gitignore files (and .git/info/exclude) are skipped, as are .git, "
+        + "symbolic links, files over 1 MiB and non-UTF-8 files; filter paths with glob.",
         ToolArgs.Schema("""
         {"type":"object","additionalProperties":false,"required":["pattern"],"properties":{
           "pattern":{"type":"string","minLength":1,"description":"Text to find (literal unless regex is true)."},
@@ -57,7 +58,7 @@ public sealed class SearchTool : ITool
             try
             {
                 var options = RegexOptions.CultureInvariant | (ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None);
-                var regex = new Regex(pattern, options, TimeSpan.FromSeconds(1));
+                var regex = new Regex(pattern, options, RegexTimeout);
                 matches = regex.IsMatch;
             }
             catch (ArgumentException ex)
@@ -79,14 +80,22 @@ public sealed class SearchTool : ITool
         var files = FileKind.Of(p.Real) switch
         {
             EntryKind.Regular => [p.Real],
-            EntryKind.Directory => Walk(p.Real, ct),
+            EntryKind.Directory => Walk(ctx.Sandbox, p.Real, ct),
             _ => null,
         };
         if (files is null)
         {
             return Task.FromResult(ToolOutput.Error($"`{p.Relative}` is not a file or directory in the workspace"));
         }
-        return Task.FromResult(ToolOutput.Ok(Scan(ctx.Sandbox, files, glob, matches, limit, ct)));
+        try
+        {
+            return Task.FromResult(ToolOutput.Ok(Scan(ctx.Sandbox, files, glob, matches, limit, ct)));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return Task.FromResult(ToolOutput.Error(
+                "regex timed out (over 1 s on one line); simplify the pattern (avoid nested quantifiers)"));
+        }
     }
 
     private static string Scan(PathSandbox sandbox, IEnumerable<string> files, string? glob, Func<string, bool> matches, int limit, CancellationToken ct)
@@ -150,9 +159,11 @@ public sealed class SearchTool : ITool
         return text?.TrimStart('﻿').Split('\n');
     }
 
-    /// <summary>Regular files under <paramref name="dir"/>, sorted, skipping ignored dirs and every link.</summary>
-    private static List<string> Walk(string dir, CancellationToken ct)
+    /// <summary>Regular files under <paramref name="dir"/>, sorted, skipping every link and the gitignored entries below <paramref name="dir"/> (M1-17).</summary>
+    private static List<string> Walk(PathSandbox sandbox, string dir, CancellationToken ct)
     {
+        var ignore = new WorkspaceIgnore(sandbox.Root, PathSandbox.IgnoreCase);
+        var named = sandbox.ToRelative(dir); // the requested path itself is searched even when ignored (M1-17 F-01)
         var files = new List<string>();
         var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 };
         var stack = new Stack<string>();
@@ -167,12 +178,14 @@ public sealed class SearchTool : ITool
                 {
                     continue;
                 }
-                if (entry is DirectoryInfo)
+                var isDir = entry is DirectoryInfo;
+                if (ignore.IsIgnored(sandbox.ToRelative(entry.FullName), isDir, named))
                 {
-                    if (!SkippedDirs.Contains(entry.Name))
-                    {
-                        stack.Push(entry.FullName);
-                    }
+                    continue;
+                }
+                if (isDir)
+                {
+                    stack.Push(entry.FullName);
                 }
                 else
                 {

@@ -92,6 +92,19 @@ public sealed class SummaryTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_ReminderExtraOff_SummaryRebuildStillEndsWithReminder_LTP021()
+    {
+        _h.Write("touched.txt", "abc");
+        var backend = Backend(12, _ => ScriptedTurn.FromText(Snapshot));
+
+        await _h.Run(backend, Options() with { Extras = new LoopExtras(Reminder: false) });
+
+        var summaryRequest = backend.Requests.First(IsSummaryRequest);
+        var after = backend.Requests[backend.Requests.ToList().IndexOf(summaryRequest) + 1].Messages;
+        Assert.StartsWith("[DATA: reminder", after[^1].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TouchedFiles_RelativeExistingPathsWithSize_LTP037()
     {
         _h.Write("a/b.txt", "12345");

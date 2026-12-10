@@ -7,6 +7,18 @@ namespace Kodemancer.Cli.Tests;
 public class CliArgsTests
 {
     [Fact]
+    public void Parse_EvalLoopOff_RepeatableAndValidated_M1_17()
+    {
+        var a = CliArgsParser.Parse(["eval", "--loop-off", "reminder", "--loop-off=late-stall"]).Value;
+        Assert.Equal(["late-stall", "reminder"], a.LoopExtras.OffNames());
+        Assert.Equal(Kodemancer.Core.Agents.LoopExtras.AllOn, CliArgsParser.Parse(["eval"]).Value.LoopExtras);
+        var bad = CliArgsParser.Parse(["eval", "--loop-off", "same-call"]);
+        Assert.False(bad.IsSuccess);
+        Assert.Contains("alternation, explore-streak", bad.Error, StringComparison.Ordinal);
+        Assert.False(CliArgsParser.Parse(["run", "t", "--repo", "/r", "--loop-off", "reminder"]).IsSuccess);
+    }
+
+    [Fact]
     public void Parse_RunWithEveryOption_ReadsThemAll()
     {
         var r = CliArgsParser.Parse(["run", "fix the bug", "--repo", "/r", "--tier", "deep", "--mode=full-auto", "--max-usd", "1.5", "--max-steps", "40", "--config", "c.json"]);

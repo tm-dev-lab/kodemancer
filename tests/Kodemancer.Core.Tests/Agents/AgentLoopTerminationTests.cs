@@ -32,10 +32,10 @@ public sealed class AgentLoopTerminationTests : IDisposable
     }
 
     [Theory]
-    [InlineData(AgentRole.Developer, 150)]
-    [InlineData(AgentRole.Reviewer, 40)]
-    [InlineData(AgentRole.Architect, 25)]
-    public void EffectiveMaxSteps_RoleDefaults_LTP001(AgentRole role, int expected)
+    [InlineData(AgentRole.Developer, 300)]
+    [InlineData(AgentRole.Reviewer, 80)]
+    [InlineData(AgentRole.Architect, 50)]
+    public void EffectiveMaxSteps_RoleDefaults_LTP001_M1_17(AgentRole role, int expected)
     {
         Assert.Equal(expected, _h.Options(role).EffectiveMaxSteps);
     }

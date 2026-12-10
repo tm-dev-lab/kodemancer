@@ -12,7 +12,9 @@ public sealed record GuardVerdict(IReadOnlyList<string> Notes, IReadOnlyList<str
 /// Repetition and loop detectors of one session (LTP-012..LTP-019). Observes each executed call in
 /// order with its full (uncut) result. Notes never stop the session; stops are typed (LTP-002).
 /// </summary>
-public sealed class LoopGuard
+/// <param name="alternation">M1-17: LTP-016 detector on (a Nants-only extra).</param>
+/// <param name="exploreStreak">M1-17: LTP-017 note on (a Nants-only extra).</param>
+public sealed class LoopGuard(bool alternation = true, bool exploreStreak = true)
 {
     public const int SameCallNoteAt = 3;
     public const int SameCallStopAt = 5;
@@ -78,15 +80,9 @@ public sealed class LoopGuard
         }
 
         // LTP-016: A,B,A,B,A,B over the last 6 signatures; Act/Other use the full signature.
-        _window.Add(kind is ToolKind.Explore or ToolKind.Edit ? argsSig : fullSig);
-        if (_window.Count > AlternationWindow)
+        if (alternation)
         {
-            _window.RemoveAt(0);
-        }
-        if (IsAlternation(_window))
-        {
-            Note(notes, kinds, LoopMessages.AlternationNote, "alternation", step);
-            _window.Clear();
+            ObserveAlternation(kind, argsSig, fullSig, notes, kinds, step);
         }
 
         // LTP-017: long exploration without action; never stops, not a repetition signal.
@@ -94,8 +90,11 @@ public sealed class LoopGuard
         {
             if (++_exploreStreak >= ExplorationStreak)
             {
-                notes.Add(LoopMessages.ExplorationNote);
-                kinds.Add("exploration");
+                if (exploreStreak)
+                {
+                    notes.Add(LoopMessages.ExplorationNote);
+                    kinds.Add("exploration");
+                }
                 _exploreStreak = 0;
             }
         }
@@ -127,6 +126,20 @@ public sealed class LoopGuard
     /// </summary>
     public bool ShouldStall(int step, int maxSteps) =>
         step * 3 >= maxSteps * 2 && _lastSignalStep is { } at && step - at <= SignalWindowSteps;
+
+    private void ObserveAlternation(ToolKind kind, string argsSig, string fullSig, List<string> notes, List<string> kinds, int step)
+    {
+        _window.Add(kind is ToolKind.Explore or ToolKind.Edit ? argsSig : fullSig);
+        if (_window.Count > AlternationWindow)
+        {
+            _window.RemoveAt(0);
+        }
+        if (IsAlternation(_window))
+        {
+            Note(notes, kinds, LoopMessages.AlternationNote, "alternation", step);
+            _window.Clear();
+        }
+    }
 
     private void Note(List<string> notes, List<string> kinds, string text, string kind, int step)
     {

@@ -32,8 +32,8 @@ public sealed partial class AgentLoop
     private readonly ToolRegistry _tools;
     private readonly EquatableList<ToolDefinition> _definitions;
     private readonly int _max;
-    private readonly LoopGuard _guard = new();
-    private readonly RereadCache _reread = new();
+    private readonly LoopGuard _guard;
+    private readonly RereadCache? _reread;
     private readonly TokenEstimator _estimator = new();
     private readonly BudgetTracker _budget;
     private readonly SyntheticToolCallIdAllocator _ids = new("km");
@@ -66,6 +66,9 @@ public sealed partial class AgentLoop
         // LTP-030: the tool list never changes during a session.
         _definitions = new EquatableList<ToolDefinition>(_tools.Definitions);
         _max = options.EffectiveMaxSteps;
+        // M1-17 (Q6): Nants-only extras switch off one by one for the exit eval.
+        _guard = new LoopGuard(options.Extras.Alternation, options.Extras.ExploreStreak);
+        _reread = options.Extras.RereadCache ? new RereadCache() : null;
         _budget = new BudgetTracker(options.Budget, options.Pricer, options.MaxOutputTokens);
         _summaryThreshold = Math.Min((long)(options.ContextWindowTokens * 0.85), options.Context.SummaryMaxThresholdTokens);
     }
@@ -154,7 +157,7 @@ public sealed partial class AgentLoop
             {
                 return await ExhaustedAsync(reason, ct).ConfigureAwait(false);
             }
-            if (_guard.ShouldStall(_steps, _max))
+            if (_options.Extras.LateStall && _guard.ShouldStall(_steps, _max))
             {
                 return await ExhaustedAsync(new ExhaustionReason.Stalled(), ct).ConfigureAwait(false);
             }
@@ -172,7 +175,7 @@ public sealed partial class AgentLoop
             _history.Add(ChatMessage.User(LoopMessages.NearLimit(remaining, _options.Role == AgentRole.Developer)));
             Emit(new LoopEvent.NearLimitWarned(remaining));
         }
-        if (_steps % ReminderEvery == 0 && remaining > 0)
+        if (_options.Extras.Reminder && _steps % ReminderEvery == 0 && remaining > 0)
         {
             AddReminder();
         }
@@ -188,6 +191,10 @@ public sealed partial class AgentLoop
         }
     }
 
+    /// <summary>
+    /// The reminder text for every caller (periodic, post-compaction, summary rebuild). The <c>reminder</c>
+    /// extra is applied only at the periodic call site (LTP-021 a); (b) and the rebuild always keep it.
+    /// </summary>
     private string? ReminderText()
     {
         if (_options.Role != AgentRole.Developer || _options.Reminder is not { } reminder)
@@ -205,7 +212,7 @@ public sealed partial class AgentLoop
     /// <summary>LTP-010: at most twice per session, only while steps remain, Developer only.</summary>
     private async Task<bool> FinalCheckAsync(string text, CancellationToken ct)
     {
-        if (_options.Role != AgentRole.Developer || _finalChecks >= MaxFinalChecks || _steps >= _max)
+        if (!_options.Extras.FinalCheck || _options.Role != AgentRole.Developer || _finalChecks >= MaxFinalChecks || _steps >= _max)
         {
             return false;
         }

@@ -13,6 +13,7 @@ public static class CliApp
           kodemancer run "<task>" --repo <path> [--tier deep|standard|fast] [--mode ask|allowlist|full-auto]
                                   [--max-usd N] [--max-steps N] [--config <file>] [--proof "<command>"]...
           kodemancer eval [--tier ...] [--scenario <id>] [--scenarios-dir <dir>] [--max-steps N] [--config <file>]
+                          [--loop-off <extra>]...
           kodemancer models [--provider <id>]
           kodemancer config check [--config <file>]
           kodemancer --help | --version
@@ -26,6 +27,8 @@ public static class CliApp
         Progress goes to stderr; the final answer goes to stdout. Ctrl+C stops the run.
         eval: scenarios declare the tools they need and how to find them; a scenario whose tool is not found is
         skipped, naming the tool and the probes tried. The summary is "P passed, F failed, S skipped"; a run where no scenario passed exits 9.
+        eval --loop-off <extra> (repeatable) switches a Nants-only loop extra off for the run, to measure it:
+        alternation, explore-streak, late-stall, reread-cache, final-check, reminder. The summary names the extras that were off.
         """;
 
     public static async Task<int> RunAsync(IReadOnlyList<string> args, CliHost host, CancellationToken ct)
