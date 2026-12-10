@@ -31,24 +31,37 @@ over it:
 - **Frame 2 (Board):** under owner answer Q1, "no answer in 10:00 means deny" is removed. An unanswered
   approval shows only how long it has waited (M3-10).
 
-## Slice frames (M3-00a, pending owner approval)
+## Slice frames (M3-00a)
 
-These frames are in the same artifact, under the title "Slice mockups (M3-00a)". The owner has not approved
-them yet, and each one has a note on the canvas with its open questions.
+These frames are in the same artifact, under the title "Slice mockups (M3-00a)". Each one has a note on the
+canvas.
 
-| PNG | Size | Source frame (artifact file) |
-| --- | --- | --- |
-| `slice/1-first-run.png` | 1440 x 900 | S1 · First run, no project (`project/SliceFirstRun.dc.html`) |
-| `slice/2-open-project-picker.png` | 1440 x 900 | S2 · Open project: recent projects, folder picker (`project/SliceOpenProject.dc.html`) |
-| `slice/3-open-project-not-git.png` | 1440 x 900 | S3 · Open project: not a Git repository (`project/SliceNotGit.dc.html`) |
-| `slice/4-board-new-project-dark.png` | 1440 x 900 | S4 · Board: folder without `.kodemancer`, no feature (`project/SliceBoardNewProject.dc.html`) |
-| `slice/5-board-loading.png` | 1440 x 900 | S5 · Board and shell loading (`project/SliceBoardLoading.dc.html`) |
-| `slice/6-board-no-feature-light.png` | 1440 x 900 | S6 · Board: no active feature, light (`project/SliceBoardNoFeatureLight.dc.html`) |
-| `slice/7-board-error-invalid-state.png` | 1440 x 900 | S7 · Board error: state file damaged (`project/SliceBoardError.dc.html`) |
-| `slice/8-task-cards.png` | 1440 x 1000 | S8 · Task cards in every column and badge (`project/SliceTaskCards.dc.html`) |
-| `slice/9-compact-minimum.png` | 1024 x 640 | S9 · Minimum window and compact layout, at real size (`project/SliceCompact.dc.html`) |
-| `slice/10-motion-storyboard.png` | 1440 x 900 | S10 · Shell and Board motion storyboard (`project/SliceMotion.dc.html`) |
-| `slice/11-keymap.png` | 1440 x 900 | S11 · Keymap (`project/SliceKeymap.dc.html`) |
+- **Approved by the owner on 2026-12-10:** every slice frame except S3 and S3b. The approval includes the
+  proposals drawn in them: the keymap, the motion values, a 1024 x 640 minimum with an icon rail below
+  1280 px, the "Needs you" card in the navigation (not a navigation item), and the info badge for Changes
+  requested. A folder without `.kodemancer` opens directly, with no confirmation.
+- **Pending owner approval:** S3 and S3b. They were redrawn after the owner decided, on 2026-12-10, that the
+  app offers to create the Git repository: `git init` and an empty "Initial commit", after a confirmation.
+  If Git has no user name or email, the app shows a coded error with a Copy button per command, and it never
+  sets them itself.
+
+| PNG | Size | Source frame (artifact file) | Status |
+| --- | --- | --- | --- |
+| `slice/1-first-run.png` | 1440 x 900 | S1 · First run, no project (`project/SliceFirstRun.dc.html`) | Approved |
+| `slice/2-open-project-picker.png` | 1440 x 900 | S2 · Open project: recent projects, folder picker (`project/SliceOpenProject.dc.html`) | Approved |
+| `slice/3-open-project-not-git.png` | 1440 x 900 | S3 · Open project: not a Git repository, with Create Git repository here… (`project/SliceNotGit.dc.html`) | Pending |
+| `slice/3b-create-git-confirm.png` | 1440 x 900 | S3b · Create a Git repository: confirmation, plus an inset for a missing Git identity (`project/SliceCreateGit.dc.html`) | Pending |
+| `slice/4-board-new-project-dark.png` | 1440 x 900 | S4 · Board: folder without `.kodemancer`, no feature (`project/SliceBoardNewProject.dc.html`) | Approved |
+| `slice/5-board-loading.png` | 1440 x 900 | S5 · Board and shell loading (`project/SliceBoardLoading.dc.html`) | Approved |
+| `slice/6-board-no-feature-light.png` | 1440 x 900 | S6 · Board: no active feature, light (`project/SliceBoardNoFeatureLight.dc.html`) | Approved |
+| `slice/7-board-error-invalid-state.png` | 1440 x 900 | S7 · Board error: state file damaged (`project/SliceBoardError.dc.html`) | Approved |
+| `slice/8-task-cards.png` | 1440 x 1000 | S8 · Task cards in every column and badge (`project/SliceTaskCards.dc.html`) | Approved |
+| `slice/9-compact-minimum.png` | 1024 x 640 | S9 · Minimum window and compact layout, at real size (`project/SliceCompact.dc.html`) | Approved |
+| `slice/10-motion-storyboard.png` | 1440 x 900 | S10 · Shell and Board motion storyboard (`project/SliceMotion.dc.html`) | Approved |
+| `slice/11-keymap.png` | 1440 x 900 | S11 · Keymap (`project/SliceKeymap.dc.html`) | Approved |
+
+S10 still shows "OPEN" badges on the values it proposed. The owner approved those values, so the badges no
+longer mean the values are open.
 
 S8, S10 and S11 are spec sheets, not app screens. Screenshots are not compared against them.
 
@@ -64,6 +77,8 @@ S8, S10 and S11 are spec sheets, not app screens. Screenshots are not compared a
 - The PNGs come from each frame's static HTML, rendered by a small local shim, not by the canvas's own
   runtime. All frames are static markup, with no bindings or scripts. In the real viewer, S1 and S5 were
   checked and look the same.
+- S3b's inset (the missing Git identity) is a second state, drawn beside the dialog inside a dashed box,
+  as frames 3 and 7 draw their Supervised variants. It is not part of the dialog's screenshot.
 - The app icon and the Kodemancer marks are the files in `docs/brand/identity/`, the same bytes the artifact
   uploaded. The TM Dev Lab lockup in frame 4 is the repo's `logo/lockup-tmdevlab-dark.svg`. The artifact
   holds a sanitised copy of that file that looks the same.

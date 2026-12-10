@@ -114,7 +114,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
 
 ### Exit path
 
-- [ ] **M3-00a** Reference images and slice mockups (design, owner approval; no code). Export the
+- [x] **M3-00a** Reference images and slice mockups (design, owner approval; no code). Export the
   eight approved frames to `docs/design/mockups/<n>-<name>.png` at 1440 x 900 (the reference
   images for every screenshot review) and draw what the vertical slice needs that the frames do
   not: first run and Open project (folder picker, recent projects, a folder without
@@ -130,7 +130,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   Copy button, "Open administrator terminal" opens Windows PowerShell with guidance only, and frame
   6 changes accordingly: no "typed at the prompt" wording); the final report (M3-13); New feature and Ideas, the planner's thinking and error
   states (M3-14); Add connection, Test results, the allowlist editor, key errors (M3-15); the
-  close-while-running dialog (M3-07); empty, loading and error variants and the motion storyboard
+  close-while-running dialog (M3-07); the project intake flow and the existing-project edge states (M3-23); empty, loading and error variants and the motion storyboard
   of frames 1, 3, 4, 6, 7 and 8. Runs in parallel with the slice. Tier design (orchestrator).
   Deps M3-00a.
 - [x] **M3-01** WinUI 3 CI spike (throwaway, `ci/M3-01`, Win CI). Prove on `windows-latest`,
@@ -346,6 +346,24 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   Est. 150.
 - [ ] **M3-22** Edge-state hardening from M3-20 (owner findings), each with its mockup first if it
   changes visuals. Tier per finding. Deps M3-20. Est. per finding.
+
+- [ ] **M3-23** Project intake for existing codebases (owner, 2026-12-10): on the first open of a
+  repository with code and no `.kodemancer`, the app offers "Analyze project" with a cost estimate
+  first; a read-only agent (Deep tier, no writes outside `.kodemancer`) reads the repository and
+  writes `.kodemancer/project.md`: what the project is, its layout, how it builds and proves itself
+  as discovered from the repository's own files (no stack list, principles 8 and 9), conventions,
+  and a proposed command allowlist. Existing agent instructions (`AGENTS.md`, `CLAUDE.md`,
+  `.cursor/rules`, `.github/copilot-instructions.md` and similar) are read as context and listed as
+  read; never rewritten. The owner reviews and changes the profile only through the conversation
+  (Q4); the planner (M2-16 triage) reads it for every feature and flags it stale when the repository
+  moved far from it. Edge cases, each with a coded state and a next action, never fixed silently:
+  a project that already uses Kodemancer (opens directly, reconcile; cloned on another machine
+  without local state: the specs and history are read from Git, the local state is rebuilt by the
+  reconciler); a large repository or monorepo (analysis in parts under a cost cap, choose a
+  subfolder as the project); a repository with no commits, uncommitted changes, a detached HEAD or
+  no upstream (explained, next step offered). Mockups first (M3-00b). Market check: Claude Code
+  `/init`, Codex `AGENTS.md`, Cursor indexing and rules, Aider repo map (Decision Log). Tier
+  complex. Deps M3-00b, M3-07, M3-14. Est. 600.
 
 ## Open decisions (owner)
 
@@ -568,6 +586,21 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 
 ## Decision Log
 
+- 2026-12-10 (owner, M3-00a): the eleven slice frames are approved with the designer's proposals
+  (keymap, motion values, minimum window 1024 x 640 with an icon rail below 1280 px, the frames'
+  "Waiting for you" card instead of a Needs you navigation item, Changes requested as an info
+  badge). A folder without `.kodemancer` opens directly. A folder that is not a Git repository
+  offers "Create Git repository here…" (frames S3, S3b): a confirmation that runs exactly
+  `git init` and `git commit --allow-empty -m "Initial commit"`, nothing else; a missing Git
+  identity is a coded error (`git_identity_missing`) with the `git config` lines to copy, never
+  set by the app.
+- 2026-12-10 (owner): existing codebases get a project intake (M3-23): a first analysis on first
+  open that writes `.kodemancer/project.md` for review, reusing existing agent instructions, with
+  the edge cases of an existing Kodemancer project, other tools' rules, large repositories and odd
+  Git states. Market check: Claude Code (`/init` writes `CLAUDE.md` from a repository scan), Codex
+  (`AGENTS.md`), Cursor (codebase index plus rules files) and Aider (repository map) all build a
+  persistent project context before or alongside the first task; Kodemancer follows that, with
+  the profile as a readable file in the user's repository (principle 3).
 - 2026-12-10 (owner answers Q1-Q6): Q1 (a) an unanswered approval waits and shows only the wait
   time, no deny countdown; frame 2's "no answer in 10:00 means deny" is a mockup correction (M3-10).
   Q2 (b) dark theme by default, override in Settings (Dark, Light, System); light stays fully
