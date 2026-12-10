@@ -28,7 +28,9 @@ arbitration (Q10), finding recurrence triggers and executor-run reuse (Q14), ren
 
 ## Tasks
 
-Tier: `mechanical` → executor-mechanical, `normal` → executor, `complex` → executor-complex.
+Tier (of the task in this plan, i.e. which Claude Code agent builds it): `mechanical` →
+executor-mechanical, `normal` → executor, `complex` → executor-complex. Not the product's task
+tiers (`simple`/`normal`/`complex`, BLUEPRINT §4).
 Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 
 ### Exit path
@@ -57,7 +59,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   after the run lock proves the old process dead. Tier complex, Win CI. Deps M2-02. Est. 400.
 - [ ] **M2-04** Spec, task and state files: spec = Markdown + YAML front matter (id, title,
   status) with Context, Approach, Assumptions, Global Acceptance Criteria (RPL-015/016, no test
-  command fields); task (agent-written): `id`, `title`, `depends_on`, `scope` globs, `tier`,
+  command fields); task (agent-written): `id`, `title`, `depends_on`, `scope` globs, `tier` (simple|normal|complex),
   `skills`, `proof` (list of commands), `covers`, body with Objective and numbered criteria
   (RPL-017/018); orchestrator state agents never write: `.kodemancer/state/<spec>.json` (status,
   attempts, tier per attempt, tested/reviewed/rejected SHAs, findings, block code and class
@@ -234,6 +236,11 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 - Reports in M2 are code-generated from receipts (RPL-011 facts); a model narrative waits for
   measured value.
 - Fake provider for resume: keyed by (role, task, attempt, cycle); `FakeScript` is a turn cursor.
+- M2-04 size stop (orchestrator, 2026-12-10): the executor stopped at ~890 code lines against an
+  estimate of 550 (stop line ~715). Accepted without a split: nothing is extra; the estimate missed
+  the run lock, the spend log and the Markdown section parser. Task tier values follow BLUEPRINT
+  §4 (`simple`/`normal`/`complex`); the task field is `scope` (not Nants' `allowed_scope`); ids are
+  letters, digits, `-`, `_`, max 64 (stricter than DLV-007, keeps state file names unambiguous).
 
 ## Surprises
 
