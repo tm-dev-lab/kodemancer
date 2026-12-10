@@ -85,10 +85,24 @@ Order is the dispatch order; `deps` must be done first.
   search that respects `.gitignore`, no fixed skip list (Q8, principle 8); step ceilings as
   runaway guards (executor 300, reviewer 80; Q5); Nants-only loop extras behind flags for the
   M1 exit eval (Q6). Tier normal. Deps M1-16.
-- [ ] **M1-18** Verified PowerShell shell (Q1, user): `run_command` accepts pipelines, redirects
-  and `&&`/`;` chains through the PowerShell host, parsed with the PowerShell AST; every
-  sub-command and every redirect target goes through the command gate on its own; anything the
-  parser cannot place asks. BLUEPRINT §3 wording updated. Tier complex. Deps M1-16.
+- [ ] **M1-18a** Shell spike (Windows CI): a throwaway `Kodemancer.Shell` helper embedding
+  `Microsoft.PowerShell.SDK` 7.6.x; measure publish size (win-x64), cold start per command,
+  parse-only use of `System.Management.Automation.Language.Parser` without a runspace (Linux too),
+  locked session (no profile, no autoload, own PSModulePath, UTF-8), Job Object containment of
+  the helper's children. Output: numbers in the Decision Log; stop and ask the user if size or
+  start-up are poor. Tier complex. Deps M1-16.
+- [ ] **M1-18b** Shell parser and composite gate (Linux-testable): `Kodemancer.PowerShell`
+  parses text into a Core `ShellPlan` (parts native/cmdlet with constant args and chain
+  operators, redirects, unknown fragments); AST node whitelist with a fail-closed test over every
+  `Ast` subclass; read-only builtin table, writer cmdlets with path tables (ask), never-auto list
+  (LTP-070 extension), unknown fragments as once-only asks; aggregate verdict, "always" per part;
+  Architect: no writes. Tier complex. Deps M1-18a.
+- [ ] **M1-18c** Shell helper and runner (Windows): `run_command` executes through the helper
+  inside the Job Object; the helper re-parses and refuses a plan-hash mismatch; exit-status rules
+  for `&&`, `;`, `|`; kill-tree across pipelines; `.cmd` shims; UTF-8 round trip; tool description
+  says PowerShell 7 syntax with a short crib; BLUEPRINT §3 and rulebook LTP-053/067/069..073
+  updated; literal-argument `PowerShellHost` retired; proof commands keep direct spawn. Tier
+  complex. Deps M1-18b.
 - [ ] **M1-19** Keys only in Windows Credential Manager, written by the app (user decision).
   Remove `env:` key references (a config that still uses one fails `config check` with a clear
   message naming the connection and the new command). New `kodemancer key set <connection>`
@@ -226,6 +240,7 @@ Order is the dispatch order; `deps` must be done first.
 - 2026-12-09 (user): forget Linux and macOS for now. No product work for them (paths, messages, key stores, docs). The core still builds and its tests run on Linux only because the development container is Linux; Windows CI validates the Windows paths. Existing cross-platform code is neither removed nor extended.
 - 2026-12-10 (M1-16, environment, market decision overriding LTP-062): commands inherit the user's environment (Codex default `shell_environment_policy`, Claude Code) minus variables whose names look secret (KEY, SECRET, TOKEN, PASSWORD, PASSWD, CREDENTIAL, or AUTH as a word part), Kodemancer's own `env:` key names, and git variables that inject config, run programs or move the repository. No toolchain names (principle 8), so `JAVA_HOME`, `DOTNET_ROOT` and the like pass through. Known gap, same as Codex: secrets in names without those words (`DATABASE_URL`, `*_PAT`, `*_PWD`) pass. Approvals wait with no timeout by default; out-of-root paths and whitelist misses are once-only asks (no "always", no run grant, no judge when excluded or out-of-root). `request_host_setup` (what, why, origin, commands, scope, verify) ends the run as `host_setup_needed`, CLI exit 10.
 - 2026-12-10 (M1-17): ignore rules follow gitignore semantics with an in-house matcher (no new dependency): root and nested `.gitignore` plus `.git/info/exclude`, read only through real directories; `.git` and the spill folder always skipped; an explicitly named path is searched and listed even inside an ignored directory (ripgrep/Claude Code). `list_dir` hides gitignored entries like Claude Code. Step ceilings: Developer 300, Reviewer 80, others 50. Loop extras (alternation, explore-streak, late-stall, reread-cache, final-check, reminder every 25 steps) are flags, default on, switchable per eval with `--loop-off`; to be measured at the M1 exit eval.
+- 2026-12-10 (user, after a Fable consult): Q1 shell = Kodemancer ships its own PowerShell 7.6 (Microsoft.PowerShell.SDK, MIT, net10.0) in a helper exe run per command inside the Job Object; parser and executor are the same engine and version in a locked session (no profile, no user modules). Not Windows PowerShell 5.1 (no `&&`/`||`, UTF-16 redirects, user profiles) and not an installed `pwsh` (version drift). Never a runspace in the app process (it would escape the Job Object). No bash translation; the tool description teaches PowerShell 7 syntax; shims only if evals show wasted steps. Split into M1-18a (spike with numbers), M1-18b (parser and gate), M1-18c (helper and runner).
 
 ## Surprises
 
