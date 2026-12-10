@@ -126,7 +126,9 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
 - [ ] **M3-00b** Remaining gap mockups (design, owner approval; no code), each gating only the task
   named: the Needs you page and the budget, scope, question and weakened-checks panels (M3-10);
   Edit the task and Retry with a note (M3-10, M3-11); a host-setup request with several commands
-  (M3-11); the final report (M3-13); New feature and Ideas, the planner's thinking and error
+  and the Copy flow (M3-11; owner chose option c after M3-01b: the commands stay in the app with a
+  Copy button, "Open administrator terminal" opens Windows PowerShell with guidance only, and frame
+  6 changes accordingly: no "typed at the prompt" wording); the final report (M3-13); New feature and Ideas, the planner's thinking and error
   states (M3-14); Add connection, Test results, the allowlist editor, key errors (M3-15); the
   close-while-running dialog (M3-07); empty, loading and error variants and the motion storyboard
   of frames 1, 3, 4, 6, 7 and 8. Runs in parallel with the slice. Tier design (orchestrator).
@@ -153,8 +155,15 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   not interactive, the command is printed with guidance and never run. CI runs the bootstrap
   non-elevated (the runner cannot answer UAC) and reads the prompt buffer; the owner runs it once
   through UAC on Windows 11. Stop and ask if the prompt cannot be filled reliably. Tier complex,
+<<<<<<< HEAD
   Win CI. Deps none. Est. 150 (throwaway).
 - [x] **M3-02** `Kodemancer.Hosting`: move from the CLI the config model and its atomic save
+=======
+  Win CI. Deps none. Est. 150 (throwaway). **Outcome:** the prompt could not be filled reliably on
+  PSReadLine 2.0.0 (Surprises); the owner chose option (c), the Copy button, and the spike now proves
+  the guidance-only terminal instead (Progress, Decision Log).
+- [ ] **M3-02** `Kodemancer.Hosting`: move from the CLI the config model and its atomic save
+>>>>>>> worktree-agent-a0d7274f0b23c8482
   (unknown fields kept), `ICredentialStore`/`WindowsCredentialStore` (`Kodemancer/<connection>`,
   `CRED_PERSIST_LOCAL_MACHINE`; M1-19), `ModelBinder`, backend services, and the delivery
   composition behind `deliver`/`approve`/`plan`/`unblock`/`setup-done`/`accept` as services
@@ -244,11 +253,16 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
 - [ ] **M3-11** Host setup and the administrator terminal (frame 6; Win CI): the screen (what,
   why, where the need came from with the failing proof output, the exact commands, scope, the four
   steps, attempt paused, nothing counted); a request with several commands as in M3-00b;
-  `AdminTerminal` in the app layer launches the mechanism proven by M3-01b through `ShellExecuteEx`
-  verb `runas`; the command-line and bootstrap builder lives in Hosting and is Linux-tested: the
-  model-written text is inert data until the user presses Enter (quotes, newlines, `;`, `$()`,
-  backticks, non-ASCII); UAC cancelled (`ERROR_CANCELLED`) is a quiet no-op; the app process never
-  elevates and never runs the command itself; Copy as secondary. Setup done → `HostSetupResume`
+  the commands stay visible in the app with a Copy button (owner option c, M3-01b): "Open
+  administrator terminal" makes `AdminTerminal` in the app layer start
+  `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -NoLogo -NoProfile -NoExit
+  -EncodedCommand <guidance-only bootstrap>` through `ShellExecuteEx` verb `runas`; the bootstrap
+  only prints a constant guidance line (paste with Ctrl+V, read, press Enter) and never carries the
+  command; nothing is typed at the prompt; the builder lives in Hosting and is Linux-tested (ASCII,
+  the guidance only); Copy puts the exact command text on the clipboard (quotes, newlines, `;`,
+  `$()`, backticks, non-ASCII kept); how several commands are copied (one block, or one Copy each)
+  follows M3-00b and the multi-line paste risk in Surprises; UAC cancelled (`ERROR_CANCELLED`) is a
+  quiet no-op; the app process never elevates and never runs the command itself. Setup done → `HostSetupResume`
   (M2-15) with its check output shown when it still fails; Edit the task and Retry with a note per
   M3-00b. The terminal is always Windows PowerShell 5.1 (owner Q5); the `request_host_setup` tool
   description says its commands are written for and run in Windows PowerShell 5.1 (one line of Core tool text, inside the prompt-size test). Motion: the request card
@@ -436,6 +450,7 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   size; verdicts (a), (d), (e) and (g) corrected or hedged; recorded-only probes for theme, activation, foreground
   at capture and PrintWindow off screen and oversize. Run 48545702790 (`ff5410f`) carried them; the results are
   folded into (a), (d) and (e) above.
+<<<<<<< HEAD
 - 2026-12-10: M3-02 written. New `src/Kodemancer.Hosting` (`net10.0`, Core + PowerShell, no console) and
   `tests/Kodemancer.Hosting.Tests`, both in `Kodemancer.slnx` (so `scripts/test.sh` runs them unchanged). Moved with
   `git mv`: `CredentialStore.cs` (`ICredentialStore`, the guarded `WindowsCredentialStore`), `ModelBinder.cs`,
@@ -452,6 +467,34 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   and not written back, a root that is not an object is refused. `ConfigFile.Load` now also returns the hash of the
   bytes it read, for `Save` to compare. 15 tests moved from `Kodemancer.Cli.Tests`, 21 new. Full suite green:
   Core 2792, Cli 146, Hosting 36, PowerShell 264, Testing 69, Shell 14. Windows not run here (needs `ci/M3-02`).
+=======
+- 2026-12-10: M3-01b final result (spike on `ci/M3-01b`; app runs 48549421561, 48551157982, 48551857215,
+  48553445326 for the prefill, then 48560546370 on `0136d23` for the guidance-only path). Four runs tried to type the command at an
+  elevated-style Windows PowerShell 5.1 prompt (runner: 5.1.26100.33822, PSReadLine 2.0.0, launched non-elevated
+  through shell-execute in a new console, prompt buffer read back by a test-only probe and the console screen
+  read through `AttachConsole`): best result 12 of 14 buffers right with 2 hangs and nothing visible on screen;
+  evidence and causes in Surprises. Nothing ran in any of the 56 launches (sentinel marker absent, positive
+  control green every time). Shell-execute accepted a 23,923-character command line. The owner chose option (c)
+  (Decision Log). The spike now proves that path: `tests/Kodemancer.AdminTerminal.Spike` (plain `net10.0`, in
+  neither solution) builds `powershell.exe -NoLogo -NoProfile -NoExit -EncodedCommand <bootstrap>` whose bootstrap
+  only prints a constant guidance line; the `admin-terminal` job in `app.yml` launches it five times in a new
+  console, waits for the guidance and the prompt on the console screen, checks the shell is still at the prompt
+  2 s later, kills it (process tree, must exit within 5 s), and proves the command the user would copy did not
+  run (marker absent, positive control creates it). It prints `guidance.json` and `manual-check.ps1` in the step
+  "Findings". Result of run 48560546370: 3 of 3 tests passed; `guidance.json` 5 of 5, every run with the guidance
+  and the prompt on screen (ready in 512-809 ms), still alive 2 s later, exited within 5 s of the kill, marker absent
+  and the positive control creating it (runner 5.1.26100.33822, PSReadLine 2.0.0). The owner hand check below is still
+  open.
+  **Owner hand check (Windows 11, once, through UAC).** Copy `manual-check.ps1` from the job log and paste its lines
+  into a normal, non-elevated Windows PowerShell window (not `pwsh`). (1) UAC asks; answer Yes. (2) A window
+  titled "Administrator: Windows PowerShell" shows the guidance line and an empty prompt; nothing ran. (3) Copy
+  `([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')`,
+  paste it with Ctrl+V: it appears at the prompt without running; press Enter: `True`. (4) Copy two lines
+  (`Write-Host one` and `Write-Host two` on separate lines) and paste them once with Ctrl+V and once with a right
+  click: record whether either runs a line before Enter (the multi-line paste risk in Surprises). (5) Run the
+  script again and answer No: `Start-Process` reports the operation was cancelled and nothing opens. Record the
+  results here.
+>>>>>>> worktree-agent-a0d7274f0b23c8482
 
 ## Decision Log
 
@@ -514,6 +557,7 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   prompt as inert text; the user reads it and presses Enter. M3-01b proves it, M3-11 tests the
   builder, and the owner checks it once through UAC. If no reliable prefill exists, the button
   falls back to opening the elevated shell with the command shown and Copy (owner asked first).
+  Superseded: no reliable prefill exists on PSReadLine 2.0.0; the owner chose the Copy button (entry below).
 - 2026-12-10 (planner): the mockups draw the diff without syntax colouring; the app keeps it that
   way (no language list, principle 8). Fixture data that names `npm` and Node.js is test data that
   matches the frames. The product never names a stack.
@@ -525,6 +569,13 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   of Mica (PrintWindow proven half off screen; a window wider than the 1920 px desktop was clamped to 1940 px, so
   2560 px captures are M3-05's to solve or the owner's); not `RenderTargetBitmap` (it came back 1416 x 900) and not `winapp ui screenshot` (not needed). Mica is
   checked by `IsSupported()` in CI and by the owner on hardware.
+- 2026-12-10 (owner, after M3-01b): owner chose the Copy button (option c); no prompt prefill. The host-setup
+  screen keeps the exact commands visible in the app with Copy; "Open administrator terminal" opens an elevated
+  Windows PowerShell 5.1 through UAC with a guidance-only bootstrap; nothing is typed or run by Kodemancer. Not
+  chosen: (a) clipboard plus printed command (overwrites the clipboard unasked), (b) prefill only with PSReadLine
+  2.2 or newer (stock Windows ships 2.0.0, so most users would not get it, and the prefill would need its own
+  proof on that version). Supersedes the planner's prefill entry above and the M2 owner note "command typed but
+  not run" (M2 plan, 2026-12-10 mockup review).
 - 2026-12-10 (planner): minimum OS follows BLUEPRINT §3 (Windows 10 and 11, x64 and ARM64). Mica on
   Windows 11 only, with the solid fallback elsewhere. M3 CI builds x64 and arm64 and runs x64.
 
@@ -553,6 +604,27 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10 (M3-01): Windows clamps a window to about the desktop size: a 2576 px resize on the 1920 px desktop
   gave 1940 px, and the runner offers no display mode wider than 1920 px, so the Premium bar's 2560 px width is not
   reachable on CI by resizing alone.
+- 2026-12-10 (M3-01b): the prompt cannot be filled reliably on stock Windows PowerShell 5.1 with PSReadLine
+  2.0.0. (1) `PowerShell.OnIdle` is never raised while PSReadLine waits for a key: run 2, 14 of 14 launches, the
+  subscriber was registered and its action never ran, while a timer object event ran inside
+  `PSConsoleHostReadLine` and `GetBufferState` worked there. (2) An object event raised before ReadLine starts
+  appears to stop event handling for the session: run 3, with a 200 ms timer armed at bootstrap end, 11 of 14
+  launches never ran any event action (not even the separate 4 s probe timer that fired 14 of 14 times in run 2);
+  the 3 launches whose first tick landed inside ReadLine inserted the exact text. Inferred from the pattern, not
+  from PSReadLine's source. (3) After event processing PSReadLine 2.0.0 redraws the line when the cursor row has
+  moved (it assumes the event printed output); the insert moved the cursor down the wrapped text, so the screen
+  showed the text twice while the buffer held it once. (4) Run 4 started the timers from a one-shot wrapper of
+  `PSConsoleHostReadLine` and put the cursor back at the buffer start: 12 of 14 buffers were right, but 2
+  launches hung after "readline starting" with no tick, and the screen check found the text 0 times (that check
+  read only up to the cursor row, which was then the prompt row, so it is weak evidence; the hangs alone fail the
+  bar). Nothing ran in any launch. Conclusion: a workaround stack on undocumented PSReadLine 2.0.0 behaviour, not
+  a product mechanism; the owner chose the Copy button. Console-input injection was never tried: a newline there
+  is an Enter.
+- 2026-12-10 (M3-01b, risk for M3-11, not yet tested): with the Copy flow the user pastes. In the classic console,
+  Ctrl+V is PSReadLine's paste into the buffer, but a right-click paste sends keystrokes, so a newline is an Enter
+  and a multi-line command would run line by line before the user reviews it; Windows Terminal (the Windows 11
+  default) warns before a multi-line paste but then also sends the lines as input. The guidance says Ctrl+V; the
+  owner hand check (step 4) records the real behaviour, and M3-11/M3-00b decide how several commands are copied.
 
 ## Outcomes
 

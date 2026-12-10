@@ -546,7 +546,9 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 - 2026-12-10 (owner, mockups approved; second review of the new screens): the next approved
   feature in the queue starts by itself when the active one is delivered; host setup offers an
   "Open administrator terminal" button (elevated PowerShell via the Windows prompt, command typed
-  but not run; the app itself never runs anything elevated), plus Copy; the final-fix task is not
+  but not run; the app itself never runs anything elevated), plus Copy (superseded by M3's Decision
+  Log, 2026-12-10: no prompt prefill; the terminal opens with guidance only and the user pastes
+  the command copied in the app); the final-fix task is not
   editable before it runs; the base-branch fallback offers "Check again" and never a stash. The
   owner notes the project is built by agents, so fallback reasons must not assume human edits.
 - 2026-12-10 (owner, mockup review): (1) one feature (spec) is delivered at a time per project; the

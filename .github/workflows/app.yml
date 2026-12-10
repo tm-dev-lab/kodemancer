@@ -4,7 +4,7 @@ name: app
 # publishes the self-contained app (x64, then arm64 non-blocking), tries to raise the display mode, launches the app
 # under FlaUI (UIA3) and uploads the spike report and captures as `m3-01-spike-<sha>`. The repository is public, so
 # the artifact carries no binlogs and no process dumps. ci.yml's Linux/Windows test matrix is unchanged; M3-05 turns
-# this into the `app` job of the plan.
+# this into the `app` job of the plan. The `admin-terminal` job is the M3-01b spike (see that job's comment).
 on:
   workflow_dispatch:
   push:
@@ -189,3 +189,63 @@ jobs:
             out/logs
           retention-days: 7
           if-no-files-found: warn
+
+  # M3-01b spike: the administrator-terminal bootstrap, run NON-elevated (the runner cannot answer UAC). The tests launch
+  # powershell.exe in new consoles with the guidance-only bootstrap (owner option c), read the console screen, prove the
+  # copied command did not run and kill the shell. Findings are printed to this log (no artifact). No dumps; results outside any uploaded path.
+  admin-terminal:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      KODEMANCER_SPIKE_OUT: ${{ github.workspace }}\out\m3-01b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Windows PowerShell and PSReadLine
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:KODEMANCER_SPIKE_OUT | Out-Null
+          powershell.exe -NoProfile -Command '$PSVersionTable | Out-String; Get-Module -ListAvailable PSReadLine | Format-Table Name, Version, Path -AutoSize | Out-String -Width 200; Get-ExecutionPolicy'
+
+      - name: Build the spike
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          dotnet build tests/Kodemancer.AdminTerminal.Spike/Kodemancer.AdminTerminal.Spike.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw "dotnet build exited $LASTEXITCODE" }
+
+      - name: Spike tests (non-elevated)
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $tmp = Join-Path $env:RUNNER_TEMP 'kodemancer-test'
+          $results = Join-Path $env:RUNNER_TEMP 'kodemancer-testresults'
+          New-Item -ItemType Directory -Force $tmp, $results | Out-Null
+          $env:TEMP = $tmp; $env:TMP = $tmp
+          # The shells under test must see Windows PowerShell's module path, not the one this pwsh step inherited.
+          $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+          dotnet test tests/Kodemancer.AdminTerminal.Spike/Kodemancer.AdminTerminal.Spike.csproj -c Release --no-build --logger "console;verbosity=normal" --blame-hang-timeout 8m --blame-hang-dump-type none --results-directory "$results"
+          $code = $LASTEXITCODE
+          Remove-Item -Recurse -Force $tmp, $results -ErrorAction SilentlyContinue
+          if ($code -ne 0) { throw "dotnet test exited $code" }
+
+      - name: Stop leftover spike shells
+        if: always()
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object CommandLine -match 'EncodedCommand' |
+            ForEach-Object { Write-Host "stopping leftover $($_.ProcessId)"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+      - name: Findings
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem $env:KODEMANCER_SPIKE_OUT -File -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "=== $($_.Name)"; Get-Content $_.FullName -Raw -Encoding utf8 | Write-Host
+          }
