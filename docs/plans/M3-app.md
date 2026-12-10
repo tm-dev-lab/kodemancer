@@ -444,7 +444,12 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   records the price source and date, so the spend is provable. Fetch: one GET of the public JSON, bounded size
   and time, parsed by the existing tolerant loader (a bad entry is skipped, a bad document keeps the old copy);
   no keys, no telemetry. `config check` shows the catalog's source and age; a `catalog refresh` CLI command
-  forces a fetch. The embedded snapshot stays as the first-run offline fallback. Tier normal. Deps M3-25.
+  forces a fetch. The embedded snapshot stays as the first-run offline fallback. Any provider and model
+  the person picks is looked up by its connection (OpenRouter's hundreds of models included; models.dev lists
+  OpenRouter, and an OpenAI-compatible connection's own model list may be read where it gives prices). A model
+  with no price found counts as $0 and the app says so plainly wherever spend shows ("No price found for
+  <model> on <connection>; spend shows as $0"), in `config check`, the run summary and the receipt; never a
+  silent $0 (today's CLI behaviour). Tier normal. Deps M3-25.
   Before M3-17. Est. 300.
 
 ## Open decisions (owner)
