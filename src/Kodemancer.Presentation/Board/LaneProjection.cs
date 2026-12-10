@@ -1,0 +1,107 @@
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Git;
+using Kodemancer.Core.Git.Worktrees;
+using Kodemancer.Hosting.Delivery;
+using DTS = Kodemancer.Core.Delivery.DeliveryTaskStatus;
+
+namespace Kodemancer.Presentation.Board;
+
+/// <summary>
+/// M3-04: the active feature's lane from its spec folder (task files, through <see cref="SpecFolder"/>), its state, its
+/// spend log and Git. Delivered is the integration commit on <c>kodemancer/&lt;spec&gt;</c> (principle 3, DLV-001), found by
+/// <see cref="GitHistory.FindIntegrationCommit"/>; the state's DONE is never trusted on its own.
+/// </summary>
+internal static class LaneProjection
+{
+    public static LaneView Build(GitRepository git, DeliveryPaths paths, SpecFolder folder, SpecState state, bool running, decimal? capUsd)
+    {
+        var problems = new List<SpecProblem>();
+        var specId = folder.SpecId;
+        problems.AddRange(folder.Tasks.Problems.Select(p => new SpecProblem(specId, p.FileName, p.Error.Code, p.Error.Detail)));
+
+        var spend = SpendLog.Read(paths.SpendFile(specId));
+        if (!spend.IsSuccess)
+            problems.Add(new SpecProblem(specId, paths.SpendFile(specId), spend.Error.Code, spend.Error.Detail));
+        var summary = spend.IsSuccess ? spend.Value : new SpendSummary(new Dictionary<string, SpendTotals>(), SpendTotals.Zero, 0);
+
+        var docs = folder.Tasks.Tasks.ToList();
+        if (state.Final?.Fix is { } fix && docs.All(d => d.Id != fix.Id))
+            docs.Add(fix.ToDocument());
+        var known = docs.Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
+        problems.AddRange(state.Tasks.Where(t => !known.Contains(t.TaskId))
+            .Select(t => new SpecProblem(specId, null, PresentationCodes.UnknownTask, $"the state names task '{t.TaskId}', which has no task file")));
+
+        var commits = Commits(git, specId, docs.Select(d => d.Id).ToList(), problems);
+        var cards = docs.Select(d => Card(d, state.Tasks.FirstOrDefault(t => t.TaskId == d.Id), commits.GetValueOrDefault(d.Id), summary, problems, specId))
+            .ToList();
+        var delivered = cards.Count(c => c.Column == BoardColumn.Delivered);
+        var usd = summary.Spec.Usd;
+        var spendView = new SpendView(usd, capUsd, capUsd is > 0m ? (double)(usd / capUsd.Value) : null,
+            summary.Spec.InputTokens + summary.Spec.OutputTokens, summary.SkippedLines);
+        var tokens = summary.PerModel.OrderBy(m => m.Key, StringComparer.Ordinal)
+            .Select(m => new ModelTokens(m.Key, m.Value.InputTokens + m.Value.OutputTokens, m.Value.Usd)).ToList();
+        return new LaneView(specId, folder.Spec.Title, state.Status, ProjectGate.Activity(state, running), cards, delivered, cards.Count,
+            Line(cards, state, running), spendView, tokens, problems);
+    }
+
+    private static TaskCard Card(TaskDocument doc, TaskState? task, string? commit, SpendSummary spend, List<SpecProblem> problems, string specId)
+    {
+        task ??= new TaskState { TaskId = doc.Id };
+        if (task.Status == DTS.Done && commit is null)
+            problems.Add(new SpecProblem(specId, null, PresentationCodes.DoneWithoutCommit,
+                $"{doc.Id} is DONE on disk but its integration commit is not on the spec's branch"));
+        var (column, badge) = BoardMapping.Place(task.Status, task.Phase, task.ResumeStatus, commit is not null);
+        var last = task.AttemptLog.Count > 0 ? task.AttemptLog[^1] : null;
+        return new TaskCard(doc.Id, doc.Title, column, badge, task.Status, task.Phase, last?.Number ?? 0, task.Attempts, last?.Tier ?? doc.Tier,
+            last?.Model, spend.ForTask(doc.Id).Usd, commit,
+            task.Status == DTS.NeedsYou && task.NeedsYou.Count > 0 ? task.NeedsYou[^1].Kind : null,
+            task.Status == DTS.Blocked ? task.Block?.Code : null);
+    }
+
+    /// <summary>Each task's integration commit; an absent integration branch means none yet (a queued or new spec), not an error.</summary>
+    private static Dictionary<string, string?> Commits(GitRepository git, string specId, IReadOnlyList<string> taskIds, List<SpecProblem> problems)
+    {
+        var found = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var baseRef = "refs/heads/" + WorktreeLayout.IntegrationBranch(specId);
+        var tip = GitRefs.Tip(git, baseRef);
+        if (!tip.IsSuccess)
+        {
+            problems.Add(new SpecProblem(specId, null, PresentationCodes.GitUnreadable, tip.Error.ToString()));
+            return found;
+        }
+        if (tip.Value is null)
+            return found;
+        foreach (var id in taskIds)
+        {
+            var commit = GitHistory.FindIntegrationCommit(git, baseRef, specId, id);
+            if (!commit.IsSuccess)
+            {
+                problems.Add(new SpecProblem(specId, null, PresentationCodes.GitUnreadable, commit.Error.ToString()));
+                return [];
+            }
+            found[id] = commit.Value;
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// Running: the run lock is live, on the first task in flight that is not waiting for the human (only that task waits,
+    /// BLUEPRINT §4.1), else the first open one. Otherwise a BLOCKED task, then a NEEDS_YOU one, then the first started task
+    /// (stopped, resumable); null when none has started. A command approval waiting in the broker is live only, not on
+    /// disk (a parked approval is saved when the run ends): M3-10 adds it from the broker's events.
+    /// </summary>
+    private static RunningLine? Line(IReadOnlyList<TaskCard> cards, SpecState state, bool running)
+    {
+        var open = cards.Where(c => c.Column != BoardColumn.Delivered && c.Status != DTS.Todo).ToList();
+        var (kind, card) = running ? (RunningKind.Running, open.FirstOrDefault(c => c.Badge == CardBadge.None) ?? open.FirstOrDefault())
+            : open.FirstOrDefault(c => c.Status == DTS.Blocked) is { } blocked ? (RunningKind.Blocked, blocked)
+            : open.FirstOrDefault(c => c.Status == DTS.NeedsYou) is { } waiting ? (RunningKind.WaitingForYou, waiting)
+            : (RunningKind.Stopped, open.FirstOrDefault());
+        if (card is null)
+            return running ? new RunningLine(RunningKind.Running, null, 0, null, null, null)
+                : state.Final?.Status == FinalVerificationStatus.FixProposed ? new RunningLine(RunningKind.WaitingForYou, null, 0, null, null, null)
+                : null;
+        return new RunningLine(kind, card.TaskId, card.Attempt, card.Tier, card.Model, card.Phase);
+    }
+}

@@ -13,6 +13,9 @@ a receipt per task. Read `BLUEPRINT.md` for the what and why.
 | `docs/plans/` | Living plan per milestone: tasks, progress, decision log, surprises. |
 | `src/Kodemancer.Core` | Cross-platform core: providers, agent loop, tools, flow. No Windows APIs. |
 | `src/Kodemancer.Hosting` | What the CLI and the app share, console-free: config load and atomic save, key store (`ICredentialStore`, `WindowsCredentialStore`), `ModelBinder`, backend services, delivery services (`plan`, `approve`, `deliver`, `unblock`/`accept`, `setup-done`) returning results. |
+| `src/Kodemancer.Presentation` | What the app shows, as data, no WinUI (builds and tests on Linux): the Board projection (`ProjectSnapshotReader`, `BoardMapping` status and phase to columns, lane, queue, ideas, needs-you) and the live feed (`IFileWatch`, `BoardFeed` debounced reload). Codes and numbers only; display words are the app's. |
+| `src/Kodemancer.Testing` | Test support shared by test projects: fake model backend, eval harness, `FixtureRepo` (temp Git repositories built from data layers), `ManualTimeProvider`. |
+| `tests/fixtures/app/` | Data layers for `FixtureRepo`: the mockups' project ("invoicer") and the states of frames 2 and 5. |
 | `src/Kodemancer.Cli` | Headless CLI: a thin shell over Hosting and the core (parses, prints, maps exit codes). |
 | `src/Kodemancer.PowerShell` | The PowerShell 7.6 parser: shell text to the core's `ShellPlan` (no runspace). |
 | `src/Kodemancer.Shell` | The shell helper exe `run_command` runs per command (Windows; copied to `shell\` next to the app). |

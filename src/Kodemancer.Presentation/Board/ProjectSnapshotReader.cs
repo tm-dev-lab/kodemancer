@@ -1,0 +1,170 @@
+using System.Text;
+using System.Text.Json;
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Planner;
+using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Git;
+using Kodemancer.Core.Models;
+using Kodemancer.Hosting.Delivery;
+
+namespace Kodemancer.Presentation.Board;
+
+/// <summary>Inputs that are not on disk: the spend cap is a run setting (<c>deliver --max-usd</c>), and the probe tells live run locks.</summary>
+public sealed record SnapshotOptions
+{
+    public decimal? CapUsd { get; init; }
+
+    public IProcessProbe Probe { get; init; } = new SystemProcessProbe();
+}
+
+/// <summary>
+/// M3-04: reads a <see cref="ProjectSnapshot"/> through the Core and Hosting readers (<see cref="SpecFolder"/>,
+/// <see cref="StateStore"/>, <see cref="PlannerStore"/>, <see cref="SpendLog"/>, <see cref="RunLock"/>, Git). A spec whose
+/// files cannot be read becomes a <see cref="SpecProblem"/>; only a folder Git cannot open fails the whole read.
+/// </summary>
+public static class ProjectSnapshotReader
+{
+    private sealed record SpecRead(string SpecId, SpecFolder? Folder, SpecState? State, PlannerState? Planner, SpecHeader? Header);
+
+    public static Result<ProjectSnapshot, PresentationError> Read(string repoRoot, SnapshotOptions options)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(repoRoot);
+        ArgumentNullException.ThrowIfNull(options);
+        var root = Path.GetFullPath(repoRoot);
+        var opened = GitRepository.Open(root);
+        if (!opened.TryGetValue(out var git))
+            return new PresentationError(PresentationCodes.NotAGitRepository, opened.Error.ToString());
+        using (git)
+        {
+            try
+            {
+                return Read(git, root, options);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return new PresentationError(DeliveryCodes.IoError, ex.Message);
+            }
+        }
+    }
+
+    private static ProjectSnapshot Read(GitRepository git, string root, SnapshotOptions options)
+    {
+        var head = GitBranches.HeadRef(git);
+        var branch = head.IsSuccess && head.Value is { } r && r.StartsWith("refs/heads/", StringComparison.Ordinal) ? r["refs/heads/".Length..] : null;
+        var name = new DirectoryInfo(root).Name;
+        var paths = new DeliveryPaths(root);
+        if (!Directory.Exists(paths.Root))
+            return new ProjectSnapshot(name, branch, false, null, [], [], [], []);
+
+        var problems = new List<SpecProblem>();
+        var specs = SpecIds(paths).Select(id => Load(paths, id, problems)).OfType<SpecRead>().ToList();
+        var ideas = specs.Where(s => s.Header is { IsIdea: true }).Select(s => new IdeaItem(s.SpecId, s.Header!.Title, s.Header.Date)).ToList();
+        var actives = specs.Where(s => s.Folder is not null && s.State is { } st && ProjectGate.IsActive(st))
+            .Select(s => (Spec: s, Running: RunLock.IsLive(paths.LockFile(s.SpecId), options.Probe)))
+            .OrderByDescending(a => a.Running).ThenBy(a => a.Spec.SpecId, StringComparer.Ordinal).ToList();
+        LaneView? lane = null;
+        if (actives.Count > 0)
+        {
+            var (spec, running) = actives[0];
+            lane = LaneProjection.Build(git, paths, spec.Folder!, spec.State!, running, options.CapUsd);
+        }
+        var queue = Queue(specs, actives.Count > 0 ? actives[0].Spec.SpecId : null);
+        return new ProjectSnapshot(name, branch, true, lane, queue, ideas, NeedsYou(specs), problems);
+    }
+
+    /// <summary>Spec folders and planner progress files with valid ids, in ordinal order.</summary>
+    private static IEnumerable<string> SpecIds(DeliveryPaths paths)
+    {
+        var specsDir = Path.Combine(paths.Root, "specs");
+        var folders = Directory.Exists(specsDir) ? Directory.EnumerateDirectories(specsDir).Select(Path.GetFileName) : [];
+        var planners = Directory.Exists(paths.StateDir)
+            ? Directory.EnumerateFiles(paths.StateDir, "*.planner.json").Select(f => Path.GetFileName(f)[..^".planner.json".Length])
+            : [];
+        return folders.Concat(planners).OfType<string>().Where(DeliveryIds.IsValid).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+    }
+
+    /// <summary>One spec's files; a file locked or vanishing mid-read is that spec's problem, not the board's.</summary>
+    private static SpecRead? Load(DeliveryPaths paths, string id, List<SpecProblem> problems)
+    {
+        try
+        {
+            return LoadFiles(paths, id, problems);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            problems.Add(new SpecProblem(id, null, DeliveryCodes.IoError, ex.Message));
+            return null;
+        }
+    }
+
+    private static SpecRead? LoadFiles(DeliveryPaths paths, string id, List<SpecProblem> problems)
+    {
+        SpecRead? Fail(string? file, DeliveryError e)
+        {
+            problems.Add(new SpecProblem(id, file, e.Code, e.Detail));
+            return null;
+        }
+
+        SpecHeader? header = null;
+        SpecFolder? folder = null;
+        var specFile = paths.SpecFile(id);
+        if (File.Exists(specFile))
+        {
+            var parsed = SpecHeader.Parse(Encoding.UTF8.GetString(File.ReadAllBytes(specFile)));
+            if (!parsed.TryGetValue(out header))
+                return Fail(specFile, parsed.Error);
+            if (header.IsIdea)
+                return new SpecRead(id, null, null, null, header);
+            var loaded = SpecFolder.Load(paths, id);
+            if (!loaded.TryGetValue(out folder))
+                return Fail(specFile, loaded.Error);
+        }
+        var state = new StateStore(paths).Load(id);
+        if (!state.IsSuccess)
+            return Fail(paths.StateFile(id), state.Error);
+        var planner = new PlannerStore(paths, id).Load();
+        if (!planner.IsSuccess)
+            return Fail(paths.PlannerFile(id), planner.Error);
+        if (folder is null && planner.Value is null)
+            return Fail(null, new DeliveryError(PresentationCodes.NoSpec, $"spec folder '{id}' has no spec.md and no planner progress"));
+        return new SpecRead(id, folder, state.Value.State, planner.Value, header);
+    }
+
+    /// <summary>Every feature that is not the active one, not an idea and not completed; by spec id until M3-08's queue order.</summary>
+    private static List<QueueItem> Queue(IReadOnlyList<SpecRead> specs, string? activeId)
+    {
+        var items = new List<QueueItem>();
+        foreach (var s in specs.Where(s => s.Header is not { IsIdea: true } && s.SpecId != activeId))
+        {
+            if (s.State?.Status == SpecStatus.Completed || s.Folder?.Spec.Status == SpecStatus.Completed)
+                continue;
+            var status = s.State is { } st && ProjectGate.IsActive(st) ? QueueStatus.Active
+                : s.State?.Approval is not null ? QueueStatus.Approved
+                // spec.md stays DRAFT through approval (its hash is approved), so the planner's phase tells planning from waiting.
+                : s.Planner is { Phase: PlannerPhase.Planning or PlannerPhase.AwaitingAnswers } || s.Folder is null ? QueueStatus.Planning
+                : QueueStatus.AwaitingApproval;
+            var questions = s.Planner is { Phase: PlannerPhase.AwaitingAnswers } p ? p.Questions.Count : 0;
+            items.Add(new QueueItem(items.Count + 1, s.SpecId, s.Folder?.Spec.Title ?? s.Planner!.Request, status, s.Folder?.Tasks.Tasks.Count ?? 0, questions));
+        }
+        return items;
+    }
+
+    /// <summary>NEEDS_YOU and BLOCKED tasks and proposed final fixes of every feature not completed, in spec then task order.</summary>
+    private static List<NeedsYouItem> NeedsYou(IReadOnlyList<SpecRead> specs)
+    {
+        var items = new List<NeedsYouItem>();
+        foreach (var s in specs.Where(s => s.State is { Status: not SpecStatus.Completed }))
+        {
+            foreach (var t in s.State!.Tasks)
+            {
+                if (t.Status == DeliveryTaskStatus.NeedsYou && t.NeedsYou.Count > 0)
+                    items.Add(new NeedsYouItem(s.SpecId, t.TaskId, t.NeedsYou[^1].Kind, JsonNamingPolicy.SnakeCaseLower.ConvertName(t.NeedsYou[^1].Kind.ToString())));
+                else if (t.Status == DeliveryTaskStatus.Blocked)
+                    items.Add(new NeedsYouItem(s.SpecId, t.TaskId, null, t.Block?.Code ?? nameof(DeliveryTaskStatus.Blocked).ToLowerInvariant()));
+            }
+            if (s.State.Final?.Status == FinalVerificationStatus.FixProposed)
+                items.Add(new NeedsYouItem(s.SpecId, null, null, RunnerCodes.FinalFixProposed));
+        }
+        return items;
+    }
+}

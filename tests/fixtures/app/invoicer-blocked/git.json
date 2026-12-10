@@ -1,0 +1,11 @@
+{
+  "commits": [
+    {
+      "branch": "kodemancer/012",
+      "message": "feat(012): T03 - Stream large exports in pages of 1,000\n",
+      "files": {
+        "src/export/stream.ts": "export {};\n"
+      }
+    }
+  ]
+}

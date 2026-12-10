@@ -97,7 +97,8 @@ public static class ProjectGate
     private static bool SelfActive(DeliveryPaths paths, string specId) =>
         new StateStore(paths).Load(specId).TryGetValue(out var snapshot) && snapshot.State is { } s && IsActive(s);
 
-    private static FeatureActivity Activity(SpecState s, bool running) =>
+    /// <summary>Where an active spec stands; <paramref name="running"/> is whether its run lock is live (M3-04 draws it on the board).</summary>
+    public static FeatureActivity Activity(SpecState s, bool running) =>
         running ? FeatureActivity.Running
         : s.Status == SpecStatus.Blocked ? FeatureActivity.Blocked
         : s.Tasks.Any(t => t.Status == DeliveryTaskStatus.NeedsYou) ? FeatureActivity.NeedsYou

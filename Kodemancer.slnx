@@ -4,6 +4,7 @@
     <Project Path="src/Kodemancer.Core/Kodemancer.Core.csproj" />
     <Project Path="src/Kodemancer.Hosting/Kodemancer.Hosting.csproj" />
     <Project Path="src/Kodemancer.PowerShell/Kodemancer.PowerShell.csproj" />
+    <Project Path="src/Kodemancer.Presentation/Kodemancer.Presentation.csproj" />
     <Project Path="src/Kodemancer.Shell/Kodemancer.Shell.csproj" />
     <Project Path="src/Kodemancer.Testing/Kodemancer.Testing.csproj" />
   </Folder>
@@ -13,6 +14,7 @@
     <Project Path="tests/Kodemancer.EvalHost/Kodemancer.EvalHost.csproj" />
     <Project Path="tests/Kodemancer.Hosting.Tests/Kodemancer.Hosting.Tests.csproj" />
     <Project Path="tests/Kodemancer.PowerShell.Tests/Kodemancer.PowerShell.Tests.csproj" />
+    <Project Path="tests/Kodemancer.Presentation.Tests/Kodemancer.Presentation.Tests.csproj" />
     <Project Path="tests/Kodemancer.Shell.Tests/Kodemancer.Shell.Tests.csproj" />
     <Project Path="tests/Kodemancer.Testing.Tests/Kodemancer.Testing.Tests.csproj" />
   </Folder>

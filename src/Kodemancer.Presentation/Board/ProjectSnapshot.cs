@@ -1,0 +1,120 @@
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Runner;
+
+namespace Kodemancer.Presentation.Board;
+
+/// <summary>
+/// M3-04: what the Board draws for one project, read from <c>.kodemancer</c> and Git. Data only: every word on screen is the
+/// app's (codes, ids, numbers and the user's own titles travel here; labels do not). A file that cannot be read becomes a
+/// <see cref="SpecProblem"/> in place of what it would have drawn, never an exception.
+/// </summary>
+/// <param name="ProjectName">The repository folder's name.</param>
+/// <param name="Branch">The checked-out branch's short name; null when HEAD is detached.</param>
+/// <param name="HasDeliveryFolder">False for a repository without <c>.kodemancer</c> (first run: the app's empty state).</param>
+/// <param name="Active">The feature holding the project's delivery slot (M2-29), or null.</param>
+/// <param name="NeedsYou">What waits for the human across the project (the navigation's count).</param>
+/// <param name="Problems">Specs that could not be read at all, with their coded error.</param>
+public sealed record ProjectSnapshot(
+    string ProjectName,
+    string? Branch,
+    bool HasDeliveryFolder,
+    LaneView? Active,
+    IReadOnlyList<QueueItem> Queue,
+    IReadOnlyList<IdeaItem> Ideas,
+    IReadOnlyList<NeedsYouItem> NeedsYou,
+    IReadOnlyList<SpecProblem> Problems);
+
+/// <summary>The active feature's lane.</summary>
+/// <param name="Delivered">Cards in <see cref="BoardColumn.Delivered"/> ("n of m delivered").</param>
+/// <param name="Total">Every task of the spec, the final-fix task included once proposed (M2-18).</param>
+/// <param name="Running">The lane's running line; null when the feature is neither running nor waiting.</param>
+/// <param name="Problems">Task files left out, tasks DONE on disk without their commit, Git that could not be read.</param>
+public sealed record LaneView(
+    string SpecId,
+    string Title,
+    SpecStatus Status,
+    FeatureActivity Activity,
+    IReadOnlyList<TaskCard> Cards,
+    int Delivered,
+    int Total,
+    RunningLine? Running,
+    SpendView Spend,
+    IReadOnlyList<ModelTokens> TokensPerModel,
+    IReadOnlyList<SpecProblem> Problems);
+
+/// <summary>One task on the lane.</summary>
+/// <param name="Attempt">The number of the latest attempt (0 before the first).</param>
+/// <param name="Rejections">Rejections counted so far (DLV-070; "3 of 3 rejected").</param>
+/// <param name="Commit">The integration commit when delivered (principle 3).</param>
+/// <param name="WaitingFor">The latest needs-you kind of a NEEDS_YOU task.</param>
+/// <param name="BlockCode">The block's machine code of a BLOCKED task (DLV-008).</param>
+public sealed record TaskCard(
+    string TaskId,
+    string Title,
+    BoardColumn Column,
+    CardBadge Badge,
+    DeliveryTaskStatus Status,
+    TaskPhase? Phase,
+    int Attempt,
+    int Rejections,
+    TaskTier? Tier,
+    string? Model,
+    decimal Usd,
+    string? Commit,
+    NeedsYouKind? WaitingFor,
+    string? BlockCode);
+
+public enum RunningKind
+{
+    /// <summary>The feature's run lock is live.</summary>
+    Running,
+
+    /// <summary>No run is live and a task waits for the human (NEEDS_YOU).</summary>
+    WaitingForYou,
+
+    /// <summary>No run is live and a task is BLOCKED.</summary>
+    Blocked,
+
+    /// <summary>No run is live and nothing waits: the next run resumes it.</summary>
+    Stopped,
+}
+
+/// <summary>The lane's running line as data; <see cref="TaskId"/> null while no task is in flight (planning the next, final verification).</summary>
+public sealed record RunningLine(RunningKind Kind, string? TaskId, int Attempt, TaskTier? Tier, string? Model, TaskPhase? Phase);
+
+/// <param name="CapUsd">The feature's spend cap when the caller knows it (a run setting, not on disk).</param>
+/// <param name="Fraction">Spend over cap, not clamped; null without a cap.</param>
+/// <param name="SkippedLines">Unreadable <c>spend.jsonl</c> lines (a line cut by a crash).</param>
+public sealed record SpendView(decimal Usd, decimal? CapUsd, double? Fraction, long Tokens, int SkippedLines);
+
+/// <summary>Input plus output tokens of one model across the feature, ordered by model name.</summary>
+public sealed record ModelTokens(string Model, long Tokens, decimal Usd);
+
+public enum QueueStatus
+{
+    /// <summary>Plan approved; starts when the active feature is delivered (M2-29).</summary>
+    Approved,
+
+    /// <summary>The planner is at work or waits for answers; no plan yet.</summary>
+    Planning,
+
+    /// <summary>A plan is written and waits for approval.</summary>
+    AwaitingApproval,
+
+    /// <summary>Also active (two active specs from before M2-29); it resumes after the active one.</summary>
+    Active,
+}
+
+/// <summary>A feature waiting its turn. Order is by spec id until M3-08 persists the queue order.</summary>
+/// <param name="Title">The spec's title, or the planner's request while no spec is written yet.</param>
+/// <param name="PlannerQuestions">Open questions from the planner (RPL-033).</param>
+public sealed record QueueItem(int Position, string SpecId, string Title, QueueStatus Status, int TaskCount, int PlannerQuestions);
+
+/// <summary>An idea: a spec folder with status IDEA (M3-08), a title and the date it was added as written.</summary>
+public sealed record IdeaItem(string SpecId, string Title, string? Date);
+
+/// <summary>Something that waits for the human: a NEEDS_YOU task (kind set), a BLOCKED task or a proposed final fix (code).</summary>
+public sealed record NeedsYouItem(string SpecId, string? TaskId, NeedsYouKind? Kind, string Code);
+
+/// <summary>A file or source that could not be read, with its stable code (DLV-008).</summary>
+public sealed record SpecProblem(string SpecId, string? File, string Code, string Detail);

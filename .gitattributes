@@ -1,0 +1,3 @@
+# M3-04: fixture data stays byte for byte as written (LF), on every checkout: the state files carry SHA-256 hashes of the
+# task files, and the tests edit these files by content.
+tests/fixtures/** -text

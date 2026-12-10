@@ -173,7 +173,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   live events; old state files load without it; spend totals per model (`SpendSummary.PerModel`)
   for the lane's tokens per model. No behaviour change to the gates. Tier complex. Deps none.
   Est. 350.
-- [ ] **M3-04** Board projection (Presentation, Linux): `ProjectSnapshot` read from spec and task
+- [x] **M3-04** Board projection (Presentation, Linux): `ProjectSnapshot` read from spec and task
   files, `state/<spec>.json`, `spend.jsonl` and Git (DONE from the integration commit, never from
   the file; principle 3); the mapping from task status and phase to the BLUEPRINT columns (Todo →
   Ready; executing or changes requested → Building; proving → Testing; reviewing, approved,
@@ -475,6 +475,54 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   the state on every task event, rejection and retry, Supervised wait and accept, last rejection, final verification,
   phase at seven crash points and the first move after resume, reconcile's mark-done, throwing listener, no listener,
   old-state JSON, phase round trip, `PerModel`, `ProofRunner` progress, planner questions, `setup-done`.
+- 2026-12-10: M3-04 written (Presentation, Linux; not yet reviewed). New `src/Kodemancer.Presentation` (`net10.0`, Hosting
+  only, no WinUI, no MVVM package yet: nothing here is a view model) and `tests/Kodemancer.Presentation.Tests`, both in
+  `Kodemancer.slnx`. `ProjectSnapshotReader.Read(repo, SnapshotOptions)` returns a `ProjectSnapshot` (project name, branch,
+  whether `.kodemancer` exists, the active `LaneView`, queue, ideas, needs-you items, spec problems) read only through
+  Core/Hosting readers: `SpecFolder.Load`, `StateStore`, `PlannerStore`, `SpendLog.Read` (`PerModel`), `ProjectGate.IsActive`
+  and `RunLock.IsLive` (probe injectable), `GitRefs.Tip` and `GitHistory.FindIntegrationCommit` on `kodemancer/<spec>`. Delivered
+  is the integration commit, never the file (principle 3): a commit with a non-DONE state is Delivered, DONE without the
+  commit stays in Reviewing with a `done_without_commit` lane problem. `BoardMapping.Place(status, phase, resume, integrated)`
+  is the tested table: Todo → Ready; then the phase wins when set (Executing → Building, Proving → Testing, Reviewing and
+  Integrating → Reviewing), a null phase maps by status (InProgress, ChangesRequested → Building; InReview, Approved,
+  Integrating → Reviewing); NEEDS_YOU and BLOCKED take their phase's column, else their resume status's, else Ready, with a
+  badge; integrated → Delivered whatever the rest; a test walks every status × phase × resume value. The lane carries
+  "n of m delivered" as numbers (the final-fix task counts once proposed), the running line as data (`RunningKind` Running
+  when the lock is live, on the first task in flight that is not waiting, since only that task waits; else Blocked,
+  WaitingForYou or Stopped; task, attempt, tier, model, phase), spend against cap (USD,
+  cap, unclamped fraction, skipped spend lines) and tokens per model ordered by model name. No display strings: words stay
+  the app's (premium bar 1); codes, ids, numbers and the user's titles travel. A corrupt or half-written file becomes a
+  `SpecProblem` (its Core code: `invalid_state`, `unterminated_front_matter`, `empty_proof`...) in place of what it would
+  draw, a bad task file is left off the lane and reported there, an unreadable folder is `io_error` for that spec only; only
+  a folder Git cannot open fails the read (`not_a_git_repository`). `IFileWatch` (real: `FileSystemFileWatch`, recursive,
+  renames count for atomic saves, buffer overflow → full reload) and `BoardFeed`: one read on `Start`, then a reread after a
+  250 ms quiet period when a board file moves (`.kodemancer/` except `logs/`, `.git/HEAD`, `.git/refs/`, `packed-refs`);
+  `BoardState` keeps the last good snapshot next to the coded error, a throwing reader becomes `reload_failed`, a watch that
+  cannot start leaves the board readable with `watch_failed`. `Changed` is raised on the timer's thread (M3-07 marshals it).
+  Fixtures: `Kodemancer.Testing/Repos/FixtureRepo` builds a real temp repository from data layers (`git.json` commits and
+  `files/` copied over, later layers winning; names no tool, M1-14) and `Fakes/ManualTimeProvider` drives the debounce
+  without real time; `git.json` may name the folder (the project name on screen). Data under `tests/fixtures/app/` (pinned
+  `-text` in `.gitattributes`: the state carries SHA-256 hashes of the LF task files): `invoicer` (specs 011 approved and
+  queued, 012 planned with T01-T05, 013 the planner's two questions, 014 the idea, `kodemancer/012` with the T01 and T02
+  integration commits), `invoicer-live` (frame 2: running, T03 IN_PROGRESS/EXECUTING at attempt 2, $4.68 of $15.00,
+  450k/742k/249k tokens) and `invoicer-blocked` (frame 5: T03 integrated, T04 BLOCKED after three rejections, phase REVIEWING
+  as `TaskRun.Reject` leaves it, so the Reviewing column the frame draws); proof lines are plain strings in the task files.
+  Frame 2's "Waiting for you" on T03 and its "1 needs you" are not on disk: a command approval waits live in the broker, and
+  a parked approval is saved only when the run ends (`TaskRun.Park` returns, the lock goes), so a live lock and a persisted
+  NEEDS_YOU never coexist for one run; M3-10 adds the badge from the broker's `PermissionRequested` events. A persisted
+  NEEDS_YOU (run ended) is tested separately: Building with the badge, WaitingForYou, a needs-you item. Core: `SpecHeader` (public front-matter read of `spec.md`, so an IDEA spec is told apart before
+  `SpecDocument.Parse` asks for sections) and `ProjectGate.Activity` made public. Judgment calls: the cap and the autonomy
+  mode are run settings (`deliver --max-usd`, `--autonomy`), not on disk, so the cap is a `SnapshotOptions` input and the mode
+  is left to the app; the idea format (status `IDEA`, `title`, `date`) is read here and written by M3-08; queue order is by
+  spec id until M3-08's `queue.json`; queue status: plan approved (state with an approval), planning (planner in Planning or
+  AwaitingAnswers, or no spec.md yet; title from the planner's request), awaiting approval (a spec.md the planner checked,
+  still DRAFT on disk because approval hashes it); planner questions count on the queue item, not in needs-you, as frame 2
+  draws "1 needs you" with 013's two questions open (M3-10 decides); the fixtures carry no `.kodemancer/.gitignore` (it would
+  ignore the fixture's own `specs/` and `state/` in this repository) and the fixture repository is never checked out (fine
+  for the read-only board; M3-07's in-process runner will need a checkout and the ignore file); titles follow the long
+  forms (frames 2 and 5 abbreviate T03 and T04 differently). For later: each read walks the history once per task
+  (`FindIntegrationCommit`), a cost for M3-09's one-second updates and M3-21's measurements. Full suite green on Linux:
+  Core 2820, Cli 146, Hosting 46, PowerShell 264, Presentation 65 (new), Testing 81, Shell 14.
 - 2026-12-10: M3-02 written. New `src/Kodemancer.Hosting` (`net10.0`, Core + PowerShell, no console) and
   `tests/Kodemancer.Hosting.Tests`, both in `Kodemancer.slnx` (so `scripts/test.sh` runs them unchanged). Moved with
   `git mv`: `CredentialStore.cs` (`ICredentialStore`, the guarded `WindowsCredentialStore`), `ModelBinder.cs`,

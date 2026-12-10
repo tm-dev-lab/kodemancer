@@ -1,0 +1,44 @@
+{
+  "name": "invoicer",
+  "head": "main",
+  "commits": [
+    {
+      "branch": "main",
+      "message": "Initial commit\n",
+      "files": {
+        "README.md": "# invoicer\n",
+        "src/invoices/repo.ts": "export {};\n"
+      }
+    },
+    {
+      "branch": "kodemancer/011",
+      "from": "main",
+      "message": "plan(011): approved spec and tasks",
+      "files": {
+        ".kodemancer/specs/011/spec.md": "---\nid: \"011\"\ntitle: Rate-limit login attempts\nstatus: DRAFT\n---\n\n## Context\nBrute-force attempts reach the login endpoint unthrottled.\n\n## Approach\nCount failures per account and address, lock out for a while, and tell the user.\n\n## Assumptions\n- The existing invoice store is the source of truth.\n\n## Global Acceptance Criteria\n1. Ten failed logins within a minute lock the account for 15 minutes.\n"
+      }
+    },
+    {
+      "branch": "kodemancer/012",
+      "from": "main",
+      "message": "plan(012): approved spec and tasks",
+      "files": {
+        ".kodemancer/specs/012/spec.md": "---\nid: \"012\"\ntitle: Export invoices as CSV\nstatus: DRAFT\n---\n\n## Context\nAccountants need every invoice of an account as one CSV file.\n\n## Approach\nA serializer, an export endpoint that streams in pages, a button on the invoice list and a README section.\n\n## Assumptions\n- The existing invoice store is the source of truth.\n\n## Global Acceptance Criteria\n1. GET /invoices/export returns every invoice of the account as CSV.\n2. 80,000 invoices export in under 150 MB of memory.\n3. The invoice list's Export button downloads the file from the endpoint.\n"
+      }
+    },
+    {
+      "branch": "kodemancer/012",
+      "message": "feat(012): T01 - CSV serializer\n\nKodemancer-Receipt: .kodemancer/specs/012/receipts/T01.json\n",
+      "files": {
+        "src/export/csv.ts": "export const CSV_HEADER = \"id,date,total\";\n"
+      }
+    },
+    {
+      "branch": "kodemancer/012",
+      "message": "feat(012): T02 - Export endpoint\n",
+      "files": {
+        "src/routes/export.ts": "export {};\n"
+      }
+    }
+  ]
+}

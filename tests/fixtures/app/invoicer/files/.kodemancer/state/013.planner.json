@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "spec_id": "013",
+  "request": "Multi-currency totals",
+  "phase": "AWAITING_ANSWERS",
+  "questions": [
+    {
+      "id": "Q1",
+      "text": "Which rate source converts the totals?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A daily rate file in the repository"
+        },
+        {
+          "id": "b",
+          "text": "The rate stored on each invoice"
+        }
+      ],
+      "recommended": "b",
+      "why": "The invoice keeps the rate it was issued with."
+    },
+    {
+      "id": "Q2",
+      "text": "Which currency do the totals use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The account's currency"
+        },
+        {
+          "id": "b",
+          "text": "A currency picked on screen"
+        }
+      ],
+      "recommended": "a",
+      "why": "One currency per account is what the data has today."
+    }
+  ],
+  "answers": [],
+  "turns": 1
+}
