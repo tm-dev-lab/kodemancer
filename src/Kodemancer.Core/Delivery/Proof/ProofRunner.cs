@@ -146,6 +146,10 @@ public sealed class ProofRunner
         {
             return Refuse(ProofCodes.InvalidEntry, tokenized.Error);
         }
+        if (ProofEntryCheck.TooComplex(tokens) is { } complex)
+        {
+            return Refuse(ProofCodes.TooComplex, $"`{entry}`: {complex}");
+        }
         if (ProofEntryCheck.DeniedCommand(tokens, _options.Policy) is { } denied)
         {
             return Refuse(ProofCodes.DeniedCommand, $"`{entry}`: {denied}");
@@ -197,8 +201,8 @@ public sealed class ProofRunner
             // DLV-048 before DLV-032. The capture already cut each stream (LTP-061 head and tail): the line on each side of
             // that cut is dropped, since a secret split there no longer looks like one (M2-06 review F-02). What is left is
             // redacted whole and only then cut to the tail, so this second cut never splits a secret.
-            var stdout = HeadTailBuffer.DropCutLines(raw.Stdout);
-            var stderr = HeadTailBuffer.DropCutLines(raw.Stderr);
+            var stdout = HeadTailBuffer.DropCutLines(raw.Stdout, raw.StdoutCut);
+            var stderr = HeadTailBuffer.DropCutLines(raw.Stderr, raw.StderrCut);
             var combined = stderr.Length == 0 ? stdout : stdout.Length == 0 ? stderr : stdout + "\n" + stderr;
             var tail = TransportRedactor.Utf8Tail(Redact(combined), _options.TailBytes);
             var run = new ProofRun(Redact(entry), raw.ExitCode, raw.Termination == CommandTermination.TimedOut,

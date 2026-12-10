@@ -15,6 +15,9 @@ public sealed class SecretRedactorTests
         { "keyword dense auth- 64 KiB", string.Concat(Enumerable.Repeat("auth-", 13_200)) },
         { "keyword dense token 64 KiB", string.Concat(Enumerable.Repeat("token", 13_200)) },
         { "keyword then long name no separator", "token" + string.Concat(Enumerable.Repeat("_x", 32_000)) },
+        { "authorization dense 64 KiB", string.Concat(Enumerable.Repeat("Authorization: ", 4_400)) },
+        { "authorization then long blank run", "Authorization: Basic" + new string(' ', 64 * 1024) },
+        { "digest then long line", "Authorization: Digest " + Base64Url(64 * 1024) },
     };
 
     [Theory]
@@ -40,6 +43,25 @@ public sealed class SecretRedactorTests
     [InlineData("token=[REDACTED]", "token=[REDACTED]")]
     public void Redact_SecretAssignments_StillMasked_LTP077(string text, string expected) =>
         Assert.Equal(expected, SecretRedactor.Redact(text));
+
+    [Theory]
+    [InlineData("Authorization: Basic abcdefgh", "Authorization: Basic [REDACTED]")]
+    [InlineData("authorization:basic YWxhZGRpbjpvcGVuc2VzYW1l", "authorization:basic [REDACTED]")]
+    [InlineData("Authorization: Bearer abc", "Authorization: Bearer [REDACTED]")]
+    [InlineData("Proxy-Authorization: Token t0k", "Proxy-Authorization: Token [REDACTED]")]
+    [InlineData("Authorization: Bearer abcdefgh:tail", "Authorization: Bearer [REDACTED]")]
+    [InlineData("Authorization: token " + "ghp_" + "Zq7Ab1Cd3Ef5Gh7Jk9Mn0Pq2Rs4:x", "Authorization: token [REDACTED]")]
+    [InlineData("curl -H \"Authorization: Basic abc\" https://h.test/x", "curl -H \"Authorization: Basic [REDACTED]\" https://h.test/x")]
+    [InlineData("{\"Authorization\": \"Basic abc\"}", "{\"Authorization\": \"Basic [REDACTED]\"}")]
+    [InlineData("Authorization: Digest username=\"u\", response=\"6629fae4\"\nnext", "Authorization: Digest [REDACTED]\nnext")]
+    [InlineData("a token bucket and basic auth docs", "a token bucket and basic auth docs")]
+    public void Redact_AuthorizationCredential_MaskedNotJustScheme_M2_22(string text, string expected)
+    {
+        var once = SecretRedactor.Redact(text);
+
+        Assert.Equal(expected, once);
+        Assert.Equal(once, SecretRedactor.Redact(once));
+    }
 
     [Fact]
     public void Redact_SecretAfterLongDashLine_StillMasked()

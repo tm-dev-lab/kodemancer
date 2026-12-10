@@ -1,13 +1,10 @@
-using System.Text;
-using Kodemancer.Core.Tools.Commands;
-
 namespace Kodemancer.Core.Permissions;
 
 /// <summary>
 /// Pure helpers over a token list: program canonicalization (LTP-056, LTP-068, LTP-071 Windows
 /// notes) and expansion of the commands hidden behind wrappers and shell code (LTP-058, LTP-068).
 /// </summary>
-public static class CommandShape
+public static partial class CommandShape
 {
     /// <summary>LTP-058: inner shell code is inspected up to this depth; deeper is opaque.</summary>
     public const int MaxDepth = 4;
@@ -79,80 +76,13 @@ public static class CommandShape
     }
 
     /// <summary>
-    /// The command itself plus every command it may run: after <c>VAR=x</c>, behind pass-through
-    /// wrappers (each token suffix), and inside <c>sh -c</c>, <c>cmd /c</c> and <c>powershell
-    /// -Command</c> code, split on <c>; &amp; |</c> and newlines, up to <see cref="MaxDepth"/>.
-    /// <paramref name="opaque"/> is set when some code could not be inspected.
-    /// </summary>
-    public static IReadOnlyList<IReadOnlyList<string>> Expand(IReadOnlyList<string> tokens, out bool opaque)
-    {
-        ArgumentNullException.ThrowIfNull(tokens);
-        var all = new List<IReadOnlyList<string>>();
-        var isOpaque = false;
-        Walk(tokens, 0, all, ref isOpaque);
-        opaque = isOpaque;
-        return all;
-    }
-
-    private static void Walk(IReadOnlyList<string> tokens, int depth, List<IReadOnlyList<string>> all, ref bool opaque)
-    {
-        if (tokens.Count == 0)
-        {
-            return;
-        }
-        if (depth > MaxDepth)
-        {
-            opaque = true;
-            return;
-        }
-        all.Add(tokens);
-        var start = 0;
-        while (start < tokens.Count && IsAssignment(tokens[start]))
-        {
-            start++;
-        }
-        if (start > 0)
-        {
-            Walk(tokens.Skip(start).ToList(), depth + 1, all, ref opaque);
-            return;
-        }
-        var name = PlainName(tokens[0]);
-        var code = InlineCode(name, tokens);
-        if (code is not null)
-        {
-            foreach (var segment in SplitSegments(code, ref opaque))
-            {
-                Walk(segment, depth + 1, all, ref opaque);
-            }
-        }
-        if (!CommandLists.IsWrapperOrInterpreter(name) && !CommandLists.IsPrivilegeProgram(name))
-        {
-            return;
-        }
-        // LTP-068: every token suffix from the 2nd token on; a suffix headed by another wrapper is expanded in turn.
-        for (var i = 1; i < tokens.Count; i++)
-        {
-            var suffix = tokens.Skip(i).ToList();
-            var head = PlainName(suffix[0]);
-            if (CommandLists.IsWrapperOrInterpreter(head) || CommandLists.IsPrivilegeProgram(head))
-            {
-                Walk(suffix, depth + 1, all, ref opaque);
-            }
-            else
-            {
-                all.Add(suffix);
-            }
-        }
-    }
-
-    /// <summary>
     /// M2-06 review F-01: the switch that makes this one command (not its wrapper suffixes) run code given on its own
     /// command line, or null. Stricter than the inspection in <see cref="Expand"/>, for callers that refuse rather than
     /// look inside: cmd <c>/c</c>, <c>/k</c>, <c>/r</c> in any case, attached (<c>/cdir</c>) or chained (<c>/s/c</c>);
     /// a shell's short option cluster holding <c>c</c> (<c>-c</c>, <c>-lc</c>, <c>-ec</c>; fish <c>-C</c> and
     /// <c>--command</c> too) before its first operand, skipping the value of an <c>o</c>/<c>O</c> cluster
     /// (<c>-euo pipefail -c</c>), so <c>bash scripts/test.sh -c Release</c> passes; and every PowerShell parameter that runs code or a script
-    /// (<see cref="PowerShellCodeParameter"/>).
+    /// (<see cref="PowerShellCodeParameter"/>); M2-22: <c>wsl</c> without <c>-e</c>/<c>--exec</c> (<see cref="WslShellCode"/>).
     /// </summary>
     public static string? InlineCodeSwitch(IReadOnlyList<string> tokens)
     {
@@ -170,6 +100,10 @@ public static class CommandShape
         if (name is "powershell" or "pwsh")
         {
             return tokens.Skip(1).FirstOrDefault(PowerShellCodeParameter);
+        }
+        if (name == "wsl")
+        {
+            return WslShellCode(tokens) is { } at ? tokens[at] : null;
         }
         if (!Shells.Contains(name))
         {
@@ -232,83 +166,46 @@ public static class CommandShape
             || "file".StartsWith(flag, StringComparison.Ordinal));
     }
 
-    private static string? InlineCode(string name, IReadOnlyList<string> tokens)
+    /// <summary>
+    /// M2-22: git runs an alias whose value starts with <c>!</c> through the shell, so <c>git -c "alias.p=!a; b" p</c> is
+    /// inline shell code. The reason, or null, for any <c>-c alias.*=!...</c> (separate or attached), any
+    /// <c>--config-env</c> on an <c>alias.*</c> key (its value comes from a variable the text does not show) and any
+    /// leading <c>GIT_CONFIG*</c> assignment (LTP-056 Windows note: configuration, aliases included, set from the
+    /// environment). Every token is scanned, not only the global options: a false match only costs a prompt.
+    /// </summary>
+    public static string? GitShellAlias(IReadOnlyList<string> tokens)
     {
-        for (var i = 1; i < tokens.Count; i++)
+        ArgumentNullException.ThrowIfNull(tokens);
+        var start = 0;
+        for (; start < tokens.Count && IsAssignment(tokens[start]); start++)
+        {
+            if (tokens[start].StartsWith("GIT_CONFIG", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"`{tokens[start][..tokens[start].IndexOf('=', StringComparison.Ordinal)]}` sets git configuration, which can define aliases that run shell code (LTP-056)";
+            }
+        }
+        if (start >= tokens.Count || PlainName(tokens[start]) != "git")
+        {
+            return null;
+        }
+        for (var i = start + 1; i < tokens.Count; i++)
         {
             var t = tokens[i];
-            var lower = t.ToLowerInvariant();
-            if (Shells.Contains(name) && t.Length > 1 && t[0] == '-' && t[1] != '-' && t.Contains('c', StringComparison.Ordinal))
+            var next = i + 1 < tokens.Count ? tokens[i + 1] : string.Empty;
+            var setting = t == "-c" ? next : t.StartsWith("-c", StringComparison.Ordinal) ? t[2..] : null;
+            var eq = setting?.IndexOf('=', StringComparison.Ordinal) ?? -1;
+            var shellAlias = setting is not null && eq > 0 && IsAliasKey(setting) && setting[(eq + 1)..].TrimStart().StartsWith('!');
+            var envAlias = t == "--config-env" ? IsAliasKey(next)
+                : t.StartsWith("--config-env=", StringComparison.Ordinal) && IsAliasKey(t["--config-env=".Length..]);
+            if (shellAlias || envAlias)
             {
-                return i + 1 < tokens.Count ? tokens[i + 1] : string.Empty;
-            }
-            if (name == "cmd" && (lower is "/c" or "/k" or "/r"))
-            {
-                return string.Join(' ', tokens.Skip(i + 1));
-            }
-            if (name is "powershell" or "pwsh" && lower.Length > 1 && lower[0] == '-' && "-commandwithargs".StartsWith(lower, StringComparison.Ordinal))
-            {
-                return string.Join(' ', tokens.Skip(i + 1));
+                return $"git option `{t}` defines an alias that runs shell code (LTP-056)";
             }
         }
         return null;
     }
 
-    private static List<IReadOnlyList<string>> SplitSegments(string code, ref bool opaque)
-    {
-        var segments = new List<IReadOnlyList<string>>();
-        var current = new StringBuilder();
-        char? quote = null;
-        foreach (var c in code)
-        {
-            if (quote is { } q)
-            {
-                if (c == q)
-                {
-                    quote = null;
-                }
-                current.Append(c);
-                continue;
-            }
-            if (c is '"' or '\'')
-            {
-                quote = c;
-                current.Append(c);
-                continue;
-            }
-            if (c is ';' or '&' or '|' or '\n' or '\r')
-            {
-                Flush(current, segments, ref opaque);
-                continue;
-            }
-            current.Append(c);
-        }
-        if (quote is not null)
-        {
-            opaque = true;
-        }
-        Flush(current, segments, ref opaque);
-        return segments;
-    }
-
-    private static void Flush(StringBuilder current, List<IReadOnlyList<string>> segments, ref bool opaque)
-    {
-        var text = current.ToString().Trim().TrimStart('(', '{', '\\', '@', '!').Trim();
-        current.Clear();
-        if (text.Length == 0)
-        {
-            return;
-        }
-        var tokens = CommandTokenizer.Tokenize(text);
-        if (tokens.TryGetValue(out var list))
-        {
-            segments.Add(list);
-        }
-        else
-        {
-            opaque = true;
-        }
-    }
+    private static bool IsAliasKey(string setting) => setting.TrimStart().StartsWith("alias.", StringComparison.OrdinalIgnoreCase);
 
     private static string StripExtension(string name)
     {

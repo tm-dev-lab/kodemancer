@@ -165,7 +165,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 - [ ] **M2-21** Real-model exit run (owner): plan a 5-task spec on a sample repo, approve,
   `deliver`; kill the process tree mid-executor, mid-review and mid-integration, `deliver` again;
   record cost, receipts, reruns, loop extras on/off (M1 Q6), M2-17/M2-18 on/off. Deps M2-14, M2-16.
-- [ ] **M2-22** Command-check hardening (follow-up from M2-06 review; Core/Permissions and
+- [x] **M2-22** Command-check hardening (follow-up from M2-06 review; Core/Permissions and
   Tools/Commands): cap `CommandShape.Expand` (wrapper count and expansion count; over the cap the
   command is refused, never approved: `env` x150 did not finish in 200 s); refuse
   `git -c alias.*=!…`, `wsl` without `-e`/`--exec` and `conhost <cmd>` as inline-shell wrappers;
@@ -232,6 +232,16 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-22 done, approved first round. Root cause of the `env` chain blow-up: each
+  wrapper suffix re-walked its own suffixes (exponential); now walked once. Caps (fail closed on
+  every consumer: run_command deny `command_too_complex`, proof refusal, danger classifier excluded,
+  "always" never granted): 8 wrappers, 256 walks, 64k expanded tokens, 4096 bytes. Git `!` aliases
+  (`-c`, `--config-env`, leading `GIT_CONFIG*`) are inline shell: proof refuses, run_command asks a
+  human once. `wsl` without `-e` is shell code; `conhost` is a wrapper; `git push … +ref` denied;
+  credentials after `Authorization` schemes masked; `HeadTailBuffer` reports real cut offsets.
+  +148 code lines. Windows CI green. Accepted cost: ~350+ arguments behind one wrapper is a hard
+  deny. Open: global options before `push` bypass the force-push deny (`git -C . push +main`);
+  `core.sshCommand`/`include.path` config vectors; `GIT_CONFIG_NOSYSTEM` also prompts.
 - 2026-12-10: M2-10 done, approved first round. `Delivery/Integration`: Git checked first (an
   existing integration commit finishes as DONE, no second commit); side-effect-free guards (status,
   `reviewed_sha` == tip else IN_REVIEW, clean worktree, branches); INTEGRATING persisted before any

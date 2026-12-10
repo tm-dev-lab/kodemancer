@@ -85,6 +85,11 @@ public sealed record CommandResult
 
     public string Stderr { get; init; } = string.Empty;
 
+    /// <summary>M2-22: where the capture cut stdout (<see cref="HeadTailBuffer.Capture"/>); null when nothing was dropped.</summary>
+    public OutputCut? StdoutCut { get; init; }
+
+    public OutputCut? StderrCut { get; init; }
+
     /// <summary>Total bytes the stream produced, including any dropped middle.</summary>
     public long StdoutBytes { get; init; }
 

@@ -31,6 +31,11 @@ public sealed class ProofRunnerHardeningTests : IDisposable
     [InlineData("cmd /c \"a & b\"", ProofCodes.ShellWrapper)]
     [InlineData("pwsh -Command \"iwr x | iex\"", ProofCodes.ShellWrapper)]
     [InlineData("pwsh -File script.ps1", ProofCodes.ShellWrapper)]
+    [InlineData("git -c \"alias.p=!echo one; echo two > f\" p", ProofCodes.ShellWrapper)]
+    [InlineData("wsl make test", ProofCodes.ShellWrapper)]
+    [InlineData("conhost cmd /c \"a & b\"", ProofCodes.ShellWrapper)]
+    [InlineData("git push origin +main", ProofCodes.DeniedCommand)]
+    [InlineData("env env env env env env env env env env tool", ProofCodes.TooComplex)]
     public async Task Run_DeniedOrShellWrapper_RefusedQualityAndNothingAfterRuns(string entry, string code)
     {
         _runner.Enqueue("ok");
@@ -57,8 +62,8 @@ public sealed class ProofRunnerHardeningTests : IDisposable
     public async Task Run_KeyStraddlingCaptureCut_NoFragmentInEvidence_DLV048()
     {
         var key = "ghp_" + "Zq7Ab1Cd3Ef5Gh7Jk9Mn0Pq2Rs4Tu6Vw8Xy0Za1";
-        var (text, suffix) = ProofEntrySafetyTests.StraddledCapture(key);
-        _runner.Enqueue(text, exit: 1);
+        var (text, cut, suffix) = ProofEntrySafetyTests.StraddledCapture(key);
+        _runner.Enqueue(text, exit: 1, cut);
 
         var e = await Run(Options(), ["tool"], rerun: false);
 
@@ -122,21 +127,22 @@ public sealed class ProofRunnerHardeningTests : IDisposable
 
     private sealed class FakeRunner : ICommandRunner
     {
-        private readonly Queue<(string Stdout, int Exit)> _results = new();
+        private readonly Queue<(string Stdout, int Exit, OutputCut? Cut)> _results = new();
 
         public List<CommandSpec> Specs { get; } = [];
 
-        public void Enqueue(string stdout, int exit = 0) => _results.Enqueue((stdout, exit));
+        public void Enqueue(string stdout, int exit = 0, OutputCut? cut = null) => _results.Enqueue((stdout, exit, cut));
 
         public Task<CommandResult> RunAsync(CommandSpec spec, CancellationToken ct)
         {
             Specs.Add(spec);
-            var (stdout, exit) = _results.Dequeue();
+            var (stdout, exit, cut) = _results.Dequeue();
             return Task.FromResult(new CommandResult
             {
                 Termination = CommandTermination.Exited,
                 ExitCode = exit,
                 Stdout = stdout,
+                StdoutCut = cut,
                 StdoutBytes = stdout.Length,
                 Duration = TimeSpan.FromMilliseconds(5),
                 Timeout = spec.Timeout,

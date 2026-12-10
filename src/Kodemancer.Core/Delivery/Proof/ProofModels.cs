@@ -74,6 +74,9 @@ public static class ProofCodes
     /// <summary>M2-06 review F-01: the entry hands code to a shell, cmd or PowerShell (<see cref="ProofEntryCheck.ShellWrapper"/>).</summary>
     public const string ShellWrapper = "shell_wrapper";
 
+    /// <summary>M2-22: the entry is past the wrapper and expansion caps (<see cref="ProofEntryCheck.TooComplex"/>).</summary>
+    public const string TooComplex = CommandShape.TooComplexCode;
+
     /// <summary>The entry cannot be tokenized or its program or arguments break LTP-053/LTP-054.</summary>
     public const string InvalidEntry = "invalid_entry";
 

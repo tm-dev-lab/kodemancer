@@ -50,6 +50,9 @@ public sealed record Evaluation(Verdict Verdict, string? Reason = null)
     /// <summary>See <see cref="HumanOnly"/>.</summary>
     public bool OnceOnly { get; init; }
 
+    /// <summary>A stable code for callers that report one (<see cref="CommandShape.TooComplexCode"/>); null otherwise.</summary>
+    public string? Code { get; init; }
+
     /// <summary>A Deny that counts for LTP-018; false for the elevation guidance.</summary>
     public bool IsDenial { get; init; } = true;
 }

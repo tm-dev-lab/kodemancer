@@ -96,10 +96,10 @@ public sealed class ProofEntrySafetyTests
     public void DropCutLines_KeyStraddlingTailStart_SuffixGoneLaterLinesKept()
     {
         var key = "ghp_" + "Zq7Ab1Cd3Ef5Gh7Jk9Mn0Pq2Rs4Tu6Vw8Xy0Za1";
-        var (text, suffix) = StraddledCapture(key);
+        var (text, cut, suffix) = StraddledCapture(key);
         Assert.Contains(suffix, text, StringComparison.Ordinal); // The capture really cut inside the key.
 
-        var dropped = HeadTailBuffer.DropCutLines(text);
+        var dropped = HeadTailBuffer.DropCutLines(text, cut);
         var redacted = SecretRedactor.Redact(dropped);
 
         Assert.DoesNotContain(suffix, redacted, StringComparison.Ordinal);
@@ -117,15 +117,49 @@ public sealed class ProofEntrySafetyTests
         // One long line crosses the head's end: its kept start is a fragment and goes.
         buffer.Append(Encoding.UTF8.GetBytes("first\n" + new string('h', head) + "\n" + new string('m', 200_000) + "\nend\n"));
 
-        var dropped = HeadTailBuffer.DropCutLines(buffer.ToText());
+        var (text, cut) = buffer.Capture();
+        var dropped = HeadTailBuffer.DropCutLines(text, cut);
 
         Assert.StartsWith("first\n[…", dropped, StringComparison.Ordinal);
         Assert.EndsWith("\nend\n", dropped, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void DropCutLines_NoMarker_Unchanged() =>
-        Assert.Equal("a\nb", HeadTailBuffer.DropCutLines("a\nb"));
+    public void DropCutLines_ForgedMarkerAlignedAtHeadEnd_RealCutLineStillDropped_M2_22()
+    {
+        // M2-06 review probe: the child ends the head with a marker without its final line break, so the real marker's
+        // leading break completed the forged one, and a search by text dropped the real marker's line instead of the
+        // tail's cut line. The cut position comes from the capture now.
+        var key = "ghp_" + "Zq7Ab1Cd3Ef5Gh7Jk9Mn0Pq2Rs4Tu6Vw8Xy0Za1";
+        var (text, cut, suffix) = StraddledCapture(key, forgedAtHeadEnd: true);
+        Assert.Contains("\n[… 5 bytes omitted …]\n[… ", text, StringComparison.Ordinal);
+        Assert.Contains(suffix, text, StringComparison.Ordinal);
+
+        var redacted = SecretRedactor.Redact(HeadTailBuffer.DropCutLines(text, cut));
+
+        Assert.DoesNotContain(suffix, redacted, StringComparison.Ordinal);
+        Assert.EndsWith(LastLine, redacted, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Capture_CutOffsets_FrameTheMarkerAndMatchToText()
+    {
+        var buffer = new HeadTailBuffer(16);
+        buffer.Append(Encoding.UTF8.GetBytes("abcd" + new string('x', 40) + "wxyz0123456\n"));
+
+        var (text, cut) = buffer.Capture();
+
+        Assert.Equal(buffer.ToText(), text);
+        Assert.NotNull(cut);
+        Assert.Equal("abcd", text[..cut.Value.HeadEnd]);
+        Assert.Equal("\n[… 40 bytes omitted …]\n", text[cut.Value.HeadEnd..cut.Value.TailStart]);
+        Assert.Equal("wxyz0123456\n", text[cut.Value.TailStart..]);
+        Assert.Null(new HeadTailBuffer(16).Capture().Cut);
+    }
+
+    [Fact]
+    public void DropCutLines_NoCut_Unchanged() =>
+        Assert.Equal("a\nb\n[… 5 bytes omitted …]\nc", HeadTailBuffer.DropCutLines("a\nb\n[… 5 bytes omitted …]\nc", null));
 
     [Fact]
     public void Signature_PortsAfterHostsNormalize_LineNumbersDoNot_DLV034()
@@ -143,11 +177,16 @@ public sealed class ProofEntrySafetyTests
     /// A real <see cref="HeadTailBuffer"/> capture whose tail window starts inside <paramref name="key"/>; also returns the
     /// key's part that falls inside the tail.
     /// </summary>
-    internal static (string Text, string Suffix) StraddledCapture(string key)
+    internal static (string Text, OutputCut? Cut, string Suffix) StraddledCapture(string key, bool forgedAtHeadEnd = false)
     {
         var tailBytes = HeadTailBuffer.DefaultCapacity - (HeadTailBuffer.DefaultCapacity / 4);
         const int inTail = 19;
         var sb = new StringBuilder();
+        if (forgedAtHeadEnd)
+        {
+            const string forged = "\n[… 5 bytes omitted …]";
+            sb.Append('f', (HeadTailBuffer.DefaultCapacity / 4) - Encoding.UTF8.GetByteCount(forged)).Append(forged);
+        }
         for (var i = 0; i < 300; i++)
         {
             sb.Append(new string('a', 99)).Append('\n');
@@ -162,7 +201,8 @@ public sealed class ProofEntrySafetyTests
         sb.Append(new string('y', (filler % 100) - 1)).Append('\n').Append(LastLine);
         var buffer = new HeadTailBuffer();
         buffer.Append(Encoding.UTF8.GetBytes(sb.ToString()));
-        return (buffer.ToText(), key[^inTail..]);
+        var (text, cut) = buffer.Capture();
+        return (text, cut, key[^inTail..]);
     }
 
     private static IReadOnlyList<string> Tokens(string entry) => CommandTokenizer.Tokenize(entry).Value;

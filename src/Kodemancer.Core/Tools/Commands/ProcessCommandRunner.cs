@@ -136,8 +136,8 @@ public abstract class ProcessCommandRunner : ICommandRunner
             evidence = LimitEvidence.JobNotification;
         }
         var exitCode = running.Exit.IsCompletedSuccessfully ? running.Exit.Result : (int?)null;
-        var outText = stdout.ToText();
-        var errText = stderr.ToText();
+        var (outText, outCut) = stdout.Capture();
+        var (errText, errCut) = stderr.Capture();
         if (termination == CommandTermination.Exited && exitCode is not 0
             && LimitMarkers.Classify(errText + "\n" + outText) is { } suspected)
         {
@@ -150,6 +150,8 @@ public abstract class ProcessCommandRunner : ICommandRunner
             ExitCode = exitCode,
             Stdout = outText,
             Stderr = errText,
+            StdoutCut = outCut,
+            StderrCut = errCut,
             StdoutBytes = stdout.TotalBytes,
             StderrBytes = stderr.TotalBytes,
             Duration = duration,

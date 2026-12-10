@@ -59,6 +59,8 @@ public static partial class SecretRedactor
         }
         r = KnownPrefixes().Replace(r, Mask);
         r = Bearer().Replace(r, m => m.Groups[1].Value + Mask);
+        r = AuthorizationHeader().Replace(r, m => m.Groups[1].Value + Mask);
+        r = DigestHeader().Replace(r, m => m.Groups[1].Value + Mask);
         r = UrlCredentials().Replace(r, m => m.Groups[1].Value + Mask + "@");
         r = SecretAssignment().Replace(r, m => m.Groups[1].Value + Mask);
         return r;
@@ -95,6 +97,18 @@ public static partial class SecretRedactor
     [GeneratedRegex(@"(?i)(\bbearer\s+)[A-Za-z0-9._~+/=\-]{8,}", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex Bearer();
 
+    /// <summary>
+    /// M2-22: the credential after an <c>Authorization</c> or <c>Proxy-Authorization</c> scheme, of any length (the
+    /// assignment rule alone masked only the scheme word, leaving <c>Basic abcdefgh</c>'s credential). Anchored on the
+    /// header name, so prose such as "token bucket" is untouched. Linear: one keyword, bounded separators.
+    /// </summary>
+    [GeneratedRegex(@"(?i)(\b(?:proxy-)?authorization[""']?\s*[=:]\s*[""']?(?:basic|bearer|token|negotiate|ntlm)\s+)[^\s""']+", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex AuthorizationHeader();
+
+    /// <summary>M2-22: Digest credentials are several parameters (<c>response="..."</c>); the rest of the line is masked.</summary>
+    [GeneratedRegex(@"(?i)(\b(?:proxy-)?authorization[""']?\s*[=:]\s*[""']?digest\s+)[^\r\n]+", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex DigestHeader();
+
     [GeneratedRegex(@"(://[^/\s:@]+:)[^@\s/]+@", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex UrlCredentials();
 
@@ -104,6 +118,6 @@ public static partial class SecretRedactor
     /// the name is at most <see cref="MaxNameTail"/> characters, so each position costs a bounded amount of work; the
     /// former <c>\b[...]*keyword[...]*</c> form backtracked quadratically on long <c>a-a-a-</c> or base64url runs.
     /// </summary>
-    [GeneratedRegex(@"(?i)((?:password|passwd|secret|token|api[_\-]?key|apikey|access[_\-]?key|private[_\-]?key|auth)[A-Za-z0-9_\-]{0,64}\s*[=:]\s*)(?!\[REDACTED\])[^\s""']+", RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"(?i)((?:password|passwd|secret|token|api[_\-]?key|apikey|access[_\-]?key|private[_\-]?key|auth)[A-Za-z0-9_\-]{0,64}\s*[=:]\s*)(?!\[REDACTED\]|(?:basic|bearer|token|digest|negotiate|ntlm)\s+\[REDACTED\])[^\s""']+", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex SecretAssignment();
 }

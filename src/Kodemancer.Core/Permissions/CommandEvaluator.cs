@@ -42,7 +42,11 @@ public static class CommandEvaluator
         {
             return Evaluation.Denied(structural);
         }
-        var expanded = CommandShape.Expand(tokens, out var opaque);
+        var expanded = CommandShape.Expand(tokens, out var opaque, out var overCap);
+        if (overCap)
+        {
+            return TooComplex;
+        }
         if (ProgramRules.CheckPrivilege(expanded) is { } privilege)
         {
             return Evaluation.Guidance(privilege);
@@ -63,7 +67,8 @@ public static class CommandEvaluator
                 return Evaluation.Denied($"the command matches the denied pattern `{pattern}` (LTP-068)");
             }
             // Market audit Q7: a whitelist miss asks, but every later subcommand is still checked for denials.
-            ask ??= ProgramRules.CheckWhitelist(cmd, role);
+            // M2-22: so does a git alias that runs shell code; never Allow, whatever the allowlist says.
+            ask ??= CommandShape.GitShellAlias(cmd) ?? ProgramRules.CheckWhitelist(cmd, role);
         }
         if (ask is not null)
         {
@@ -83,8 +88,9 @@ public static class CommandEvaluator
     }
 
     /// <summary>
-    /// The hard steps of <see cref="Evaluate"/> alone, over every wrapper expansion (M1-18b review F-03): privilege
-    /// (LTP-058, guidance), encoded PowerShell (LTP-069) and denied patterns (LTP-068). Null when none applies.
+    /// The hard steps of <see cref="Evaluate"/> alone, over every wrapper expansion (M1-18b review F-03): the expansion
+    /// caps (M2-22, <see cref="TooComplex"/>), privilege (LTP-058, guidance), encoded PowerShell (LTP-069) and denied
+    /// patterns (LTP-068). Null when none applies.
     /// </summary>
     public static Evaluation? HardCheck(IReadOnlyList<string> tokens, CommandPolicy policy)
     {
@@ -94,7 +100,11 @@ public static class CommandEvaluator
         {
             return null;
         }
-        var expanded = CommandShape.Expand(tokens, out _);
+        var expanded = CommandShape.Expand(tokens, out _, out var overCap);
+        if (overCap)
+        {
+            return TooComplex;
+        }
         if (ProgramRules.CheckPrivilege(expanded) is { } privilege)
         {
             return Evaluation.Guidance(privilege);
@@ -112,6 +122,9 @@ public static class CommandEvaluator
         }
         return null;
     }
+
+    /// <summary>M2-22: over the expansion caps the command cannot be checked, so it is denied, never approved (fail closed).</summary>
+    public static Evaluation TooComplex { get; } = Evaluation.Denied(CommandShape.TooComplexReason) with { Code = CommandShape.TooComplexCode };
 
     /// <summary>LTP-071: every token is plain and the whole command matches an allowed glob (program token raw, see <see cref="CommandShape.ProgramForAllow"/>).</summary>
     public static bool IsAllowlisted(IReadOnlyList<string> tokens, IReadOnlyList<string> allowed, bool windows)

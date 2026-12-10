@@ -48,7 +48,11 @@ public static class DangerClassifier
         {
             return Excluded("empty command or control characters (LTP-081)");
         }
-        var expanded = CommandShape.Expand(tokens, out var opaque);
+        var expanded = CommandShape.Expand(tokens, out var opaque, out var overCap);
+        if (overCap)
+        {
+            return Excluded(CommandShape.TooComplexReason);
+        }
         foreach (var cmd in expanded)
         {
             if (Exclusion(cmd) is { } reason)
@@ -92,6 +96,10 @@ public static class DangerClassifier
         var args = cmd.Skip(1).ToList();
         var lower = args.Select(a => a.ToLowerInvariant()).ToList();
         var sub = lower.FirstOrDefault(a => !a.StartsWith('-')) ?? string.Empty;
+        if (CommandShape.GitShellAlias(cmd) is { } alias)
+        {
+            return alias; // M2-22: never cleared by the judge.
+        }
         if (cmd.Any(t => PrivilegeWords.Contains(CommandShape.PlainName(t))))
         {
             return "privilege program named in the command (LTP-081)";

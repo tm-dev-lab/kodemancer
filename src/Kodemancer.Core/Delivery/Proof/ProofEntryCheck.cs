@@ -9,7 +9,8 @@ namespace Kodemancer.Core.Delivery.Proof;
 /// <see cref="Tools.Commands.CommandTokenizer"/> (single and double, no escapes): <c>"a|b"</c> is an ordinary argument.
 /// The token checks close what quoting leaves open (M2-06 review F-01): proof entries come from agent-written task files,
 /// are self-approved in Autonomous mode and rerun by integration and final verification without a plan check, so the
-/// runner enforces them itself. Pure; M2-05 reuses all three.
+/// runner enforces them itself. Pure; M2-05 reuses all four. M2-22: <c>wsl</c> without <c>--exec</c>, <c>conhost</c> and a
+/// git <c>!</c> alias count as inline shell code; a command past the expansion caps is refused by every check.
 /// </summary>
 public static class ProofEntryCheck
 {
@@ -50,6 +51,17 @@ public static class ProofEntryCheck
     }
 
     /// <summary>
+    /// M2-22: the command passes the expansion caps of <see cref="CommandShape.Expand(IReadOnlyList{string}, out bool, out bool)"/>
+    /// (<see cref="CommandShape.MaxWrapperChain"/>, <see cref="CommandShape.MaxExpansions"/>, the byte limit). The reason, or null.
+    /// </summary>
+    public static string? TooComplex(IReadOnlyList<string> tokens)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        CommandShape.Expand(tokens, out _, out var overCap);
+        return overCap ? CommandShape.TooComplexReason : null;
+    }
+
+    /// <summary>
     /// The hard denials of the permission layer (M1-18b <see cref="CommandEvaluator.HardCheck"/>): privilege programs
     /// (LTP-058), encoded PowerShell (LTP-069) and the built-in plus <paramref name="policy"/> denied patterns (LTP-068),
     /// over every wrapper expansion. The reason, or null. Guidance (<c>sudo</c>) is a refusal here too.
@@ -69,8 +81,17 @@ public static class ProofEntryCheck
     public static string? ShellWrapper(IReadOnlyList<string> tokens)
     {
         ArgumentNullException.ThrowIfNull(tokens);
-        foreach (var cmd in CommandShape.Expand(tokens, out _))
+        var expanded = CommandShape.Expand(tokens, out _, out var overCap);
+        if (overCap)
         {
+            return CommandShape.TooComplexReason; // M2-22: fail closed even when called alone.
+        }
+        foreach (var cmd in expanded)
+        {
+            if (CommandShape.GitShellAlias(cmd) is { } alias)
+            {
+                return alias;
+            }
             var program = CommandShape.PlainName(cmd[0]);
             var flag = CommandShape.InlineCodeSwitch(cmd);
             if (flag is null && program is "powershell" or "pwsh" && cmd.Count > 1)

@@ -11,6 +11,8 @@ public static class CommandLists
         // Windows note (LTP-070).
         "cmd", "powershell", "pwsh", "wscript", "cscript", "mshta", "rundll32", "regsvr32", "msiexec", "start",
         "wsl", "forfiles", "schtasks", "invoke-expression", "iex", "start-process", "runas", "gsudo", "psexec", "psexec64",
+        // M2-22: `conhost <program> ...` starts the program, so `conhost cmd /c ...` is inline shell code.
+        "conhost",
     };
 
     /// <summary>LTP-070 INTERPRETERS plus the Windows additions; <c>python*</c>/<c>pypy*</c> by prefix.</summary>
@@ -38,6 +40,8 @@ public static class CommandLists
         "mkfs*", "dd * of=/dev/*", "shutdown*", "reboot*", "halt*", "poweroff*", "format *", "diskpart*", "bcdedit*",
         "vssadmin delete*", "wmic shadowcopy delete*", "cipher /w*", "chmod -r 777 /",
         "git push --force*", "git push -f*", "git push * --force*", "git push * -f*", "reg delete hk*",
+        // M2-22: a `+` refspec (`+main`, `+src:dst`) forces that ref exactly as `--force` does.
+        "git push +*", "git push * +*",
     ];
 
     public static bool IsInterpreter(string name) =>
