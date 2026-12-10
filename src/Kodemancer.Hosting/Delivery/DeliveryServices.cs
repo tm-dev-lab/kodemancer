@@ -47,7 +47,9 @@ public sealed record UnblockOutcome(string? TaskId, DeliveryTaskStatus TaskStatu
 public static class DeliveryService
 {
     /// <summary>Opens the repository, loads the spec and the config and checks every tier binds before anything runs.</summary>
-    public static Result<PreparedDelivery, HostingError> Prepare(HostContext host, string repo, DeliverySettings settings, string? configPath, Func<ModelCatalog> catalog)
+    /// <param name="listeners">M3-07: the app's live listeners and approval broker; null for the CLI.</param>
+    public static Result<PreparedDelivery, HostingError> Prepare(HostContext host, string repo, DeliverySettings settings, string? configPath, Func<ModelCatalog> catalog,
+        DeliveryListeners? listeners = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(settings);
@@ -55,13 +57,14 @@ public static class DeliveryService
         var opened = DeliveryRepo.Open(host, repo);
         if (!opened.TryGetValue(out var main))
             return HostingError.Of(opened.Error);
-        var prepared = Prepare(host, main, settings, configPath, catalog);
+        var prepared = Prepare(host, main, settings, configPath, catalog, listeners);
         if (!prepared.IsSuccess)
             main.Dispose();
         return prepared;
     }
 
-    private static Result<PreparedDelivery, HostingError> Prepare(HostContext host, GitRepository main, DeliverySettings settings, string? configPath, Func<ModelCatalog> catalog)
+    private static Result<PreparedDelivery, HostingError> Prepare(HostContext host, GitRepository main, DeliverySettings settings, string? configPath, Func<ModelCatalog> catalog,
+        DeliveryListeners? listeners)
     {
         var repo = main.WorkingDirectory ?? main.OpenedPath;
         var paths = new DeliveryPaths(repo);
@@ -76,7 +79,7 @@ public static class DeliveryService
         var binder = new ModelBinder(file.Config, catalog(), host, null);
         if (DeliveryComposer.Unbound(binder, folder.Tasks.Tasks) is { } unbound)
             return HostingError.Of(unbound);
-        var built = DeliveryComposer.Build(settings, host, main, paths, binder);
+        var built = DeliveryComposer.Build(settings, host, main, paths, binder, listeners);
         if (!built.TryGetValue(out var runner))
             return HostingError.Of(built.Error);
         var runTasks = folder.RunTasks(paths);

@@ -28,8 +28,16 @@ public sealed class FixtureRepo : IDisposable
     /// <summary>The working folder (the repository root).</summary>
     public string Root { get; }
 
-    /// <summary>Builds a repository from <paramref name="layers"/> (folder paths), in order.</summary>
-    public static FixtureRepo Build(params string[] layers)
+    /// <summary>Builds a repository from <paramref name="layers"/> (folder paths), in order. HEAD's tree is not checked out.</summary>
+    public static FixtureRepo Build(params string[] layers) => Build(checkout: false, layers);
+
+    /// <summary>
+    /// M3-07: as <see cref="Build(string[])"/>, with HEAD's tree checked out (index and working folder) before the layers'
+    /// <c>files/</c> are copied over, so a delivery run sees a clean working folder (worktrees, the base hand-off).
+    /// </summary>
+    public static FixtureRepo BuildCheckedOut(params string[] layers) => Build(checkout: true, layers);
+
+    private static FixtureRepo Build(bool checkout, string[] layers)
     {
         ArgumentNullException.ThrowIfNull(layers);
         var data = new List<GitData>();
@@ -55,6 +63,8 @@ public sealed class FixtureRepo : IDisposable
             {
                 var head = data.Select(d => Apply(repo, d)).LastOrDefault(h => h is not null) ?? "main";
                 repo.Refs.UpdateTarget("HEAD", "refs/heads/" + head);
+                if (checkout && repo.Head.Tip is { } tip)
+                    repo.Reset(ResetMode.Hard, tip);
             }
             foreach (var layer in layers)
                 CopyTree(Path.Combine(layer, "files"), root);

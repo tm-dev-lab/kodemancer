@@ -31,6 +31,22 @@ public sealed record DeliverySettings(string SpecId)
 }
 
 /// <summary>
+/// M3-07: the live listeners of an in-process run (the app's <c>ProjectSession</c>); the CLI passes none. Without
+/// <see cref="Human"/> an executor's first approval request parks the task as Needs you (Decision Log "Unattended approvals").
+/// </summary>
+public sealed record DeliveryListeners
+{
+    /// <summary>M3-03: task phase, proof, review, spend and the rest; none by default.</summary>
+    public IDeliveryEvents? Events { get; init; }
+
+    /// <summary>The human who answers command approvals while the run waits (the app's broker).</summary>
+    public IApprovalBroker? Human { get; init; }
+
+    /// <summary>Where the executors' permission events go (requested, resolved, auto-approved...).</summary>
+    public IPermissionEventSink? Permissions { get; init; }
+}
+
+/// <summary>
 /// M2-13 (moved by M3-02): a thin composition of the Core runner (M2-11/12), the executor, proof, reviewer and
 /// integration services, bound to models exactly as <c>run</c> binds them.
 /// </summary>
@@ -55,8 +71,9 @@ public static class DeliveryComposer
     }
 
     /// <param name="binder">Null for <c>unblock</c>/<c>accept</c>: they never reach a model.</param>
+    /// <param name="listeners">M3-07: the app's live listeners and approval broker; null for the CLI.</param>
     public static Result<DeliveryRunner, string> Build(DeliverySettings settings, HostContext host, GitRepository main, DeliveryPaths paths, ModelBinder? binder,
-        IDeliveryEvents? events = null)
+        DeliveryListeners? listeners = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(host);
@@ -79,11 +96,13 @@ public static class DeliveryComposer
             Pricer = m.Pricing is { } price ? price.Price : null,
             PolicyFor = r => new ModeOverrideStore(ProjectPolicy.StoreFor(host, r), settings.Mode),
             Shell = ShellParser.Instance,
+            Human = listeners?.Human,
+            Events = listeners?.Permissions ?? new RecordingEventSink(),
             Identity = who,
             Configure = o => m.Apply(o).TryGetValue(out var applied) ? applied : o,
         }, paths);
         var reviewer = new LoggedReviewer(t => Bound(host, binder!.Resolver.ResolveReviewer(t)), paths, settings.SpecId);
-        return new DeliveryRunner(main, wt, who, executor, proof, reviewer, integration, Options(settings, host, events));
+        return new DeliveryRunner(main, wt, who, executor, proof, reviewer, integration, Options(settings, host, listeners?.Events));
     }
 
     /// <summary>

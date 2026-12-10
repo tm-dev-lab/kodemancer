@@ -1,0 +1,139 @@
+using System.Diagnostics;
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Permissions;
+using Kodemancer.Hosting;
+using Kodemancer.Hosting.Delivery;
+
+namespace Kodemancer.Presentation.Session;
+
+/// <summary>The background side of <see cref="ProjectSession"/>: pick the spec, compose and run it, map the end to a status.</summary>
+public sealed partial class ProjectSession
+{
+    private readonly Lock _logGate = new();
+    private SessionLog? _log;
+
+    /// <summary>
+    /// The whole background task. Nothing escapes it: a refusal or a run that cannot be composed is a coded error, a
+    /// cancellation the session asked for is a close, and any other exception is <see cref="SessionCodes.Faulted"/>, logged.
+    /// The runner's own locks are released by its <c>using</c> whatever happens, so the next open reconciles (M2-12).
+    /// </summary>
+    private async Task BodyAsync(string? requested, CancellationToken ct)
+    {
+        var spec = requested;
+        RunReport? report = null;
+        SessionError? error = null;
+        try
+        {
+            if (spec is null)
+                (spec, error) = ActiveSpec();
+            if (spec is not null && error is null)
+                (report, error) = await RunSpecAsync(spec, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The close the user confirmed reached a cancellable wait: a close, not a fault (the report stays null).
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            error = new SessionError(SessionCodes.Faulted, $"{ex.GetType().Name}: {SecretRedactor.Redact(ex.Message)}");
+            Log(SessionCodes.Faulted, ex, spec);
+        }
+        finally
+        {
+            End(spec, report, error);
+        }
+    }
+
+    /// <summary>
+    /// The project's active spec (M2-29) to resume, or none. One already running (the CLI, another window) is refused before
+    /// anything is composed; the runner's lock would refuse it anyway, this only answers sooner.
+    /// </summary>
+    private (string? Spec, SessionError? Error) ActiveSpec()
+    {
+        var active = ProjectGate.FindActive(_paths, null, _options.Probe);
+        if (!active.TryGetValue(out var found))
+            return (null, new SessionError(active.Error.Code, active.Error.Detail));
+        if (found is null)
+            return (null, null);
+        if (found.Status == FeatureActivity.Running)
+        {
+            return (found.SpecId, new SessionError(DeliveryCodes.LockHeld,
+                $"spec '{found.SpecId}' is being delivered by another run (the command line or another window); one run at a time per project",
+                found.SpecId));
+        }
+        return (found.SpecId, null);
+    }
+
+    private async Task<(RunReport? Report, SessionError? Error)> RunSpecAsync(string spec, CancellationToken ct)
+    {
+        var listeners = new DeliveryListeners { Events = _relay, Human = _broker, Permissions = _permissions };
+        var prepared = DeliveryService.Prepare(_options.Host, Root, _options.Settings(spec), _options.ConfigPath, _options.Catalog, listeners);
+        if (!prepared.TryGetValue(out var delivery))
+            return (null, new SessionError(SessionCodes.NotReady, prepared.Error.Message));
+        using (delivery)
+        {
+            if (ct.IsCancellationRequested || !EnterRunning(spec))
+                return (null, null);
+            // Reconcile (Git wins over the disk, M2-12), then resume: both inside the runner, under its locks.
+            var report = await delivery.RunAsync(ct).ConfigureAwait(false);
+            if (report.End == RunEnd.Stopped && SessionCodes.IsRefusal(report.Code))
+                return (report, new SessionError(report.Code, report.Detail, Holder(spec, report.Code)));
+            return (report, null);
+        }
+    }
+
+    /// <summary>
+    /// The spec that holds the project for a refusal: the one whose run lock is live (the same spec for a plain
+    /// <c>lock_held</c>), else the other active spec (<c>another_feature_active</c> of a BLOCKED or waiting feature).
+    /// </summary>
+    private string? Holder(string spec, string code)
+    {
+        if (LiveSpec() is { } live)
+            return live;
+        return code == RunnerCodes.AnotherFeatureActive && ProjectGate.FindActive(_paths, spec, _options.Probe).TryGetValue(out var other)
+            ? other?.SpecId
+            : null;
+    }
+
+    private string? LiveSpec()
+    {
+        try
+        {
+            return Directory.Exists(_paths.StateDir)
+                ? Directory.EnumerateFiles(_paths.StateDir, "*.lock").Select(Path.GetFileNameWithoutExtension).OfType<string>()
+                    .Where(DeliveryIds.IsValid).Order(StringComparer.Ordinal)
+                    .FirstOrDefault(id => RunLock.IsLive(_paths.LockFile(id), _options.Probe))
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log(DeliveryCodes.IoError, ex, null);
+            return null; // the refusal keeps its code and detail; only the name is missing
+        }
+    }
+
+    /// <summary>
+    /// Traced, and written to <c>.kodemancer/logs/app/session/</c> (git-ignored, M2-13 F-02; secrets redacted by
+    /// <see cref="SessionLog"/>). The log file is created on the first problem only.
+    /// </summary>
+    private void Log(string code, Exception ex, string? spec)
+    {
+        Trace.TraceError($"{code}{(spec is null ? "" : $" [{spec}]")}: {ex.GetType().Name}: {SecretRedactor.Redact(ex.Message)}");
+        lock (_logGate)
+        {
+            _log ??= SessionLogs.For(_paths, "app", "session");
+            _log.Write("session_error", ("code", code), ("spec", spec), ("exception", ex.ToString()));
+        }
+    }
+
+    private void DisposeLog()
+    {
+        lock (_logGate)
+        {
+            if (_log is { } log && !ReferenceEquals(log, SessionLog.Disabled))
+                log.Dispose(); // the shared disabled log is never ours to close
+            _log = null;
+        }
+    }
+}

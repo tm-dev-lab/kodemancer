@@ -214,7 +214,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   animation; the lane's Needs-you panel area reserves its slot. Premium bar 1-9; states from M3-00
   (no project, no feature, loading, error). Tier complex, Win CI. Deps M3-00a, M3-04, M3-05.
   Est. 600.
-- [ ] **M3-07** In-process delivery host (Presentation, Linux): `ProjectSession` owns one
+- [x] **M3-07** In-process delivery host (Presentation, Linux): `ProjectSession` owns one
   `DeliveryRunner` per open project on a background task: open = reconcile then resume (M2-12);
   `IDeliveryEvents` and `PermissionEvent`s marshalled through `IUiDispatcher`; the project-level
   lock of M2-29 shared with the CLI (an app and a CLI on the same project: the second one refuses
@@ -546,6 +546,44 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   forms (frames 2 and 5 abbreviate T03 and T04 differently). For later: each read walks the history once per task
   (`FindIntegrationCommit`), a cost for M3-09's one-second updates and M3-21's measurements. Full suite green on Linux:
   Core 2820, Cli 146, Hosting 46, PowerShell 264, Presentation 65 (new), Testing 81, Shell 14.
+- 2026-12-10: M3-07 written (Presentation, Linux; not yet reviewed). `Presentation/Session`: `ProjectSession` (one per open
+  project, `IAsyncDisposable`), `IUiDispatcher` (`Post` only, FIFO; the WinUI one is M3-05's), `SessionStatus` (phase, spec,
+  last `RunReport`, coded `SessionError`, version) and `SessionRelay` (the one ordered path to the UI thread). The run is the
+  real Hosting composition: `DeliveryService.Prepare(..., DeliveryListeners)` and `RunAsync` on a background task, nothing
+  composed twice. Hosting gains `DeliveryListeners` (events, an `IApprovalBroker` human, an `IPermissionEventSink`) on
+  `Prepare` and `DeliveryComposer.Build` (optional; the CLI passes none and still parks approvals); before it, `Prepare`
+  dropped the events and every executor approval parked. State machine: NotOpened → Opening (spec lookup, composition) →
+  Running (the runner reconciles, M2-12, then resumes, both under its locks) → Idle (run ended, refused, not ready or
+  faulted; `Error` says which); Opening/Running → `RequestClose` → CloseRequested → `KeepRunning` (back) or `ConfirmClose` →
+  Cancelling (token cancelled; the runner ends `Cancelled`/`run_cancelled` at its next safe point, an integration's base proof
+  is never cut, DLV-068) → Closed; a run that ends by itself while close is requested goes straight to Closed;
+  NotOpened/Idle close at once; `CloseAsync`/`DisposeAsync` cancel and await. Closed is the last notification (the relay is
+  sealed after it). `Open` resumes `ProjectGate.FindActive`'s spec (none: Idle; one whose run lock is live: refused
+  `lock_held` before composing); `Start(spec)` delivers a chosen spec (M3-08's queue, M3-14). Refusals keep Core's codes
+  (`lock_held`, `another_feature_active`) and add `ActiveSpecId` (the live spec lock, else the other active spec), since
+  Core's same-spec `lock_held` text names a PID; a `Stopped` report with either code (the race past the pre-check) maps to
+  the same state. Exceptions: a requested cancellation is a close; anything else is `session_faulted` (redacted
+  `Type: message`), traced and written to `.kodemancer/logs/app/session/*.jsonl` (git-ignored, created on the first
+  problem); a refused `Post` (`dispatch_failed`) or a throwing subscriber (`session_listener_failed`) is logged and the run
+  goes on. Approvals: one `ApprovalBroker` per session ("always" saved in the project's settings), `PendingApprovals` and
+  `Resolve(request, decision)` for M3-10. Testing: `FixtureRepo.BuildCheckedOut` (HEAD's tree checked out before the
+  layers' files, so worktrees and the hand-off see a clean folder); fixture `tests/fixtures/app/session` ("notes", 021 with
+  T1→T2, 022 with T1; proof `git --version`, run by a passing fake runner, resolved on PATH as proofs are). Tests (21, the
+  keyed fake of the exit eval behind a `TaskCompletionSource` gate, a queued dispatcher drained on the test thread, no
+  sleeps): nothing active stays Idle; a full delivery with every event in runner order on the UI thread and nothing before
+  the drain; a kill after T1's integration commit, then open reconciles (T1 DONE from Git, never attempted again) before
+  T2; approval requested → pending → denied → resolved, in order; the CLI delivering → app `Open` refused `lock_held`
+  naming 021 with the state untouched, app `Start` of 021 (`lock_held`) and 022 (`another_feature_active`) naming 021; the
+  app delivering → CLI 022 `another_feature_active` naming 021 and CLI 021 `lock_held`; a BLOCKED 021 refuses 022; close
+  asked then kept, confirmed (cancelled, locks free, reopen completes), and overtaken by the run's end; close confirmed while an approval waits (denied, resolved before
+  Closed, nothing pending, locks free); a throwing runner
+  (faulted, redacted, logged, locks free, reopen completes); dispose mid-run (no task left, idempotent); throwing subscriber;
+  refusing dispatcher. Judgment calls: `Open` resumes whatever spec is active, BLOCKED or waiting included (the runner only
+  reconciles and stops there, calling no model), and starts nothing when none is (the queue is M3-08's); run settings
+  (autonomy, cap, mode) are a `ProjectSessionOptions.Settings` function, not read from disk (M3-04: not stored); the close
+  dialog's view is not here, only the phases and `RequestClose`/`ConfirmClose`/`KeepRunning` it binds to; `BoardFeed.Changed`
+  is not wrapped here: M3-06 posts it through the same `IUiDispatcher`. Full suite green on Linux: Core 2820, Cli 146,
+  Hosting 46, PowerShell 264, Presentation 86 (+21), Testing 83 (+2), Shell 14.
 - 2026-12-10: M3-02 written. New `src/Kodemancer.Hosting` (`net10.0`, Core + PowerShell, no console) and
   `tests/Kodemancer.Hosting.Tests`, both in `Kodemancer.slnx` (so `scripts/test.sh` runs them unchanged). Moved with
   `git mv`: `CredentialStore.cs` (`ICredentialStore`, the guarded `WindowsCredentialStore`), `ModelBinder.cs`,
@@ -737,6 +775,17 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   and a multi-line command would run line by line before the user reviews it; Windows Terminal (the Windows 11
   default) warns before a multi-line paste but then also sends the lines as input. The guidance says Ctrl+V; the
   owner hand check (step 4) records the real behaviour, and M3-11/M3-00b decide how several commands are copied.
+- 2026-12-10 (M3-07, not yet tested): `ReconcileStep.Lock` leaves the locks in place on purpose when clearing a dead
+  run's Git locks fails, counting on the process exiting (the locks are then stale for the next run). It has already set
+  `runLock.Companion = projectLock` before that failing return, so both the spec lock and `project.runlock` leak
+  (`RunLock` has no finalizer). In the app the process does not exit: until the app restarts, every spec of the project
+  is refused (`lock_held` or `another_feature_active`), from the app and from the CLI, not only later runs of that spec.
+  Rare (a takeover whose stale-lock clearing fails) and pre-existing Core behaviour, but the in-process host changes the
+  assumption; a later task decides how to release both locks in-process (e.g. the failing path disposes the run lock,
+  which releases its companion, or the session drops them on close).
+- 2026-12-10 (M3-07): the session's tests ran on Linux only; they do real Git, worktree and file-handle work (the problem
+  log is read with shared access, as Windows refuses a plain read of a file being written), so a `ci/M3-07` run is worth
+  having before the merge.
 
 ## Outcomes
 

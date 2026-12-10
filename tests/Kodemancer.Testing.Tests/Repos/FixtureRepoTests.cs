@@ -44,6 +44,31 @@ public sealed class FixtureRepoTests : IDisposable
     }
 
     [Fact]
+    public void Build_Default_LeavesHeadsTreeUncheckedOut()
+    {
+        using var repo = FixtureRepo.Build(Layer("a", """{ "commits": [ { "branch": "main", "message": "init", "files": { "a.txt": "a" } } ] }"""));
+
+        Assert.False(File.Exists(repo.PathOf("a.txt")));
+    }
+
+    [Fact]
+    public void BuildCheckedOut_Layers_ChecksOutHeadThenCopiesFilesOver_M3_07()
+    {
+        var a = Layer("a", """
+            { "head": "main", "commits": [ { "branch": "main", "message": "init", "files": { "a.txt": "a", "b.txt": "b" } } ] }
+            """, ("b.txt", "edited"), ("extra/c.txt", "c"));
+
+        using var repo = FixtureRepo.BuildCheckedOut(a);
+
+        using var git = new Repository(repo.Root);
+        Assert.Equal("a", File.ReadAllText(repo.PathOf("a.txt")));
+        Assert.Equal("edited", File.ReadAllText(repo.PathOf("b.txt")));
+        Assert.Equal(FileStatus.ModifiedInWorkdir, git.RetrieveStatus("b.txt"));
+        Assert.Equal(FileStatus.Unaltered, git.RetrieveStatus("a.txt"));
+        Assert.Equal(FileStatus.NewInWorkdir, git.RetrieveStatus("extra/c.txt"));
+    }
+
+    [Fact]
     public void Build_SameData_SameCommitIds()
     {
         var a = Layer("a", """{ "commits": [ { "branch": "main", "message": "init", "files": { "a.txt": "a" } } ] }""");
