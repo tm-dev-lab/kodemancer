@@ -14,7 +14,7 @@ namespace Kodemancer.Core.Delivery;
 internal static class SharedFile
 {
     /// <summary>Total retry budget: a loaded CI runner or another process's reads may hold the file for a while.</summary>
-    private static readonly TimeSpan Budget = TimeSpan.FromSeconds(3);
+    internal static readonly TimeSpan Budget = TimeSpan.FromSeconds(3);
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> Locks =
         new(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);

@@ -94,21 +94,45 @@ public sealed class StateStoreSharingTests : IDisposable
     /// concurrent Load is not stalled behind the save's sleeps for the whole budget.
     /// </summary>
     [Fact]
-    public async Task Save_WhileReadSideIsContendedThenReleased_SucceedsWithoutSleepingUnderTheGuard_DLV006()
+    public void Save_WhileReadSideIsContendedThenReleased_SucceedsWithoutSleepingUnderTheGuard_DLV006()
     {
         var store = new StateStore(Paths);
         var file = Paths.StateFile("M2");
         var first = store.Save(State(SpecStatus.Draft), null).Value;
         var sleepsBefore = Volatile.Read(ref SharedFile.Sleeps);
         var holder = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
-        var release = Task.Delay(300).ContinueWith(_ => holder.Dispose());
-        var load = Task.Run(() =>
+        // Release and load run on dedicated threads, never the thread pool: a starved pool (xUnit runs classes in
+        // parallel on a loaded CI runner) must not delay the release past the product's retry budget. The release is
+        // keyed to an observed event (the save sleeping in its retry), not to a wall-clock delay from here.
+        using var retrying = new ManualResetEventSlim();
+        var releaser = new Thread(() =>
         {
-            Thread.Sleep(50); // Starts while the save is already retrying.
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            var r = new StateStore(Paths).Load("M2");
-            return (r.IsSuccess ? null : r.Error.ToString(), clock.Elapsed);
+            try
+            {
+                var waited = System.Diagnostics.Stopwatch.StartNew();
+                while (Volatile.Read(ref SharedFile.Sleeps) <= sleepsBefore && waited.Elapsed < SharedFile.Budget / 2)
+                {
+                    Thread.Sleep(2);
+                }
+                retrying.Set();
+                Thread.Sleep(300); // Hold the contention while the concurrent load runs against it.
+            }
+            finally
+            {
+                retrying.Set();
+                holder.Dispose();
+            }
         });
+        (string? Error, TimeSpan Elapsed) loadOutcome = default;
+        var loader = new Thread(() =>
+        {
+            retrying.Wait(); // Starts once the save is already retrying.
+            var loadClock = System.Diagnostics.Stopwatch.StartNew();
+            var r = new StateStore(Paths).Load("M2");
+            loadOutcome = (r.IsSuccess ? null : r.Error.ToString(), loadClock.Elapsed);
+        });
+        releaser.Start();
+        loader.Start();
         var clock = System.Diagnostics.Stopwatch.StartNew();
         Result<StateSnapshot, DeliveryError> saved;
         try
@@ -117,15 +141,17 @@ public sealed class StateStoreSharingTests : IDisposable
         }
         finally
         {
-            await release; // The handle is closed before any assert (and before Dispose deletes the folder).
+            // The handle is closed before any assert (and before Dispose deletes the folder).
+            releaser.Join();
+            loader.Join();
         }
         var saveTime = clock.Elapsed;
-        var (loadError, loadTime) = await load;
+        var (loadError, loadTime) = loadOutcome;
 
         Assert.True(saved.IsSuccess, saved.IsSuccess ? null : saved.Error.ToString());
-        Assert.True(saveTime < TimeSpan.FromSeconds(3), $"save took {saveTime}");
+        Assert.True(saveTime < SharedFile.Budget, $"save took {saveTime}");
         Assert.True(loadError is null, loadError);
-        Assert.True(loadTime < TimeSpan.FromSeconds(2), $"load took {loadTime}");
+        Assert.True(loadTime < SharedFile.Budget / 2, $"load took {loadTime}"); // Not stalled for the whole budget.
         Assert.True(Volatile.Read(ref SharedFile.Sleeps) > sleepsBefore); // The contention was retried, not absent.
         Assert.Equal(0, Volatile.Read(ref SharedFile.SleepsUnderGuard));
         Assert.Equal(SpecStatus.InProgress, store.Load("M2").Value.State!.Status);
