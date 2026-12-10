@@ -37,7 +37,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 
 - [x] **M2-00** Size report: `scripts/loc.sh` prints non-blank, non-comment lines per shipped
   project (no `obj`/`bin`); CI prints it, no gate. Tier mechanical. Deps none.
-- [ ] **M2-01** LibGit2Sharp spike (throwaway, `ci/M2-01`, Linux + Win CI): worktree add/attach/
+- [x] **M2-01** LibGit2Sharp spike (throwaway, `ci/M2-01`, Linux + Win CI): worktree add/attach/
   remove incl. Windows file locks and retry; in-memory squash (`ObjectDatabase.MergeCommits` →
   tree → single-parent commit, no hooks, no signing); ref advance with old-tip check; autocrlf and
   `.gitattributes`, long paths; nested `.git`; filter drivers and fsmonitor never run; native
@@ -248,6 +248,36 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 - Reports in M2 are code-generated from receipts (RPL-011 facts); a model narrative waits for
   measured value.
 - Fake provider for resume: keyed by (role, task, attempt, cycle); `FakeScript` is a turn cursor.
+- M2-01 spike (2026-12-10; Linux local 50 PASS / 0 FAIL, windows-latest and ubuntu-latest CI
+  green; code kept on branch `ci/M2-01`, not merged). LibGit2Sharp 0.32.0 (libgit2 1.8.6, natives
+  for win-x64/arm64/x86; +2.5 MB to a self-contained win-x64 publish). Facts: in-memory squash of
+  1,000 files median 7-9 ms Linux, 116 ms Windows; no hooks, no signing even with
+  `commit.gpgsign=true`, candidate unreferenced; conflicts return `Conflicts` without throwing.
+  Filter drivers and fsmonitor never run (LFS repos get pointer files: warn at triage). `GIT_*`
+  variables are ignored when opening by path (DLV-087). No identity fallback: always pass an
+  explicit `Signature` (DLV-084). Stale `index.lock`/ref locks fail at once with
+  `LockedFileException`; deleting them recovers. Problems and decisions (orchestrator, low risk,
+  owner may veto):
+  (1) `Refs.UpdateTarget` is not a compare-and-swap (both writers won in 98 of 100 Windows
+  rounds); M2-02 advances refs with libgit2's native `git_reference_create_matching` (-15 moved,
+  -14 locked; exactly one winner in 100 rounds on both OSes), one `LibraryImport` file, library
+  name in one constant with a smoke test, plus native `git_worktree_prune`; 3-4 native functions.
+  (2) Touching `.Config` on a `Repository` opened on a worktree drops the shared config (the
+  autocrlf pin is lost): never read config on a worktree repository; regression test.
+  (3) Worktree API gaps: `Add` creates a stray branch named after the worktree (delete it), needs
+  the parent folder, fails on an unborn base (refuse); enumerating worktrees throws once a folder
+  is gone (list `.git/worktrees/*`, prune natively); `Prune` removes a dirty worktree (DLV-025 is
+  ours: check status first). On Windows a file held open makes `Prune` remove the admin dir and
+  only part of the folder (180 files left); deleting the folder again after the handle closes
+  works: removal must be retried and an orphan folder swept later (DLV-026/027).
+  (4) Line endings: worktrees pin `core.autocrlf=false` through `extensions.worktreeConfig` +
+  `config.worktree` (the user's checkout and global config untouched; the shared-config option
+  made the user's files show as modified), also written to `<admin>/config` as a guard. Checkout
+  byte-exact and status clean with and without `.gitattributes` on both OSes.
+  (5) Long paths: on Windows a 339-char path fails without `core.longpaths=true`; worktrees pin it
+  in `config.worktree` too.
+  (6) Nested `.git`: `Stage` of a directory holding one throws `invalid path` and stages nothing;
+  detach nested repositories first, then verify index entries (no gitlinks).
 - M2-04 size stop (orchestrator, 2026-12-10): the executor stopped at ~890 code lines against an
   estimate of 550 (stop line ~715). Accepted without a split: nothing is extra; the estimate missed
   the run lock, the spend log and the Markdown section parser. Task tier values follow BLUEPRINT
