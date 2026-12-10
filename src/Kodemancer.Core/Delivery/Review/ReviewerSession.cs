@@ -66,6 +66,12 @@ public sealed record ReviewSessionResult(
     Usage Usage,
     UsdCost Cost)
 {
+    /// <summary>M2-18: the criteria the verdict marked not met (unverified ones included), for the final-fix task (DLV-095).</summary>
+    public IReadOnlyList<int> NotMetCriteria { get; init; } = [];
+
+    /// <summary>M2-18: the criteria the verdict marked met with valid evidence; with the unverified ones, what the final verification counts as judged.</summary>
+    public IReadOnlyList<int> MetCriteria { get; init; } = [];
+
     public bool Approved => Status == ReviewSessionStatus.Reviewed && Outcome?.EffectiveVerdict == ReviewVerdict.Approved;
 }
 
@@ -173,8 +179,15 @@ public sealed class ReviewerSession(Func<Tier, Result<ResolvedModel, BindingErro
             return answer;
         }
 
-        ReviewSessionResult Done(ReviewSessionStatus status, ReviewOutcome? outcome, IReadOnlyList<DeliveryError> errors, EvidenceCheckResult? check) =>
-            new(status, sha, outcome, errors, check?.InvalidCriteria ?? [], check?.Problems ?? [], model, c.Usage, c.Cost);
+        ReviewSessionResult Done(ReviewSessionStatus status, ReviewOutcome? outcome, IReadOnlyList<DeliveryError> errors, EvidenceCheckResult? check,
+            ReviewerVerdict? verdict = null) =>
+            new(status, sha, outcome, errors, check?.InvalidCriteria ?? [], check?.Problems ?? [], model, c.Usage, c.Cost)
+            {
+                NotMetCriteria = verdict?.Criteria.Where(k => k.Status == CriterionStatus.NotMet || (check?.InvalidCriteria.Contains(k.Id) ?? false))
+                    .Select(k => k.Id).ToList() ?? [],
+                MetCriteria = verdict?.Criteria.Where(k => k.Status == CriterionStatus.Met && !(check?.InvalidCriteria.Contains(k.Id) ?? false))
+                    .Select(k => k.Id).ToList() ?? [],
+            };
 
         var first = await AskAsync(null).ConfigureAwait(false);
         if (first.Verdict is null || first.Outcome is null)
@@ -184,7 +197,7 @@ public sealed class ReviewerSession(Func<Tier, Result<ResolvedModel, BindingErro
         var check = EvidenceCheck.Check(first.Verdict, tree);
         if (check.Clean)
         {
-            return Done(ReviewSessionStatus.Reviewed, first.Outcome, [], check);
+            return Done(ReviewSessionStatus.Reviewed, first.Outcome, [], check, first.Verdict);
         }
         var second = await AskAsync(EvidenceCheck.ReAsk(check.Problems)).ConfigureAwait(false);
         if (second.Verdict is null || second.Outcome is null)
@@ -194,7 +207,7 @@ public sealed class ReviewerSession(Func<Tier, Result<ResolvedModel, BindingErro
         check = EvidenceCheck.Check(second.Verdict, tree);
         if (check.InvalidCriteria.Count == 0)
         {
-            return Done(ReviewSessionStatus.Reviewed, second.Outcome, [], check);
+            return Done(ReviewSessionStatus.Reviewed, second.Outcome, [], check, second.Verdict);
         }
         // RPL-038: still invalid = unverified = not met; the contract re-decides with those criteria not met.
         var unverified = second.Verdict with
@@ -204,8 +217,8 @@ public sealed class ReviewerSession(Func<Tier, Result<ResolvedModel, BindingErro
         };
         var evaluated = ReviewContract.Evaluate(unverified, context);
         return evaluated.TryGetValue(out var outcome)
-            ? Done(ReviewSessionStatus.Reviewed, outcome, [], check)
-            : Done(ReviewSessionStatus.Unverified, null, evaluated.Error, check);
+            ? Done(ReviewSessionStatus.Reviewed, outcome, [], check, second.Verdict)
+            : Done(ReviewSessionStatus.Unverified, null, evaluated.Error, check, second.Verdict);
     }
 
     private static (ReviewerVerdict? Verdict, ReviewOutcome? Outcome, IReadOnlyList<DeliveryError> Errors) Judge(string text, ReviewContext context)

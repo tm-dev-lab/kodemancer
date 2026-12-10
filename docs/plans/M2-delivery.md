@@ -153,7 +153,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   (Q18); proof chosen per task (principle 9); prompt ≤ 60 lines. Tier complex. Deps M2-05. Est. 450.
 - [x] **M2-17** One plan-review pass (Q11): reviewer `issues` JSON (RPL-007 kinds, max 8) shown at
   approval, no rounds; flag, default off until M2-21 shows a gain. Tier normal. Deps M2-16. Est. 150.
-- [ ] **M2-18** Final verification (O5): rerun every proof list on the integration tip in a scratch
+- [x] **M2-18** Final verification (O5): rerun every proof list on the integration tip in a scratch
   worktree; reviewer judges global criteria with the evidence check; failure → one `final_fix` task
   confirmed by a human; second failure → complete with the failure reported (DLV-095, RPL-045);
   flag. Tier normal. Deps M2-11, M2-09. Est. 300.
@@ -232,6 +232,21 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-18 done after one review round (same executor). `Delivery/Runner/FinalVerification`
+  behind `RunnerOptions.FinalVerification` (default off until M2-21): at Completed, every task's proof
+  list reruns on the integration tip in a `final-verify` scratch worktree (always removed); one
+  reviewer pass judges only the global criteria (RPL-045) with the evidence check (DLV-055,
+  unverified criteria become pending, not blocking). First failure → one `final_fix` task, NeedsYou
+  `final_fix_proposed`; `ConfirmFinalFix` (one atomic write) or `complete_with_failure`; second
+  failure → COMPLETED with `final_verification_failed`; verification that cannot run →
+  `final_verification_unavailable` warning (DLV-095). Spend as `final_verification` against the spec
+  budget. Round 1: F1 a cancel was saved as Unavailable and completed the spec; F2 unmet/pending
+  text unredacted; F3 a pass recorded with criteria never judged. Also fixed `TaskWorktrees.Remove`
+  throwing on a missing marker. Open before M2-21 turns it on: committed receipt for the final
+  outcome, carry observations/pending/test runs to the final reviewer (DLV-095 step 2), the
+  `final_fix` task has no task file or kind field, CLI wiring (M2-13). Windows CI: one rerun after
+  `StateStoreSharingTests.Save_WhileOurLoadsRunConcurrently` failed with `file_busy` (M2-04 code,
+  untouched here; see Surprises).
 - 2026-12-10: M2-17 done after one review round (same executor). `Delivery/Planner`: one advisory
   plan-review pass behind `PlannerOptions.PlanReview` (default off until M2-21 shows a gain); strict
   `issues` parser (RPL-007 kinds, at most 8, `too_many_issues`), one repair, no rounds; reviewer
@@ -445,6 +460,11 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
   letters, digits, `-`, `_`, max 64 (stricter than DLV-007, keeps state file names unambiguous).
 
 ## Surprises
+
+- 2026-12-10 (M2-18 Windows CI): `StateStoreSharingTests.Save_WhileOurLoadsRunConcurrently_EverySaveAndLoadSucceeds_DLV006`
+  failed once on `windows-latest` with `file_busy` (a save or load outlasted the ~0.45 s bounded
+  retry while a reader looped); the rerun passed. A real DLV-006 risk under load, not a test bug:
+  follow-up to measure and widen the retry or share-mode handling.
 
 - M2-03: the app's long-path pin lands in `config.worktree` after `Worktrees.Add` has done its
   first checkout. Windows CI proves long paths when the user's repository already sets

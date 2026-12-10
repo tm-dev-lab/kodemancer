@@ -101,6 +101,9 @@ public sealed record RunnerOptions
     /// <summary>Reviews without a usable verdict allowed again per attempt; never an attempt (DLV-070).</summary>
     public int MaxReviewRetries { get; init; } = 2;
 
+    /// <summary>M2-18 (O5, DLV-095): verify the spec's global criteria once every task is DONE; off by default until M2-21 measures it.</summary>
+    public bool FinalVerification { get; init; }
+
     public RunBudget? TaskBudget { get; init; }
 
     public RunBudget? SpecBudget { get; init; }
@@ -170,6 +173,10 @@ public static class RunnerCodes
     public const string NotWaiting = "not_waiting";
     public const string UnknownOption = "unknown_option";
     public const string TaskNotFound = "task_not_found";
+    public const string FinalPassed = "final_verification_passed";
+    public const string FinalFailed = "final_verification_failed";
+    public const string FinalUnavailable = "final_verification_unavailable";
+    public const string FinalFixProposed = "final_fix_proposed";
 }
 
 /// <summary>Points between durable steps where a kill must be resumable (M2-12 and M2-14 enumerate them).</summary>

@@ -1,0 +1,256 @@
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Proof;
+using Kodemancer.Core.Delivery.Review;
+using Kodemancer.Core.Delivery.Runner;
+
+namespace Kodemancer.Core.Tests.Delivery.Runner;
+
+/// <summary>M2-18 (O5, DLV-095, RPL-045): final verification after every task is DONE, behind a flag.</summary>
+public sealed class FinalVerificationTests : IDisposable
+{
+    private readonly RunnerFixture _fx = new();
+
+    private static readonly TaskDocument T1 = RunnerFixture.Doc("T1");
+
+    private static readonly SpecDocument Spec = new(RunnerFixture.Spec, "Spec", SpecStatus.InProgress, "", "", "",
+        [new GlobalCriterion("G1", "It works end to end")], []);
+
+    private static readonly RunnerOptions On = new() { FinalVerification = true };
+
+    public FinalVerificationTests() => _fx.Approve("T1");
+
+    public void Dispose() => _fx.Dispose();
+
+    private Task<RunReport> Run(RunnerOptions? options = null) =>
+        _fx.Runner(options ?? On).RunAsync(RunnerFixture.Spec, [RunnerFixture.Task(T1)], CancellationToken.None, Spec);
+
+    private List<ReviewRequest> FinalCalls => _fx.Reviewer.Calls.Where(c => c.Task.Id == FinalVerification.ScratchId).ToList();
+
+    private static ReviewSessionResult NotMet(ReviewRequest r) =>
+        FakeReviewer.Result(ReviewSessionStatus.Reviewed, r, new ReviewOutcome(ReviewVerdict.ChangesRequested, [], [], [], false, [])) with { NotMetCriteria = [1] };
+
+    /// <summary>Task reviews approve; the final reviews follow <paramref name="final"/> in order.</summary>
+    private void FinalAnswers(params Func<ReviewRequest, ReviewSessionResult>[] final)
+    {
+        var queue = new Queue<Func<ReviewRequest, ReviewSessionResult>>(final);
+        _fx.Reviewer.Default = r => r.Task.Id == FinalVerification.ScratchId && queue.Count > 0 ? queue.Dequeue()(r) : FakeReviewer.Approve(r);
+    }
+
+    [Fact]
+    public async Task Run_FlagOff_NoFinalVerification()
+    {
+        var report = await Run(new RunnerOptions());
+
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.Equal(RunnerCodes.Completed, report.Code);
+        Assert.Empty(FinalCalls);
+        Assert.Null(_fx.State().Final);
+    }
+
+    [Fact]
+    public async Task Run_GlobalCriteriaMet_CompletesPassedAndRemovesScratch()
+    {
+        var report = await Run();
+
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.True(RunnerCodes.FinalPassed == report.Code, report.Detail);
+        var call = Assert.Single(FinalCalls);
+        Assert.Equal(["It works end to end"], call.Task.Criteria);
+        Assert.Equal(_fx.Main.Repo.Refs[RunnerFixture.BaseRef].TargetIdentifier, call.Evidence.TestedSha); // proof on the integration tip
+        Assert.Equal(FinalVerificationStatus.Passed, _fx.State().Final!.Status);
+        Assert.Equal(SpecStatus.Completed, _fx.State().Status);
+        Assert.False(_fx.WorktreeExists(FinalVerification.ScratchId));
+        Assert.Contains("\"role\":\"final_verification\"", File.ReadAllText(_fx.SpendFile), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Run_CriterionNotMet_ProposesOneFixTaskAndWaits()
+    {
+        FinalAnswers(NotMet);
+
+        var report = await Run();
+
+        Assert.Equal(RunEnd.NeedsYou, report.End);
+        Assert.Equal(RunnerCodes.FinalFixProposed, report.Code);
+        var final = _fx.State().Final!;
+        Assert.Equal(FinalVerificationStatus.FixProposed, final.Status);
+        Assert.Equal("T2", final.Fix!.Id);
+        Assert.Equal(["G1: It works end to end"], final.Fix.Criteria);
+        Assert.Equal(["T1"], final.Fix.DependsOn);
+        Assert.NotEqual(SpecStatus.Completed, _fx.State().Status);
+        Assert.False(_fx.WorktreeExists(FinalVerification.ScratchId));
+
+        var again = await Run(); // waits for the human; no second verification
+        Assert.Equal(RunnerCodes.FinalFixProposed, again.Code);
+        Assert.Single(FinalCalls);
+    }
+
+    [Fact]
+    public async Task Run_ConfirmedFixFailsAgain_CompletesWithFailureReportedNoLoop()
+    {
+        FinalAnswers(NotMet, NotMet);
+        await Run();
+
+        var confirmed = _fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
+        Assert.True(confirmed.IsSuccess, confirmed.ToString());
+        var report = await Run();
+
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.Equal(RunnerCodes.FinalFailed, report.Code);
+        Assert.Contains(report.Warnings, w => w.Code == RunnerCodes.FinalFailed);
+        Assert.Contains("G1", report.Detail, StringComparison.Ordinal);
+        Assert.Contains(_fx.Executor.Calls, c => c.Request.Brief.Task.Id == "T2");
+        Assert.NotNull(_fx.IntegrationCommit("T2"));
+        Assert.Equal(SpecStatus.Completed, _fx.State().Status);
+
+        var executed = _fx.Executor.Calls.Count;
+        var rerun = await Run();
+        Assert.Equal(RunnerCodes.FinalFailed, rerun.Code);
+        Assert.Equal(2, FinalCalls.Count);
+        Assert.Equal(executed, _fx.Executor.Calls.Count);
+    }
+
+    [Fact]
+    public async Task Run_ConfirmedFixPasses_CompletesPassed()
+    {
+        FinalAnswers(NotMet);
+        await Run();
+        _fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
+
+        var report = await Run();
+
+        Assert.Equal(RunnerCodes.FinalPassed, report.Code);
+        Assert.Equal(DeliveryTaskStatus.Done, _fx.TaskState("T2").Status);
+    }
+
+    [Fact]
+    public async Task ConfirmFinalFix_Declined_CompletesWithFailureWithoutRunningFix()
+    {
+        FinalAnswers(NotMet);
+        await Run();
+
+        Assert.True(_fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "complete_with_failure").IsSuccess);
+        var report = await Run();
+
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.Equal(RunnerCodes.FinalFailed, report.Code);
+        Assert.DoesNotContain(_fx.Executor.Calls, c => c.Request.Brief.Task.Id == "T2");
+    }
+
+    [Fact]
+    public async Task ConfirmFinalFix_NothingProposedOrUnknownOption_Refused()
+    {
+        Assert.Equal(RunnerCodes.NotWaiting, _fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix").Error.Code);
+        FinalAnswers(NotMet);
+        await Run();
+        Assert.Equal(RunnerCodes.UnknownOption, _fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "skip").Error.Code);
+    }
+
+    [Fact]
+    public async Task Run_ProofFailsOnTip_ProposesFixWithoutReview()
+    {
+        _fx.ProofFake.Script.Enqueue(ProofStatus.Passed); // the task's own proof
+        _fx.ProofFake.Script.Enqueue(ProofStatus.Failed); // the final rerun
+
+        var report = await Run();
+
+        Assert.Equal(RunnerCodes.FinalFixProposed, report.Code);
+        Assert.Empty(FinalCalls);
+        Assert.Contains("dotnet test", Assert.Single(_fx.State().Final!.Fix!.Criteria), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Run_ReviewerUnavailable_CompletesWithNotice()
+    {
+        FinalAnswers(r => FakeReviewer.Result(ReviewSessionStatus.Failed, r, null));
+
+        var report = await Run();
+
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.Equal(RunnerCodes.FinalUnavailable, report.Code);
+        Assert.Contains(report.Warnings, w => w.Code == RunnerCodes.FinalUnavailable);
+        Assert.Equal(FinalVerificationStatus.Unavailable, _fx.State().Final!.Status);
+    }
+
+    [Fact]
+    public async Task Run_UnverifiedOnly_PassesWithPending()
+    {
+        FinalAnswers(FakeReviewer.Unverified);
+
+        var report = await Run();
+
+        Assert.Equal(RunnerCodes.FinalPassed, report.Code);
+        Assert.Equal(["G1: It works end to end"], _fx.State().Final!.Pending);
+    }
+
+    [Fact]
+    public async Task Run_CancelledDuringFinalProof_NotSavedAndVerifiesAgain()
+    {
+        using var cts = new CancellationTokenSource();
+        _fx.ProofFake.During = path => { if (path.Contains(FinalVerification.ScratchId, StringComparison.Ordinal)) cts.Cancel(); };
+
+        var report = await _fx.Runner(On).RunAsync(RunnerFixture.Spec, [RunnerFixture.Task(T1)], cts.Token, Spec);
+
+        Assert.Equal(RunEnd.Cancelled, report.End);
+        Assert.Null(_fx.State().Final);
+        Assert.NotEqual(SpecStatus.Completed, _fx.State().Status);
+        Assert.Empty(FinalCalls);
+        _fx.ProofFake.During = null;
+        Assert.True((await Run()).Code == RunnerCodes.FinalPassed);
+    }
+
+    [Fact]
+    public async Task Run_CancelledDuringFinalReview_NotSaved()
+    {
+        using var cts = new CancellationTokenSource();
+        FinalAnswers(r =>
+        {
+            cts.Cancel();
+            return FakeReviewer.Result(ReviewSessionStatus.Failed, r, null);
+        });
+
+        var report = await _fx.Runner(On).RunAsync(RunnerFixture.Spec, [RunnerFixture.Task(T1)], cts.Token, Spec);
+
+        Assert.Equal(RunEnd.Cancelled, report.End);
+        Assert.Equal(RunnerCodes.Cancelled, report.Code);
+        Assert.Null(_fx.State().Final);
+        Assert.NotEqual(SpecStatus.Completed, _fx.State().Status);
+    }
+
+    [Fact]
+    public async Task Run_ChangesRequestedLowOnlyNoCriteriaJudged_FailsWithUnjudgedCriteria()
+    {
+        FinalAnswers(r => FakeReviewer.Result(ReviewSessionStatus.Reviewed, r, new ReviewOutcome(ReviewVerdict.ChangesRequested, [], [], [], false, [])));
+
+        var report = await Run();
+
+        Assert.Equal(RunnerCodes.FinalFixProposed, report.Code);
+        Assert.Equal(["G1: It works end to end"], _fx.State().Final!.Unmet);
+    }
+
+    [Fact]
+    public async Task Run_SecretInUnmetText_StoredAndReportedRedacted()
+    {
+        var secret = "sk-" + "test0123456789abcdefghijklmnop";
+        var spec = Spec with { GlobalCriteria = [new GlobalCriterion("G1", "Uses key " + secret)] };
+        FinalAnswers(NotMet, NotMet);
+        var runner = () => _fx.Runner(On).RunAsync(RunnerFixture.Spec, [RunnerFixture.Task(T1)], CancellationToken.None, spec);
+        await runner();
+        _fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
+
+        var report = await runner();
+
+        var final = _fx.State().Final!;
+        Assert.Equal(RunnerCodes.FinalFailed, report.Code);
+        Assert.DoesNotContain(secret, report.Detail, StringComparison.Ordinal);
+        Assert.All(final.Unmet.Concat(final.Fix!.Criteria), u => Assert.DoesNotContain(secret, u, StringComparison.Ordinal));
+        Assert.Contains("Uses key", final.Unmet[0], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("T1,T2,T9", "T10")]
+    [InlineData("T01,T07", "T08")]
+    [InlineData("alpha,beta", "FIX")]
+    public void NextId_Ids_Increments(string ids, string expected) =>
+        Assert.Equal(expected, FinalVerification.NextId(ids.Split(',')));
+}

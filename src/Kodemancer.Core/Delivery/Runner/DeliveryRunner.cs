@@ -25,7 +25,8 @@ public sealed class DeliveryRunner
             new StateStore(paths));
     }
 
-    public async Task<RunReport> RunAsync(string specId, IReadOnlyList<RunTask> tasks, CancellationToken ct)
+    /// <param name="spec">The approved spec; its global criteria drive the final verification (M2-18) when the option is on.</param>
+    public async Task<RunReport> RunAsync(string specId, IReadOnlyList<RunTask> tasks, CancellationToken ct, SpecDocument? spec = null)
     {
         ArgumentNullException.ThrowIfNull(tasks);
         if (_parts.Main.WorkingDirectory is null)
@@ -46,7 +47,15 @@ public sealed class DeliveryRunner
             var state = new RunState(_parts.Store, specId);
             if ((state.Load() ?? state.Prepare(order)) is { } broken)
                 return Stopped(broken, null);
+            // M2-18: a confirmed final-fix task lives only in the state (added on confirmation); it joins the run last.
+            if (state.State.Final is { Fix: { } fix } && state.State.Tasks.Any(t => t.TaskId == fix.Id) && tasks.All(t => t.Task.Id != fix.Id))
+            {
+                tasks = [.. tasks, new RunTask(fix.ToDocument(), fix.Hash(), [])];
+                order = [.. order, fix.Id];
+            }
             var report = await RunTasksAsync(state, order, tasks.ToDictionary(t => t.Task.Id, StringComparer.Ordinal), ct).ConfigureAwait(false);
+            if (report.End == RunEnd.Completed && _parts.Options.FinalVerification && spec is { GlobalCriteria.Count: > 0 })
+                report = await new FinalVerification(_parts, state, spec, tasks, order, ct).RunAsync(report).ConfigureAwait(false);
             var specStatus = report.End switch
             {
                 RunEnd.Completed => SpecStatus.Completed,
@@ -125,6 +134,31 @@ public sealed class DeliveryRunner
         }
     }
 
+    /// <summary>
+    /// M2-18: the human's answer to a proposed final-fix task (<see cref="FinalVerification.FixOptions"/>), under the run lock.
+    /// Confirming adds the task to the state with its approval hash; the next run delivers it and verifies once more.
+    /// </summary>
+    public Result<FinalVerificationState, DeliveryError> ConfirmFinalFix(string specId, string optionId)
+    {
+        var locked = RunLock.Acquire(_parts.Paths.LockFile(specId), _parts.Options.Probe);
+        if (!locked.TryGetValue(out var runLock))
+            return locked.Error;
+        using (runLock)
+        {
+            var state = new RunState(_parts.Store, specId);
+            if (state.Load() is { } broken)
+                return broken;
+            var applied = FinalVerification.Confirm(state.State.Final, optionId);
+            if (!applied.TryGetValue(out var final))
+                return applied.Error;
+            var fix = final.Fix!;
+            var addTask = final.Status == FinalVerificationStatus.FixConfirmed && state.State.Tasks.All(t => t.TaskId != fix.Id);
+            // One atomic write: the fix task's state and the confirmation together.
+            var saved = state.SaveFinal(final, addTask ? new TaskState { TaskId = fix.Id, ApprovalHash = fix.Hash() } : null);
+            return saved is { } notSaved ? notSaved : final;
+        }
+    }
+
     private static RunReport Stopped(DeliveryError error, string? taskId) => new(RunEnd.Stopped, error.Code, taskId, error.Detail);
 }
 
@@ -162,6 +196,9 @@ internal sealed class RunState(StateStore store, string specId)
 
     public DeliveryError? Save(TaskState task) =>
         Write(State with { Tasks = State.Tasks.Select(t => t.TaskId == task.TaskId ? task : t).ToList() });
+
+    public DeliveryError? SaveFinal(FinalVerificationState final, TaskState? addTask = null) =>
+        Write(State with { Final = final, Tasks = addTask is null ? State.Tasks : [.. State.Tasks, addTask] });
 
     public DeliveryError? SaveSpec(SpecStatus status) => State.Status == status ? null : Write(State with { Status = status });
 

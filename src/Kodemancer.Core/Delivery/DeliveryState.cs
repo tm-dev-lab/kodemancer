@@ -73,6 +73,47 @@ public sealed record SpecState
     public SpecApproval? Approval { get; init; }
 
     public IReadOnlyList<TaskState> Tasks { get; init; } = [];
+
+    /// <summary>M2-18 final verification (DLV-095, RPL-045); null until it first runs.</summary>
+    public FinalVerificationState? Final { get; init; }
+}
+
+public enum FinalVerificationStatus
+{
+    /// <summary>Failed once; the final-fix task waits for the human's confirmation.</summary>
+    FixProposed,
+
+    /// <summary>The human confirmed the fix task; the next run delivers it, then verifies once more.</summary>
+    FixConfirmed,
+
+    Passed,
+
+    /// <summary>Failed after the fix task (or the human declined it): the spec completes with the failure reported.</summary>
+    Failed,
+
+    /// <summary>The verification could not run; completion went ahead with a notice (DLV-095).</summary>
+    Unavailable,
+}
+
+/// <param name="Unmet">The unmet global criteria (or the failed proof), as text.</param>
+/// <param name="Pending">Criteria the evidence check left unverified (DLV-055): not met, not blocking.</param>
+public sealed record FinalVerificationState(FinalVerificationStatus Status, string Detail, IReadOnlyList<string> Unmet, IReadOnlyList<string> Pending,
+    DateTimeOffset At)
+{
+    public FinalFixTask? Fix { get; init; }
+}
+
+/// <summary>The single <c>final_fix</c> task (DLV-095): next id, union of scopes and proofs, the unmet criteria as acceptance criteria.</summary>
+public sealed record FinalFixTask(string Id, TaskTier Tier, IReadOnlyList<string> DependsOn, IReadOnlyList<string> Scope, IReadOnlyList<string> Proof,
+    IReadOnlyList<string> Criteria)
+{
+    public const string Kind = "final_fix";
+
+    public TaskDocument ToDocument() => new(Id, "Final fix (" + Kind + ")", DependsOn, Scope, Tier, [], Proof, [],
+        "Make the spec's unmet global criteria hold on the integrated work; the final verification found them unmet (DLV-095).", Criteria, []);
+
+    /// <summary>Stands in for the file hash the human approves (DLV-005): the task exists only in the state.</summary>
+    public string Hash() => AtomicFile.Hash(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(this, DeliveryJson.Options));
 }
 
 /// <summary>Plan approval: who and when, and the SHA-256 of <c>spec.md</c> as approved.</summary>

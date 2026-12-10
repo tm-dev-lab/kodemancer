@@ -141,7 +141,8 @@ public static class TaskWorktrees
 
             if (!folderGone)
                 return new GitError(WorktreeCodes.CleanupIncomplete, "the worktree folder could not be fully deleted; the orphan sweep retries", [path]);
-            File.Delete(marker);
+            if (File.Exists(marker)) // nothing was there: the spec folder may be gone, and File.Delete throws on a missing folder
+                File.Delete(marker);
             WorktreeAdmin.DeleteIfEmpty(layout.SpecDir(specId));
             return true;
         });
