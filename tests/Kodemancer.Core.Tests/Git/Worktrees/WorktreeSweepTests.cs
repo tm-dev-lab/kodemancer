@@ -152,6 +152,32 @@ public sealed class WorktreeSweepTests : IDisposable
         Assert.True(Directory.Exists(wt.Path));
     }
 
+    [Fact]
+    public void ClearStaleLocks_StaleLockOfAddsStrayBranch_IsClearedButALookAlikeUserLockIsNot_M228()
+    {
+        var name = WorktreeLayout.AdminName("S1", "T3");
+        Directory.CreateDirectory(_fx.Layout.SpecDir("S1"));
+        File.WriteAllText(_fx.Layout.TaskPath("S1", "T3") + ".removing", ""); // killed inside Add
+        using (var repo = new Repository(_fx.RepoPath))
+            repo.Branches.Add(name, repo.Head.Tip); // after it made its stray branch
+        var heads = Path.Combine(_fx.Main.GitDir, "refs", "heads");
+        var owned = Path.Combine(heads, name + ".lock");
+        var packed = Path.Combine(_fx.Main.GitDir, "packed-refs.lock");
+        string[] foreign = [Path.Combine(heads, "S1_T3_000000000000.lock"), Path.Combine(heads, WorktreeLayout.AdminName("S2", "T3") + ".lock"),
+            Path.Combine(heads, name + "x.lock"), packed];
+        foreach (var f in foreign.Append(owned))
+            File.WriteAllText(f, "");
+
+        var cleared = WorktreeSweep.ClearStaleLocks(_fx.Main, _fx.Layout, TakeOver("S1")).Value;
+
+        Assert.Equal([owned], cleared);
+        Assert.All(foreign, f => Assert.True(File.Exists(f)));
+        File.Delete(packed);
+        _ = WorktreeSweep.Run(_fx.Main, _fx.Layout).Value; // the marker's stray branch is no longer git_locked
+        Assert.False(_fx.RefExists("refs/heads/" + name));
+        Assert.False(_fx.Create().Attached);
+    }
+
     /// <summary>A real takeover: the first holder's process "dies", the second acquire takes the lock over.</summary>
     private StaleRunTakeover TakeOver(string spec)
     {

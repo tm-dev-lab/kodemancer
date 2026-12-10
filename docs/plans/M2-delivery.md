@@ -190,7 +190,7 @@ Order is dispatch order. "Win CI" = verified on `ci/<id>` before review.
 - [x] **M2-27** Deterministic state sharing test (follow-up from two Windows CI failures of the M2-23
   test): release the contending handle from a dedicated thread once the save is seen retrying;
   limits relative to `SharedFile.Budget`. Tier mechanical. Deps M2-23.
-- [ ] **M2-28** Stale lock of the worktree-add branch after a kill (found by the M2-14 kill eval on
+- [x] **M2-28** Stale lock of the worktree-add branch after a kill (found by the M2-14 kill eval on
   Windows): after a proven takeover, clear `refs/heads/<AdminName(spec, task)>.lock` for the spec's
   task ids only; never `packed-refs.lock` or the main `index.lock`. Tier normal. Deps M2-12, M2-14.
 
@@ -249,6 +249,11 @@ Answered by the owner on 2026-12-10 (see Decision Log):
   Notes for later tasks: M2-12 must not sweep while another spec's create runs (run the sweep only
   when no other run lock is live); M2-10 reports `worktree_unverified` as a DLV-027 warning after
   DONE, never a block.
+- 2026-12-10: M2-28 done in one review round. After a proven takeover the stale lock of Add's stray
+  branch is cleared by recomputing `AdminName(spec, task)` for the spec's task ids (from task refs,
+  spec-dir folders and markers), so a look-alike user lock never matches. Follow-up (not fixed): a
+  stale `packed-refs.lock` from a kill during a packed-ref deletion would still block resume; it is
+  shared with the user, so clearing it needs its own design (age or git-process check).
 - 2026-12-10: M2-27 done in one review round. Cause confirmed: the test released its FileShare.None
   handle through a thread-pool continuation that a loaded runner delayed to the end of (or past) the
   3 s retry budget; no product bug. 20/20 stress runs under full CPU load.

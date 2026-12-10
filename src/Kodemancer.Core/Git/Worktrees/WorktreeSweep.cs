@@ -96,8 +96,9 @@ public static class WorktreeSweep
     /// <summary>
     /// Deletes stale <c>*.lock</c> files left by a killed run, only in git dirs the app owns for the proof's spec: the admin
     /// dirs of its worktrees under the app root, and its refs <c>refs/heads/kodemancer-task/&lt;spec&gt;/*</c> and
-    /// <c>refs/heads/kodemancer/&lt;spec&gt;</c> (exact prefixes, so a user branch like <c>kodemancer-x</c> is never touched).
-    /// The main <c>index.lock</c> is never cleared. <paramref name="proof"/> exists only when the run lock was taken over from
+    /// <c>refs/heads/kodemancer/&lt;spec&gt;</c> (exact prefixes, so a user branch like <c>kodemancer-x</c> is never touched),
+    /// and the lock of the stray branch <c>Worktrees.Add</c> names after each of the spec's worktrees (exact recomputed names,
+    /// M2-28). The main <c>index.lock</c> and <c>packed-refs.lock</c> are never cleared: they are shared with the user. <paramref name="proof"/> exists only when the run lock was taken over from
     /// a dead process (<see cref="RunLock.Takeover"/>).
     /// </summary>
     public static Result<IReadOnlyList<string>, GitError> ClearStaleLocks(GitRepository main, WorktreeLayout layout, StaleRunTakeover proof)
@@ -125,12 +126,38 @@ public static class WorktreeSweep
                 locks.AddRange(Directory.EnumerateFiles(taskRefs, "*.lock"));
             if (!WorktreeLayout.IsLink(Path.Combine(heads, "kodemancer")))
                 locks.Add(Path.Combine(heads, "kodemancer", spec + ".lock"));
+            if (!WorktreeLayout.IsLink(heads))
+                locks.AddRange(AddBranchLocks(main, layout, spec, heads));
 
             var cleared = locks.Where(l => File.Exists(l) && !WorktreeLayout.IsLink(l)).ToList();
             foreach (var l in cleared)
                 File.Delete(l);
             return Result.Ok<IReadOnlyList<string>, GitError>(cleared);
         });
+    }
+
+    /// <summary>
+    /// M2-28: <c>Worktrees.Add</c> also writes the stray branch <c>refs/heads/&lt;AdminName(spec, task)&gt;</c>, so a kill there
+    /// can leave <c>&lt;name&gt;.lock</c> at the top of <c>refs/heads</c>, which then blocks the stray branch's removal
+    /// (git_locked). Only exact names recomputed from the spec's own tasks (its task branches, task folders and markers) are
+    /// candidates; a user's lock with a look-alike name never matches the hash.
+    /// </summary>
+    private static IEnumerable<string> AddBranchLocks(GitRepository main, WorktreeLayout layout, string spec, string heads)
+    {
+        var prefix = "refs/heads/" + WorktreeLayout.TaskBranch(spec, "");
+        var tasks = main.Repo.Refs.Select(r => r.CanonicalName).Where(n => n.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(n => n[prefix.Length..]).ToHashSet(StringComparer.Ordinal);
+        var specDir = layout.SpecDir(spec);
+        if (Directory.Exists(specDir) && !WorktreeLayout.IsLink(specDir))
+        {
+            foreach (var entry in Directory.EnumerateFileSystemEntries(specDir))
+            {
+                var file = Path.GetFileName(entry);
+                tasks.Add(file.EndsWith(MarkerSuffix, StringComparison.Ordinal) ? file[..^MarkerSuffix.Length] : file);
+            }
+        }
+        return tasks.Where(t => GitNames.CheckId(t, "task") is null)
+            .Select(t => Path.Combine(heads, WorktreeLayout.AdminName(spec, t) + ".lock"));
     }
 
     private const string MarkerSuffix = WorktreeLayout.MarkerSuffix;
