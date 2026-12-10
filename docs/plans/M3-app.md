@@ -1158,6 +1158,14 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   limits processes, memory and time; the folder boundary is a static text check), so interpreter code the gate
   cannot read could delete outside the project in Autonomous. Asked: build an OS sandbox before launch, only warn
   in the consent text, or deny unreadable scripts in Autonomous. Owner chose the sandbox before launch: M3-26.
+- 2026-12-10 (owner, M3-24 UI part B mockups): approved the frames in `docs/design/mockups/gap3/`
+  (AutonomousRunning, SpendingWarning, Paused, Parked, AutonomousRunningLight) with all eight recommendations in
+  its NOTES.md: Pause sits in the title bar next to the status chip on every page (the consent line becomes
+  "press Pause at the top of the window"); raising the limit in Autonomous saves the approval again with one
+  sentence, no second dialog; the 80% notice shows on the Board only (amber chip bar elsewhere, no toast); Pause
+  also shows in Guided whenever something runs (saved per project); a pause is not a Needs-you item; a parked
+  feature is labelled "Stopped, waits for you"; a feature-only approval lets the next feature start in Guided;
+  after the limit is raised the stopped feature waits for the active one ("Limit raised · goes on next").
 ## Surprises
 
 - 2026-12-10 (M3-01): the CI research entry held on build (plain `dotnet build`, Windows App SDK 2.x) and on the
