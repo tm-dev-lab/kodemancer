@@ -99,3 +99,27 @@ corrections are in the M3 plan's Decision Log (2026-12-10, "Simple first frames"
 - `gap2/`: Autonomous consent (button only, no checkbox), final report, new feature and ideas, planner states,
   AI services (Settings) and their states, project intake, its result and edge states, empty/loading/error
   variants of frames 1, 3, 4, 6, 7 and 8.
+
+## Held: plan the fix (owner decision 2026-12-11), awaiting owner approval
+
+When the final check fails or cannot run, main does not move and the feature is on hold. These frames show
+the plain-words reason and the next step. They are in the artifact under the title "Held: plan the fix (owner,
+2026-12-11)", with a note under each frame. The PNGs are in `gap3/` and the canvas HTML is in `gap3/src/`
+(1440 x 900, Playwright and Chromium at deviceScaleFactor 1). They follow the Simple-first frames
+(`main/`, `gap1/`, `gap2/`) and the owner's direction of the same day:
+- no estimates, only money already spent;
+- no git command, terminal text or code anywhere, not even behind Show details;
+- as few choices as possible.
+
+| PNG | Frame | Status |
+| --- | --- | --- |
+| `gap3/HeldPlanFix-1-dark.png` | H1 · Delivery, on hold, one goal not met: Plan the fix (primary), Open the report | Awaiting owner approval |
+| `gap3/HeldPlanFix-1-light.png` | H1 in the light theme | Awaiting owner approval |
+| `gap3/HeldPlanFix-2-dark.png` | H2 · Final check, still not met: the same two actions | Awaiting owner approval |
+| `gap3/HeldPlanFix-3-dark.png` | H3 · Conversation opened from Plan the fix: the context card, the AI's explanation, the proposed fix with Approve fix | Awaiting owner approval |
+| `gap3/HeldPlanFix-4-dark.png` | H4 · Needs you: a feature on hold, with Plan the fix | Awaiting owner approval |
+| `gap3/HeldPlanFix-5-dark.png` | H5 · Delivery, on hold, the check could not run: Check again (primary), no Plan the fix | Awaiting owner approval |
+
+They supersede the manual command in the held Delivery panel. With the command gone, the "Run it in" row
+that showed no folder goes too. They also correct the held title icon: an amber hold mark, not the green
+success seal.
