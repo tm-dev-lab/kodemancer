@@ -37,12 +37,7 @@ public sealed partial class ShellWindow
         SetTitleBar(TitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
 
-        Root.RequestedTheme = ViewModel.Preferences.Theme switch
-        {
-            ThemeChoice.Light => ElementTheme.Light,
-            ThemeChoice.System => ElementTheme.Default,
-            _ => ElementTheme.Dark,
-        };
+        ApplyTheme();
         _motion.Reduced = MotionCatalog.IsReduced(Motion.SystemAnimationsEnabled, ViewModel.Preferences.ReducedMotion);
         Root.ActualThemeChanged += (_, _) => ApplyCaptionColors();
         ApplyCaptionColors();
@@ -76,6 +71,14 @@ public sealed partial class ShellWindow
     }
 
     /// <summary>Mica Alt behind the chrome where Windows supports it; the token background otherwise and in screenshots.</summary>
+    /// <summary>The theme asked for (Dark by default; M3-15 changes it from Settings at once).</summary>
+    private void ApplyTheme() => Root.RequestedTheme = ViewModel.Preferences.Theme switch
+    {
+        ThemeChoice.Light => ElementTheme.Light,
+        ThemeChoice.System => ElementTheme.Default,
+        _ => ElementTheme.Dark,
+    };
+
     private void ApplyBackdrop()
     {
         if (_options.Screenshot)

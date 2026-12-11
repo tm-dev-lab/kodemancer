@@ -57,14 +57,29 @@ public sealed class AutonomySwitchTests : IDisposable
     }
 
     [Fact]
-    public void Read_ProjectConsentOnly_IsGuidedOnTheLane()
+    public void Read_ProjectConsentOnly_IsAutonomousOnTheLane_M3_15()
     {
         using var repo = AppFixtures.Live();
-        Assert.True(AutonomyConsents.Record(Paths(repo), new AutonomyConsent(ConsentScope.Project, null, "Ana", ShellHarness.Now, 20m)).IsSuccess);
+        var project = new AutonomyConsent(ConsentScope.Project, null, "Ana", ShellHarness.Now, null);
+        Assert.True(AutonomyConsents.Record(Paths(repo), project).IsSuccess);
 
         var lane = AppFixtures.Read(repo).Active!;
 
-        Assert.Null(lane.Consent); // project scope belongs to Settings (M3-15); the lane's switch shows the feature's own
+        Assert.Equal(project, lane.Consent); // review F-04 closed: the lane reads the covering consent, as the run does
+        Assert.True(BoardDisplay.Lane(lane).Autonomous);
+    }
+
+    [Fact]
+    public void Read_ProjectConsentAndTheLaneChoseGuided_IsGuided()
+    {
+        using var repo = AppFixtures.Live();
+        Assert.True(AutonomyConsents.Record(Paths(repo), new AutonomyConsent(ConsentScope.Project, null, "Ana", ShellHarness.Now, null)).IsSuccess);
+        var spec = AppFixtures.Read(repo).Active!.SpecId;
+        Assert.Null(AutonomyConsents.ChooseGuided(Paths(repo), spec));
+
+        var lane = AppFixtures.Read(repo).Active!;
+
+        Assert.Null(lane.Consent);
         Assert.False(BoardDisplay.Lane(lane).Autonomous);
     }
 

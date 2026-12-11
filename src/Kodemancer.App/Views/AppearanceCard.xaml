@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-15: Appearance (not drawn in main/Settings; owner Q2: Dark by default, Light, or the same as Windows) and the
+  reduced-motion switch M3-05 put on this page. Each change applies at once and is saved for the next start.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.AppearanceCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:shell="using:Kodemancer.Presentation.Shell"
+    xmlns:settings="using:Kodemancer.Presentation.Settings">
+
+    <Border Style="{StaticResource KmCardStyle}" Padding="18,16,18,16">
+        <StackPanel Spacing="12">
+            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="16" FontWeight="SemiBold" Text="{x:Bind settings:SettingsText.Appearance}"
+                       AutomationProperties.HeadingLevel="Level2" />
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind settings:SettingsText.Theme}" />
+                <StackPanel Orientation="Horizontal" Spacing="18">
+                    <RadioButton x:Name="DarkRadio" GroupName="Theme" MinWidth="0" Content="{x:Bind settings:SettingsText.Dark}" Checked="OnThemeChecked"
+                                 AutomationProperties.Name="{x:Bind settings:SettingsText.Dark}" />
+                    <RadioButton x:Name="LightRadio" GroupName="Theme" MinWidth="0" Content="{x:Bind settings:SettingsText.Light}" Checked="OnThemeChecked"
+                                 AutomationProperties.Name="{x:Bind settings:SettingsText.Light}" />
+                    <RadioButton x:Name="SystemRadio" GroupName="Theme" MinWidth="0" Content="{x:Bind settings:SettingsText.SystemTheme}" Checked="OnThemeChecked"
+                                 AutomationProperties.Name="{x:Bind settings:SettingsText.SystemTheme}" />
+                </StackPanel>
+            </StackPanel>
+            <Grid ColumnSpacing="24" Padding="0,10,0,0" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind shell:ShellText.ReduceMotion}" />
+                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind shell:ShellText.ReduceMotionBody}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="ReduceMotionSwitch" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" OnContent="" OffContent=""
+                              IsOn="{x:Bind ViewModel.ReducedMotion, Mode=TwoWay}" AutomationProperties.Name="{x:Bind shell:ShellText.ReduceMotion}" />
+            </Grid>
+            <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       Text="{x:Bind local:Ui.Text(ViewModel.AppearanceError), Mode=OneWay}"
+                       Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.AppearanceError), Mode=OneWay}" />
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -12,6 +12,15 @@ public static class AutonomyText
 {
     public const string Title = "Let this feature run on its own?";
 
+    /// <summary>M3-15: the project-scope dialog's title, opened from Settings › How features run.</summary>
+    public static string ProjectTitle(string project) => "Let features in " + project + " run on their own?";
+
+    /// <summary>M3-15: the project-scope intro. The spending limit lives in Settings › Spending limits, not in this dialog.</summary>
+    public static string ProjectIntro(string project) =>
+        "Every feature of " + project + " will keep going without waiting for you, unless you switch one back to Guided on the Board. "
+        + "Every change is still tested and reviewed before it reaches main, and each decision made alone is written down. "
+        + "Spending limits are set in Settings.";
+
     public const string WillDecide = "What Kodemancer will decide on its own";
 
     public const string CommandsTitle = "Run the commands it needs";
@@ -133,6 +142,16 @@ public static class AutonomyText
     /// <summary>The same, as a part of a stopped row's reason line (its "Raise the limit" is then off).</summary>
     public const string LimitSetAtOpenShort = "the limit was set when Kodemancer was opened";
 
+    /// <summary>M3-15: the limit in force is the project's, set in Settings › Spending limits; a raise is made there.</summary>
+    public const string LimitSetInSettings = "This limit is set in Settings, under Spending limits, so it is raised there.";
+
+    public const string LimitSetInSettingsShort = "the limit is set in Settings";
+
+    /// <summary>M3-15 follow-up (a): the feature runs under the project's yes, whose limit covers every feature.</summary>
+    public const string LimitIsProjects = "This limit belongs to the project's yes to Autonomous, so it is changed in Settings.";
+
+    public const string LimitIsProjectsShort = "the limit is the project's, changed in Settings";
+
     /// <summary>The saved limit changed after the flyout opened (another window, the command line): nothing was saved.</summary>
     public const string RaiseChangedElsewhere = "The limit was changed somewhere else, so nothing was saved. Close this and open it again.";
 
@@ -165,6 +184,9 @@ public static class AutonomyText
 
     /// <summary>Review F-02: above the app's own limit a raise would promise more than the run will use.</summary>
     public static string LimitAboveOpenLimit(string limit) => "The new limit can be at most " + limit + ", the limit set when Kodemancer was opened.";
+
+    /// <summary>M3-15: the same when the ceiling is the project's limit in Settings.</summary>
+    public static string LimitAboveSettingsLimit(string limit) => "The new limit can be at most " + limit + ", the limit set in Settings.";
 
     /// <summary>A stopped row's button name for Narrator: "Raise the limit for Export invoices as CSV".</summary>
     public static string ActionFor(string action, string feature) => action + " for " + feature;

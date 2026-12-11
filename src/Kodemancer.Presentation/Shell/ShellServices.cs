@@ -32,6 +32,9 @@ public sealed record ShellServices(
     /// <summary>M3-24 UI part B: writes (true) or removes (false) the project's pause file (tests: a failing write).</summary>
     public PauseWrite PauseWrite { get; init; } = (paths, pause, now) => pause ? ProjectPause.Pause(paths, now) : ProjectPause.Resume(paths);
 
+    /// <summary>M3-15: Settings' key store, catalog and connection test (tests and scenes: in-memory keys, an offline catalog).</summary>
+    public Settings.SettingsServices Settings { get; init; } = Kodemancer.Presentation.Settings.SettingsServices.Inert;
+
     /// <summary>The real feed: <see cref="ProjectSnapshotReader"/> and the file system, debounced (M3-04).</summary>
     public static BoardFeed RealFeed(string root, SnapshotOptions options) => BoardFeed.ForProject(root, options);
 }

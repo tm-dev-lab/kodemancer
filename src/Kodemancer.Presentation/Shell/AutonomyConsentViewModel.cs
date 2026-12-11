@@ -44,6 +44,17 @@ public sealed partial class AutonomyConsentViewModel(IProcessRunner runner, Time
     [ObservableProperty]
     public partial string Intro { get; private set; } = string.Empty;
 
+    /// <summary>The dialog's title: the feature's question, or the project's (M3-15, opened from Settings).</summary>
+    [ObservableProperty]
+    public partial string Title { get; private set; } = AutonomyText.Title;
+
+    /// <summary>M3-15: what the answer covers. The project scope has no limit field (its limit is Settings' "For each feature").</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsLimit))]
+    public partial ConsentScope Scope { get; private set; } = ConsentScope.Feature;
+
+    public bool ShowsLimit => Scope == ConsentScope.Feature;
+
     [ObservableProperty]
     public partial string LimitNote { get; private set; } = string.Empty;
 
@@ -95,14 +106,39 @@ public sealed partial class AutonomyConsentViewModel(IProcessRunner runner, Time
         ArgumentException.ThrowIfNullOrEmpty(root);
         ArgumentException.ThrowIfNullOrEmpty(specId);
         ArgumentNullException.ThrowIfNull(title);
-        var generation = ++_generation;
-        _root = root;
-        _who = null;
         _spent = spentUsd;
         SpecId = specId;
+        Scope = ConsentScope.Feature;
+        Title = AutonomyText.Title;
         Intro = AutonomyText.Intro(title);
         LimitNote = AutonomyText.LimitNote(ShellText.Usd(spentUsd));
         LimitText = capUsd is > 0m and { } cap ? ShellText.Usd(cap) : string.Empty;
+        await ReadIdentityAsync(root).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// M3-15: opens the dialog for the whole project (Settings › How features run › Autonomous). Accepting records a
+    /// project consent with no limit of its own: the project's limit is Settings' "For each feature", applied to every run.
+    /// </summary>
+    public async Task OpenForProjectAsync(string root, string project)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(root);
+        ArgumentException.ThrowIfNullOrEmpty(project);
+        _spent = 0m;
+        SpecId = null;
+        Scope = ConsentScope.Project;
+        Title = AutonomyText.ProjectTitle(project);
+        Intro = AutonomyText.ProjectIntro(project);
+        LimitNote = string.Empty;
+        LimitText = string.Empty;
+        await ReadIdentityAsync(root).ConfigureAwait(true);
+    }
+
+    private async Task ReadIdentityAsync(string root)
+    {
+        var generation = ++_generation;
+        _root = root;
+        _who = null;
         Problem = null;
         Identity = IdentityCheck.Checking;
         IsOpen = true;
@@ -131,9 +167,9 @@ public sealed partial class AutonomyConsentViewModel(IProcessRunner runner, Time
     [RelayCommand(CanExecute = nameof(CanAccept))]
     private void Accept()
     {
-        if (!CanAccept() || _root is null || SpecId is null || _who is null)
+        if (!CanAccept() || _root is null || _who is null || (Scope == ConsentScope.Feature && SpecId is null))
             return;
-        var consent = new AutonomyConsent(ConsentScope.Feature, SpecId, _who, _time.GetUtcNow(), Limit);
+        var consent = new AutonomyConsent(Scope, SpecId, _who, _time.GetUtcNow(), Scope == ConsentScope.Feature ? Limit : null);
         var recorded = AutonomyConsents.Record(new DeliveryPaths(_root), consent);
         if (!recorded.IsSuccess)
         {

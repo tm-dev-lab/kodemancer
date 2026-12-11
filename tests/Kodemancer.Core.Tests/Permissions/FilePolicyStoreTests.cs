@@ -123,4 +123,39 @@ public sealed class FilePolicyStoreTests : IDisposable
         Assert.True(new FilePolicyStore(SettingsPath).TryAddAllowed("make"));
         Assert.Equal(mode, File.GetUnixFileMode(SettingsPath));
     }
+
+    [Fact]
+    public void TryChange_AddAndRemoveOnBothLists_KeepsOtherFields_M3_15()
+    {
+        File.WriteAllText(SettingsPath, """{"mode":"allowlist","allowed_commands":["git status"],"note":"mine"}""");
+        var store = new FilePolicyStore(SettingsPath);
+
+        Assert.True(store.TryChange(FilePolicyStore.AllowedField, "npm test *", add: true));
+        Assert.True(store.TryChange(FilePolicyStore.DeniedField, "rm *", add: true));
+        Assert.True(store.TryChange(FilePolicyStore.AllowedField, "git status", add: false));
+        Assert.True(store.TryChange(FilePolicyStore.AllowedField, "npm test *", add: true)); // idempotent
+
+        var policy = store.Load().Policy;
+        Assert.Equal(["npm test *"], policy.Allowed);
+        Assert.Equal(["rm *"], policy.Denied);
+        Assert.Contains("\"note\": \"mine\"", File.ReadAllText(SettingsPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TryChange_UnreadableFile_NeverWrittenOver_LTP080()
+    {
+        File.WriteAllText(SettingsPath, "not json");
+        var store = new FilePolicyStore(SettingsPath);
+
+        Assert.False(store.TryChange(FilePolicyStore.AllowedField, "make", add: true));
+        Assert.False(store.TryChange(FilePolicyStore.DeniedField, "make", add: false));
+        Assert.Equal("not json", File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
+    public void TryChange_RemoveFromNoFile_IsDoneWithoutCreatingOne()
+    {
+        Assert.True(new FilePolicyStore(SettingsPath).TryChange(FilePolicyStore.DeniedField, "rm *", add: false));
+        Assert.False(File.Exists(SettingsPath));
+    }
 }

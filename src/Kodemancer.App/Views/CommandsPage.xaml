@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-15: Settings › Advanced › Commands (docs/design/mockups/gap2/SettingsStates.png, D). Two tabs, "Runs without asking · N"
+  and "Never allowed · N"; a field with Add (off while empty, or while the pattern would let the AI run any program, with the
+  inline reason); rows with where they came from and Remove (built-in ones cannot be removed); and "If a command is on both
+  lists, Never allowed wins." A damaged file shows gap2/StatesA's error and is never written over.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.CommandsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:hosting="using:Kodemancer.Hosting"
+    xmlns:settings="using:Kodemancer.Presentation.Settings">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="CommandRowTemplate" x:DataType="settings:CommandRow">
+            <Grid ColumnSpacing="12" Padding="0,8,0,8" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="13" VerticalAlignment="Center" IsTextSelectionEnabled="True" Text="{x:Bind Pattern}" />
+                <TextBlock Grid.Column="1" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" Text="{x:Bind Source}" />
+                <Button Grid.Column="2" Style="{StaticResource KmSubtleButtonStyle}" Padding="8,4,8,6" Click="OnRemoveClick"
+                        Visibility="{x:Bind local:Ui.Show(Removable)}" AutomationProperties.Name="{x:Bind RemoveName}">
+                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE74D;" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24,4,24,24" Spacing="16" MaxWidth="820" HorizontalAlignment="Left">
+            <Button x:Name="BackButton" Style="{StaticResource KmSubtleButtonStyle}" Padding="4,4,8,4" Click="OnBackClick" AutomationProperties.Name="{x:Bind settings:SettingsText.Back}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE72B;" />
+                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Text="{x:Bind settings:SettingsText.Back}" />
+                </StackPanel>
+            </Button>
+
+            <Border Style="{StaticResource KmCardStyle}" Padding="18,16,18,16">
+                <StackPanel Spacing="12">
+                    <StackPanel Spacing="4">
+                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="16" FontWeight="SemiBold" Text="{x:Bind settings:SettingsText.Commands}" AutomationProperties.HeadingLevel="Level2" />
+                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind settings:CommandsText.Intro}" />
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind settings:CommandsText.NeedsProject}" Visibility="{x:Bind local:Ui.Hide(ViewModel.HasProject), Mode=OneWay}" />
+
+                    <!-- gap2/StatesA: the file is damaged; the AI asks before every command until it is fixed. -->
+                    <Border Background="{ThemeResource KmErrorSubtleBrush}" CornerRadius="6" Padding="14,12,14,12" Visibility="{x:Bind local:Ui.Show(ViewModel.IsDamaged), Mode=OneWay}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" Text="{x:Bind settings:CommandsText.DamagedTitle}" />
+                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind settings:CommandsText.DamagedBody}" />
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind settings:CommandsText.OpenTheFile}" Click="OnOpenFileClick"
+                                        AutomationProperties.Name="{x:Bind settings:CommandsText.OpenTheFile}" />
+                                <TextBlock Style="{StaticResource KmCodeTextStyle}" VerticalAlignment="Center" Text="{x:Bind hosting:ProjectSettingsStore.Unreadable}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Spacing="12" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowsLists), Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <RadioButton x:Name="AllowedTab" GroupName="CommandsTab" MinWidth="0" Margin="0,0,16,0" IsChecked="True" Checked="OnTabChecked"
+                                         Content="{x:Bind ViewModel.AllowedTab, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.AllowedTab, Mode=OneWay}" />
+                            <RadioButton x:Name="DeniedTab" GroupName="CommandsTab" MinWidth="0" Margin="0,0,16,0" Checked="OnTabChecked"
+                                         Content="{x:Bind ViewModel.DeniedTab, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.DeniedTab, Mode=OneWay}" />
+                        </StackPanel>
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="EntryBox" FontFamily="{StaticResource KmMonoFontFamily}" FontSize="13" MinHeight="32" IsSpellCheckEnabled="False"
+                                     PlaceholderText="{x:Bind settings:CommandsText.NewCommand}" Text="{x:Bind ViewModel.Entry, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="OnEntryKeyDown" AutomationProperties.Name="{x:Bind settings:CommandsText.NewCommand}" />
+                            <Button Grid.Column="1" Style="{StaticResource KmPrimaryButtonStyle}" Content="{x:Bind settings:CommandsText.Add}" Command="{x:Bind ViewModel.AddCommand}"
+                                    AutomationProperties.Name="{x:Bind settings:CommandsText.Add}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" Foreground="{ThemeResource KmErrorBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                   Text="{x:Bind local:Ui.Text(ViewModel.EntryError), Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.EntryError), Mode=OneWay}" />
+                        <ItemsRepeater x:Name="CommandRows" ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}" ItemTemplate="{StaticResource CommandRowTemplate}"
+                                       ElementPrepared="OnRowPrepared" />
+                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind settings:CommandsText.BothLists}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

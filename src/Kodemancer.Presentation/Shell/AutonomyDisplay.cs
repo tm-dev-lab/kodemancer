@@ -1,6 +1,7 @@
 using System.Globalization;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Hosting.Delivery;
 using Kodemancer.Presentation.Board;
 
 namespace Kodemancer.Presentation.Shell;
@@ -18,7 +19,8 @@ public sealed record SpendNotice(string Key, string SpecId, string Title, string
 /// limit shown, which can be the run's cap), so a raise never lowers it and never adds one; <see cref="CeilingUsd"/> is the
 /// run's own cap, the most a raise can take effect up to (null: none).
 /// </summary>
-public sealed record RaiseFigures(decimal FromUsd, decimal? CeilingUsd);
+/// <param name="CeilingFromSettings">M3-15: the ceiling is the project's limit from Settings, not the launch's cap.</param>
+public sealed record RaiseFigures(decimal FromUsd, decimal? CeilingUsd, bool CeilingFromSettings = false);
 
 /// <summary>Why a feature stopped on its own, as its row's edge and icon: the spending limit (amber coin), stuck (red), waiting (amber).</summary>
 public enum ParkedTone
@@ -75,7 +77,7 @@ public static class AutonomyDisplay
         if (fraction >= 1 || (fraction < WarnFraction && engineLimit != cap))
             return null;
         var limit = ShellText.Usd(cap);
-        var body = RunCapBinds(lane) ? AutonomyText.NoticeBody(limit) + " " + AutonomyText.LimitSetAtOpen : AutonomyText.NoticeBody(limit);
+        var body = NoRaiseReason(lane) is { } why ? AutonomyText.NoticeBody(limit) + " " + why : AutonomyText.NoticeBody(limit);
         return new SpendNotice(lane.SpecId + "|" + cap.ToString(CultureInfo.InvariantCulture), lane.SpecId,
             AutonomyText.NoticeTitle(lane.Title, limit), body, RaiseFor(lane) is not null);
     }
@@ -83,15 +85,41 @@ public static class AutonomyDisplay
     /// <summary>
     /// Review F-02: a raise saves the feature's consent again, so it takes effect only when that consent's own limit is the
     /// one that binds: set, and below the run's own cap (or no run cap). The run's cap at or below it (the launch's
-    /// <c>--spend-cap</c>), or a consent without a limit, leaves nothing a raise could change: null.
+    /// <c>--spend-cap</c> or Settings' limit), or a consent without a limit, leaves nothing a raise could change: null.
+    /// M3-15: a project's consent is never raised from a lane (follow-up a: the limit belongs to the project's yes), and a run
+    /// cap at or below the money spent leaves no valid new limit (follow-up b).
     /// </summary>
     public static RaiseFigures? RaiseFor(LaneView lane)
     {
         ArgumentNullException.ThrowIfNull(lane);
-        if (lane.Consent?.SpendLimitUsd is not { } own || (lane.Spend.RunCapUsd is { } run && run <= own))
+        if (lane.Consent is not { Scope: ConsentScope.Feature, SpendLimitUsd: { } own } || (lane.Spend.RunCapUsd is { } run && (run <= own || run <= lane.Spend.Usd)))
             return null;
-        return new RaiseFigures(own, lane.Spend.RunCapUsd);
+        return new RaiseFigures(own, lane.Spend.RunCapUsd, lane.Spend.RunCapFromSettings);
     }
+
+    /// <summary>
+    /// M3-15 (follow-ups a and b): why a feature with a spending limit offers no raise, in one plain sentence; null when it
+    /// offers one or has no limit. The project's yes owns its limit; a run cap that binds, or that the spend already reached,
+    /// was set in Settings or when Kodemancer was opened.
+    /// </summary>
+    public static string? NoRaiseReason(LaneView lane)
+    {
+        ArgumentNullException.ThrowIfNull(lane);
+        if (lane.Spend.CapUsd is null || RaiseFor(lane) is not null)
+            return null;
+        if (RunCapBinds(lane) || lane.Spend.RunCapUsd is { } run && run <= lane.Spend.Usd)
+            return lane.Spend.RunCapFromSettings ? AutonomyText.LimitSetInSettings : AutonomyText.LimitSetAtOpen;
+        return lane.Consent is { Scope: ConsentScope.Project } ? AutonomyText.LimitIsProjects : null;
+    }
+
+    /// <summary><see cref="NoRaiseReason"/> as a part of a stopped row's reason line.</summary>
+    private static string? NoRaiseShort(LaneView lane) => NoRaiseReason(lane) switch
+    {
+        null => null,
+        AutonomyText.LimitSetInSettings => AutonomyText.LimitSetInSettingsShort,
+        AutonomyText.LimitSetAtOpen => AutonomyText.LimitSetAtOpenShort,
+        _ => AutonomyText.LimitIsProjectsShort,
+    };
 
     /// <summary>Review F-02: the run's own cap is the limit in force (none on the consent, or the consent's is not below it).</summary>
     public static bool RunCapBinds(LaneView lane)
@@ -120,10 +148,10 @@ public static class AutonomyDisplay
         }
         if (budget)
         {
-            // Review F-02: the action is on only when a raise can take effect; when the run's own cap binds the row says why.
+            // Review F-02: the action is on only when a raise can take effect; otherwise the row says why (M3-15 follow-up a).
             var raise = RaiseFor(lane);
-            var reason = RunCapBinds(lane)
-                ? ShellText.Join([AutonomyText.ReachedLimit(limit), AutonomyText.LimitSetAtOpenShort, delivered, AutonomyText.WorkSoFarKept])
+            var reason = NoRaiseShort(lane) is { } why
+                ? ShellText.Join([AutonomyText.ReachedLimit(limit), why, delivered, AutonomyText.WorkSoFarKept])
                 : ShellText.Join([AutonomyText.ReachedLimit(limit), delivered, AutonomyText.WorkSoFarKept]);
             return new ParkedRow(lane.SpecId, lane.Title, reason, ParkedTone.Budget, AutonomyText.RaiseTheLimit, raise is not null)
             {

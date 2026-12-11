@@ -1,4 +1,5 @@
 using Kodemancer.Core.Delivery;
+using Kodemancer.Presentation.Settings;
 using Kodemancer.Presentation.Shell;
 using Kodemancer.Testing.Repos;
 
@@ -120,6 +121,35 @@ internal sealed class SceneWorld : IDisposable
         var tiers = count > 0 ? "\"Standard\": { \"connection\": \"c1\", \"model\": \"m\" }" : string.Empty;
         File.WriteAllText(Path.Combine(dir, "config.json"), $"{{\n  \"connections\": [\n{connections}\n  ],\n  \"tiers\": {{ {tiers} }}\n}}\n");
         Environment.SetEnvironmentVariable("APPDATA", appData);
+    }
+
+    /// <summary>
+    /// M3-15: two AI services in the private APPDATA config (Claude tested and working, OpenAI waiting for its key) and the
+    /// remembered test that makes Claude's row read "Works". Keys stay in the app's memory (<c>--settings-scene</c>).
+    /// </summary>
+    public void AiServices()
+    {
+        Connections(0);
+        var dir = Path.Combine(Scratch, "roaming", "Kodemancer");
+        File.WriteAllText(Path.Combine(dir, "config.json"), """
+            {
+              "connections": [
+                { "id": "claude", "protocol": "anthropic" },
+                { "id": "openai", "protocol": "responses", "baseUrl": "https://api.openai.com/v1" }
+              ],
+              "tiers": {
+                "standard": { "connection": "claude", "model": "claude-sonnet-4-5" },
+                "fast": { "connection": "openai", "model": "gpt-5-mini" }
+              },
+              "review": { "tier": "fast", "requireDifferentLab": true }
+            }
+            """);
+        var host = new Kodemancer.Hosting.HostContext { GetEnv = Environment.GetEnvironmentVariable, Credentials = null };
+        Assert.True(Kodemancer.Hosting.ConfigFile.Load(host, null, repo: null).TryGetValue(out var file), "the scene's config did not load");
+        var claude = file.Config.Connections.Single(c => c.Id == "claude");
+        Directory.CreateDirectory(DataDir);
+        var record = new ConnectionTestRecord(claude.Id, ConnectionTestLog.Fingerprint(claude), true, "ok", DateTimeOffset.Parse(AppSession.Now, System.Globalization.CultureInfo.InvariantCulture).AddMinutes(-20));
+        Assert.True(new ConnectionTestLog(DataDir).Record(record).IsSuccess);
     }
 
     private static void Copy(string from, string to)

@@ -77,7 +77,11 @@ public static class DeliveryService
         var allowed = Allowed(paths, settings);
         if (!allowed.TryGetValue(out var effective))
             return allowed.Error;
-        settings = effective;
+        // M3-15: the project's spending limits (Settings) and Supervised mode; only ever lowers a cap.
+        var limited = ProjectSettingsStore.Apply(host, repo, effective);
+        if (!limited.TryGetValue(out var withLimits))
+            return limited.Error;
+        settings = withLimits;
         var loaded = ConfigFile.Load(host, configPath, repo);
         if (!loaded.TryGetValue(out var file))
             return HostingError.Of(loaded.Error);

@@ -86,7 +86,9 @@ public sealed partial class ProjectSession
         if (!parked && (!new StateStore(_paths).Load(spec).TryGetValue(out var s) || s.State is not { Status: SpecStatus.Completed }))
             return null;
         // Review F-01: an answered stopped feature is judged with the cap its next run would get (the session's own settings).
-        var next = QueueOrder.NextApproved(_paths, _options.Probe, id => _options.Settings(id).MaxUsd);
+        // M3-15: with the project's limit from Settings, as Prepare will apply it (an unreadable file: the run cap alone; Prepare refuses).
+        var limit = ProjectSettingsStore.Load(_options.Host, Root).TryGetValue(out var project) ? project.Settings.FeatureLimitUsd : null;
+        var next = QueueOrder.NextApproved(_paths, _options.Probe, id => ProjectSettingsStore.Min(_options.Settings(id).MaxUsd, limit));
         if (next.TryGetValue(out var id))
             return id;
         Log(next.Error.Code, new IOException(next.Error.Detail), spec);

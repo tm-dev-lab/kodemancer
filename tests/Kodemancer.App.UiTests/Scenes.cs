@@ -357,7 +357,16 @@ public sealed partial class Scenes
             report = app.WaitFor(scene);
         }
         var file = Path.Combine(ScreensDir, name + ".png");
-        var captured = WindowImages.CaptureClient(app.Handle, file);
+        (int Width, int Height, bool Printed) captured;
+        try
+        {
+            captured = WindowImages.CaptureClient(app.Handle, file);
+        }
+        catch (System.Runtime.InteropServices.COMException ex)
+        {
+            // M3-15: the app died after it reported the scene (a crash while laying the page out); say why, not only "COM".
+            throw new Xunit.Sdk.XunitException($"{name}: the window went away before the capture ({ex.Message}); exited: {app.HasExited}; {AppSession.CrashText(app.DataDir)}");
+        }
         File.WriteAllText(Path.Combine(ScreensDir, name + ".json"), report.ToString());
         var unnamed = app.UnnamedFocusable();
 

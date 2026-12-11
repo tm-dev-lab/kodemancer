@@ -21,7 +21,12 @@ public sealed partial class AutonomyConsentDialog : UserControl
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
         // Review N-7: the name sits on the control, which has a peer (below); a Border has none, so Narrator never read it.
-        AutomationProperties.SetName(this, AutonomyText.Title);
+        AutomationProperties.SetName(this, viewModel.Title);
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(AutonomyConsentViewModel.Title))
+                AutomationProperties.SetName(this, ViewModel.Title);
+        };
         AutomationProperties.SetIsDialog(this, true);
         // Review N-4: handled or not, a key released inside the dialog arms Enter (see OnLimitKeyDown).
         AddHandler(KeyUpEvent, new KeyEventHandler((_, _) => _keyUpSeen = true), handledEventsToo: true);
@@ -41,6 +46,11 @@ public sealed partial class AutonomyConsentDialog : UserControl
     public void FocusInitial()
     {
         _keyUpSeen = false;
+        if (!ViewModel.ShowsLimit)
+        {
+            CancelButton.Focus(FocusState.Programmatic); // the project's answer has no field; the primary may be off
+            return;
+        }
         LimitBox.Focus(FocusState.Programmatic);
         LimitBox.SelectionStart = LimitBox.Text.Length;
     }

@@ -26,7 +26,8 @@ public sealed record PlanSnapshot(
     bool Approved,
     decimal PlanningUsd,
     AutonomyConsent? Consent,
-    PresentationError? Problem)
+    PresentationError? Problem,
+    decimal? SettingsCapUsd = null)
 {
     /// <summary>The feature's name: the plan's title once written, else the request the planning started from.</summary>
     public string Title => Plan?.Spec.Title ?? Request ?? SpecId;
@@ -39,7 +40,11 @@ public sealed record WrittenPlan(SpecDocument Spec, IReadOnlyList<TaskDocument> 
 
 public static class PlanReader
 {
-    public static PlanSnapshot Read(string root, string specId)
+    /// <summary>
+    /// The feature's planning as on disk. <paramref name="settingsCapUsd"/> is Settings' "For each feature" limit (M3-15), the run
+    /// cap the plan's limit line shows with the covering consent's (review F-01).
+    /// </summary>
+    public static PlanSnapshot Read(string root, string specId, decimal? settingsCapUsd = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(root);
         var paths = new DeliveryPaths(root);
@@ -73,7 +78,7 @@ public static class PlanReader
         var spend = SpendLog.Read(paths.SpendFile(specId));
         var usd = spend.TryGetValue(out var s) ? s.Spec.Usd - s.PerTask.Values.Sum(t => t.Usd) : 0m; // spec-level calls: the planner's
         return new PlanSnapshot(specId, progress?.Request, progress?.Phase, progress?.Questions ?? [], progress?.Answers ?? [],
-            progress?.Changes ?? [], plan, approved, usd, AutonomyConsents.ForFeature(paths, specId), problem);
+            progress?.Changes ?? [], plan, approved, usd, AutonomyConsents.Covering(paths, specId), problem, settingsCapUsd);
     }
 
     /// <summary>The checks' delivery order; when the plan has errors there is none, so by id (T01, T02...).</summary>

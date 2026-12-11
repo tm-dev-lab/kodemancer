@@ -3,6 +3,7 @@
   M3-24 UI part A: "Let this feature run on its own?" (docs/design/mockups/gap2/AutonomousConsent.png). Hosted by the Board
   over the dimmed page with the lane's header lit. Info and neutral tone, never red. One primary, "Turn on Autonomous", with
   Cancel; no checkbox. The limit is checked as it is typed; without Git's name the primary stays off with M3-05's words.
+  M3-15: the same dialog asks for the whole project from Settings (its title from the view model, no limit field).
   Every word comes from AutonomyText (Presentation); the bold leads of the last two lines are named Runs set in code-behind.
 -->
 <UserControl
@@ -60,7 +61,7 @@
                             </Canvas>
                         </Viewbox>
                         <TextBlock Style="{StaticResource KmPageTitleStyle}" FontSize="20" TextWrapping="Wrap"
-                                   Text="{x:Bind shell:AutonomyText.Title}" AutomationProperties.HeadingLevel="Level2" />
+                                   Text="{x:Bind ViewModel.Title, Mode=OneWay}" AutomationProperties.HeadingLevel="Level2" />
                     </StackPanel>
                     <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.Intro, Mode=OneWay}" />
                 </StackPanel>
@@ -162,9 +163,10 @@
                     </Grid>
                 </StackPanel>
 
-                <!-- What it may cost: the spending limit, editable, with the money spent so far. -->
+                <!-- What it may cost: the spending limit, editable, with the money spent so far. The project's answer (M3-15,
+                     from Settings) has none: its limit is Settings' "For each feature". -->
                 <Border Padding="14,12,14,12" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
-                        Background="{ThemeResource KmBackgroundBrush}">
+                        Background="{ThemeResource KmBackgroundBrush}" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowsLimit), Mode=OneWay}">
                     <Grid ColumnSpacing="12" RowSpacing="6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="150" />

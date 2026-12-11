@@ -37,6 +37,7 @@ public sealed partial class RaiseLimitViewModel(TimeProvider time, ContinueWait 
     private decimal _spent;
     private decimal _current;
     private decimal? _ceiling;
+    private bool _ceilingFromSettings;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RaiseCommand))]
@@ -95,6 +96,7 @@ public sealed partial class RaiseLimitViewModel(TimeProvider time, ContinueWait 
         _spent = spent;
         _current = raise.FromUsd;
         _ceiling = raise.CeilingUsd;
+        _ceilingFromSettings = raise.CeilingFromSettings;
         _waitingTask = waitingTask;
         SpecId = specId;
         Title = AutonomyText.RaiseTitle(title);
@@ -172,7 +174,7 @@ public sealed partial class RaiseLimitViewModel(TimeProvider time, ContinueWait 
         if (parsed.Limit is { } limit && limit <= _current)
             return (null, AutonomyText.LimitNotAboveCurrent(ShellText.Usd(_current)));
         if (parsed.Limit is { } above && _ceiling is { } ceiling && above > ceiling)
-            return (null, AutonomyText.LimitAboveOpenLimit(ShellText.Usd(ceiling)));
+            return (null, _ceilingFromSettings ? AutonomyText.LimitAboveSettingsLimit(ShellText.Usd(ceiling)) : AutonomyText.LimitAboveOpenLimit(ShellText.Usd(ceiling)));
         return parsed.Error is null && parsed.Limit is null ? (null, AutonomyText.LimitNotAnAmount) : parsed;
     }
 

@@ -24,6 +24,8 @@ public enum ThemeChoice
 /// <param name="HoldLoading">The Board stays in its loading state (S5 capture).</param>
 /// <param name="ReportFile">Where the app writes the scene report (theme, backdrop, window, motion settings).</param>
 /// <param name="SpendCapUsd">The feature's cap until M3-07 reads it from the run (a run setting, not on disk).</param>
+/// <param name="SettingsScene">M3-15 scenes: <c>ok</c>, <c>refused</c>, <c>unreachable</c> or <c>credit</c>: Settings keeps keys in memory, the
+/// catalog offline and answers every Test with that word (never a provider, never Credential Manager).</param>
 /// <param name="PlannerScript">M3-14 scenes: <c>hold</c> or <c>busy</c> puts a <see cref="ScriptedPlanner"/> behind the Conversation (never a real model).</param>
 public sealed record LaunchOptions(
     string? Path,
@@ -36,7 +38,8 @@ public sealed record LaunchOptions(
     bool? ReducedMotion,
     string? ReportFile,
     decimal? SpendCapUsd,
-    string? PlannerScript = null)
+    string? PlannerScript = null,
+    string? SettingsScene = null)
 {
     public static readonly LaunchOptions Default = new(null, null, null, false, null, null, false, null, null, null);
 
@@ -96,6 +99,12 @@ public sealed record LaunchOptions(
                     if (!ScriptedPlanner.IsKnown(script))
                         return Bad("expected hold or busy");
                     o = o with { PlannerScript = script };
+                    break;
+                case "--settings-scene":
+                    var answer = Next();
+                    if (!Settings.SettingsServices.IsSceneAnswer(answer))
+                        return Bad("expected ok, refused, unreachable or credit");
+                    o = o with { SettingsScene = answer };
                     break;
                 default:
                     if (a.StartsWith("--", StringComparison.Ordinal))

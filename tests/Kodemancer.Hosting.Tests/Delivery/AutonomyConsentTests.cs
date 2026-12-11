@@ -184,14 +184,56 @@ public sealed class AutonomyConsentTests : IDisposable
     }
 
     [Fact]
-    public void FollowConsent_ProjectConsentAlone_StaysGuidedUntilM3_15_ReviewF04()
+    public void FollowConsent_ProjectConsentAlone_RunsAutonomous_M3_15()
     {
-        // The switch shows only the feature's consent, so the app's run follows only that one.
-        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Project, null, "Ana", Now, 15m)).IsSuccess);
-        var settings = new DeliverySettings("012");
+        // M3-15 closes review F-04: the project's yes (Settings) covers every feature, and the lane reads the same one.
+        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Project, null, "Ana", Now, null)).IsSuccess);
 
-        Assert.Same(settings, AutonomyConsents.FollowConsent(Paths, settings));
+        var run = AutonomyConsents.FollowConsent(Paths, new DeliverySettings("012"));
+
+        Assert.Equal((AutonomyMode.Autonomous, (decimal?)null), (run.Autonomy, run.MaxUsd));
         Assert.Null(AutonomyConsents.ForFeature(Paths, "012"));
+        Assert.Equal(ConsentScope.Project, AutonomyConsents.Covering(Paths, "012")!.Scope);
+    }
+
+    [Fact]
+    public void ChooseGuided_UnderAProjectConsent_TheFeatureIsGuidedAndTheOthersStayCovered()
+    {
+        var project = new AutonomyConsent(ConsentScope.Project, null, "Ana", Now, null);
+        Assert.True(AutonomyConsents.Record(Paths, project).IsSuccess);
+
+        Assert.Null(AutonomyConsents.ChooseGuided(Paths, "012"));
+
+        Assert.Null(AutonomyConsents.Covering(Paths, "012")); // the lane's switch and the run read Guided
+        Assert.Equal(AutonomyMode.Guided, AutonomyConsents.FollowConsent(Paths, new DeliverySettings("012") { Autonomy = AutonomyMode.Guided }).Autonomy);
+        Assert.Equal(project, AutonomyConsents.Covering(Paths, "013"));
+        Assert.Equal(project, AutonomyConsents.ForProject(Paths));
+    }
+
+    [Fact]
+    public void Record_FeatureConsentAfterGuided_ReplacesTheGuidedChoice()
+    {
+        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Project, null, "Ana", Now, null)).IsSuccess);
+        Assert.Null(AutonomyConsents.ChooseGuided(Paths, "012"));
+        var own = new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, 9m);
+
+        Assert.True(AutonomyConsents.Record(Paths, own).IsSuccess);
+        Assert.Null(AutonomyConsents.Withdraw(Paths, ConsentScope.Feature, "012"));
+
+        // The Guided mark went with the feature's own yes, so the project's covers it again.
+        Assert.Equal(ConsentScope.Project, AutonomyConsents.Covering(Paths, "012")!.Scope);
+    }
+
+    [Fact]
+    public void ChooseGuided_WithoutAProjectConsent_OnlyRemovesTheFeaturesOwn()
+    {
+        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, 9m)).IsSuccess);
+
+        Assert.Null(AutonomyConsents.ChooseGuided(Paths, "012"));
+        Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Project, null, "Ana", Now, null)).IsSuccess);
+
+        Assert.Equal(ConsentScope.Project, AutonomyConsents.Covering(Paths, "012")!.Scope); // no mark was left behind
+        Assert.DoesNotContain("guided_features", File.ReadAllText(AutonomyConsents.FilePath(Paths)), StringComparison.Ordinal);
     }
 
     [Theory]

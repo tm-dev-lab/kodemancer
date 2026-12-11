@@ -23,6 +23,14 @@ public sealed class LaunchOptionsTests
     }
 
     [Theory]
+    [InlineData("ok")]
+    [InlineData("refused")]
+    [InlineData("unreachable")]
+    [InlineData("credit")]
+    public void Parse_SettingsScene_ReadsTheCannedAnswer_M3_15(string answer) =>
+        Assert.Equal(answer, LaunchOptions.Parse(["--settings-scene", answer]).Value.SettingsScene);
+
+    [Theory]
     [InlineData("--theme", "blue")]
     [InlineData("--theme", "1")]
     [InlineData("--client-size", "100x100")]
@@ -31,6 +39,7 @@ public sealed class LaunchOptionsTests
     [InlineData("--now", "yesterday")]
     [InlineData("--data-dir", "")]
     [InlineData("--unknown", "x")]
+    [InlineData("--settings-scene", "maybe")]
     public void Parse_BadOption_IsInvalidArgument(string option, string value)
     {
         var parsed = LaunchOptions.Parse([option, value]);

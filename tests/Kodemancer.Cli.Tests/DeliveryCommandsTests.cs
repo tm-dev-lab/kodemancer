@@ -8,7 +8,7 @@ using LibGit2Sharp;
 namespace Kodemancer.Cli.Tests;
 
 /// <summary>M2-13: the delivery commands over a real seeded repository; no model is ever called.</summary>
-public sealed class DeliveryCommandsTests : IDisposable
+public sealed partial class DeliveryCommandsTests : IDisposable
 {
     private const string Spec = """
         ---

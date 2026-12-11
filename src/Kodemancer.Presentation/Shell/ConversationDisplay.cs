@@ -1,5 +1,6 @@
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Plan;
+using Kodemancer.Hosting.Delivery;
 
 namespace Kodemancer.Presentation.Shell;
 
@@ -62,7 +63,8 @@ public static class ConversationDisplay
         var warnings = plan.Report.Warnings.Select(w => Issue(w, plan, numbers, isError: false)).ToList();
         var eyebrow = snapshot.Approved ? ConversationText.ApprovedPaneEyebrow
             : errors.Count > 0 ? ConversationText.ProblemsEyebrow : ConversationText.ProposedEyebrow;
-        var limit = snapshot.Consent?.SpendLimitUsd is { } usd ? ShellText.Usd(usd) : ConversationText.NoLimit;
+        // M3-15 review F-01: the limit the run will use (Settings' feature limit and the covering consent's, the smaller).
+        var limit = AutonomyConsents.EffectiveCap(snapshot.SettingsCapUsd, snapshot.Consent) is { } usd ? ShellText.Usd(usd) : ConversationText.NoLimit;
         return new PlanPane(eyebrow, plan.Spec.Title, goals, tasks, limit,
             skills.Count == 0 ? ConversationText.NoneNeeded : string.Join(", ", skills), errors, warnings);
     }

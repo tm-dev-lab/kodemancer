@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Kodemancer.Presentation.Settings;
 using Kodemancer.Presentation.Shell;
 using Kodemancer.Testing.Repos;
 
@@ -37,6 +38,13 @@ public sealed partial class AppXamlTests
         ["SpendNoticeView.xaml"] = typeof(BoardHostViewModel),
         ["StoppedView.xaml"] = typeof(BoardHostViewModel),
         ["RaiseLimitPanel.xaml"] = typeof(RaiseLimitViewModel),
+        ["SettingsView.xaml"] = typeof(SettingsViewModel),
+        ["ServicesCard.xaml"] = typeof(SettingsViewModel),
+        ["SpendingLimitsCard.xaml"] = typeof(SettingsViewModel),
+        ["AppearanceCard.xaml"] = typeof(SettingsViewModel),
+        ["AddServicePanel.xaml"] = typeof(AddServiceViewModel),
+        ["ModelsPage.xaml"] = typeof(TiersViewModel),
+        ["CommandsPage.xaml"] = typeof(CommandsViewModel),
     };
 
     /// <summary>The static classes whose members the XAML binds (<c>shell:ShellText.Board</c>).</summary>
@@ -47,6 +55,12 @@ public sealed partial class AppXamlTests
         ["BoardText"] = typeof(BoardText),
         ["AutonomyText"] = typeof(AutonomyText),
         ["ConversationText"] = typeof(ConversationText),
+        ["SettingsText"] = typeof(SettingsText),
+        ["ModelsText"] = typeof(ModelsText),
+        ["CommandsText"] = typeof(CommandsText),
+        ["ServicePresets"] = typeof(ServicePresets),
+        ["EffortOption"] = typeof(EffortOption),
+        ["TiersViewModel"] = typeof(TiersViewModel),
     };
 
     [Fact]
@@ -178,10 +192,13 @@ public sealed partial class AppXamlTests
             foreach (var template in XDocument.Load(file).Descendants().Where(e => e.Name.LocalName == "DataTemplate"))
             {
                 var dataType = template.Attributes().FirstOrDefault(a => a.Name.LocalName == "DataType")?.Value;
-                if (dataType?.StartsWith("shell:", StringComparison.Ordinal) != true)
+                // M3-15: Settings' rows live in Presentation.Settings (settings:).
+                var space = dataType?.StartsWith("shell:", StringComparison.Ordinal) == true ? "Shell"
+                    : dataType?.StartsWith("settings:", StringComparison.Ordinal) == true ? "Settings" : null;
+                if (dataType is null || space is null)
                     continue;
-                var type = typeof(ShellText).Assembly.GetType("Kodemancer.Presentation.Shell." + dataType["shell:".Length..]);
-                Assert.True(type is not null, $"{Path.GetFileName(file)}: {dataType} is not a Presentation.Shell type");
+                var type = typeof(ShellText).Assembly.GetType("Kodemancer.Presentation." + space + "." + dataType[(dataType.IndexOf(':', StringComparison.Ordinal) + 1)..]);
+                Assert.True(type is not null, $"{Path.GetFileName(file)}: {dataType} is not a Presentation type");
                 // A template nested in this one (M3-14: a question's options) binds its own type: checked on its own.
                 var own = new XElement(template);
                 own.Descendants().Where(e => e.Name.LocalName == "DataTemplate").ToList().ForEach(e => e.Remove());
@@ -263,7 +280,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"shell:(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText)\.(\w+)")]
+    [GeneratedRegex(@"(?:shell|settings):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]
@@ -278,7 +295,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{x:Bind (?:local|views):Ui\.\w+\((\w+)\)")]
     private static partial Regex TemplateFunctionArgument();
 
-    [GeneratedRegex("(?:Click|Toggled|SelectionChanged|ItemInvoked|DisplayModeChanged|PaneOpened|PaneClosed|Loaded)=\"(\\w+)\"")]
+    [GeneratedRegex("\\b(?:Click|Toggled|SelectionChanged|ItemInvoked|DisplayModeChanged|PaneOpened|PaneClosed|Loaded|LostFocus|GotFocus|KeyDown|Checked|ElementPrepared|ElementClearing|ItemClick|TextChanged|QuerySubmitted)=\"(\\w+)\"")]
     private static partial Regex Handler();
 
     [GeneratedRegex(@"ms-appx:///Assets/Fonts/([\w.]+)#([^<]+)<")]

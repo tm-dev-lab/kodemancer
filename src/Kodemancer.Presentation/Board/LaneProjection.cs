@@ -14,7 +14,7 @@ namespace Kodemancer.Presentation.Board;
 /// </summary>
 internal static class LaneProjection
 {
-    public static LaneView Build(GitRepository git, DeliveryPaths paths, SpecFolder folder, SpecState state, bool running, decimal? capUsd)
+    public static LaneView Build(GitRepository git, DeliveryPaths paths, SpecFolder folder, SpecState state, bool running, RunCap runCap)
     {
         var problems = new List<SpecProblem>();
         var specId = folder.SpecId;
@@ -37,17 +37,17 @@ internal static class LaneProjection
             .ToList();
         var delivered = cards.Count(c => c.Column == BoardColumn.Delivered);
         var usd = summary.Spec.Usd;
-        var consent = AutonomyConsents.ForFeature(paths, specId);
-        var cap = AutonomyConsents.EffectiveCap(capUsd, consent); // review F-02: the limit the run will use
+        var consent = AutonomyConsents.Covering(paths, specId); // M3-15: the feature's own or the project's (review F-04)
+        var cap = AutonomyConsents.EffectiveCap(runCap.Usd, consent); // review F-02: the limit the run will use
         var spendView = new SpendView(usd, cap, cap is > 0m ? (double)(usd / cap.Value) : null,
             summary.Spec.InputTokens + summary.Spec.OutputTokens, summary.SkippedLines)
-        { RunCapUsd = capUsd };
+        { RunCapUsd = runCap.Usd, RunCapFromSettings = runCap.FromSettings };
         var tokens = summary.PerModel.OrderBy(m => m.Key, StringComparer.Ordinal)
             .Select(m => new ModelTokens(m.Key, m.Value.InputTokens + m.Value.OutputTokens, m.Value.Usd)).ToList();
         return new LaneView(specId, folder.Spec.Title, state.Status, ProjectGate.Activity(state, running), cards, delivered, cards.Count,
             Line(cards, state, running), spendView, tokens, problems)
         {
-            Consent = consent, // M3-24: the feature's own (review F-04: the run path follows the same one)
+            Consent = consent, // M3-24/M3-15: the covering consent; the run path follows the same one (review F-04)
         };
     }
 

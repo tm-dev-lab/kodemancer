@@ -181,13 +181,16 @@ public sealed partial class ConversationViewModel
         return Consent.OpenAsync(root, spec, Title, _snapshot?.PlanningUsd ?? 0m, null);
     }
 
-    /// <summary>Guided on the switch: the feature's consent is withdrawn at once (as on the Board); a failed save keeps Autonomous.</summary>
+    /// <summary>
+    /// Guided on the switch, as on the Board's lane (M3-15 review F-01): the feature's own consent is withdrawn and, under a project
+    /// consent, the feature is marked Guided; a failed save keeps Autonomous.
+    /// </summary>
     [RelayCommand]
     private Task ChooseGuided()
     {
         if (!IsAutonomous || IsApproved || Root is not { } root || SpecId is not { } spec)
             return Task.CompletedTask;
-        var withdrawn = AutonomyConsents.Withdraw(new DeliveryPaths(root), ConsentScope.Feature, spec);
+        var withdrawn = AutonomyConsents.ChooseGuided(new DeliveryPaths(root), spec);
         if (withdrawn is not null)
         {
             _modeProblem = new PresentationError(withdrawn.Code, withdrawn.Detail);

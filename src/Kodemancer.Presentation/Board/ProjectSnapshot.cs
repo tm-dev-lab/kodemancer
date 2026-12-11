@@ -60,9 +60,9 @@ public sealed record LaneView(
     IReadOnlyList<SpecProblem> Problems)
 {
     /// <summary>
-    /// M3-24: the feature's own Autonomous consent (<c>state/project.autonomy.json</c>), or null. Only a feature-scope consent
-    /// counts here: the lane's switch records and withdraws that scope only (project scope comes with Settings, M3-15). An
-    /// unreadable consent file reads as none (fail closed: Guided), never as a problem, so the lane is still drawn.
+    /// M3-24: the consent covering the feature (<c>state/project.autonomy.json</c>), or null: its own, else the project's
+    /// (M3-15, Settings) unless the lane chose Guided. An unreadable consent file reads as none (fail closed: Guided), never as
+    /// a problem, so the lane is still drawn.
     /// </summary>
     public Hosting.Delivery.AutonomyConsent? Consent { get; init; }
 }
@@ -121,6 +121,15 @@ public sealed record SpendView(decimal Usd, decimal? CapUsd, double? Fraction, l
     /// uses (the smaller of this and the consent's). A raise of the consent changes nothing while this one binds.
     /// </summary>
     public decimal? RunCapUsd { get; init; }
+
+    /// <summary>M3-15: <see cref="RunCapUsd"/> is the project's limit from Settings, not the launch's cap (a raise is made there).</summary>
+    public bool RunCapFromSettings { get; init; }
+}
+
+/// <summary>M3-15: the run's own cap for a feature (the launch's and Settings', the smaller) and whether Settings' is the one.</summary>
+public sealed record RunCap(decimal? Usd, bool FromSettings)
+{
+    public static RunCap None { get; } = new(null, false);
 }
 
 /// <summary>Input plus output tokens of one model across the feature, ordered by model name.</summary>

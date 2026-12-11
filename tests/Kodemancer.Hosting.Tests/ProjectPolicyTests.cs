@@ -15,6 +15,20 @@ public class ProjectPolicyTests
         Assert.Equal(PermissionMode.FullAuto, new ModeOverrideStore(valid, PermissionMode.FullAuto).Load().Policy.Mode);
     }
 
+    /// <summary>
+    /// M3-15: Git's working directory ends with a separator and the app's project root does not; both must name the same file,
+    /// or the app's command lists and spending limits would never reach a run.
+    /// </summary>
+    [Fact]
+    public void FileFor_TrailingSeparator_SameFile_M3_15()
+    {
+        using var box = new HostingSandbox();
+        var repo = Path.GetFullPath(box.Repo);
+
+        Assert.Equal(ProjectPolicy.FileFor(box.Context(), repo), ProjectPolicy.FileFor(box.Context(), repo + Path.DirectorySeparatorChar));
+        Assert.Equal(ProjectSettingsStore.FileFor(box.Context(), repo), ProjectSettingsStore.FileFor(box.Context(), repo + "/"));
+    }
+
     [Fact]
     public void FileFor_IsUnderTheConfigDirAndNeverInTheRepo_LTP079()
     {

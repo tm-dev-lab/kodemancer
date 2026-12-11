@@ -86,6 +86,9 @@ public sealed partial class ConversationViewModel : ObservableObject, IDisposabl
         };
     }
 
+    /// <summary>Settings' "For each feature" limit of a project (M3-15; null: none), shown with the covering consent's.</summary>
+    public Func<string, decimal?> SettingsCapFor { get; init; } = _ => null;
+
     /// <summary>The Autonomous consent dialog of the plan's "How it runs" switch (M3-24's, for this feature).</summary>
     public AutonomyConsentViewModel Consent { get; }
 
@@ -302,7 +305,7 @@ public sealed partial class ConversationViewModel : ObservableObject, IDisposabl
         if (Root is not { } root || SpecId is not { } spec)
             return;
         var generation = _generation;
-        var read = await Task.Run(() => PlanReader.Read(root, spec)).ConfigureAwait(false);
+        var read = await Task.Run(() => PlanReader.Read(root, spec, SettingsCapFor(root))).ConfigureAwait(false);
         await OnUi(() =>
         {
             if (generation != _generation)

@@ -51,7 +51,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         };
         Conversation = new ConversationViewModel(services.Planner, services.Connections, services.Launcher, services.Dispatcher,
             new ConversationActions(() => Navigate(ShellPage.Board), () => Navigate(ShellPage.Settings), OpenNewFeature),
-            new AutonomyConsentViewModel(services.Processes, services.Time));
+            new AutonomyConsentViewModel(services.Processes, services.Time))
+        {
+            SettingsCapFor = root => SettingsCap(root)(), // M3-15 review F-01
+        };
         NewFeature = new NewFeatureViewModel(services.Connections, services.Time, StartPlanningAsync, () => { });
         Conversation.PropertyChanged += (_, e) =>
         {
@@ -131,7 +134,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public bool HasProject => Project is not null;
 
     /// <summary>A dialog covers the page (S3b, or M3-24's consent): only Esc acts, and focus stays inside it.</summary>
-    public bool IsModalOpen => Start.IsCreateGitOpen || Board.Consent.IsOpen || Conversation.Consent.IsOpen;
+    public bool IsModalOpen => Start.IsCreateGitOpen || Board.Consent.IsOpen || Conversation.Consent.IsOpen || SettingsConsentOpen;
 
     /// <summary>The title bar's second word: the project name, or "No project open" (S1).</summary>
     public string TitleProject => Project?.Name ?? ShellText.NoProjectOpen;
@@ -162,6 +165,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             _ => Board.ShowNoFeature ? "board:no-feature" : "board:content",
         },
         ShellPage.Conversation => "conversation:" + Conversation.Scene,
+        ShellPage.Settings => SettingsScene,
         _ => Page.ToString().ToLowerInvariant(),
     };
 
@@ -216,7 +220,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }), null, MotionCatalog.SkeletonDelay, Timeout.InfiniteTimeSpan);
         if (_options.HoldLoading)
             return;
-        var feed = _services.Feeds(root, new SnapshotOptions { CapUsd = _options.SpendCapUsd });
+        var feed = _services.Feeds(root, new SnapshotOptions { CapUsd = _options.SpendCapUsd, SettingsCapUsd = SettingsCap(root) });
         _feed = feed;
         feed.Changed += state => _services.Dispatcher.Post(() =>
         {

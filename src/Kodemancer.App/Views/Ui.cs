@@ -1,4 +1,5 @@
 using Kodemancer.Presentation;
+using Kodemancer.Presentation.Settings;
 using Kodemancer.Presentation.Shell;
 using Microsoft.UI.Xaml;
 
@@ -178,4 +179,27 @@ public static class Ui
     public static Visibility PaneWarnings(PlanPane? pane) => Show(pane is { HasWarnings: true });
 
     public static string ModeNote(bool autonomous) => autonomous ? ConversationText.AutonomousNote : ConversationText.GuidedNote;
+
+    // M3-15, Settings.
+
+    /// <summary>A problem the person must act on (red): a refused key, an unreachable address, a key Windows did not keep.</summary>
+    public static Visibility ProblemRed(SettingsProblem? problem) => Show(problem is { Warning: false });
+
+    /// <summary>A problem that is not the person's mistake (amber): out of credit, keys this Windows session cannot keep.</summary>
+    public static Visibility ProblemAmber(SettingsProblem? problem) => Show(problem is { Warning: true });
+
+    public static Visibility ProblemAction(SettingsProblem? problem) => Show(problem?.ActionText is not null);
+
+    public static string ProblemTitle(SettingsProblem? problem) => problem?.Title ?? string.Empty;
+
+    public static string ProblemBody(SettingsProblem? problem) => problem?.Body ?? string.Empty;
+
+    public static string ProblemActionText(SettingsProblem? problem) => problem?.ActionText ?? string.Empty;
+
+    public static string ProblemCode(SettingsProblem? problem) => problem?.Code ?? string.Empty;
+
+    /// <summary>"Show details" / "Hide details".</summary>
+    public static string DetailsWord(bool shown) => shown ? SettingsText.HideDetails : SettingsText.ShowDetails;
+
+    public static Visibility ShowBoth(bool first, bool second) => Show(first && second);
 }

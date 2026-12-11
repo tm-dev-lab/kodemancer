@@ -47,6 +47,15 @@ public enum MotionMoment
 
     /// <summary>M3-14: the plan pane fills its task rows: each Appears (180 ms, 6 px rise), 40 ms after the one above.</summary>
     PlanRowFills,
+
+    /// <summary>M3-15: Confirm tick beside a saved Settings field: the tick fades in, 240 ms decelerate.</summary>
+    SettingSaved,
+
+    /// <summary>M3-15: a key's state word changes ("Needs a key" to "Key saved"): cross-fade, 120 ms linear.</summary>
+    KeyStateChanges,
+
+    /// <summary>M3-15: a Test result, and the Add an AI service form opening: Appear (fade in with a 6 px rise, 180 ms).</summary>
+    SettingsAppear,
 }
 
 public enum MotionKind
@@ -118,14 +127,14 @@ public static class MotionCatalog
         return moment switch
         {
             MotionMoment.PageNavigation or MotionMoment.FirstRunAppear or MotionMoment.EmptyOrErrorState or MotionMoment.DialogEnters
-                or MotionMoment.PlannerMessage or MotionMoment.PlanRowFills =>
+                or MotionMoment.PlannerMessage or MotionMoment.PlanRowFills or MotionMoment.SettingsAppear =>
                 new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx),
             MotionMoment.LoadingToContent => new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx, SkeletonDelay),
             MotionMoment.NavigationSelection => new MotionSpec(MotionKind.Slide, ms180, MotionEasing.Decelerate),
-            MotionMoment.TitleBarChip or MotionMoment.ProgressAndSpend =>
+            MotionMoment.TitleBarChip or MotionMoment.ProgressAndSpend or MotionMoment.KeyStateChanges =>
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),
             MotionMoment.CardChangesColumn => new MotionSpec(MotionKind.Slide, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
-            MotionMoment.CardReachesDelivered or MotionMoment.AnswerResolves =>
+            MotionMoment.CardReachesDelivered or MotionMoment.AnswerResolves or MotionMoment.SettingSaved =>
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
             MotionMoment.DialogLeaves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Accelerate),
             _ => throw new ArgumentOutOfRangeException(nameof(moment), moment, null),

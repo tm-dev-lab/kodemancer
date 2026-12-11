@@ -29,7 +29,11 @@ public static class ProjectPolicy
         {
             return null;
         }
-        var key = host.IsWindows ? repo.ToUpperInvariant() : repo;
+        // M3-15: one key per folder however it is spelled: Git's working directory ends with a separator, the app's project
+        // root does not; without this the app's lists and limits went to a file the runs never read.
+        var trimmed = repo.TrimEnd('/', '\\');
+        var folder = trimmed.Length == 0 || trimmed.EndsWith(':') ? repo : trimmed;
+        var key = host.IsWindows ? folder.ToUpperInvariant() : folder;
         var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..16];
         return Path.Combine(dir, "projects", hash + ".commands.json");
     }

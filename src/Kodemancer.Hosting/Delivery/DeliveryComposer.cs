@@ -27,6 +27,9 @@ public sealed record DeliverySettings(string SpecId)
 
     public decimal? MaxUsd { get; init; }
 
+    /// <summary>M3-15: the cap per task (Settings' "For each task"); null is no limit (owner: none by default).</summary>
+    public decimal? TaskMaxUsd { get; init; }
+
     /// <summary>M2-18, off by default (O5 until M2-21).</summary>
     public bool FinalVerification { get; init; }
 }
@@ -64,6 +67,7 @@ public static class DeliveryComposer
             Mode = settings.Autonomy ?? AutonomyMode.Guided,
             FinalVerification = settings.FinalVerification,
             SpecBudget = settings.MaxUsd is { } usd ? new RunBudget(MaxUsd: usd) : null,
+            TaskBudget = settings.TaskMaxUsd is { } task ? new RunBudget(MaxUsd: task) : null,
             // M2-15: after a host-setup wait, commands see what the setup installed (the registry on Windows; tests fake it).
             RefreshHostEnvironment = () => HostSetupResume.ApplyToProcess(host.HostEnvironment),
             CrashPoint = host.CrashPoint,
@@ -108,10 +112,10 @@ public static class DeliveryComposer
         // M3-24 F-05: the one Pause stops any run, the CLI's too, at its next safe point.
         var options = Options(settings, host, listeners?.Events) with { Paused = () => ProjectPause.IsPaused(paths) };
         // M3-24 review F-03/F-05: the consent the run started under, withdrawn, accepted again or unreadable, stops it at the next
-        // safe point. Captured with For (its project fallback is meant for the CLI); app runs only get here with a feature
-        // consent (FollowConsent reads ForFeature), which For returns first.
-        if (autonomous && AutonomyConsents.For(paths, settings.SpecId) is { IsSuccess: true, Value: { } started })
-            options = options with { AutonomyWithdrawn = () => !AutonomyConsents.Holds(paths, started) };
+        // safe point. M3-15: it must still be the one covering this feature, so a lane switched to Guided under a project consent
+        // stops the run too (FollowConsent and the lane read the same covering consent).
+        if (autonomous && AutonomyConsents.Covering(paths, settings.SpecId) is { } started)
+            options = options with { AutonomyWithdrawn = () => AutonomyConsents.Covering(paths, settings.SpecId) != started };
         if (autonomous && binder is not null) // M3-24 (3): the planner's model rewrites a stuck task once
             options = options with { Rewriter = new ModelTaskRewriter(() => resolve(ModelConfig.DefaultTier(AgentFunction.Plan))) };
         return new DeliveryRunner(main, wt, who, executor, proof, reviewer, integration, options);

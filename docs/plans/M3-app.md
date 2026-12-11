@@ -311,7 +311,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   No inline editing (owner Q4): the plan changes only through chat (Ask for changes) or the task
   files (Open task files); the plan checks run again on approval. Premium bar 1-9; states from M3-00b. Tier complex, Win CI. Deps M3-00b, M3-05,
   M3-06, M3-07, M3-08. Est. 800.
-- [ ] **M3-15** Settings (frame 4; Win CI): connections with protocol, endpoint and key status;
+- [x] **M3-15** Settings (frame 4; Win CI): connections with protocol, endpoint and key status;
   Add connection and Test per M3-00b; key entry in a `PasswordBox` written straight to Windows
   Credential Manager by the app, never shown again, never in logs, proofs or config, never read
   from environment variables (M1-19); tiers table (connection, model from the catalog, effort, used
@@ -1357,6 +1357,45 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     - Round 1 Linux checks: full suite green, 4162 tests (Core 2988, Presentation 476, PowerShell 291, Cli 175, Hosting 135,
       Testing 83, Shell 14). The App code-behind compiles against Windows App SDK 2.7.2 with regenerated stubs. The
       XAML changes (the busy line, the reason above the ideas, the panel's plain button) are checked on Windows CI.
+- 2026-12-10: M3-15 Settings written (Core + Hosting + Presentation + App; not yet reviewed; the M3-15 and M3-27 boxes
+  are not ticked). Main (M3-14, 8d8b93f) merged into the branch with a merge commit; both sides kept.
+  - One page in two columns as `main/Settings.png` draws it: AI services and About on the left; How features run,
+    Spending limits, Advanced and Appearance on the right. Advanced opens "Which AI does what" (tiers table, reviewer
+    rule) and Commands (allowlist editor) in place, with Back to Settings (Esc too).
+  - AI services: one row per connection with protocol, address and key status ("Works", "Needs your key", "Key saved",
+    "Didn't work"); Test, Replace key and Show details in the row's menu; the add flow per `gap2/SettingsConnection.png`
+    (six service tiles, the key, Connect, the result). A key goes from the `PasswordBox` to Windows Credential Manager
+    (`ConnectionKeys.Save`) and the box is cleared; it is never shown again, never logged or written to config or
+    proofs, and never read from environment variables. A key save forgets the remembered test, so the row reads "Key
+    saved" until it is tested again.
+  - Catalog (M3-27 Settings part): picking a model it does not know looks it up in the live catalog at once, off the UI
+    thread, with the result posted back; the source and age sit behind Show details; "No price found for <model> on
+    <connection>; spend shows as $0" when it has no price. Tests and scenes never reach models.dev (an offline handler).
+    Left open: `SessionModels.DefaultCatalog` (the app's run path) still reads the bundled snapshot, not the live catalog.
+  - How features run: Guided or Autonomous for the whole project. Autonomous asks first with the consent dialog at
+    project scope (`AutonomyText.ProjectTitle`, no limit field); Guided withdraws the project consent (a feature's own
+    yes is kept). Supervised is a toggle that saves itself.
+  - Spending limits: per task and per feature, empty by default ("No limit"), checked on each keystroke, saved on
+    leaving the field or Enter; an invalid value shows inline and is not saved. Stored in
+    `<config>/projects/<hash>.settings.json` beside the commands file. The feature limit caps every run (the smaller of
+    it and the run's cap); the task limit feeds `RunnerOptions.TaskBudget`. A saved limit reloads the Board's feed.
+  - Follow-ups from M3-24: (a) a feature parked under a project-only consent now says why "Raise the limit" is off
+    (the limit is the project's, or it was set in Settings, or when the feature was opened); (b) `AutonomyDisplay.RaiseFor`
+    needs `ceiling > spent` and shows the "set when opened" reason.
+  - Appearance: Dark (default), Light, the same as Windows; Reduce motion. Applied at once and saved for the next start.
+  - Motion: the Confirm tick (240 ms) beside a saved field, the key state cross-fade (120 ms), Appear for test results
+    and the add form, all through `MotionGate` (reduced motion and screenshot runs). Narrator hears "Saved" once per
+    save and a row's state once when it settles.
+  - Scenes (Windows CI, 1440x900): settings-main (dark, light), settings-add-connected, settings-test-failed,
+    settings-models (dark, light), settings-commands. `--settings-scene ok|refused|unreachable|credit` keeps keys in
+    memory, the catalog offline and every Test canned.
+  - Linux checks: full suite green, 4260 tests (Core 2991, Presentation 546, PowerShell 291, Cli 175, Hosting 160,
+    Testing 83, Shell 14); the App code-behind compiles against Windows App SDK 2.7.2 with
+    generated stubs; the UI test project compiles with Windows targeting. XAML compile, the scenes, Narrator, motion,
+    the real Credential Manager and the runtime theme switch are checked on Windows CI only.
+  - Windows CI round 1 (ci/M3-15 at 8a7a70b) and review round 1: three CI failures fixed (see Surprises), F-01 to F-04
+    and review notes 1, 3 to 9 fixed, note 2 left open (Decision Log), F-05 moved to M3-28 by the orchestrator. Full
+    suite green, 4269 tests (Core 2991, Presentation 553, PowerShell 291, Cli 176, Hosting 161, Testing 83, Shell 14).
 
 ## Decision Log
 
@@ -1619,7 +1658,64 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   catch-all, only exit code 1 and "internal error: Type: message", so the app reuses that shape under a code of its own.
 - 2026-12-10 (M3-14): Conversation reads everything back from disk on each reload. Only the call in flight and how the
   last call ended live in memory, so a CLI `plan` run in the same project shows up the same way.
+- 2026-12-10 (M3-15): spending limits are optional and empty by default ("No limit"), anywhere (owner). No default cap
+  existed before, so no default changed. They live in `<config>/projects/<hash>.settings.json`, beside the project's
+  commands file, not in the repository: a limit is the person's choice, not the project's.
+- 2026-12-10 (M3-15): Settings' feature limit is a run cap (the smaller of it and the launch cap), so the lane, the
+  80% notice and "Raise the limit" use it as they use any cap; the task limit is `RunnerOptions.TaskBudget`.
+- 2026-12-10 (M3-15): Supervised is stored with the limits and drawn as a toggle (the frame draws a chevron row that
+  opens nothing more); deviation from `main/Settings.png`.
+- 2026-12-10 (M3-15): project consent. A feature is covered by its own consent, else by the project's, unless the lane
+  chose Guided for it (`guided_features`, `AutonomyConsents.ChooseGuided`); Settings' Guided withdraws only the project
+  consent. The project-scope dialog has no limit field: the limits are Settings' own fields. This settles M3-24 review
+  F-04: the switch reflects any covering consent.
+- 2026-12-10 (M3-15, M3-24 follow-up a): a feature parked under a project consent with its own limit says "the limit is
+  the project's"; when a run cap binds, the reason says where it was set (Settings, or when the feature was opened).
+  Raising it from the lane is not offered there: the place it was set is the place to change it.
+- 2026-12-10 (M3-15, M3-24 follow-up b): `AutonomyDisplay.RaiseFor` is null when the cap in force is at or below the
+  spend; the row then shows the "set when opened" reason instead of an action that would change nothing.
+- 2026-12-10 (M3-15): Test asks with a model a tier already uses on that connection (cheapest tier first), else the
+  catalog's least expensive priced model of the provider; with neither, the form asks for one. "Works" is remembered in
+  `connection-tests.json` in the app's data folder with a fingerprint of the connection, so it survives a restart and
+  is dropped when the connection or its key changes.
+- 2026-12-10 (M3-15, M3-27): the app asks the network for an unknown model at most once per (provider, model) per run,
+  and not right after a fetch (`CatalogService.UnknownModelFloor`).
+- 2026-12-10 (M3-15): Appearance is placed in the right column under Advanced (the frame does not draw it); "Where your
+  keys live", a side card in `gap2/SettingsConnection.png`, is a caption under the add form so the form keeps the
+  column's width. Service tiles pick on selection (click, arrow keys or UI Automation), as a radio group does.
+- 2026-12-10 (M3-15): a tier with no service reads "Pick a service" rather than a default model: no model, stack or
+  test-command list is hard-coded (principles 8, 9).
+- 2026-12-10 (M3-15): `--settings-scene <answer>` for UI scenes only: keys in memory (never Credential Manager), the
+  catalog offline in the scene's data folder, every Test answered with the word; no provider is called.
+
+- 2026-12-10 (M3-15, review F-04): a covering consent comes before Supervised: the run follows the consent first
+  (`FollowConsent`), so while the project runs Autonomous the Supervised toggle is off with the reason, and its line says
+  it applies to features that run Guided.
+- 2026-12-10 (M3-15, review note 1): the project's Settings file (limits, Supervised) applies to every delivery, the CLI's
+  `deliver` and `run` included, through `DeliveryService.Prepare`; a damaged file refuses the run with
+  `settings_unreadable` before any model is called (CLI test). One file per project, whoever starts the run.
+- 2026-12-10 (M3-15, review note 10): Settings' Guided withdraws only the project's consent. The lanes' `guided_features`
+  marks stay: they only matter under a project consent, and they keep a lane's choice if Autonomous is chosen again.
+- 2026-12-10 (M3-15, review note 2, left open): with a damaged project Settings file the Board's lane shows no Settings
+  limit while a run is refused with `settings_unreadable`. Showing the damaged state on the lane needs lane wording;
+  left open for the Board's next task.
+- 2026-12-10 (M3-15, found by the CLI test of note 1): `ProjectPolicy.FileFor` hashed the repository path as given, and
+  Git's working directory ends with a separator while the app's project root does not, so the app's command lists and
+  limits went to a file the runs never read. The key now drops trailing separators (test added). Policy and Settings
+  files written by runs before this keep the old key and are no longer read; accepted before the first release.
+- 2026-12-10 (M3-15, review notes 7 and 9): a tier's or the reviewer's save error shows plain words, with its code only
+  under "Show details". The Commands editor refuses a wildcard in the program's name (`*`, `py* x`) when allowing:
+  it would let the AI run any program.
+
 ## Surprises
+
+- 2026-12-10 (M3-15, Windows CI): three failures Linux could not show. (1) The scene services' host follows the real OS,
+  so on Windows it read the config from APPDATA while the test wrote it under HOME; the test now gives both. (2) The
+  bundled catalog lists Ollama's models, so "On this PC" never asks for a test model; the scenes typed into a box that
+  is not there. (3) The Models page crashed the app (0xc000027b in Microsoft.UI.Xaml.dll) once its rows were realized:
+  the app's only editable ComboBox, with a two-way Text inside an ItemsRepeater row. It is now an AutoSuggestBox saved on
+  Enter, a pick or leaving it, and rows ignore a null pushed back by a picker. The scenes now print crash.txt when the
+  window dies before the capture.
 
 - 2026-12-10 (M3-01): the CI research entry held on build (plain `dotnet build`, Windows App SDK 2.x) and on the
   1024 x 768 desktop, but the desktop can be raised to 1920 x 1080 per job with `ChangeDisplaySettings`, and
@@ -1739,6 +1835,15 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   - (c) A request that slipped past the busy check lives only in memory until Continue planning is pressed.
   - (d) The disabled "Send answers" primary has low text contrast (M3-16 accessibility pass).
   - (e) `ConversationView.xaml` (~680 lines) could split the plan pane into its own control.
+- 2026-12-11 (M3-15 review, follow-ups):
+  - (a) The Board reads a damaged project settings file as "no limit" while a run is refused with
+    `settings_unreadable` (review note 2); the lane needs a damaged-state line.
+  - (b) `ProjectPolicy.FileFor` still hashes paths that differ only by separator style, 8.3 or symlink names
+    differently; normalise with `Path.GetFullPath` and one separator. Release notes: "always" decisions saved
+    before the trailing-separator fix are not read any more (fail-safe: the AI asks again).
+  - (c) The tier model box saves on `LostFocus`; check on Windows that a mouse pick of a suggestion does not first
+    save the half-typed text.
+  - (d) `ConnectionTestLog` uses one process-wide lock; two app windows on the same file can still lose a result.
 
 ## Outcomes
 

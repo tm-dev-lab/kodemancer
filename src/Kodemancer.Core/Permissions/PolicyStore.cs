@@ -111,9 +111,27 @@ public sealed class FilePolicyStore : IPolicyStore
         }
     }
 
-    public bool TryAddAllowed(string pattern)
+    public bool TryAddAllowed(string pattern) => TryChange(AllowedField, pattern, add: true);
+
+    /// <summary>The settings field of "Runs without asking" (Settings › Advanced › Commands, M3-15).</summary>
+    public const string AllowedField = "allowed_commands";
+
+    /// <summary>The settings field of "Never allowed".</summary>
+    public const string DeniedField = "denied_commands";
+
+    /// <summary>
+    /// M3-15, the allowlist editor (written by the human only, LTP-080): adds <paramref name="pattern"/> to
+    /// <paramref name="field"/> (<see cref="AllowedField"/> or <see cref="DeniedField"/>), or removes every copy of it, with
+    /// the same lock, link checks and atomic write as an "always" decision (LTP-079); unknown fields are kept. False when not
+    /// persisted, and always false for an unreadable file, which is never written over.
+    /// </summary>
+    public bool TryChange(string field, string pattern, bool add)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pattern);
+        if (field is not (AllowedField or DeniedField))
+        {
+            throw new ArgumentException("not a command list field", nameof(field));
+        }
         lock (WriteLock)
         {
             JsonObject obj;
@@ -122,10 +140,14 @@ public sealed class FilePolicyStore : IPolicyStore
                 var read = ReadObject(out var error);
                 if (read is null)
                 {
-                    Trace.TraceWarning($"always-allow not persisted: {error}");
+                    Trace.TraceWarning($"command settings not changed: {error}");
                     return false;
                 }
                 obj = read;
+            }
+            else if (!add)
+            {
+                return true; // nothing to remove
             }
             else if (!SafeParent())
             {
@@ -135,20 +157,35 @@ public sealed class FilePolicyStore : IPolicyStore
             {
                 obj = new JsonObject();
             }
-            if (obj["allowed_commands"] is not JsonArray list)
+            if (obj[field] is not JsonArray list)
             {
-                if (obj["allowed_commands"] is not null)
+                if (obj[field] is not null)
                 {
                     return false;
                 }
+                if (!add)
+                {
+                    return true;
+                }
                 list = [];
-                obj["allowed_commands"] = list;
+                obj[field] = list;
             }
-            if (list.Any(n => n is JsonValue v && v.TryGetValue<string>(out var s) && s == pattern))
+            var present = list.Where(n => n is JsonValue v && v.TryGetValue<string>(out var s) && s == pattern).ToList();
+            if (add == (present.Count > 0))
             {
                 return true;
             }
-            list.Add(pattern);
+            if (add)
+            {
+                list.Add(pattern);
+            }
+            else
+            {
+                foreach (var node in present)
+                {
+                    list.Remove(node);
+                }
+            }
             return WriteAtomically(obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }
     }

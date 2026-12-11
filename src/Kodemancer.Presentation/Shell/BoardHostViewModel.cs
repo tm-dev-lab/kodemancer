@@ -216,14 +216,15 @@ public sealed partial class BoardHostViewModel : ObservableObject
 
     /// <summary>
     /// Guided on the switch while Autonomous: withdraws the feature's consent at once, no dialog (the frame's "switch back to
-    /// Guided"); work in progress is kept. A failed save keeps Autonomous and says why.
+    /// Guided"); work in progress is kept. A failed save keeps Autonomous and says why. M3-15: under the project's yes the
+    /// feature is marked Guided (<see cref="AutonomyConsents.ChooseGuided"/>), so the switch never does nothing.
     /// </summary>
     [RelayCommand]
     private void ChooseGuided()
     {
         if (!IsAutonomous || !Lane.HasLane || _root is null)
             return;
-        var withdrawn = AutonomyConsents.Withdraw(new DeliveryPaths(_root), ConsentScope.Feature, Lane.Display.SpecId);
+        var withdrawn = AutonomyConsents.ChooseGuided(new DeliveryPaths(_root), Lane.Display.SpecId);
         if (withdrawn is not null)
         {
             ModeProblem = new PresentationError(withdrawn.Code, withdrawn.Detail);

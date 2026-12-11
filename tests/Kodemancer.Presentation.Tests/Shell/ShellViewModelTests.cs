@@ -313,6 +313,34 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Settings_OpensWithThePageAndReportsItsScene_M3_15()
+    {
+        using var shell = _h.Shell();
+        await shell.InitializeAsync();
+
+        shell.Navigate(ShellPage.Settings);
+        await shell.Settings.Loading;
+
+        Assert.Equal("settings:empty", shell.SceneState); // the inert services: no AI service yet, nothing read from the user's folders
+        Assert.False(shell.IsModalOpen);
+        var left = 0;
+        shell.Settings.Left += () => left++;
+        shell.Navigate(ShellPage.Start);
+        Assert.Equal(1, left); // review F-02: the view empties its key boxes when the page is left
+    }
+
+    [Fact]
+    public void SetTheme_AppliedAndSavedForTheNextStart_M3_15()
+    {
+        using var shell = _h.Shell();
+
+        Assert.True(shell.SetTheme(ThemeChoice.Light).IsSuccess);
+
+        Assert.Equal(ThemeChoice.Light, shell.Preferences.Theme);
+        Assert.Equal(ThemeChoice.Light, AppPreferences.Load(_h.DataDir).Theme);
+    }
+
+    [Fact]
     public void SetReducedMotion_IsSavedForTheNextStartButTheCommandLineIsNot()
     {
         using var shell = _h.Shell(LaunchOptions.Default with { Theme = ThemeChoice.Light });

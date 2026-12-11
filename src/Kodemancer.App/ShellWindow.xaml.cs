@@ -21,6 +21,7 @@ public sealed partial class ShellWindow : Window
     private readonly ConversationView _conversation;
     private readonly Dictionary<ShellPage, FrameworkElement> _pages;
     private readonly CreateGitDialog _dialog;
+    private readonly SettingsView _settings;
     private bool _syncingNav;
     private readonly MotionGate _motion;
     private string? _chipName;
@@ -44,6 +45,11 @@ public sealed partial class ShellWindow : Window
         {
             // M3-14: the planner in-process; a UI scene's --planner word scripts it (no model is called).
             Planner = options.PlannerScript is { } script ? new ScriptedPlanner(script) : new HostedPlanner(HostContext.System()),
+            // M3-15: Settings with Windows Credential Manager and the live catalog; a UI scene's --settings-scene word gives
+            // keys in memory, an offline catalog and canned tests (no store, no network, no provider).
+            Settings = options.SettingsScene is { } answer
+                ? Presentation.Settings.SettingsServices.ForScene(answer, dataDir, Environment.GetEnvironmentVariable)
+                : RealSettings(),
         };
         ViewModel = new ShellViewModel(services, options, AppPreferences.Load(dataDir));
         InitializeComponent();
@@ -52,13 +58,14 @@ public sealed partial class ShellWindow : Window
         _board = new BoardView(ViewModel.Board, ViewModel.NewFeature, _motion);
         _conversation = new ConversationView(ViewModel.Conversation, _motion);
         _dialog = new CreateGitDialog(ViewModel.Start);
+        _settings = new SettingsView(ViewModel.Settings, _motion);
         _pages = new()
         {
             [ShellPage.Start] = _start,
             [ShellPage.Board] = _board,
             [ShellPage.Conversation] = _conversation,
             [ShellPage.Review] = new PageHost(ShellText.Review),
-            [ShellPage.Settings] = new SettingsView(ViewModel),
+            [ShellPage.Settings] = _settings,
         };
 
         SetUpChrome();
@@ -104,6 +111,7 @@ public sealed partial class ShellWindow : Window
                 WriteReport();
                 break;
             case nameof(ShellViewModel.Preferences):
+                ApplyTheme();
                 _motion.Reduced = MotionCatalog.IsReduced(Motion.SystemAnimationsEnabled, ViewModel.Preferences.ReducedMotion);
                 WriteReport();
                 break;
@@ -244,7 +252,16 @@ public sealed partial class ShellWindow : Window
             _board.FocusPrimary();
         else if (ViewModel.Page == ShellPage.Conversation)
             _conversation.FocusPrimary();
+        else if (ViewModel.Page == ShellPage.Settings)
+            _settings.FocusPrimary();
     });
+
+    private static Presentation.Settings.SettingsServices RealSettings()
+    {
+        var host = HostContext.System();
+        return new(host, new Presentation.Settings.AppCatalog(Hosting.Catalog.CatalogService.For(host)),
+            Presentation.Settings.SettingsServices.RealTester(host));
+    }
 
     /// <summary>
     /// Plays a moment of the motion catalog. Screenshot runs show settled states only (M3-01 f), so they skip motion

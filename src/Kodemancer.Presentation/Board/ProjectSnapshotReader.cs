@@ -14,6 +14,12 @@ public sealed record SnapshotOptions
 {
     public decimal? CapUsd { get; init; }
 
+    /// <summary>
+    /// M3-15: the project's limit per feature from Settings, read at every snapshot (it lives outside the repository, so no
+    /// file change announces it; Settings reloads the feed after a save). The run uses the smaller of it and <see cref="CapUsd"/>.
+    /// </summary>
+    public Func<decimal?>? SettingsCapUsd { get; init; }
+
     public IProcessProbe Probe { get; init; } = new SystemProcessProbe();
 }
 
@@ -53,6 +59,9 @@ public static class ProjectSnapshotReader
         var branch = head.IsSuccess && head.Value is { } r && r.StartsWith("refs/heads/", StringComparison.Ordinal) ? r["refs/heads/".Length..] : null;
         var name = new DirectoryInfo(root).Name;
         var paths = new DeliveryPaths(root);
+        var settingsCap = options.SettingsCapUsd?.Invoke();
+        var cap = new RunCap(Hosting.ProjectSettingsStore.Min(options.CapUsd, settingsCap),
+            settingsCap is { } sc && (options.CapUsd is not { } lc || sc < lc));
         if (!Directory.Exists(paths.Root))
             return new ProjectSnapshot(name, branch, false, null, [], [], [], []);
 
@@ -67,7 +76,7 @@ public static class ProjectSnapshotReader
         if (actives.Count > 0)
         {
             var (spec, running) = actives[0];
-            lane = LaneProjection.Build(git, paths, spec.Folder!, spec.State!, running, options.CapUsd);
+            lane = LaneProjection.Build(git, paths, spec.Folder!, spec.State!, running, cap);
         }
         var persisted = QueueOrder.Load(paths);
         if (persisted.Problem is { } qp)
@@ -76,20 +85,20 @@ public static class ProjectSnapshotReader
         return new ProjectSnapshot(name, branch, true, lane, queue, ideas, NeedsYou(specs), problems)
         {
             Paused = ProjectPause.IsPaused(paths),
-            Parked = Parked(git, paths, specs, options.CapUsd),
+            Parked = Parked(git, paths, specs, cap),
         };
     }
 
     /// <summary>M3-24 (7): the parked features, in spec order, each with its lane (a parked feature is never running).</summary>
-    private static List<ParkedFeature> Parked(GitRepository git, DeliveryPaths paths, IReadOnlyList<SpecRead> specs, decimal? capUsd) =>
+    private static List<ParkedFeature> Parked(GitRepository git, DeliveryPaths paths, IReadOnlyList<SpecRead> specs, RunCap cap) =>
         specs.Where(s => s.Folder is not null && s.State is { } st && ProjectGate.IsParked(st))
             .Select(s =>
             {
                 var state = s.State!;
                 var task = state.Tasks.FirstOrDefault(t => t.TaskId == state.Parked!.TaskId);
                 var wait = task is { Status: DeliveryTaskStatus.NeedsYou, NeedsYou: [.., var last] } ? last.Kind : (NeedsYouKind?)null;
-                return new ParkedFeature(LaneProjection.Build(git, paths, s.Folder!, state, running: false, capUsd), state.Parked!, wait,
-                    QueueOrder.Answered(paths, state, capUsd)); // review F-01: the queue's own rule, with the same run cap
+                return new ParkedFeature(LaneProjection.Build(git, paths, s.Folder!, state, running: false, cap), state.Parked!, wait,
+                    QueueOrder.Answered(paths, state, cap.Usd)); // review F-01: the queue's own rule, with the same run cap
             }).ToList();
 
     /// <summary>Spec folders and planner progress files with valid ids, in ordinal order.</summary>

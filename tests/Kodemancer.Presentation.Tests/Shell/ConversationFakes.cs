@@ -55,12 +55,15 @@ internal sealed class FakePlanner : IPlanner
 /// <summary>The Conversation view model on the fakes, with the page actions counted.</summary>
 internal sealed class ConversationRig
 {
-    public ConversationRig(int connections = 1)
+    public ConversationRig(int connections = 1, Func<string, decimal?>? settingsCap = null)
     {
         Connections = new FakeConnections(connections);
         ViewModel = new ConversationViewModel(Planner, Connections, Launcher, new InlineDispatcher(),
             new ConversationActions(() => BoardOpened++, () => SettingsOpened++, () => NewFeatureOpened++),
-            new AutonomyConsentViewModel(Runner, Time));
+            new AutonomyConsentViewModel(Runner, Time))
+        {
+            SettingsCapFor = settingsCap ?? (_ => null),
+        };
     }
 
     public FakePlanner Planner { get; } = new();

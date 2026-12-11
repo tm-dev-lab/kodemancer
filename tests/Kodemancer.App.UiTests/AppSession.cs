@@ -19,6 +19,9 @@ internal sealed record Launch(string Theme, int Width, int Height)
 
     public decimal? SpendCap { get; init; }
 
+    /// <summary>M3-15: Settings' canned test answer (<c>ok</c>, <c>refused</c>, ...); keys in memory, catalog offline.</summary>
+    public string? SettingsScene { get; init; }
+
     public string Size => $"{Width}x{Height}";
 }
 
@@ -49,6 +52,8 @@ internal sealed class AppSession : IDisposable
     public Window Window { get; }
 
     public string DataDir { get; }
+
+    public bool HasExited => _process.HasExited;
 
     public nint Handle => Window.Properties.NativeWindowHandle.ValueOrDefault;
 
@@ -105,6 +110,11 @@ internal sealed class AppSession : IDisposable
         {
             yield return "--planner";
             yield return planner;
+        }
+        if (launch.SettingsScene is { } answer)
+        {
+            yield return "--settings-scene";
+            yield return answer;
         }
         if (launch.Path is { } path)
             yield return path;
@@ -201,7 +211,7 @@ internal sealed class AppSession : IDisposable
         }
     }
 
-    /// <summary>Selects the navigation item with this exact name (M3-14: Conversation).</summary>
+    /// <summary>Selects the list item with this exact name: a navigation item (M3-14: Conversation) or a Settings service tile (M3-15).</summary>
     public void Navigate(string name)
     {
         var item = Retry.WhileNull(
