@@ -35,6 +35,19 @@ public sealed record ShellServices(
     /// <summary>M3-15: Settings' key store, catalog and connection test (tests and scenes: in-memory keys, an offline catalog).</summary>
     public Settings.SettingsServices Settings { get; init; } = Kodemancer.Presentation.Settings.SettingsServices.Inert;
 
+    /// <summary>
+    /// M3-28: the host the app's runs are composed with (<see cref="ProjectSession"/>, one per open project): the process in the
+    /// app, the held simulated model in the UI scenes (<see cref="SimulatedRuns"/>). Null hosts no run: the Board reads the files
+    /// alone (the view-model tests and the scenes' <c>--runs off</c>). The catalog and config path are <see cref="Settings"/>'s.
+    /// </summary>
+    public HostContext? Runs { get; init; }
+
+    /// <summary>
+    /// M3-28: how a project's session is created (off the UI thread); the app's is <see cref="ProjectSession"/>'s constructor.
+    /// Tests hold it to close the project while it is created (review F-01).
+    /// </summary>
+    public Func<string, ProjectSessionOptions, ProjectSession> Sessions { get; init; } = (root, options) => new ProjectSession(root, options);
+
     /// <summary>The real feed: <see cref="ProjectSnapshotReader"/> and the file system, debounced (M3-04).</summary>
     public static BoardFeed RealFeed(string root, SnapshotOptions options) => BoardFeed.ForProject(root, options);
 }

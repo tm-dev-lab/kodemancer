@@ -152,6 +152,16 @@ internal sealed class SceneWorld : IDisposable
         Assert.True(new ConnectionTestLog(DataDir).Record(record).IsSuccess);
     }
 
+    /// <summary>
+    /// M3-28: AI services bound for every role of a run (<see cref="SceneRuns.Config"/>), for the scenes that build with the held
+    /// model (<c>--runs hold</c>). Keys stay in the app's memory; nothing is sent.
+    /// </summary>
+    public void BuildingAi()
+    {
+        Connections(0);
+        File.WriteAllText(Path.Combine(Scratch, "roaming", "Kodemancer", "config.json"), SceneRuns.Config);
+    }
+
     private static void Copy(string from, string to)
     {
         foreach (var dir in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories))

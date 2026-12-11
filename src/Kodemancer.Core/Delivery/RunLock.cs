@@ -128,6 +128,23 @@ public sealed class RunLock : IDisposable
         }
     }
 
+    /// <summary>
+    /// M3-28: the process id the lock at <paramref name="path"/> names, or null when it is gone, being written or cannot be
+    /// read. Says nothing about whether that process is alive (<see cref="IsLive"/> does): the app uses it to tell a run it
+    /// hosts from one another process holds (the command line).
+    /// </summary>
+    public static int? HolderPid(string path)
+    {
+        try
+        {
+            return ReadOrNull(path) is { } existing && Holder(existing) is { } info ? info.Pid : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>M2-29: the project lock taken with this spec lock; released with it.</summary>
     internal RunLock? Companion { get; set; }
 

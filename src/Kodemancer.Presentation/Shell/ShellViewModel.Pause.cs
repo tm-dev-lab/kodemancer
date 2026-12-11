@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Models;
 using Kodemancer.Hosting.Delivery;
 
 namespace Kodemancer.Presentation.Shell;
@@ -9,8 +10,9 @@ namespace Kodemancer.Presentation.Shell;
 /// M3-24 UI part B (owner recommendations 1, 4 and 5, gap3): the one Pause for the open project, in the title bar on every page
 /// and on Ctrl+Shift+P. It writes or removes <c>state/project.pause.json</c> through Hosting's <see cref="ProjectPause"/>: every
 /// run of the project, the command line's included, stops at its next safe point (review F-05) and nothing starts until Resume.
-/// The app does not host the run yet (M3-07's session is not owned by the shell), so the file is the whole act; the state shown
-/// comes back from the snapshot (the pause file and the run lock), and is shown at once after a successful write.
+/// M3-28: a run the app hosts is paused through its session (<see cref="ProjectRuns.Pause"/>), which writes the same file and
+/// stops the run at its next safe point; a command-line run through the file alone. The state shown comes back from the
+/// snapshot (the pause file and the run lock) and the session, and is shown at once after a successful write.
 /// </summary>
 public sealed partial class ShellViewModel
 {
@@ -33,7 +35,11 @@ public sealed partial class ShellViewModel
             return;
         var paths = new DeliveryPaths(project.Root);
         var resume = Pause.State == PauseState.Resume;
-        var failed = _services.PauseWrite(paths, !resume, _services.Time.GetUtcNow());
+        // M3-28: a run the app hosts is paused through its session (it stops at its next safe point; Resume starts it again).
+        // A command-line run, or no hosted session, is paused through the file alone, which every run reads.
+        var failed = _runs.Session is not null && project.Run.Activity != RunActivity.Elsewhere
+            ? Hosted(resume ? _runs.Resume() : _runs.Pause())
+            : _services.PauseWrite(paths, !resume, _services.Time.GetUtcNow());
         if (failed is not null)
         {
             Board.PauseFailed(resume ? AutonomyText.ResumeNotSaved : AutonomyText.PauseNotSaved, new PresentationError(failed.Code, failed.Detail));
@@ -43,4 +49,7 @@ public sealed partial class ShellViewModel
         // Shown at once; the feed reads the same file a moment later (and the run lock tells Pausing from Paused).
         Show(project with { Snapshot = snapshot with { Paused = !resume } });
     }
+
+    private static DeliveryError? Hosted(Result<Session.SessionStatus, Session.SessionError>? done) =>
+        done is { IsSuccess: false } failed ? new DeliveryError(failed.Error.Code, failed.Error.Detail) : null;
 }

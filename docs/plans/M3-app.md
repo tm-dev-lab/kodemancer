@@ -451,7 +451,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   <model> on <connection>; spend shows as $0"), in `config check`, the run summary and the receipt; never a
   silent $0 (today's CLI behaviour). Tier normal. Deps M3-25.
   Before M3-17. Est. 300.
-- [ ] **M3-28** Build from the app: wire `ProjectSession` into the shell (orchestrator, 2026-12-10; Presentation +
+- [x] **M3-28** Build from the app: wire `ProjectSession` into the shell (orchestrator, 2026-12-10; Presentation +
   App, Linux + Win CI): no task owned this, so the app could plan and approve but not build. The shell hosts one
   `ProjectSession` per open project: Approve plan queues the feature and the session runs it (Guided or
   Autonomous per the consent); the Board and the title-bar chip follow the session's live events instead of only
@@ -464,6 +464,12 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   scenes. The shell passes the app's live catalog as `ProjectSessionOptions.Catalog` (`SessionModels.DefaultCatalog`
   stops reading only the snapshot), from the local copy or snapshot when the fetch has not landed; this closes
   M3-27's box. Tier complex, Win CI. Deps M3-07, M3-14, M3-15, M3-24. Before M3-10. Est. 500.
+  Done 2026-12-11. Opening a project never starts a run; a previously approved or part-way feature shows a
+  "Continue" action (owner decision). Follow-ups: (a) Start after approve runs the queue head in M3-08 order,
+  not necessarily the plan just approved; (b) switching a stopped run's feature to Guided restarts it at once
+  (to confirm with the owner); (c) the Continue line has no live region (by design, it is static);
+  (d) `ConversationViewModel.cs` is 459 lines, split it when M3-10 touches it. M3-27's box stays open: the
+  Board and the run summary still lack the "No price found ... spend shows as $0" line; M3-13 takes it.
 
 ## Open decisions (owner)
 
@@ -1397,6 +1403,64 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     and review notes 1, 3 to 9 fixed, note 2 left open (Decision Log), F-05 moved to M3-28 by the orchestrator. Full
     suite green, 4269 tests (Core 2991, Presentation 553, PowerShell 291, Cli 176, Hosting 161, Testing 83, Shell 14).
 
+- 2026-12-11: M3-28 written (Presentation + App; not yet reviewed; the M3-28 and M3-27 boxes stay unticked).
+  - The shell hosts one `ProjectSession` per open project (`ProjectRuns`): created off the UI thread when the project opens,
+    closed (awaited) before another opens. Opening the project, Approve plan, Resume, a raised limit, the Board's Try again
+    and a command-line run that ended start what can run (`ProjectSession.StartNext`: the active feature, else the next
+    approved one in queue order, nothing while paused). Round 1 changed this: opening and a command-line run that ended
+    no longer start anything (see below). Guided or Autonomous follows the covering consent, through the same
+    `DeliveryService.Prepare` as the CLI.
+  - Live state (`RunView`): Starting, Building, Waiting for you (a command waits in the session's broker), Finishing the
+    current step, Started from the command line, Couldn't start (plain line, code, Try again). The chip, the Pause, Needs you
+    ("Run a command? · <feature>") and the lane read it over the snapshot; the file feed stays for CLI runs and is reloaded
+    off the UI thread on each session change.
+  - Pause and the M3-24 withdraw stop the hosted run at a safe point; Resume starts it again. Closing the window while a run
+    is live opens the close dialog (gap1/CloseRunning): Keep working (default focus, Esc), Close when safe (primary), the
+    refused-command line when a command waits, Show details, then "Finishing the current step…" and the window closes by
+    itself. Opening another folder asks the same way; closing the project stops at a safe point, and the window waits for
+    that stop (it opens on "Finishing the current step…"). A run that ends by itself while the dialog is open lets the close
+    go through.
+  - A CLI run in progress (the lock's holder is another process) reads "Started from the command line…" and the app starts
+    nothing until it ends (M2-29).
+  - Mockup wording restored: "You approve the plan, then it runs.", "Approved feature · waits for its turn on the Board"
+    ("… being built on the Board" while it runs); the `kodemancer deliver` hint and its Show details command are gone.
+  - One run cap source (`RunCaps`, M3-24 follow-up c): the lane and the session read the launch cap and the Settings limit;
+    the consent's EffectiveCap applies in Prepare, as for the CLI.
+  - Catalog: the session and the hosted planner read `AppCatalog.Prime` (the local copy, else the snapshot; never the bare
+    `Last`), and a stale copy is refreshed in the background when the project opens and before each run the app starts.
+  - Scenes: `--runs off|hold` (screenshot runs default to off; hold is the simulated model that holds every call, keys in
+    memory, worktrees and catalog in the scene's data folder, commands refused). New: run-approved-building and
+    run-command-line (dark, light, 1440x900). Existing scenes are unchanged.
+  - Linux checks: full suite green after merging main, 4318 tests (Core 2992, Presentation 601, PowerShell 291, Cli 176,
+    Hosting 161, Testing 83, Shell 14); the App code-behind compiles against Windows App SDK 2.7.2 with
+    stubs generated from every XAML's names; the UI test project compiles with Windows targeting. The scene world of
+    "approve leads to building" is proven on Linux (`SimulatedRunSceneTests`). XAML compile, the scenes, Narrator, motion
+    and the close dialog in a real window are checked on Windows CI only.
+  - Review round 1 (CHANGES_REQUESTED) and the owner's rule on note 1:
+    - F-01: a project closed (or another folder opened, or the window closed) while its session was being created never
+      runs: `ProjectRuns` bumps its generation on close, drops a late session and does nothing after `DisposeAsync`;
+      `ShellViewModel.Dispose` bumps the open generation. Session creation is a seam (`ShellServices.Sessions`), so the
+      test holds it and proves all three ways (it fails with the guard removed).
+    - Note 1 (owner): opening a project and a command-line run that ended start nothing. A feature left part-way, or
+      one approved earlier, shows one line above the lane with a primary Continue (`RunView.CanContinue`); Continue,
+      Try again, a raised limit and Resume are the explicit starts. Approving a plan still starts it at once when no
+      feature is active (`ProjectSession.StartApproved`); it never resumes another feature left part-way.
+    - Note 3: Keep working that lands after the run ended by itself gives the project a fresh session (nothing starts).
+    - Note 4: `--runs hold`, `--planner` and `--settings-scene` need `--screenshot` or `--data-dir`.
+    - Note 5: while Pause (or a close) winds a hosted run down, the lane reads "Pausing…" (or "Finishing the current
+      step…"), never "Working on".
+    - Note 6: the active feature's plan eyebrow says what its lane says: being built, waits for you, or stopped part-way.
+    - Note 7: the background catalog refresh catches and traces any failure (no unobserved task exception).
+    - The close dialog's reopen line now says "Continue when you open the project again" (opening no longer resumes).
+    - New scene: run-continue (dark, light): the stopped feature shows Continue, the click builds it with the held model.
+    - One test change worth a look: `CloseWindow_WhileBuilding_AsksFirst_ThenClosesAtASafePoint` accepts "finishing" or
+      "already closed" right after Close when safe (a test-only race: the cancelled call can reach its safe point within
+      the drain).
+    - Linux checks after merging main: full suite green, 4336 tests (Core 2992, Presentation 619, PowerShell 291, Cli 176,
+      Hosting 161, Testing 83, Shell 14; Presentation green three runs in a row); the App code-behind compiles against
+      the stubs and the UI test project compiles. The run-continue scene and the Continue line in a real window need a
+      Windows CI run.
+
 ## Decision Log
 
 - 2026-12-10 (orchestrator, M3-06 size): about 1,230 product lines against the estimate of 600, over the 30% rule,
@@ -1721,6 +1785,48 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   earlier (in the app or from the command line) waits on the Board with a "Continue" action; approving a plan
   inside the app still starts it at once when nothing else is building.
 
+- 2026-12-11 (M3-28): how the queue starts. Approving a plan starts the feature at once when nothing else is building;
+  otherwise it waits for its turn and starts when the current one is delivered. There is no Start or Build button.
+  Evidence: main/Main ("You approve the plan, then it runs."), main/Board ("In line · One feature is built at a time; the
+  next starts when the current one is delivered.", "Plan approved · starts next", no Start action), and M3-08's queue.
+  Market practice, from memory and not re-checked in their code for this task: Claude Code's and Cursor's plan modes go
+  on to build once the plan is accepted, with no separate start step. Simple first:
+  one session per project, one run at a time.
+- 2026-12-11 (M3-28, superseded by the owner's rule above): opening a project resumes its active feature, else starts the
+  next approved one, in the app. A command-line run in progress (the lock's holder PID is another process) is shown and
+  the app starts nothing until it ends; then the app goes on.
+- 2026-12-11 (M3-28): approvals stay M3-10's. A hosted run's command waits in the session's broker (never auto-denied)
+  and reads "Waiting for you: a command" on the lane and chip and in Needs you, until M3-10 draws the panel. Closing with
+  a command waiting refuses it, and the close dialog says so on its main path (gap1/CloseRunning notes).
+- 2026-12-11 (M3-28): the close dialog the M3-07 view left for later is drawn here (gap1/CloseRunning, approved). It
+  offers no Close now (owner). The inset's elapsed timer ("0:04") is not drawn: the steps carry the meaning.
+- 2026-12-11 (M3-28): one run cap source (`RunCaps`): the lane takes the smaller of the launch cap and the Settings
+  limit; the session passes the launch cap to `DeliveryService.Prepare`, which adds the Settings limit and the consent's
+  EffectiveCap exactly as for the CLI.
+- 2026-12-11 (M3-28): withdrawing Autonomous during a hosted run stops it at a safe point, and the feature starts again
+  Guided at once (the same session).
+- 2026-12-11 (M3-28): the close dialog is open and the run ends by itself: the close the person asked for goes through
+  (nothing is cut; the session ends Closed). A project closed while its run was live keeps the window open on "Finishing
+  the current step…" until that run has stopped.
+- 2026-12-11 (M3-28, left open): Pause and Resume of a hosted run write the pause file on the UI thread, as M3-24's
+  `PauseWrite` does for a command-line run (one small atomic write). Moving both off the UI thread changes M3-24's command
+  and its tests; left for a follow-up.
+- 2026-12-11 (M3-28, owner call; answered by the owner's rule above): opening a project resumes its active feature, or starts the next approved one, without a
+  click, and that spends money. The mockups imply it (the Board's "starts next"), but nothing asks the owner. If a first
+  click is wanted after opening, it is a small change in `ProjectRuns.OpenAsync`.
+- 2026-12-11 (M3-28, following the owner's rule): a command-line run that ends does not chain into the app's queue; the
+  Board shows Continue. Continue sits on one line above the lane (or above "No feature is running" when none is active),
+  the spot the run's problem line already uses, with one primary action. The switch back to Guided still restarts the
+  stopped run Guided at once: it is the person's click on that feature.
+- 2026-12-11 (M3-28, not covered by the owner's message): a plan approved while another feature is left part-way does not
+  resume that feature (nobody clicked it, and M2-29 lets only the active one run). The approved plan waits in line and
+  the stopped feature keeps its Continue. With no active feature, Approve starts the queue as before (the queue goes on
+  after it).
+- 2026-12-11 (M3-28, review note 4): the scene switches (`--runs hold`, `--planner`, `--settings-scene`) are refused
+  unless `--screenshot` or `--data-dir` is given, so they never run against a user's own data folder.
+- 2026-12-11 (M3-28): `--runs off|hold` for the UI harness. A screenshot run without `--runs` hosts no run, so no scene
+  can start a real one. `hold` keeps everything in the scene's data folder and never reads Credential Manager.
+
 ## Surprises
 
 - 2026-12-10 (M3-15, Windows CI): three failures Linux could not show. (1) The scene services' host follows the real OS,
@@ -1858,6 +1964,13 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   - (c) The tier model box saves on `LostFocus`; check on Windows that a mouse pick of a suggestion does not first
     save the half-typed text.
   - (d) `ConnectionTestLog` uses one process-wide lock; two app windows on the same file can still lose a result.
+
+- 2026-12-11 (M3-28): two races found only by running the whole Presentation project several times. (1) The run's view
+  read the session's live status when an event was drawn, so a fast run could skip "Building" (Starting went straight to
+  nothing). The view now follows the statuses in the order the UI thread receives them (by version). (2) A test that waited
+  for a task completed through a posted action could miss it: the task finishes just after the drain, and nothing more is
+  posted. `QueuedDispatcher.DrainUntil(Task)` waits for the task or the next post. The new test classes dispose
+  asynchronously instead of blocking a thread on the run's end.
 
 ## Outcomes
 

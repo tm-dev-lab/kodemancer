@@ -22,9 +22,19 @@ public static class ConversationText
     // The plan pane (Main).
     public const string ProposedEyebrow = "Proposed feature · waiting for your approval";
     public const string ProblemsEyebrow = "Plan ready, with problems";
-    // Approving saves the plan; the app does not start building yet (ProjectSession is not wired into the shell). Building
-    // starts with the CLI's `deliver`, as before. The mockup's words come back when approving starts it (Decision Log).
-    public const string ApprovedPaneEyebrow = "Approved feature · saved, building not started yet";
+    // M3-28: approving queues the feature and the app builds it (the mockup's words, restored from M3-14 F-04/F-05).
+    public const string ApprovedPaneEyebrow = "Approved feature · waits for its turn on the Board";
+    public const string BuildingPaneEyebrow = "Approved feature · being built on the Board";
+    public const string WaitingPaneEyebrow = "Approved feature · waits for you on the Board";
+    public const string StoppedPaneEyebrow = "Approved feature · stopped part-way, ready to continue on the Board";
+
+    /// <summary>Review note 6 (M3-28): the active feature's eyebrow says what its lane says: built, waiting for you, or stopped.</summary>
+    public static string ActivePaneEyebrow(Board.RunningKind? kind) => kind switch
+    {
+        Board.RunningKind.Running => BuildingPaneEyebrow,
+        Board.RunningKind.WaitingForYou or Board.RunningKind.Blocked => WaitingPaneEyebrow,
+        _ => StoppedPaneEyebrow,
+    };
     public const string DoneWhen = "Done when";
     public const string Tasks = "Tasks";
     public const string TasksNote = "in order · each one is proven by its own test";
@@ -42,11 +52,8 @@ public static class ConversationText
     public const string ExtraKnowHow = "Extra know-how";
     public const string NoneNeeded = "None needed";
     public const string HowItRuns = "How it runs";
-    public const string GuidedNote = "Approving saves the plan. Building it from the app comes in a later version.";
-    public const string AutonomousNote = "Approving saves the plan. Building it from the app comes in a later version; once started, it runs on its own.";
-
-    // Behind Show details on an approved plan: the full command that builds it now (review round 2, F-05).
-    public const string DeliverHint = "To start building now, run this command in PowerShell:";
+    public const string GuidedNote = "You approve the plan, then it runs.";
+    public const string AutonomousNote = "Once you approve the plan, it runs on its own.";
     public const string PlanWillAppear = "The plan will appear here";
     public const string NoPlanYet = "The plan shows here once the AI has your answers.";
 
@@ -175,18 +182,6 @@ public static class ConversationText
 
     /// <summary>A code and its detail behind Show details: "dependency_cycle · T02 -> T03 -> T02"; the code alone without one.</summary>
     public static string CodeLine(string code, string detail) => detail.Length == 0 ? code : code + " · " + detail;
-
-    /// <summary>
-    /// The command that builds an approved plan from the CLI (<c>deliver &lt;spec&gt; --repo &lt;path&gt;</c>), for PowerShell
-    /// (Windows' terminal): the path in single quotes, so nothing in it expands (<c>$</c>, backticks, spaces), and a single
-    /// quote in it doubled.
-    /// </summary>
-    public static string DeliverCommand(string specId, string root)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(specId);
-        ArgumentException.ThrowIfNullOrEmpty(root);
-        return "kodemancer deliver " + specId + " --repo '" + root.Replace("'", "''", StringComparison.Ordinal) + "'";
-    }
 
     /// <summary>The body of "The plan was not approved", by the refusal's code.</summary>
     public static string NotApproved(string code) => code == PlannerCallCodes.InternalError ? NotApprovedUnexpectedBody : NotApprovedBody;

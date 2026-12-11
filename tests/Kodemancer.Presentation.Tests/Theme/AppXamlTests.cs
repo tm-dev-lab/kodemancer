@@ -45,6 +45,7 @@ public sealed partial class AppXamlTests
         ["AddServicePanel.xaml"] = typeof(AddServiceViewModel),
         ["ModelsPage.xaml"] = typeof(TiersViewModel),
         ["CommandsPage.xaml"] = typeof(CommandsViewModel),
+        ["CloseRunningDialog.xaml"] = typeof(CloseRunningViewModel),
     };
 
     /// <summary>The static classes whose members the XAML binds (<c>shell:ShellText.Board</c>).</summary>
@@ -61,6 +62,7 @@ public sealed partial class AppXamlTests
         ["ServicePresets"] = typeof(ServicePresets),
         ["EffortOption"] = typeof(EffortOption),
         ["TiersViewModel"] = typeof(TiersViewModel),
+        ["RunText"] = typeof(RunText),
     };
 
     [Fact]
@@ -280,7 +282,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"(?:shell|settings):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel)\.(\w+)")]
+    [GeneratedRegex(@"(?:shell|settings):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]

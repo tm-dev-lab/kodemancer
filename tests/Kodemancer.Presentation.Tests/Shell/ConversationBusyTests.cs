@@ -1,4 +1,5 @@
 using Kodemancer.Core.Delivery.Planner;
+using Kodemancer.Presentation.Board;
 using Kodemancer.Presentation.Shell;
 using Kodemancer.Presentation.Tests.Board;
 
@@ -164,37 +165,41 @@ public sealed class ConversationBusyTests : IDisposable
         Assert.True(Vm.PanelIsPrimary);
     }
 
-    /// <summary>F-04, F-05: approving saves the plan; the app does not start building yet, and the notes name no command.</summary>
+    /// <summary>M3-28: approving builds the feature, so the mockup's words are back (M3-14 F-04/F-05 interim wording dropped).</summary>
     [Fact]
-    public void ApprovedWording_SaysBuildingIsNotStartedWithoutACommand()
+    public void ApprovedWording_IsTheMockupsAgain_M3_28()
     {
-        Assert.Equal("Approved feature · saved, building not started yet", ConversationText.ApprovedPaneEyebrow);
-        Assert.Equal("Approving saves the plan. Building it from the app comes in a later version.", ConversationText.GuidedNote);
-        Assert.Equal("Approving saves the plan. Building it from the app comes in a later version; once started, it runs on its own.",
-            ConversationText.AutonomousNote);
+        Assert.Equal("Approved feature · waits for its turn on the Board", ConversationText.ApprovedPaneEyebrow);
+        Assert.Equal("You approve the plan, then it runs.", ConversationText.GuidedNote);
+        Assert.Equal("Once you approve the plan, it runs on its own.", ConversationText.AutonomousNote);
         Assert.DoesNotContain("kodemancer", ConversationText.GuidedNote + ConversationText.AutonomousNote, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("later version", ConversationText.ApprovedPaneEyebrow + ConversationText.GuidedNote, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("015", @"C:\Users\Ana\invoicer", @"kodemancer deliver 015 --repo 'C:\Users\Ana\invoicer'")]
-    [InlineData("015", @"C:\My Projects\$app`s", @"kodemancer deliver 015 --repo 'C:\My Projects\$app`s'")]
-    [InlineData("011", @"C:\Ana's code\invoicer", @"kodemancer deliver 011 --repo 'C:\Ana''s code\invoicer'")]
-    public void DeliverCommand_IsTheCliCommandWithThePathQuotedForPowerShell(string spec, string root, string expected) =>
-        Assert.Equal(expected, ConversationText.DeliverCommand(spec, root));
-
     [Fact]
-    public async Task ApprovedPlan_OffersTheDeliverCommandBehindShowDetails()
+    public async Task ApprovedPlan_TheActiveFeature_ItsEyebrowSaysWhatTheLaneSays()
     {
-        using var repo = AppFixtures.Base();
+        using var repo = AppFixtures.Live(); // 012 is being built; 011 is approved and waits in line
 
         await Vm.OpenAsync(repo.Root, "011");
-
         Assert.True(Vm.IsApproved);
-        Assert.Equal(ConversationText.DeliverCommand("011", repo.Root), Vm.DeliverCommand);
+        Assert.Equal(ConversationText.ApprovedPaneEyebrow, Vm.Pane!.Eyebrow);
 
-        await Vm.OpenAsync(repo.Root, "013");
-        Assert.Equal(string.Empty, Vm.DeliverCommand);
+        var snapshot = AppFixtures.Read(repo);
+        var active = Assert.IsType<Kodemancer.Presentation.Board.LaneView>(snapshot.Active);
+        Vm.Follow(repo.Root, snapshot with { Active = active with { SpecId = "011", Running = Line(RunningKind.Running) } });
+        Assert.Equal(ConversationText.BuildingPaneEyebrow, Vm.Pane!.Eyebrow);
+
+        // Review note 6: a feature that is not being built does not say so.
+        Vm.Follow(repo.Root, snapshot with { Active = active with { SpecId = "011", Running = Line(RunningKind.Blocked) } });
+        Assert.Equal(ConversationText.WaitingPaneEyebrow, Vm.Pane!.Eyebrow);
+        Vm.Follow(repo.Root, snapshot with { Active = active with { SpecId = "011", Running = Line(RunningKind.WaitingForYou) } });
+        Assert.Equal(ConversationText.WaitingPaneEyebrow, Vm.Pane!.Eyebrow);
+        Vm.Follow(repo.Root, snapshot with { Active = active with { SpecId = "011", Running = Line(RunningKind.Stopped) } });
+        Assert.Equal(ConversationText.StoppedPaneEyebrow, Vm.Pane!.Eyebrow);
     }
+
+    private static RunningLine Line(RunningKind kind) => new(kind, null, 0, null, null, null);
 
     /// <summary>Review round 2 notes: another feature's call holds; Approve and the actions are off with the reason.</summary>
     [Fact]

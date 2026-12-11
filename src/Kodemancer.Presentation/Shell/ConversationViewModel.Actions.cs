@@ -120,7 +120,13 @@ public sealed partial class ConversationViewModel
         }
         await RefreshAsync().ConfigureAwait(false);
         if (outcome is { Error: null } && generation == _generation)
-            await OnUi(_actions.OpenBoard).ConfigureAwait(false);
+        {
+            await OnUi(() =>
+            {
+                Approved?.Invoke(spec); // M3-28: the app builds it (now, or when its turn comes)
+                _actions.OpenBoard();
+            }).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Stop (PlannerStates A): the call ends at its next safe point; the request and answers are kept.</summary>

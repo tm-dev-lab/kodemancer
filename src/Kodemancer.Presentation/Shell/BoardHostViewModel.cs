@@ -156,6 +156,7 @@ public sealed partial class BoardHostViewModel : ObservableObject
             return;
         ProjectName = project.Name;
         _root = project.Root;
+        ApplyRun(project);
         Subtitle = BoardHeader.Subtitle(project);
         State = project.Phase switch
         {
@@ -179,7 +180,7 @@ public sealed partial class BoardHostViewModel : ObservableObject
     {
         var active = laneReadable ? snapshot?.Active : null;
         var paused = snapshot?.Paused == true;
-        Lane.Apply(active is null ? null : BoardDisplay.Lane(active, paused));
+        Lane.Apply(active is null ? null : Hosted(BoardDisplay.Lane(active, paused), active, paused));
         IsAutonomous = Lane.HasLane && Lane.Display.Autonomous;
         // The dialog is about one feature: another feature (or none) on the lane closes it unanswered.
         if (Consent.IsOpen && (!Lane.HasLane || Lane.Display.SpecId != Consent.SpecId))

@@ -68,7 +68,7 @@ public sealed partial class ConversationDisplayTests
     }
 
     [Fact]
-    public void Pane_ApprovedFeature_SaysItIsSavedNotStarted()
+    public void Pane_ApprovedFeature_WaitsForItsTurn()
     {
         using var repo = AppFixtures.Base();
 

@@ -27,6 +27,9 @@ public enum ThemeChoice
 /// <param name="SettingsScene">M3-15 scenes: <c>ok</c>, <c>refused</c>, <c>unreachable</c> or <c>credit</c>: Settings keeps keys in memory, the
 /// catalog offline and answers every Test with that word (never a provider, never Credential Manager).</param>
 /// <param name="PlannerScript">M3-14 scenes: <c>hold</c> or <c>busy</c> puts a <see cref="ScriptedPlanner"/> behind the Conversation (never a real model).</param>
+/// <param name="Runs">M3-28 scenes: <c>off</c> hosts no run (the Board follows the files only); <c>hold</c> builds with the simulated model
+/// of <see cref="Session.SimulatedRuns"/>, which holds every call (never a provider, never Credential Manager). Null is the real
+/// run, except in screenshot mode, where it is <c>off</c>, so no scene can start a real one.</param>
 public sealed record LaunchOptions(
     string? Path,
     ThemeChoice? Theme,
@@ -39,8 +42,12 @@ public sealed record LaunchOptions(
     string? ReportFile,
     decimal? SpendCapUsd,
     string? PlannerScript = null,
-    string? SettingsScene = null)
+    string? SettingsScene = null,
+    string? Runs = null)
 {
+    /// <summary>The run hosting in force: <see cref="Runs"/>, or <c>off</c> in screenshot mode when none was given; null is the real one.</summary>
+    public string? RunsInForce => Runs ?? (Screenshot ? Session.SimulatedRuns.Off : null);
+
     public static readonly LaunchOptions Default = new(null, null, null, false, null, null, false, null, null, null);
 
     public static Result<LaunchOptions, PresentationError> Parse(IReadOnlyList<string> args)
@@ -106,6 +113,12 @@ public sealed record LaunchOptions(
                         return Bad("expected ok, refused, unreachable or credit");
                     o = o with { SettingsScene = answer };
                     break;
+                case "--runs":
+                    var runs = Next();
+                    if (!Session.SimulatedRuns.IsKnown(runs))
+                        return Bad("expected off or hold");
+                    o = o with { Runs = runs };
+                    break;
                 default:
                     if (a.StartsWith("--", StringComparison.Ordinal))
                         return Bad("unknown option");
@@ -115,8 +128,17 @@ public sealed record LaunchOptions(
                     break;
             }
         }
+        // Review note 4: the scene switches simulate a model or a key test; they never change a user's own data folder.
+        if (!o.Screenshot && o.DataDir is null && SceneOnly(o) is { } option)
+            return new PresentationError(LaunchCodes.InvalidArgument, $"{option}: only with --screenshot or --data-dir (UI scenes)");
         return o;
     }
+
+    private static string? SceneOnly(LaunchOptions o) =>
+        o.Runs == Session.SimulatedRuns.Hold ? "--runs hold"
+        : o.PlannerScript is not null ? "--planner"
+        : o.SettingsScene is not null ? "--settings-scene"
+        : null;
 
     private static (int, int)? ParseSize(string? text)
     {

@@ -27,6 +27,8 @@ public sealed class HostedPlannerTests : IDisposable
 
     public void Dispose() => TempTree.Delete(_home);
 
+    private Func<Core.Catalog.ModelCatalog>? _catalog;
+
     private (HostedPlanner Planner, FakeModelBackend Backend) Planner(params ScriptedTurn[] turns)
     {
         var backend = new FakeModelBackend(turns);
@@ -44,7 +46,7 @@ public sealed class HostedPlannerTests : IDisposable
         };
         var config = Path.Combine(_home, "config.json");
         File.WriteAllText(config, Config);
-        return (new HostedPlanner(host, config), backend);
+        return (new HostedPlanner(host, config, _catalog), backend);
     }
 
     [Fact]
@@ -73,6 +75,25 @@ public sealed class HostedPlannerTests : IDisposable
         Assert.True(backend.TurnsPlayed >= 1);
         Assert.Contains("- Make the email its own feature.", string.Join("\n", backend.Requests[0].Messages.Select(m => m.Text)), StringComparison.Ordinal);
         Assert.Equal(["Make the email its own feature."], new PlannerStore(new DeliveryPaths(repo.Root), "015").Load().Value!.Changes);
+    }
+
+    /// <summary>M3-28 (M3-27): the planner prices its calls with the app's live catalog, the one the runs read.</summary>
+    [Fact]
+    public async Task RunAsync_ReadsTheCatalogItIsGiven_M3_27()
+    {
+        using var repo = AppFixtures.Planning();
+        var reads = 0;
+        _catalog = () =>
+        {
+            Interlocked.Increment(ref reads);
+            return Core.Catalog.ModelCatalog.Empty;
+        };
+        var (planner, backend) = Planner(ScriptedTurn.FromText("Looking at it."));
+
+        await planner.RunAsync(new PlanCall(repo.Root, "015") { Change = "Make the email its own feature." }, CancellationToken.None);
+
+        Assert.True(backend.TurnsPlayed >= 1);
+        Assert.True(reads >= 1, "the planner did not read the catalog it was given");
     }
 
     [Fact]

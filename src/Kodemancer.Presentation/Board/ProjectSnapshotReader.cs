@@ -76,7 +76,11 @@ public static class ProjectSnapshotReader
         if (actives.Count > 0)
         {
             var (spec, running) = actives[0];
-            lane = LaneProjection.Build(git, paths, spec.Folder!, spec.State!, running, cap);
+            // M3-28: a live lock another process holds (the command line) is not a run the app hosts.
+            lane = LaneProjection.Build(git, paths, spec.Folder!, spec.State!, running, cap) with
+            {
+                RunElsewhere = running && RunLock.HolderPid(paths.LockFile(spec.SpecId)) is { } pid && pid != options.Probe.CurrentPid,
+            };
         }
         var persisted = QueueOrder.Load(paths);
         if (persisted.Problem is { } qp)

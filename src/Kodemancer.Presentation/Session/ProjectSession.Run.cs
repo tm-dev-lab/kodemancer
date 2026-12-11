@@ -18,15 +18,17 @@ public sealed partial class ProjectSession
     /// cancellation the session asked for is a close, and any other exception is <see cref="SessionCodes.Faulted"/>, logged.
     /// The runner's own locks are released by its <c>using</c> whatever happens, so the next open reconciles (M2-12).
     /// </summary>
-    private async Task BodyAsync(string? requested, CancellationToken ct)
+    private async Task BodyAsync(string? requested, bool queue, bool resumeActive, CancellationToken ct)
     {
         var spec = requested;
         RunReport? report = null;
         SessionError? error = null;
         try
         {
-            if (spec is null)
+            if (spec is null && resumeActive)
                 (spec, error) = ActiveSpec();
+            if (spec is null && error is null && queue)
+                spec = FirstQueued();
             while (spec is not null && error is null)
             {
                 (report, error) = await RunSpecAsync(spec, ct).ConfigureAwait(false);
@@ -85,13 +87,21 @@ public sealed partial class ProjectSession
             return null;
         if (!parked && (!new StateStore(_paths).Load(spec).TryGetValue(out var s) || s.State is not { Status: SpecStatus.Completed }))
             return null;
+        return Queued(spec);
+    }
+
+    /// <summary>M3-28: with nothing active, the next approved feature in queue order (the app's start); none while paused.</summary>
+    private string? FirstQueued() => Status.Paused || ProjectPause.IsPaused(_paths) ? null : Queued(null);
+
+    private string? Queued(string? after)
+    {
         // Review F-01: an answered stopped feature is judged with the cap its next run would get (the session's own settings).
         // M3-15: with the project's limit from Settings, as Prepare will apply it (an unreadable file: the run cap alone; Prepare refuses).
         var limit = ProjectSettingsStore.Load(_options.Host, Root).TryGetValue(out var project) ? project.Settings.FeatureLimitUsd : null;
         var next = QueueOrder.NextApproved(_paths, _options.Probe, id => ProjectSettingsStore.Min(_options.Settings(id).MaxUsd, limit));
         if (next.TryGetValue(out var id))
             return id;
-        Log(next.Error.Code, new IOException(next.Error.Detail), spec);
+        Log(next.Error.Code, new IOException(next.Error.Detail), after);
         return null;
     }
 

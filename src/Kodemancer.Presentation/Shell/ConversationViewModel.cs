@@ -89,6 +89,14 @@ public sealed partial class ConversationViewModel : ObservableObject, IDisposabl
     /// <summary>Settings' "For each feature" limit of a project (M3-15; null: none), shown with the covering consent's.</summary>
     public Func<string, decimal?> SettingsCapFor { get; init; } = _ => null;
 
+    /// <summary>
+    /// M3-28: a plan was approved (on the UI thread, before the Board opens): the shell starts it when nothing else is building,
+    /// else it waits for its turn ("You approve the plan, then it runs.").
+    /// </summary>
+    public Action<string>? Approved { get; set; }
+
+    private (string? SpecId, RunningKind? Kind) _boardActive;
+
     /// <summary>The Autonomous consent dialog of the plan's "How it runs" switch (M3-24's, for this feature).</summary>
     public AutonomyConsentViewModel Consent { get; }
 
@@ -200,10 +208,6 @@ public sealed partial class ConversationViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial string ActReason { get; private set; } = string.Empty;
 
-    /// <summary>Behind Show details on an approved plan: the CLI command that builds it now; empty otherwise.</summary>
-    [ObservableProperty]
-    public partial string DeliverCommand { get; private set; } = string.Empty;
-
     /// <summary>Why Approve is off, beside it ("Fix the two problems first", "Checking the plan…"); empty when it is on or nothing is planned.</summary>
     [ObservableProperty]
     public partial string ApproveReason { get; private set; } = string.Empty;
@@ -278,6 +282,12 @@ public sealed partial class ConversationViewModel : ObservableObject, IDisposabl
         }
         if (Root != root)
             Close(root);
+        var active = (project?.Active?.SpecId, project?.Active?.Running?.Kind);
+        if (_boardActive != active)
+        {
+            _boardActive = active;
+            Update();
+        }
         if (_opening != opening || (opening && ShowSkeleton != skeleton))
         {
             (_opening, ShowSkeleton) = (opening, opening && skeleton);
@@ -358,6 +368,8 @@ public sealed partial class ConversationViewModel : ObservableObject, IDisposabl
         Intro = Questions.Count == 0 ? string.Empty : ConversationText.QuestionsFirst(Questions.Count);
         Changes = s?.Changes ?? [];
         var pane = s is null ? null : ConversationDisplay.Pane(s);
+        if (pane is not null && s?.Approved == true && _boardActive.SpecId is { } active && active == SpecId)
+            pane = pane with { Eyebrow = ConversationText.ActivePaneEyebrow(_boardActive.Kind) }; // M3-28 (review note 6): honest about the lane
         if (pane?.RowsDigest != Pane?.RowsDigest && pane is not null)
             _dispatcher.Post(() => RowsChanged?.Invoke()); // after the rows are bound
         Pane = pane;
@@ -374,7 +386,6 @@ public sealed partial class ConversationViewModel : ObservableObject, IDisposabl
             : IsBusy && !IsThinking && !IsApproved ? ConversationText.WaitsForOtherPlan
             : string.Empty;
         ActReason = IsApproving ? ConversationText.CheckingPlan : IsBusy && !IsThinking ? ConversationText.WaitsForOtherPlan : string.Empty;
-        DeliverCommand = IsApproved && Root is { } root && SpecId is { } spec ? ConversationText.DeliverCommand(spec, root) : string.Empty;
         var started = s?.Phase is not null;
         ReplyPlaceholder = IsThinking ? ConversationText.ReplyWhileThinking
             : IsApproving ? ConversationText.ReplyWhileChecking

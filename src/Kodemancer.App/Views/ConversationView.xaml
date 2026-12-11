@@ -525,14 +525,6 @@
                                 </StackPanel>
                             </Button>
                             <StackPanel Spacing="10" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowDetails), Mode=OneWay}">
-                                <!-- An approved plan: the command that builds it now (the app does not start building yet). -->
-                                <StackPanel Spacing="6" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.DeliverCommand), Mode=OneWay}">
-                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind shell:ConversationText.DeliverHint}" />
-                                    <Border Style="{StaticResource KmCommandBoxStyle}" Padding="12,8,12,8">
-                                        <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.DeliverCommand, Mode=OneWay}"
-                                                   AutomationProperties.Name="{x:Bind ViewModel.DeliverCommand, Mode=OneWay}" />
-                                    </Border>
-                                </StackPanel>
                                 <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Pane.Tasks, Mode=OneWay}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>

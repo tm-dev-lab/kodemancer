@@ -81,6 +81,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(SceneState));
             }
         };
+        SetUpRuns();
         SyncPlanning();
         Chip = TitleChip.None;
         NeedsYou = NeedsYouSummary.Nothing;
@@ -134,7 +135,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public bool HasProject => Project is not null;
 
     /// <summary>A dialog covers the page (S3b, or M3-24's consent): only Esc acts, and focus stays inside it.</summary>
-    public bool IsModalOpen => Start.IsCreateGitOpen || Board.Consent.IsOpen || Conversation.Consent.IsOpen || SettingsConsentOpen;
+    public bool IsModalOpen => Start.IsCreateGitOpen || Board.Consent.IsOpen || Conversation.Consent.IsOpen || SettingsConsentOpen
+        || CloseRunning.IsOpen;
 
     /// <summary>The title bar's second word: the project name, or "No project open" (S1).</summary>
     public string TitleProject => Project?.Name ?? ShellText.NoProjectOpen;
@@ -143,7 +145,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// A stable word for what is on screen, read by the UI-test harness to know a scene has settled (e.g.
     /// <c>board:new-project</c>, <c>start:not-git</c>). Not shown and not read by Narrator.
     /// </summary>
-    public string SceneState => Page switch
+    public string SceneState => CloseRunning.Word is { } closing ? "close:" + closing : Page switch
     {
         ShellPage.Start when Start.IsCreateGitOpen => Start.IdentityMissing ? "start:identity-missing"
             : Start.CommitPending ? "start:commit-pending" : "start:create-git",
@@ -187,6 +189,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public async Task OpenPathAsync(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
+        if (AskBeforeLeaving(() => _ = OpenPathAsync(path)))
+            return; // M3-28: a live run stops at a safe point first (gap1/CloseRunning); the folder opens after
         var check = ProjectOpener.Check(path);
         if (check != FolderCheck.Repository)
         {
@@ -220,7 +224,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }), null, MotionCatalog.SkeletonDelay, Timeout.InfiniteTimeSpan);
         if (_options.HoldLoading)
             return;
-        var feed = _services.Feeds(root, new SnapshotOptions { CapUsd = _options.SpendCapUsd, SettingsCapUsd = SettingsCap(root) });
+        var feed = _services.Feeds(root, Caps.Snapshot(root)); // M3-28: the same cap source as the hosted run
         _feed = feed;
         feed.Changed += state => _services.Dispatcher.Post(() =>
         {
@@ -228,6 +232,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 Apply(name, root, state);
         });
         await Task.Run(feed.Start).ConfigureAwait(true);
+        if (generation == _openGeneration)
+            await _runs.OpenAsync(root).ConfigureAwait(true); // M3-28: the session; nothing starts (owner), Continue offers it
     }
 
     private void Apply(string name, string root, BoardState state)
@@ -235,11 +241,13 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         var phase = state.Snapshot is null && state.Error is not null ? ProjectPhase.Failed : ProjectPhase.Ready;
         if (state.Snapshot is { } s)
             Branch = s.Branch;
+        SeeSnapshot(state.Snapshot);
         Show(new ProjectView(name, root, phase, state.Snapshot, state.Error));
     }
 
     private void Show(ProjectView? project)
     {
+        project = WithRun(project);
         Project = project;
         Pause = PauseControl.For(project);
         Chip = TitleChip.For(project);
@@ -262,6 +270,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _skeleton = false;
         Branch = null;
         Board.CloseDialogs();
+        _ = _runs.CloseCurrentAsync(); // a live run went through the close dialog first; a session still being created is dropped (F-01)
         Show(null);
     }
 
@@ -377,7 +386,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _openGeneration++; // review F-01: an open still in flight neither draws nor starts a run after the window closed
         Conversation.Dispose();
+        _ = _runs.DisposeAsync().AsTask(); // nothing live: the window closes only after the run stopped (RequestWindowClose)
         _feed?.Dispose();
         _skeletonTimer?.Dispose();
     }

@@ -65,6 +65,12 @@ public sealed record LaneView(
     /// a problem, so the lane is still drawn.
     /// </summary>
     public Hosting.Delivery.AutonomyConsent? Consent { get; init; }
+
+    /// <summary>
+    /// M3-28: the run lock is live and held by another process (the command line's <c>deliver</c>), not by a run this app
+    /// hosts; the app shows it as such and never starts a second run (M2-29).
+    /// </summary>
+    public bool RunElsewhere { get; init; }
 }
 
 /// <summary>One task on the lane.</summary>

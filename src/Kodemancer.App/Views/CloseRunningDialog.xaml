@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-28 (gap1/CloseRunning, approved): closing while a run is live asks first. The body says what happens, two plain lines
+  (work is kept; open the project again to continue), the refused-command line when a command waits for an answer, and
+  Show details for the mechanics. Keep working holds the default focus; Close when safe is the primary; there is no Close
+  now. After Close when safe, the frame's inset replaces the question: Finishing the current step, three steps, and the
+  window closes by itself.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.CloseRunningDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:shell="using:Kodemancer.Presentation.Shell">
+
+    <Border Width="580" MaxWidth="580" CornerRadius="8" BorderThickness="1"
+            Background="{ThemeResource KmSurfaceBrush}" BorderBrush="{ThemeResource KmBorderBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- The question. -->
+            <StackPanel Padding="24,24,24,16" Spacing="16" Visibility="{x:Bind local:Ui.Hide(ViewModel.IsFinishing), Mode=OneWay}">
+                <TextBlock Style="{StaticResource KmPageTitleStyle}" TextWrapping="Wrap"
+                           Text="{x:Bind shell:RunText.CloseTitle}" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="14" TextWrapping="Wrap" Text="{x:Bind ViewModel.Body, Mode=OneWay}" />
+                <Border BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="16,12,16,12">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}"
+                                      VerticalAlignment="Top" Margin="0,2,0,0" />
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind shell:RunText.CloseKept}" />
+                                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind shell:RunText.CloseKeptBody}" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE72C;" VerticalAlignment="Top" Margin="0,2,0,0" />
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind shell:RunText.CloseReopen}" />
+                                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind shell:RunText.CloseReopenBody}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <!-- A command waits for an answer: the refusal is said on the main path, never only in the details. -->
+                <Border Background="{ThemeResource KmWarningSubtleBrush}" CornerRadius="6" Padding="12,10,12,10"
+                        Visibility="{x:Bind local:Ui.Show(ViewModel.RefusesApproval), Mode=OneWay}">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE7BA;" Foreground="{ThemeResource KmWarningBrush}" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind shell:RunText.CloseRefused}" />
+                    </Grid>
+                </Border>
+                <Button Style="{StaticResource KmSubtleButtonStyle}" Padding="4,4,8,4" Command="{x:Bind ViewModel.ToggleDetailsCommand}"
+                        AutomationProperties.Name="{x:Bind ViewModel.DetailsToggleText, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="{x:Bind local:Ui.Chevron(ViewModel.ShowDetails), Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" Text="{x:Bind ViewModel.DetailsToggleText, Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Margin="22,0,0,0"
+                           Text="{x:Bind shell:RunText.CloseDetails}" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowDetails), Mode=OneWay}" />
+            </StackPanel>
+
+            <!-- After Close when safe, until the work stops (the frame's inset). -->
+            <StackPanel x:Name="FinishingPanel" Padding="24,24,24,24" Spacing="14" Visibility="{x:Bind local:Ui.Show(ViewModel.IsFinishing), Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <ProgressRing Width="20" Height="20" MinWidth="20" MinHeight="20" IsActive="{x:Bind ViewModel.IsFinishing, Mode=OneWay}"
+                                  AutomationProperties.Name="{x:Bind shell:RunText.Finishing}" />
+                    <TextBlock x:Name="FinishingTitle" Style="{StaticResource KmSectionTitleStyle}" FontSize="17" Text="{x:Bind shell:RunText.Finishing}"
+                               AutomationProperties.HeadingLevel="Level2" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <ProgressBar IsIndeterminate="{x:Bind ViewModel.IsFinishing, Mode=OneWay}" AutomationProperties.Name="{x:Bind shell:RunText.Finishing}" />
+                <StackPanel Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" />
+                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Text="{x:Bind shell:RunText.StepNothingNew}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xEA3A;" Foreground="{ThemeResource KmBrandBrush}" />
+                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Text="{x:Bind shell:RunText.StepWaitAi}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xEA3A;" Foreground="{ThemeResource KmTextMutedBrush}" />
+                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" Text="{x:Bind shell:RunText.StepSave}" />
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind shell:RunText.ClosesByItself}" />
+            </StackPanel>
+
+            <!-- Footer: Keep working (the default focus) and Close when safe (the primary). -->
+            <Grid Grid.Row="2" Padding="24,18,24,18" Background="{ThemeResource KmBackgroundBrush}"
+                  BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8"
+                  Visibility="{x:Bind local:Ui.Hide(ViewModel.IsFinishing), Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                    <Button x:Name="KeepButton" Style="{StaticResource KmButtonStyle}" MinWidth="130" Content="{x:Bind shell:RunText.KeepWorking}"
+                            Command="{x:Bind ViewModel.KeepWorkingCommand}" />
+                    <Button Style="{StaticResource KmPrimaryButtonStyle}" MinWidth="150" Content="{x:Bind shell:RunText.CloseWhenSafe}"
+                            Command="{x:Bind ViewModel.CloseWhenSafeCommand}" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

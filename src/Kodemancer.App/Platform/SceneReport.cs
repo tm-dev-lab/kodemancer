@@ -8,7 +8,8 @@ namespace Kodemancer.App.Platform;
 /// backdrop in use, the motion settings and the window's sizes, and (M3-06) the lane's digest, which changes on every move
 /// a reload brings (<c>T03:Testing,...</c>), and (M3-24) the lane switch's mode (<c>guided</c>, <c>autonomous</c>, or empty
 /// without a lane), and (M3-24 UI part B) the title bar Pause (<c>pause</c>, <c>pausing</c>, <c>paused</c> or empty), the 80%
-/// notice (<c>spend-80</c> or empty) and the stopped features' keys. Written only when the harness passes <c>--report</c>.
+/// notice (<c>spend-80</c> or empty) and the stopped features' keys, and (M3-28) the hosted run (<c>starting</c>, <c>building</c>,
+/// <c>waiting</c>, <c>stopping</c>, <c>elsewhere</c>, <c>failed</c> or empty). Written only when the harness passes <c>--report</c>.
 /// </summary>
 internal sealed record SceneReport(
     string Scene,
@@ -29,7 +30,8 @@ internal sealed record SceneReport(
     string Mode,
     string Pause,
     string Notice,
-    string Parked)
+    string Parked,
+    string Run)
 {
     private static readonly JsonSerializerOptions Json = new()
     {

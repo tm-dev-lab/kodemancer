@@ -80,7 +80,21 @@ public sealed partial class ProjectSession : IAsyncDisposable
     public event Action<PermissionEvent>? PermissionRaised;
 
     /// <summary>Opens the project: resumes its active spec in the background, or stays <see cref="SessionPhase.Idle"/> when none is active.</summary>
-    public Result<SessionStatus, SessionError> Open() => Launch(null, SessionPhase.NotOpened);
+    public Result<SessionStatus, SessionError> Open() => Launch(null, false, SessionPhase.NotOpened);
+
+    /// <summary>
+    /// M3-28: the app's start on an explicit click (Continue, Try again, a raised limit; Resume does the same): resumes the project's active feature,
+    /// else starts the next approved one in queue order (M3-08, the cap rule of <see cref="NextQueued"/>), from a session not
+    /// opened yet or idle. Nothing starts while the project is paused; a run another process holds is refused (M2-29).
+    /// </summary>
+    public Result<SessionStatus, SessionError> StartNext() => Launch(null, true, SessionPhase.NotOpened, SessionPhase.Idle);
+
+    /// <summary>
+    /// M3-28 (owner, Decision Log): a plan approved in the app. With no active feature, the next approved one starts in queue
+    /// order (the queue goes on after it, as for <see cref="StartNext"/>); an active feature is never resumed by it (it waits
+    /// for Continue), and then nothing starts: the session ends idle, quietly.
+    /// </summary>
+    public Result<SessionStatus, SessionError> StartApproved() => Launch(null, true, SessionPhase.NotOpened, SessionPhase.Idle, resumeActive: false);
 
     /// <summary>
     /// Delivers <paramref name="specId"/> (an approved spec: the app's choice, M3-08's queue) from a session not opened yet
@@ -90,7 +104,7 @@ public sealed partial class ProjectSession : IAsyncDisposable
     {
         if (!DeliveryIds.IsValid(specId))
             return new SessionError(SessionCodes.NotReady, $"'{specId}' is not a valid spec id");
-        return Launch(specId, SessionPhase.NotOpened, SessionPhase.Idle);
+        return Launch(specId, false, SessionPhase.NotOpened, SessionPhase.Idle);
     }
 
     /// <summary>
@@ -181,8 +195,11 @@ public sealed partial class ProjectSession : IAsyncDisposable
         }
     }
 
-    /// <summary>M3-24 (9): lifts the pause and, from a session not opened or idle, resumes the project's active feature (as <see cref="Open"/>).</summary>
-    public Result<SessionStatus, SessionError> Resume()
+    /// <summary>
+    /// M3-24 (9): lifts the pause and, from a session not opened or idle, resumes the project's active feature (as <see cref="Open"/>);
+    /// with <paramref name="startQueue"/> (M3-28, the app), the next approved feature when none is active (as <see cref="StartNext"/>).
+    /// </summary>
+    public Result<SessionStatus, SessionError> Resume(bool startQueue = false)
     {
         if (ProjectPause.Resume(_paths) is { } notLifted)
             return new SessionError(notLifted.Code, notLifted.Detail);
@@ -194,7 +211,7 @@ public sealed partial class ProjectSession : IAsyncDisposable
             if (_status.Phase is not (SessionPhase.NotOpened or SessionPhase.Idle))
                 return _status;
         }
-        return Launch(null, SessionPhase.NotOpened, SessionPhase.Idle);
+        return Launch(null, startQueue, SessionPhase.NotOpened, SessionPhase.Idle);
     }
 
     /// <summary>The command approvals waiting for the human now (redacted, LTP-077).</summary>
@@ -234,18 +251,21 @@ public sealed partial class ProjectSession : IAsyncDisposable
         DisposeLog();
     }
 
-    private Result<SessionStatus, SessionError> Launch(string? specId, params SessionPhase[] from)
+    private Result<SessionStatus, SessionError> Launch(string? specId, bool queue, params SessionPhase[] from) =>
+        Launch(specId, queue, from[0], from.Length > 1 ? from[1] : from[0], resumeActive: true);
+
+    private Result<SessionStatus, SessionError> Launch(string? specId, bool queue, SessionPhase from, SessionPhase orFrom, bool resumeActive)
     {
         lock (_gate)
         {
-            if (_disposed || !from.Contains(_status.Phase))
-                return new SessionError(SessionCodes.WrongPhase, $"the session is {_status.Phase}; this needs {string.Join(" or ", from)}");
+            if (_disposed || (_status.Phase != from && _status.Phase != orFrom))
+                return new SessionError(SessionCodes.WrongPhase, $"the session is {_status.Phase}; this needs {from} or {orFrom}");
             _cts?.Dispose(); // the previous run has ended: the phase is Idle only after its last step (and no close cancelled it)
             var cts = new CancellationTokenSource();
             _cts = cts;
             _cancelled = null;
             Set(_status with { Phase = SessionPhase.Opening, SpecId = specId ?? _status.SpecId, Error = null });
-            _completion = Task.Run(() => BodyAsync(specId, cts.Token));
+            _completion = Task.Run(() => BodyAsync(specId, queue, resumeActive, cts.Token));
             return _status;
         }
     }

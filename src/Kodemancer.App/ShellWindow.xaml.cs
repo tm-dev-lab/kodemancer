@@ -21,6 +21,8 @@ public sealed partial class ShellWindow : Window
     private readonly ConversationView _conversation;
     private readonly Dictionary<ShellPage, FrameworkElement> _pages;
     private readonly CreateGitDialog _dialog;
+    private readonly CloseRunningDialog _closeDialog;
+    private bool _closeAllowed;
     private readonly SettingsView _settings;
     private bool _syncingNav;
     private readonly MotionGate _motion;
@@ -32,6 +34,13 @@ public sealed partial class ShellWindow : Window
         _motion = new MotionGate(options.Screenshot);
         var dataDir = AppData.Directory(options.DataDir);
         TimeProvider time = options.Now is { } now ? new FixedClock(now) : TimeProvider.System;
+        var runs = RunsHost(options, dataDir);
+        // M3-15: Settings with Windows Credential Manager and the live catalog; a UI scene's --settings-scene word gives
+        // keys in memory, an offline catalog and canned tests (no store, no network, no provider). M3-28: a simulated run's
+        // scene reads its AI services the same way.
+        var settings = (options.SettingsScene ?? (Simulated(options) ? "ok" : null)) is { } answer
+            ? Presentation.Settings.SettingsServices.ForScene(answer, dataDir, Environment.GetEnvironmentVariable)
+            : RealSettings();
         var services = new ShellServices(
             new DispatcherQueueDispatcher(DispatcherQueue),
             new SystemFolderPicker(() => AppWindow),
@@ -43,13 +52,14 @@ public sealed partial class ShellWindow : Window
             dataDir,
             ShellServices.RealFeed)
         {
-            // M3-14: the planner in-process; a UI scene's --planner word scripts it (no model is called).
-            Planner = options.PlannerScript is { } script ? new ScriptedPlanner(script) : new HostedPlanner(HostContext.System()),
-            // M3-15: Settings with Windows Credential Manager and the live catalog; a UI scene's --settings-scene word gives
-            // keys in memory, an offline catalog and canned tests (no store, no network, no provider).
-            Settings = options.SettingsScene is { } answer
-                ? Presentation.Settings.SettingsServices.ForScene(answer, dataDir, Environment.GetEnvironmentVariable)
-                : RealSettings(),
+            // M3-14: the planner in-process; a UI scene's --planner word scripts it (no model is called). M3-28: it reads the
+            // app's live catalog, as the runs do.
+            Planner = options.PlannerScript is { } script
+                ? new ScriptedPlanner(script, Simulated(options) ? runs : null)
+                : new HostedPlanner(HostContext.System(), catalog: settings.Catalog.Prime),
+            Settings = settings,
+            // M3-28: the project's run in the app; --runs off (every screenshot run by default) hosts none, --runs hold the held model.
+            Runs = runs,
         };
         ViewModel = new ShellViewModel(services, options, AppPreferences.Load(dataDir));
         InitializeComponent();
@@ -58,6 +68,7 @@ public sealed partial class ShellWindow : Window
         _board = new BoardView(ViewModel.Board, ViewModel.NewFeature, _motion);
         _conversation = new ConversationView(ViewModel.Conversation, _motion);
         _dialog = new CreateGitDialog(ViewModel.Start);
+        _closeDialog = new CloseRunningDialog(ViewModel.CloseRunning);
         _settings = new SettingsView(ViewModel.Settings, _motion);
         _pages = new()
         {
@@ -73,6 +84,9 @@ public sealed partial class ShellWindow : Window
         ViewModel.PropertyChanged += OnViewModelChanged;
         ViewModel.Start.PropertyChanged += OnStartChanged;
         ViewModel.Board.PropertyChanged += OnBoardChanged;
+        ViewModel.CloseRunning.PropertyChanged += OnCloseRunningChanged;
+        ViewModel.WindowCanClose += CloseWhenSafe;
+        AppWindow.Closing += OnClosing;
         Closed += (_, _) => ViewModel.Dispose();
         ShowPage(ViewModel.Page, animate: false);
         UpdatePaneParts();
@@ -116,6 +130,7 @@ public sealed partial class ShellWindow : Window
                 WriteReport();
                 break;
             case nameof(ShellViewModel.SceneState):
+            case nameof(ShellViewModel.RunWord):
                 WriteReport();
                 break;
         }
@@ -223,15 +238,19 @@ public sealed partial class ShellWindow : Window
         WriteReport();
     }
 
-    private void ShowOverlay(bool open)
+    private void ShowOverlay(bool open) => ShowOverlay(open ? _dialog : null, _dialog.FocusPrimary);
+
+    /// <summary>The modal layer with <paramref name="dialog"/> in it, or closed (null).</summary>
+    private void ShowOverlay(UserControl? dialog, Action? focus = null)
     {
-        if (open)
+        if (dialog is not null)
         {
-            DialogHost.Content = _dialog;
+            DialogHost.Content = dialog;
             Overlay.Visibility = Visibility.Visible;
-            Appear(_dialog, MotionMoment.EmptyOrErrorState);
+            Appear(dialog, MotionMoment.EmptyOrErrorState);
             // After layout: the dialog's buttons are not loaded yet in this call, so focus would stay behind the overlay.
-            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, _dialog.FocusPrimary);
+            if (focus is not null)
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => focus());
         }
         else
         {
@@ -255,6 +274,19 @@ public sealed partial class ShellWindow : Window
         else if (ViewModel.Page == ShellPage.Settings)
             _settings.FocusPrimary();
     });
+
+    /// <summary>
+    /// M3-28: the host of the project's run. <c>off</c> (and any screenshot run that does not ask): none, the Board follows the
+    /// files only. <c>hold</c>: the simulated model, everything in the scene's data folder. Otherwise the real one.
+    /// </summary>
+    private static HostContext? RunsHost(LaunchOptions options, string dataDir) => options.RunsInForce switch
+    {
+        Presentation.Session.SimulatedRuns.Off => null,
+        Presentation.Session.SimulatedRuns.Hold => Presentation.Session.SimulatedRuns.Host(Environment.GetEnvironmentVariable, dataDir),
+        _ => HostContext.System(),
+    };
+
+    private static bool Simulated(LaunchOptions options) => options.RunsInForce == Presentation.Session.SimulatedRuns.Hold;
 
     private static Presentation.Settings.SettingsServices RealSettings()
     {

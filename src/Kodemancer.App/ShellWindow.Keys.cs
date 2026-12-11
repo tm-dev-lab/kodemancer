@@ -6,7 +6,7 @@ namespace Kodemancer.App;
 
 /// <summary>
 /// Keyboard (S11): Ctrl+O open project, Ctrl+1..3 the pages, Ctrl+4 Needs you, Ctrl+, Settings, Ctrl+N new feature,
-/// Alt+Left back, Esc closes the S3b overlay and the Autonomous consent dialog (M3-24), Ctrl+Shift+P the one Pause (M3-24 UI
+/// Alt+Left back, Esc closes the S3b overlay, the Autonomous consent dialog (M3-24) and the close dialog (M3-28, as Keep working), Ctrl+Shift+P the one Pause (M3-24 UI
 /// part B; free in the S11 keymap, and it acts even while a dialog is open: stopping all work is never behind a dialog).
 /// Tab order follows reading order; focus is never trapped outside a dialog.
 /// </summary>
@@ -36,7 +36,9 @@ public sealed partial class ShellWindow
         }, whileModal: true);
         Add(VirtualKey.Escape, VirtualKeyModifiers.None, () =>
         {
-            if (ViewModel.Start.IsCreateGitOpen)
+            if (ViewModel.CloseRunning.IsOpen)
+                ViewModel.CloseRunning.KeepWorkingCommand.Execute(null); // M3-28: Esc keeps working (a no-op once finishing)
+            else if (ViewModel.Start.IsCreateGitOpen)
                 ViewModel.Start.CloseCreateGitCommand.Execute(null);
             else if (ViewModel.Board.Consent.IsOpen)
                 ViewModel.Board.Consent.CancelCommand.Execute(null);

@@ -78,6 +78,24 @@ public sealed partial class BoardView : UserControl
     {
         if (e.PropertyName is nameof(BoardHostViewModel.ProjectName) or null or "")
             ShowProjectName();
+        if (e.PropertyName is nameof(BoardHostViewModel.RunProblemText))
+            AnnounceRunProblem();
+    }
+
+    private string _runProblemSaid = string.Empty;
+
+    /// <summary>M3-28: the run-problem line is a polite live region, raised only when its words really changed (not on a reload).</summary>
+    private void AnnounceRunProblem()
+    {
+        var text = ViewModel.RunProblemText;
+        if (string.Equals(text, _runProblemSaid, StringComparison.Ordinal))
+            return;
+        _runProblemSaid = text;
+        if (text.Length == 0)
+            return;
+        var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(RunProblemLine)
+                   ?? Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(RunProblemLine);
+        peer?.RaiseAutomationEvent(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.LiveRegionChanged);
     }
 
     private void ShowProjectName() => ProjectNameRun.Text = ViewModel.ProjectName;

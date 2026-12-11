@@ -65,7 +65,8 @@ public sealed record PauseControl(PauseState State)
     {
         if (project?.Snapshot is not { } snapshot)
             return Hidden;
-        var running = snapshot.Active?.Running?.Kind == RunningKind.Running;
+        // M3-28: a run the app hosts counts from the moment it starts until it has stopped, ahead of the lock on disk.
+        var running = snapshot.Active?.Running?.Kind == RunningKind.Running || project.Run.IsLive || project.Run.Activity == RunActivity.Stopping;
         return snapshot.Paused ? new(running ? PauseState.Pausing : PauseState.Resume)
             : running ? new(PauseState.Pause)
             : Hidden;

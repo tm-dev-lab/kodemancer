@@ -28,7 +28,22 @@ public sealed class LaunchOptionsTests
     [InlineData("unreachable")]
     [InlineData("credit")]
     public void Parse_SettingsScene_ReadsTheCannedAnswer_M3_15(string answer) =>
-        Assert.Equal(answer, LaunchOptions.Parse(["--settings-scene", answer]).Value.SettingsScene);
+        Assert.Equal(answer, LaunchOptions.Parse(["--screenshot", "--settings-scene", answer]).Value.SettingsScene);
+
+    [Theory]
+    [InlineData("off")]
+    [InlineData("hold")]
+    public void Parse_Runs_ReadsTheWord_M3_28(string word) =>
+        Assert.Equal(word, LaunchOptions.Parse(["--data-dir", "scene-data", "--runs", word]).Value.RunsInForce);
+
+    /// <summary>M3-28: a screenshot run never hosts a real run unless a scene asks for the simulated one.</summary>
+    [Fact]
+    public void RunsInForce_ScreenshotWithoutRuns_IsOff_OtherwiseTheRealOne()
+    {
+        Assert.Equal("off", LaunchOptions.Parse(["--screenshot"]).Value.RunsInForce);
+        Assert.Equal("hold", LaunchOptions.Parse(["--screenshot", "--runs", "hold"]).Value.RunsInForce);
+        Assert.Null(LaunchOptions.Parse([]).Value.RunsInForce);
+    }
 
     [Theory]
     [InlineData("--theme", "blue")]
@@ -40,6 +55,7 @@ public sealed class LaunchOptionsTests
     [InlineData("--data-dir", "")]
     [InlineData("--unknown", "x")]
     [InlineData("--settings-scene", "maybe")]
+    [InlineData("--runs", "real")]
     public void Parse_BadOption_IsInvalidArgument(string option, string value)
     {
         var parsed = LaunchOptions.Parse([option, value]);
@@ -47,6 +63,21 @@ public sealed class LaunchOptionsTests
         Assert.False(parsed.IsSuccess);
         Assert.Equal(LaunchCodes.InvalidArgument, parsed.Error.Code);
     }
+
+    /// <summary>Review note 4 (M3-28): the scene switches never run against a user's own data folder.</summary>
+    [Theory]
+    [InlineData("--runs", "hold")]
+    [InlineData("--planner", "hold")]
+    [InlineData("--settings-scene", "ok")]
+    public void Parse_SceneSwitch_WithoutScreenshotOrDataDir_IsInvalidArgument(string option, string value)
+    {
+        Assert.Equal(LaunchCodes.InvalidArgument, LaunchOptions.Parse([option, value]).Error.Code);
+        Assert.True(LaunchOptions.Parse(["--screenshot", option, value]).IsSuccess);
+        Assert.True(LaunchOptions.Parse([option, value, "--data-dir", "scene-data"]).IsSuccess);
+    }
+
+    [Fact]
+    public void Parse_RunsOff_Alone_IsAccepted() => Assert.Equal("off", LaunchOptions.Parse(["--runs", "off"]).Value.RunsInForce);
 
     [Fact]
     public void Parse_OptionWithoutValue_IsInvalidArgument() =>

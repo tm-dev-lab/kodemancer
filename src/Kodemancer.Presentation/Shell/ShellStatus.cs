@@ -19,6 +19,12 @@ public sealed record ProjectView(string Name, string Root, ProjectPhase Phase, P
     /// <summary>The first spec whose state file could not be read (S7), if any.</summary>
     public SpecProblem? StateProblem => Snapshot?.Problems.FirstOrDefault(p => p.File is { } f
         && Path.GetFileName(Path.GetDirectoryName(f)) == "state" && f.EndsWith(".json", StringComparison.Ordinal));
+
+    /// <summary>M3-28: the run the app hosts for this project, laid over the snapshot (none without a hosted session).</summary>
+    public RunView Run { get; init; } = RunView.None;
+
+    /// <summary>M3-28: the app hosts runs (a command-line run is then named as such on the lane).</summary>
+    public bool HostsRuns { get; init; }
 }
 
 public enum ChipKind
@@ -58,6 +64,8 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
             return new(ChipKind.Spinner, ShellText.Opening(project.Name), null, null);
         if (project.Snapshot is not { } snapshot)
             return new(ChipKind.Error, ShellText.CantBeRead(project.Name), null, null);
+        if (Overlay(project.Run, snapshot) is { } hosted)
+            return hosted;
         if (snapshot.Active is { } lane)
         {
             var spend = lane.Spend.CapUsd is { } cap
@@ -77,6 +85,31 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
         return project.StateProblem is { } problem
             ? new(ChipKind.Error, ShellText.CantBeRead(problem.SpecId), null, null)
             : new(ChipKind.Plain, ShellText.NoActiveFeature, null, null);
+    }
+
+    /// <summary>
+    /// M3-28: the hosted run's own states, ahead of the files: starting, waiting for an answer, stopping, building before the
+    /// lock is on disk, and a run that could not start. Null: the snapshot's chip.
+    /// </summary>
+    private static TitleChip? Overlay(RunView run, ProjectSnapshot snapshot)
+    {
+        var lane = snapshot.Active;
+        var (kind, word) = run.Activity switch
+        {
+            RunActivity.Starting => (ChipKind.Spinner, RunText.Starting),
+            RunActivity.WaitingForYou => (ChipKind.Live, BoardText.WaitingForYou),
+            RunActivity.Stopping => (ChipKind.Pausing, snapshot.Paused ? ShellText.Pausing : RunText.Stopping),
+            RunActivity.Building when lane?.Running?.Kind != RunningKind.Running => (ChipKind.Live, ShellText.Building),
+            RunActivity.Failed => (ChipKind.Error, RunText.CouldNotStart),
+            _ => ((ChipKind?)null, (string?)null),
+        };
+        if (kind is not { } k || word is null)
+            return null;
+        if (lane is null)
+            return new(k, word, null, null);
+        var spend = lane.Spend.CapUsd is { } cap ? ShellText.Usd(lane.Spend.Usd) + " / " + ShellText.Usd(cap) : ShellText.Usd(lane.Spend.Usd);
+        var fraction = lane.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : (double?)null;
+        return new(k, word, spend, fraction) { Autonomous = lane.Consent is not null, Warn = BoardDisplay.Warns(lane.Spend.Fraction) };
     }
 
     /// <summary>
@@ -123,6 +156,11 @@ public sealed record NeedsYouSummary(NeedsYouTone Tone, string Text, int Count)
             return new(NeedsYouTone.Plain, ShellText.Checking, 0);
         if (project.Snapshot is not { } snapshot)
             return new(NeedsYouTone.Error, ShellText.CantBeRead(project.Name), 0);
+        // M3-28: a command waiting in the app's broker is live only (not on disk until the run ends): counted here, so a run
+        // that waits for an answer is never silent (M3-10 draws its panel).
+        if (project.Run.Approvals > 0 && snapshot.Active is { } waiting)
+            return new(NeedsYouTone.Attention, Describe(new NeedsYouItem(waiting.SpecId, null, NeedsYouKind.PendingApproval, string.Empty), waiting.Title),
+                snapshot.NeedsYou.Count + project.Run.Approvals);
         if (snapshot.NeedsYou.Count > 0)
             return new(NeedsYouTone.Attention, Describe(snapshot.NeedsYou[0], FeatureTitle(snapshot, snapshot.NeedsYou[0].SpecId)), snapshot.NeedsYou.Count);
         return project.StateProblem is { } problem

@@ -224,7 +224,8 @@ public sealed partial class ShellWindow
             ViewModel.Board.ModeWord,
             ViewModel.PauseWord,
             ViewModel.Board.NoticeWord,
-            ViewModel.Board.ParkedWord).Write(file);
+            ViewModel.Board.ParkedWord,
+            ViewModel.RunWord).Write(file);
     }
 
     [LibraryImport("user32.dll")]

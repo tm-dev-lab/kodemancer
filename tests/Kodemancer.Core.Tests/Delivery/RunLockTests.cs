@@ -173,4 +173,17 @@ public sealed class RunLockTests : IDisposable
 
     [Fact]
     public void SystemProbe_NoSuchProcess_IsNull() => Assert.Null(new SystemProcessProbe().StartTimeOf(int.MaxValue));
+
+    /// <summary>M3-28: the app tells a run the command line holds from its own by the holder's PID.</summary>
+    [Fact]
+    public void HolderPid_HeldLock_IsItsPid_NoneOrDamaged_IsNull()
+    {
+        Assert.Null(RunLock.HolderPid(LockPath));
+        using (RunLock.Acquire(LockPath, Probe(10)).Value)
+            Assert.Equal(10, RunLock.HolderPid(LockPath));
+        Assert.Null(RunLock.HolderPid(LockPath));
+
+        File.WriteAllText(LockPath, "not json");
+        Assert.Null(RunLock.HolderPid(LockPath));
+    }
 }

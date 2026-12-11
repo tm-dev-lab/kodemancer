@@ -166,7 +166,7 @@ public sealed class NewFeatureTests
     [Theory]
     [InlineData("hold")]
     [InlineData("busy")]
-    public void Parse_Planner_ReadsTheScript(string script) => Assert.Equal(script, LaunchOptions.Parse(["--planner", script]).Value.PlannerScript);
+    public void Parse_Planner_ReadsTheScript(string script) => Assert.Equal(script, LaunchOptions.Parse(["--screenshot", "--planner", script]).Value.PlannerScript);
 
     [Fact]
     public void Parse_UnknownPlannerScript_IsInvalidArgument() =>

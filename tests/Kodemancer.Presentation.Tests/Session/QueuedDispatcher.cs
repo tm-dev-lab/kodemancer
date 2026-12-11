@@ -68,4 +68,30 @@ internal sealed class QueuedDispatcher : IUiDispatcher, IDisposable
                 throw new TimeoutException("nothing more was posted while waiting for " + what);
         }
     }
+
+    /// <summary>
+    /// Drains as posts arrive until <paramref name="task"/> completes. A task completed through a posted action may finish just
+    /// after the drain (its continuation runs asynchronously), so the wait is on the task or the next post, whichever comes first.
+    /// </summary>
+    public async Task DrainUntil(Task task, string what)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        while (true)
+        {
+            Drain();
+            if (task.IsCompleted)
+                return;
+            using var stop = new CancellationTokenSource();
+            var posted = _posted.WaitAsync(Limit, stop.Token);
+            if (await Task.WhenAny(task, posted) == task)
+            {
+                await stop.CancelAsync();
+                await posted.ContinueWith(_ => { }, TaskScheduler.Default); // a release it took stays queued work: drained next
+                Drain();
+                return;
+            }
+            if (!await posted)
+                throw new TimeoutException("nothing more was posted while waiting for " + what);
+        }
+    }
 }

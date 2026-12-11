@@ -56,12 +56,14 @@ public interface IPlanner
 
 /// <summary>
 /// The real planner: Hosting's <see cref="PlanService"/> (the CLI's <c>plan</c>) and <see cref="ApprovalService"/>, each on a
-/// background task. Keys come from Windows Credential Manager through <see cref="HostContext"/>; the catalog is the local copy
-/// (M3-27), never fetched here. Every failure is a result, never an exception: an unexpected one is
-/// <see cref="PlannerCallCodes.InternalError"/>.
+/// background task. Keys come from Windows Credential Manager through <see cref="HostContext"/>; the catalog is
+/// <paramref name="catalog"/> (M3-28: the app's live catalog, the one its runs read), else the local copy (M3-27), never
+/// fetched here. Every failure is a result, never an exception: an unexpected one is <see cref="PlannerCallCodes.InternalError"/>.
 /// </summary>
-public sealed class HostedPlanner(HostContext host, string? configPath = null) : IPlanner
+public sealed class HostedPlanner(HostContext host, string? configPath = null, Func<Core.Catalog.ModelCatalog>? catalog = null) : IPlanner
 {
+    private readonly Func<Core.Catalog.ModelCatalog> _catalog = catalog ?? (() => CatalogService.For(host).Current);
+
     public async Task<PlanCallResult> RunAsync(PlanCall request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -74,7 +76,7 @@ public sealed class HostedPlanner(HostContext host, string? configPath = null) :
         };
         try
         {
-            var ran = await Task.Run(() => PlanService.RunAsync(host, plan, () => CatalogService.For(host).Current, null, ct), ct)
+            var ran = await Task.Run(() => PlanService.RunAsync(host, plan, _catalog, null, ct), ct)
                 .ConfigureAwait(false);
             return ran.TryGetValue(out var result)
                 ? new PlanCallResult(result.Outcome.End, result.Outcome.Code, result.Outcome.Detail)
@@ -118,9 +120,11 @@ public sealed class HostedPlanner(HostContext host, string? configPath = null) :
 
 /// <summary>
 /// The UI scenes' planner (launch option <c>--planner</c>): <c>hold</c> never returns until stopped (the thinking state),
-/// <c>busy</c> fails at once as a busy AI service does. It never reads a key or calls a model.
+/// <c>busy</c> fails at once as a busy AI service does. It never reads a key or calls a model. With <paramref name="approvals"/>
+/// (M3-28: the scene where approving starts the build), Approve plan is the real <see cref="ApprovalService"/>, which commits the
+/// plan on its branch and calls no model.
 /// </summary>
-public sealed class ScriptedPlanner(string script) : IPlanner
+public sealed class ScriptedPlanner(string script, HostContext? approvals = null) : IPlanner
 {
     public const string Hold = "hold";
     public const string Busy = "busy";
@@ -142,8 +146,9 @@ public sealed class ScriptedPlanner(string script) : IPlanner
         return new PlanCallResult(PlannerEnd.Cancelled, PlannerCodes.PlannerStopped, null);
     }
 
-    public Task<ApproveOutcome> ApproveAsync(string root, string specId) =>
-        Task.FromResult(new ApproveOutcome(new PresentationError(PlannerCodes.PlannerUnavailable, "scripted planner: approval is not scripted")));
+    public Task<ApproveOutcome> ApproveAsync(string root, string specId) => approvals is not null && script == Hold
+        ? new HostedPlanner(approvals).ApproveAsync(root, specId)
+        : Task.FromResult(new ApproveOutcome(new PresentationError(PlannerCodes.PlannerUnavailable, "scripted planner: approval is not scripted")));
 }
 
 /// <summary>No planner wired: every call ends as "no AI service is ready to plan", without reading a key or a file.</summary>

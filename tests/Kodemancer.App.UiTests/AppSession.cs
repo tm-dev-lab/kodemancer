@@ -22,6 +22,9 @@ internal sealed record Launch(string Theme, int Width, int Height)
     /// <summary>M3-15: Settings' canned test answer (<c>ok</c>, <c>refused</c>, ...); keys in memory, catalog offline.</summary>
     public string? SettingsScene { get; init; }
 
+    /// <summary>M3-28: <c>hold</c> builds with the simulated model; null is <c>off</c> (screenshot runs host no run).</summary>
+    public string? Runs { get; init; }
+
     public string Size => $"{Width}x{Height}";
 }
 
@@ -115,6 +118,11 @@ internal sealed class AppSession : IDisposable
         {
             yield return "--settings-scene";
             yield return answer;
+        }
+        if (launch.Runs is { } runs)
+        {
+            yield return "--runs";
+            yield return runs;
         }
         if (launch.Path is { } path)
             yield return path;
