@@ -123,7 +123,7 @@ public static class FinalCheckDisplay
             FinalCheckStage.StillNotMet => (unjudged ? FinishText.StillFailing : FinishText.StillNotMet(Math.Max(1, notMet)), FinishText.StillNotMetBody(onBranch, branch)),
             FinalCheckStage.Declined => (unjudged ? FinishText.FailsDeclined : FinishText.NotMetDeclined(Math.Max(1, notMet)), FinishText.DeclinedBody(onBranch, branch)),
             FinalCheckStage.NotRun => (FinishText.CheckNotRun, FinishText.CheckNotRunBody(onBranch, branch)),
-            FinalCheckStage.Checked when notMet == 0 && !unjudged => (FinishText.AllMetTitle, facts.IsCompleted ? FinishText.AllMetDone : FinishText.AllMetGoingOn(branch)),
+            FinalCheckStage.Checked when notMet == 0 && !unjudged => (FinishText.AllMetTitle, facts.IsCompleted ? FinishText.AllMetDone : FinishText.AllMetGoingOn),
             _ => (string.Empty, string.Empty),
         };
         var rerunTitle = !facts.Running ? FinishText.WaitingToRun : live.Reviewing ? FinishText.ReviewerChecks : FinishText.RunningEveryTest;
@@ -267,7 +267,7 @@ public static class FinalCheckDisplay
         return new FixPanel(title, body, waiting ? FinishText.WaitsForYou : FinishText.FixStatus(FinishText.StatusWord(task?.Status), Math.Max(1, task?.Tries ?? 1)),
             FinishText.FixTaskTitle, doneWhen, waiting, automatic, FinishText.FixCardDetail(fix.Id, fix.Tier.ToString()), FinishText.FixScope(fix.Scope),
             FinishText.FixProof(facts.Planned.Count), waiting ? string.Empty : automatic ? FinishText.ConfirmedAutomatically : FinishText.ConfirmedByYou,
-            waiting ? string.Empty : FinishText.ConfirmedLine(fix.Id, automatic), fix.Id);
+            waiting ? string.Empty : FinishText.ConfirmedLine(automatic), fix.Id);
     }
 
     private static string LowerFirst(string s) => s.Length > 1 && char.IsUpper(s[0]) && !char.IsUpper(s[1]) ? char.ToLowerInvariant(s[0]) + s[1..] : s;

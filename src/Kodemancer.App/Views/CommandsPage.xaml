@@ -57,8 +57,11 @@
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind settings:CommandsText.OpenTheFile}" Click="OnOpenFileClick"
                                         AutomationProperties.Name="{x:Bind settings:CommandsText.OpenTheFile}" />
-                                <TextBlock Style="{StaticResource KmCodeTextStyle}" VerticalAlignment="Center" Text="{x:Bind hosting:ProjectSettingsStore.Unreadable}" />
                             </StackPanel>
+                            <Expander Header="{x:Bind settings:SettingsText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                      AutomationProperties.Name="{x:Bind settings:SettingsText.ShowDetails}">
+                                <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind hosting:ProjectSettingsStore.Unreadable}" />
+                            </Expander>
                         </StackPanel>
                     </Border>
 

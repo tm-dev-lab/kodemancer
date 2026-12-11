@@ -112,7 +112,10 @@
                 </Grid>
                 <StackPanel x:Name="SaveLine" Spacing="2" HorizontalAlignment="Right" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.SaveOutcome), Mode=OneWay}">
                     <TextBlock x:Name="SaveOutcomeText" Style="{StaticResource KmCaptionTextStyle}" AutomationProperties.LiveSetting="Polite" Text="{x:Bind ViewModel.SaveOutcome, Mode=OneWay}" />
-                    <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind ViewModel.SaveCode, Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.SaveCode), Mode=OneWay}" />
+                    <Expander Header="{x:Bind finish:FinishText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              AutomationProperties.Name="{x:Bind finish:FinishText.ShowDetails}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.SaveCode), Mode=OneWay}">
+                        <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SaveCode, Mode=OneWay}" />
+                    </Expander>
                 </StackPanel>
 
                 <Grid ColumnSpacing="16">
@@ -172,6 +175,14 @@
                         </Button>
                         <StackPanel x:Name="ReportDetails" Spacing="6" Visibility="{x:Bind local:Ui.Show(ViewModel.ReportDetailsOpen), Mode=OneWay}">
                             <ItemsRepeater ItemsSource="{x:Bind ViewModel.Report.Tasks, Mode=OneWay}" ItemTemplate="{StaticResource TaskTemplate}" />
+                            <!-- M3-35 review F2: each model with no price, named (the page says it in one plain line). -->
+                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Report.UnpricedDetails, Mode=OneWay}">
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind}" />
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
                             <ItemsRepeater ItemsSource="{x:Bind ViewModel.FinalCheck.Proofs, Mode=OneWay}">
                                 <ItemsRepeater.ItemTemplate>
                                     <DataTemplate x:DataType="finish:ProofRow">

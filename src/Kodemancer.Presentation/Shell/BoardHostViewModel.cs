@@ -22,7 +22,7 @@ public enum BoardHostState
     Failed,
 }
 
-/// <summary>S7's card: a feature whose state file cannot be read, with the file, the parser's words and the code.</summary>
+/// <summary>S7's card: a feature whose state file cannot be read; the file, the parser's words and the code are its details (M3-35).</summary>
 public sealed record StateErrorCard(string SpecId, string Title, string Body, string File, string Detail, string Code, string Folder)
 {
     public static StateErrorCard? For(ProjectView project)
@@ -31,7 +31,7 @@ public sealed record StateErrorCard(string SpecId, string Title, string Body, st
         if (project.StateProblem is not { } p || p.File is null)
             return null;
         var rel = Path.GetRelativePath(project.Root, p.File).Replace('\\', '/');
-        return new(p.SpecId, ShellText.FeatureCantBeShown(p.SpecId), ShellText.StateDamaged(p.SpecId), rel, p.Detail, p.Code,
+        return new(p.SpecId, ShellText.FeatureCantBeShown(p.Title), ShellText.StateDamaged, rel, p.Detail, p.Code,
             Path.GetDirectoryName(p.File)!);
     }
 }

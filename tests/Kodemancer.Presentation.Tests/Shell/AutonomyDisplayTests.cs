@@ -104,7 +104,7 @@ public sealed class AutonomyDisplayTests
     [Fact]
     public void Text_Intro_NamesTheFeature() =>
         Assert.Equal("Export invoices as CSV will keep going without waiting for you. Every change is still tested and reviewed before it "
-                     + "reaches main, and each decision made alone is written down.", AutonomyText.Intro("Export invoices as CSV"));
+                     + "reaches your project, and each decision made alone is written down.", AutonomyText.Intro("Export invoices as CSV"));
 
     [Fact]
     public void Text_DialogWords_NeverSayDangerOrWarning()

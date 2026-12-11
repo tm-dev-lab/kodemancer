@@ -186,7 +186,7 @@ public sealed class PauseAndRaiseTests : IDisposable
             Assert.True(QueueOrder.Answered(new DeliveryPaths(repo.Root), state, null)); // what the row above read
             Assert.Equal((false, false), (capped.Parked[0].Answered, QueueOrder.Answered(new DeliveryPaths(repo.Root), state, 15.00m)));
             var cappedRow = Assert.Single(AutonomyDisplay.Parked(capped.Parked));
-            Assert.Equal(("Reached its $15.00 spending limit · the limit was set when Kodemancer was opened · 2 of 5 delivered · the work so far is kept",
+            Assert.Equal(("Stopped by its $15.00 spending limit · the limit was set when Kodemancer was opened · 2 of 5 delivered · the work so far is kept",
                 false), (cappedRow.Reason, cappedRow.ActionEnabled));
         }
         finally
@@ -248,7 +248,7 @@ public sealed class PauseAndRaiseTests : IDisposable
         var board = Board(repo, cap: 15.00m, raise); // only the launch's cap limits 012
 
         var row = Assert.Single(board.Parked);
-        Assert.Equal(("Reached its $15.00 spending limit · the limit was set when Kodemancer was opened · 2 of 5 delivered · the work so far is kept",
+        Assert.Equal(("Stopped by its $15.00 spending limit · the limit was set when Kodemancer was opened · 2 of 5 delivered · the work so far is kept",
             "Raise the limit", false), (row.Reason, row.Action, row.ActionEnabled));
         Assert.Null(row.Raise);
         board.RaiseStoppedCommand.Execute(row);
@@ -345,7 +345,7 @@ public sealed class PauseAndRaiseTests : IDisposable
         var board = Board(repo, cap: null, raise);
 
         var row = Assert.Single(board.Parked);
-        Assert.Equal(("Reached its $15.00 spending limit · 2 of 5 delivered · the work so far is kept", "Raise the limit", true, (string?)null),
+        Assert.Equal(("Stopped by its $15.00 spending limit · 2 of 5 delivered · the work so far is kept", "Raise the limit", true, (string?)null),
             (row.Reason, row.Action, row.ActionEnabled, row.WaitingTask)); // nobody answered: not "Limit raised"
         board.RaiseStoppedCommand.Execute(row);
         Assert.Equal("Raise to $20.00 and continue", raise.RaiseText);

@@ -197,48 +197,37 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- S7: a feature whose state file cannot be read; its lane is left out instead of guessed. -->
+                <!-- S7: a feature whose progress cannot be read; its lane is left out instead of guessed. M3-35: plain words on
+                     the main path (the feature's title, never its number); the file, the parser's words, the code and the
+                     state folder sit behind Show details, for support. -->
                 <Border Padding="16" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmErrorBrush}"
                         Background="{ThemeResource KmBackgroundBrush}" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.ErrorCard), Mode=OneWay}">
-                    <Grid ColumnSpacing="24">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="220" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="10" AutomationProperties.LiveSetting="Assertive">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Style="{StaticResource KmIconStyle}" Glyph="&#xEA39;" Foreground="{ThemeResource KmErrorBrush}" />
-                                <TextBlock Style="{StaticResource KmPageTitleStyle}" FontSize="15" TextWrapping="Wrap"
-                                           Text="{x:Bind ViewModel.ErrorCard.Title, Mode=OneWay}" AutomationProperties.HeadingLevel="Level2" />
-                            </StackPanel>
-                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind ViewModel.ErrorCard.Body, Mode=OneWay}" />
-                            <Border Background="{ThemeResource KmSurfaceRaisedBrush}" CornerRadius="4" Padding="12,10,12,10">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True"
-                                               Text="{x:Bind ViewModel.ErrorCard.File, Mode=OneWay}" />
-                                    <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmTextMutedBrush}"
-                                               IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ErrorCard.Detail, Mode=OneWay}" />
-                                </StackPanel>
-                            </Border>
-                            <TextBlock Style="{StaticResource KmMutedTextStyle}" Text="{x:Bind shell:ShellText.StateDamagedReload}" />
+                    <StackPanel Spacing="10" AutomationProperties.LiveSetting="Assertive">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Style="{StaticResource KmIconStyle}" Glyph="&#xEA39;" Foreground="{ThemeResource KmErrorBrush}" />
+                            <TextBlock Style="{StaticResource KmPageTitleStyle}" FontSize="15" TextWrapping="Wrap"
+                                       Text="{x:Bind ViewModel.ErrorCard.Title, Mode=OneWay}" AutomationProperties.HeadingLevel="Level2" />
                         </StackPanel>
-                        <!-- Frame 7: the action at the top right, the code at the bottom right. -->
-                        <Grid Grid.Column="1" RowSpacing="10">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-                            <Button Style="{StaticResource KmButtonStyle}" HorizontalAlignment="Stretch" Command="{x:Bind ViewModel.OpenStateFolderCommand}"
-                                    AutomationProperties.Name="{x:Bind shell:ShellText.OpenStateFolder}">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE8B7;" />
-                                    <TextBlock Text="{x:Bind shell:ShellText.OpenStateFolder}" />
-                                </StackPanel>
-                            </Button>
-                            <TextBlock Grid.Row="1" Style="{StaticResource KmCodeTextStyle}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                       Text="{x:Bind ViewModel.ErrorCard.Code, Mode=OneWay}" />
-                        </Grid>
-                    </Grid>
+                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.ErrorCard.Body, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource KmMutedTextStyle}" TextWrapping="Wrap" Text="{x:Bind shell:ShellText.StateDamagedReload}" />
+                        <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                           Text="{x:Bind ViewModel.ErrorCard.File, Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource KmTextMutedBrush}"
+                                           IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ErrorCard.Detail, Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ErrorCard.Code, Mode=OneWay}" />
+                                <Button Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.OpenStateFolderCommand}"
+                                        AutomationProperties.Name="{x:Bind shell:ShellText.OpenStateFolder}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE8B7;" />
+                                        <TextBlock Text="{x:Bind shell:ShellText.OpenStateFolder}" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
                 </Border>
 
                 <!-- Content (M3-06): the lane or "No feature is running" (LaneView), then In line and Ideas (BoardListsView). -->
@@ -261,24 +250,27 @@
                     </Border>
                     <Border Width="3" HorizontalAlignment="Left" CornerRadius="6,0,0,6" Background="{ThemeResource KmBrandBrush}" IsHitTestVisible="False" />
                 </Grid>
-                <!-- M3-28: the run could not start (no frame; premium bar 3): one plain line, the code beside, Try again. -->
+                <!-- M3-28: the run could not start (no frame; premium bar 3): one plain line and Try again; M3-35: the code behind Show details. -->
                 <Grid x:Name="RunProblemPart" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.RunProblem), Mode=OneWay}">
                     <Border Padding="20,12,16,12" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmSurfaceBrush}">
-                        <Grid ColumnSpacing="14">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="16" Glyph="&#xE783;" Foreground="{ThemeResource KmErrorBrush}" VerticalAlignment="Center" />
-                            <TextBlock x:Name="RunProblemLine" Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" VerticalAlignment="Center"
-                                       Text="{x:Bind ViewModel.RunProblemText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
-                            <TextBlock Grid.Column="2" Style="{StaticResource KmCodeTextStyle}" VerticalAlignment="Center"
-                                       Text="{x:Bind local:Ui.Code(ViewModel.RunProblem), Mode=OneWay}" />
-                            <Button Grid.Column="3" Style="{StaticResource KmButtonStyle}" VerticalAlignment="Center" Command="{x:Bind ViewModel.TryRunCommand}"
-                                    Content="{x:Bind shell:RunText.TryAgain}" />
-                        </Grid>
+                        <StackPanel Spacing="6">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="16" Glyph="&#xE783;" Foreground="{ThemeResource KmErrorBrush}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="RunProblemLine" Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           Text="{x:Bind ViewModel.RunProblemText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
+                                <Button Grid.Column="2" Style="{StaticResource KmButtonStyle}" VerticalAlignment="Center" Command="{x:Bind ViewModel.TryRunCommand}"
+                                        Content="{x:Bind shell:RunText.TryAgain}" />
+                            </Grid>
+                            <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                      AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                                <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Code(ViewModel.RunProblem), Mode=OneWay}" />
+                            </Expander>
+                        </StackPanel>
                     </Border>
                     <Border Width="3" HorizontalAlignment="Left" CornerRadius="6,0,0,6" Background="{ThemeResource KmErrorBrush}" IsHitTestVisible="False" />
                 </Grid>
@@ -286,14 +278,19 @@
                 <Grid x:Name="StoppedHost" Visibility="{x:Bind local:Ui.Show(ViewModel.HasParked), Mode=OneWay}" />
                 <Grid x:Name="ListsHost" Visibility="{x:Bind local:IntakeUi.Unless(ViewModel.ShowLists, Intake.HidesLists), Mode=OneWay}" />
 
-                <!-- Nothing could be read (no frame: the code and the reader's words). -->
+                <!-- Nothing could be read (no frame): the plain line; M3-35: the reader's words and the code behind Show details. -->
                 <Border Style="{StaticResource KmCardStyle}" BorderBrush="{ThemeResource KmErrorBrush}" Padding="16"
                         Visibility="{x:Bind local:Ui.Failed(ViewModel.State), Mode=OneWay}">
                     <StackPanel Spacing="8" AutomationProperties.LiveSetting="Assertive">
                         <TextBlock Style="{StaticResource KmPageTitleStyle}" FontSize="15" TextWrapping="Wrap" Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" />
-                        <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True"
-                                   Text="{x:Bind local:Ui.Detail(ViewModel.Failure), Mode=OneWay}" />
-                        <TextBlock Style="{StaticResource KmCodeTextStyle}" HorizontalAlignment="Right" Text="{x:Bind local:Ui.Code(ViewModel.Failure), Mode=OneWay}" />
+                        <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                            <StackPanel Spacing="6">
+                                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                           Text="{x:Bind local:Ui.Detail(ViewModel.Failure), Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Code(ViewModel.Failure), Mode=OneWay}" />
+                            </StackPanel>
+                        </Expander>
                     </StackPanel>
                 </Border>
             </StackPanel>

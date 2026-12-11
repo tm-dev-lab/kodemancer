@@ -19,18 +19,16 @@ public static class IntakeText
         "It reads your code once and writes a short summary: what the project is, how to build and test it, and the habits it follows. "
         + "Every plan uses that summary. Your code is not changed.";
 
-    public static string AboutMinutes(int minutes) => minutes == 1 ? "About 1 minute" : "About " + N(minutes) + " minutes";
+    // M3-35 (owner, 2026-12-11): no time or cost is guessed before the click; only what was spent is shown, while it reads.
+    public const string StopAnyTime = "You can stop it at any time";
+    public const string SpendShown = "you see what it spends while it reads";
+    public const string SpendShownLimit = "it stops at your spending limit of ";
 
-    public const string StopAnyTime = "you can stop it at any time";
-
-    public static string AboutUsd(decimal usd) => "About " + Round(usd);
+    public static string StopSub(decimal? limit) => limit is { } l ? SpendShownLimit + ShellText.Usd(l) : SpendShown;
 
     public const string PriceUnknown = "Cost not known";
     public const string PriceUnknownSub = "this AI service has no price list";
-    public const string PriceNoService = "Cost not known yet";
-    public const string PriceNoServiceSub = "it depends on the AI service you connect";
-
-    public static string NeverMore(decimal cap) => "never more than " + ShellText.Usd(cap);
+    public const string PriceNoServiceSub = "it needs an AI service first";
 
     public const string NotesTile = "Also reads your notes for other AI tools";
     public const string NotesTileNone = "No notes for other AI tools here";
@@ -84,18 +82,22 @@ public static class IntakeText
     public const string ReviewBody = "Check it before the first plan uses it. You can ask for changes in your own words.";
 
     /// <summary>
-    /// What the ended analysis cost (review F-03). A model with no price says M3-27's sentence ("No price found for m on c;
-    /// spend shows as $0"); a run that ended without telling its spend says so, with the least it reported; only a priced
-    /// run that reported nothing says nothing was spent.
+    /// What the ended analysis cost (review F-03). A model with no price says the cost is not known (M3-27; M3-35: the model is
+    /// named behind Show details, by <see cref="EndedNoPrice"/>); a run that ended without telling its spend says so, with the least
+    /// it reported; only a priced run that reported nothing says nothing was spent.
     /// </summary>
-    public static string EndedCost(decimal? usd, bool unpriced, string? model, string? connection, decimal reported)
+    public static string EndedCost(decimal? usd, bool unpriced, decimal reported)
     {
         if (unpriced)
-            return model is { } m ? ModelsText.NoPriceFound(m, connection ?? "this AI service") + "." : CostNotKnown + ".";
+            return CostNotKnown + ".";
         if (usd is not { } spent)
             return reported > 0m ? "At least " + ShellText.Usd(reported) + " was spent; the full amount is not known." : "What was spent is not known.";
         return spent > 0m ? "Spent " + ShellText.Usd(spent) + "." : "Nothing was spent.";
     }
+
+    /// <summary>M3-35 review F2: the ended analysis' details name the model with no price ("No price found for m on c; …").</summary>
+    public static string? EndedNoPrice(bool unpriced, string? model, string? connection) =>
+        unpriced && model is { } m ? ModelsText.NoPriceFound(m, connection ?? "this AI service") : null;
 
     /// <summary>"Cost not known: this AI service has no price list" (the offer's own words, as one line).</summary>
     public const string CostNotKnown = PriceUnknown + ": " + PriceUnknownSub;
@@ -103,8 +105,9 @@ public static class IntakeText
     // Progress (gap2/Intake inset).
     public static string RunTitle(string project) => "Getting to know " + project;
 
-    public static string RunStatus(TimeSpan elapsed, decimal usd, decimal cap, bool priced) =>
-        Clock(elapsed) + " · " + (priced ? ShellText.Usd(usd) + " so far, limit " + ShellText.Usd(cap) : "price not known");
+    /// <summary>"1:52 · $0.41 spent", with ", limit $15.00" only when the person set a limit (M3-35).</summary>
+    public static string RunStatus(TimeSpan elapsed, decimal usd, decimal? cap, bool priced) =>
+        Clock(elapsed) + " · " + (priced ? ShellText.Usd(usd) + " spent" + (cap is { } c ? ", limit " + ShellText.Usd(c) : "") : "price not known");
 
     public const string RunFoot = "You can keep working. If you stop, what was read is kept.";
     public const string Stop = "Stop";
@@ -121,10 +124,13 @@ public static class IntakeText
     // The analysis ended without a summary (no frame: the state panel's words).
     public const string StoppedTitle = "The analysis was stopped";
     public const string StoppedBody = "What was read is kept. Analyze again to finish the summary.";
-    public const string LimitTitle = "The analysis reached its spending limit";
-    public const string LimitBody = "What was read is kept. Analyze one part at a time, or analyze again to go on.";
+    public const string LimitTitle = "The analysis was stopped by your spending limit";
+    public const string LimitBody = "What was read is kept. Analyze again to go on, or raise the limit in Settings.";
     public const string FailedTitle = "The analysis did not finish";
     public const string FailedBody = "Nothing in your project changed. Try again, or use another AI service in Settings.";
+
+    /// <summary>M3-35: the analysis ran out of steps before writing the summary, on a project that offers parts.</summary>
+    public const string OutOfStepsBody = "Nothing in your project changed. The project may be too big to read at once: analyze one part at a time, or try again.";
     public const string AnalyzeAgain = "Analyze again";
 
     // Large repository (gap2/IntakeEdges B).
@@ -134,13 +140,9 @@ public static class IntakeText
 
     public static string PartFiles(int files) => N(files) + " files";
 
-    public static string PartCost(decimal? usd) => usd is { } u ? "about " + Round(u) : "cost not known";
-
     public const string Everything = "Everything";
 
     public static string EverythingParts(int parts) => N(parts) + " parts";
-
-    public static string OverLimit(decimal low, decimal high) => Round(low) + " – " + Round(high) + ", over your limit";
 
     public static string AnalyzePart(string part) => "Analyze " + part;
 
@@ -154,11 +156,12 @@ public static class IntakeText
         _ => "A Git operation is not finished in this project",
     };
 
+    // M3-35: plain words, no "your Git tool"; Kodemancer still never changes the person's history for them.
     public static string GitBody(string code) => code switch
     {
-        GitHealthCodes.NoCommits => "Commit your code in your Git tool, then come back. Kodemancer does not change your Git history for you.",
-        GitHealthCodes.DetachedHead => "Switch to a branch in your Git tool, then come back. Kodemancer does not change your Git history for you.",
-        _ => "Finish it or cancel it in your Git tool, then come back. Kodemancer does not change your Git history for you.",
+        GitHealthCodes.NoCommits => "Save a first version of your code, then press Check again. Kodemancer does not change your project's history for you.",
+        GitHealthCodes.DetachedHead => "Go back to a branch of your project, then press Check again. Kodemancer does not change your project's history for you.",
+        _ => "Your project is in the middle of another change. Finish it where you started it, then press Check again.",
     };
 
     public const string CheckAgain = "Check again";
@@ -204,14 +207,6 @@ public static class IntakeText
     };
 
     public static string N(int n) => n.ToString("N0", CultureInfo.InvariantCulture);
-
-    /// <summary>Round words for an estimate: "$1", "$1.20", "$0.40".</summary>
-    public static string Round(decimal usd)
-    {
-        var r = usd >= 1m ? Math.Round(usd * 5m, MidpointRounding.AwayFromZero) / 5m : Math.Round(usd * 10m, MidpointRounding.AwayFromZero) / 10m;
-        r = Math.Max(r, 0.1m);
-        return r == Math.Floor(r) ? "$" + r.ToString("0", CultureInfo.InvariantCulture) : "$" + r.ToString("0.00", CultureInfo.InvariantCulture);
-    }
 
     public static string Clock(TimeSpan t) => ((int)t.TotalMinutes).ToString(CultureInfo.InvariantCulture) + ":" + t.Seconds.ToString("00", CultureInfo.InvariantCulture);
 

@@ -69,10 +69,14 @@ public static partial class FinishText
     public const string StillInTheWay = "Still in the way. Nothing was changed.";
     public const string CheckFailed = "The check could not run. Nothing was changed.";
     public const string NotDeliveredYet = "Not delivered yet";
-    public const string NotDeliveredYetBody = "The feature reaches your branch after the final check passes. Kodemancer never pushes it to GitHub.";
+    /// <summary>M3-35 review: the saved report's own heading over the models with no price.</summary>
+    public const string NoPriceHeading = "Models with no price";
+
+    public const string NotDeliveredYetBody = "The feature is added to your project after the final check passes."; // M3-35: the push sentence is in the report only
     public const string StepNothingInTheWay = "No unsaved changes in the way";
     public const string StepUpdatingFiles = "Updating your files";
-    public const string UsuallyFast = "Usually under 5 seconds";
+    /// <summary>M3-35: under the Putting card's steps; no time is guessed.</summary>
+    public const string InProgress = "In progress";
     public const string RunItIn = "Run it in";
 
     // Final report (gap2/FinalReport).
@@ -82,7 +86,7 @@ public static partial class FinishText
     public const string ReportSaved = "Saved in your project folder";
     public const string WorthKnowing = "Worth knowing";
     public const string NothingWaiting = "Nothing is waiting for you on this feature.";
-    public const string LeftAsItWasWorth = "The finished work is not on your branch yet: the Delivery page says why and what to do.";
+    public const string LeftAsItWasWorth = "The finished work is not in your project yet: the Delivery page says why and what to do.";
     public const string NextOnItsOwn = "Let the next feature run on its own?";
     public const string NextOnItsOwnBody = "In Autonomous mode Kodemancer makes the small decisions itself and asks only for what it cannot do alone. Every decision is still tested and written down.";
     public const string TryAutonomous = "Try Autonomous";
@@ -140,11 +144,15 @@ public static partial class FinishText
         : $"You chose to finish the feature without the fix. Your {branch} branch was not changed; the work is kept.";
 
     public static string CheckNotRunBody(bool onMain, string branch) => onMain
-        ? $"The feature was finished without it and is on your {branch} branch. The report says the check did not run."
-        : $"So Kodemancer did not put the feature on your {branch} branch. The work is kept; Check again on the Delivery page runs the check once more.";
+        ? "The feature was finished without it and is in your project. The report says the check did not run."
+        : "So Kodemancer did not add the feature to your project. The work is kept; Check again on the Delivery page runs the check once more.";
 
     // Delivery headlines and tiles.
-    public static string OnYourMain(string feature, string branch) => $"{feature} is on your {branch} branch";
+    // M3-35 (B19): "your project", never a hard-coded or named branch; the branch name stays behind Show details.
+    public static string InYourProject(string feature) => $"{feature} is in your project";
+
+    /// <summary>M3-35: the checked-out files were updated as well (the push sentence lives only in the report).</summary>
+    public const string FolderUpdated = "Your project folder already shows the new work.";
 
     public static string IsFinished(string feature) => $"{feature} is finished";
 
@@ -178,11 +186,11 @@ public static partial class FinishText
     /// <summary>"The headline": what happened, in one sentence (gap2/FinalReport).</summary>
     public static string ReportHeadline(string feature, bool allMet, bool onMain, bool held, string branch) => (allMet, onMain) switch
     {
-        (true, true) => $"{feature} is done and on your {branch} branch",
-        (true, false) => $"{feature} is done; your {branch} branch was left as it was",
-        (false, true) => $"{feature} is finished with something missing, and on your {branch} branch",
+        (true, true) => $"{feature} is done and in your project",
+        (true, false) => $"{feature} is done but was not added to your project yet",
+        (false, true) => $"{feature} is finished with something missing, and in your project",
         _ when held => $"{feature} is finished but not proven; your {branch} branch was not changed",
-        _ => $"{feature} is finished with something missing; your {branch} branch was left as it was",
+        _ => $"{feature} is finished with something missing and was not added to your project yet",
     };
 
     public static string NextInLine(string feature) => $"Next in line: {feature} has started.";
@@ -200,13 +208,14 @@ public static partial class FinishText
 
     public static string FixCardDetail(string taskId, string tier) => $"{taskId} · {tier}";
 
-    public static string FixScope(IReadOnlyList<string> scope) => "Scope: " + string.Join(", ", scope);
+    // M3-35 (B17): plain words, no "scope", "proof" or task id.
+    public static string FixScope(IReadOnlyList<string> scope) => "It may change: " + string.Join(", ", scope);
 
-    public static string FixProof(int tasks) => $"Proof: every proof of the {tasks} tasks, then this check once more. At most one fix task per feature; it runs as created, without edits.";
+    public static string FixProof(int tasks) => $"It is checked like the rest: the tests of all {tasks} tasks run again, then this check once more. A feature gets at most one fix, run as planned.";
 
-    public static string ConfirmedLine(string taskId, bool automatically) => automatically
-        ? $"Guided and Autonomous run the fix task once, by themselves. Recorded in the report and in {taskId}'s proof: \"the final-fix task {taskId} was confirmed automatically\"."
-        : $"You confirmed the fix task. Recorded in the report and in {taskId}'s proof.";
+    public static string ConfirmedLine(bool automatically) => automatically
+        ? "Guided and Autonomous run the fix once, by themselves. The report records it."
+        : "You confirmed the fix. The report records it.";
 
     public static string MainAdvanced(string branch, string tip, string? from) =>
         from is null ? $"{branch} advanced to {Sha(tip)}" : $"{branch} advanced to {Sha(tip)} (fast-forward from {Sha(from)})";
@@ -252,6 +261,10 @@ public static partial class FinishText
         Core.Delivery.DeliveryTaskStatus.InProgress or Core.Delivery.DeliveryTaskStatus.ChangesRequested => "Building",
         _ => "Starting",
     };
+
+    // M3-35 (owner: the app abstracts Git away): the Board's last-delivered line says "your project", never a branch or commit.
+    public const string AddedToYourProject = "added to your project";
+    public const string NotAddedYet = "not added to your project yet";
 
     public const string DeliveredWord = "delivered";
     public const string NotDeliveredWord = "not delivered";

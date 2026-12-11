@@ -50,9 +50,9 @@ public static class HostSetupText
 
     public const string StepRun = "Run the commands one at a time";
 
-    public const string StepRunHint = "Copy one, paste it with Ctrl+V, read it, then press Enter.";
+    public const string StepRunHint = "Open the commands on the left. Copy one, paste it with Ctrl+V, read it, then press Enter.";
 
-    public const string StepRunOneHint = "Copy it, paste it with Ctrl+V, read it, then press Enter.";
+    public const string StepRunOneHint = "Open the command on the left. Copy it, paste it with Ctrl+V, read it, then press Enter.";
 
     public const string StepRunOne = "Run the command";
 
@@ -94,6 +94,14 @@ public static class HostSetupText
     public const string TerminalDidNotOpen = "The administrator terminal did not open. You can open Windows PowerShell as administrator yourself.";
 
     public const string OutputLabel = "What the check printed";
+
+    /// <summary>M3-35 (B3): the raw output of a check that still fails is behind this disclosure.</summary>
+    public const string ShowOutput = "Show details · what the check printed";
+
+    /// <summary>M3-35 (B3): the need comes first in plain words; the commands are folded behind this disclosure.</summary>
+    public static string ShowCommands(int commands) => commands == 1
+        ? "Show the command to run"
+        : "Show the " + commands.ToString(CultureInfo.InvariantCulture) + " commands to run";
 
     /// <summary>"This task needs 4 changes to your computer" (one command is one change, as the request lists them).</summary>
     public static string Heading(int commands) => commands == 1

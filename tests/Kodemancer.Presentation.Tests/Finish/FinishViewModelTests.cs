@@ -130,7 +130,7 @@ public sealed class FinishViewModelTests
 
         Assert.Equal(1, moments);
         Assert.Equal(string.Empty, vm.CheckOutcome);
-        Assert.Equal("Export invoices as CSV is on your main branch", vm.Announcement);
+        Assert.Equal("Export invoices as CSV is in your project", vm.Announcement);
     }
 
     [Fact]

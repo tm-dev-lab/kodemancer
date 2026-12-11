@@ -154,8 +154,8 @@ public static class AutonomyDisplay
             // Review F-02: the action is on only when a raise can take effect; otherwise the row says why (M3-15 follow-up a).
             var raise = RaiseFor(lane);
             var reason = NoRaiseShort(lane) is { } why
-                ? ShellText.Join([AutonomyText.ReachedLimit(limit), why, delivered, AutonomyText.WorkSoFarKept])
-                : ShellText.Join([AutonomyText.ReachedLimit(limit), delivered, AutonomyText.WorkSoFarKept]);
+                ? ShellText.Join([AutonomyText.StoppedByLimit(limit), why, delivered, AutonomyText.WorkSoFarKept])
+                : ShellText.Join([AutonomyText.StoppedByLimit(limit), delivered, AutonomyText.WorkSoFarKept]);
             return new ParkedRow(lane.SpecId, lane.Title, reason, ParkedTone.Budget, AutonomyText.RaiseTheLimit, raise is not null)
             {
                 SpentUsd = lane.Spend.Usd,

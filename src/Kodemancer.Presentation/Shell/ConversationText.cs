@@ -97,7 +97,7 @@ public static class ConversationText
     public const string NoServiceReadyBody = "Check the AI service for planning in Settings. Your request is kept; nothing was charged.";
     public const string NoCommitsTitle = "This project has no commits yet";
     public const string NoCommitsBody = "Commit your code first, then plan. Nothing was charged.";
-    public const string LimitReachedTitle = "Planning reached its spending limit";
+    public const string LimitReachedTitle = "Planning was stopped by its spending limit";
     public const string LimitReachedBody = "Nothing more is spent. Your request and answers are kept.";
     public const string CouldNotGoOnTitle = "Planning could not go on";
     public const string CouldNotGoOnBody = "Your request and answers are kept. Try again, or open the details to see why.";

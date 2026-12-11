@@ -101,8 +101,6 @@
                                AutomationProperties.LiveSetting="Assertive" />
                 </StackPanel>
                 <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind shell:ConversationText.UnreadableBody}" />
-                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True"
-                           Text="{x:Bind local:Ui.Detail(ViewModel.ReadProblem), Mode=OneWay}" />
                 <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -115,9 +113,16 @@
                             <TextBlock Text="{x:Bind shell:ConversationText.OpenFolder}" />
                         </StackPanel>
                     </Button>
-                    <TextBlock Grid.Column="1" Style="{StaticResource KmCodeTextStyle}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                               Text="{x:Bind local:Ui.Code(ViewModel.ReadProblem), Mode=OneWay}" />
                 </Grid>
+                <!-- M3-35: what the parser said and the code, behind Show details. -->
+                <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                    <StackPanel Spacing="4">
+                        <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                                   Text="{x:Bind local:Ui.Detail(ViewModel.ReadProblem), Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Code(ViewModel.ReadProblem), Mode=OneWay}" />
+                    </StackPanel>
+                </Expander>
             </StackPanel>
         </Border>
 

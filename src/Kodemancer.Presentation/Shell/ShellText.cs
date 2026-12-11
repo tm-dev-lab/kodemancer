@@ -7,7 +7,7 @@ namespace Kodemancer.Presentation.Shell;
 /// the owner's plain vocabulary (Decision Log "Simple first frames"): in line, try, stuck, spending limit, AI service,
 /// the AI.
 /// One file, so a wording review reads one place. Ellipses are the single character "…", as in the frames' HTML.
-/// Codes (<c>not_a_git_repository</c>...) are not here: they are shown as they are.
+/// Codes (<c>not_a_git_repository</c>...) are not here: they are shown as they are, behind Show details only (M3-35).
 /// </summary>
 public static class ShellText
 {
@@ -44,12 +44,15 @@ public static class ShellText
     public const string FolderNotFound = "Folder not found";
     public const string RemoveFromList = "Remove from list";
     public const string NotGitSuffix = " is not a Git repository";
-    public const string NotGitBody = "Kodemancer delivers every task as a commit, so a project has to be a Git repository. Nothing was written to this folder.";
-    public const string NotGitOffer = "If this is the right folder, Kodemancer can make it a Git repository. It shows you exactly what that does before anything runs.";
+    public const string NotGitBody = "Kodemancer keeps a history of every change, and this folder doesn't have one yet. Nothing was written to this folder.";
+    public const string NotGitOffer = "If this is the right folder, Kodemancer can start that history here. It shows you exactly what that does before anything runs.";
     public const string ChooseAnotherFolder = "Choose another folder";
     public const string CreateGitHere = "Create Git repository here…";
 
     // Create a Git repository (S3b) and its missing-identity state.
+    public const string CreateGitPlain = "Kodemancer will start a change history in this folder. Your files are not changed.";
+    public const string CreateGitDetails = "Show details · the two commands";
+    public const string CreateGitFailed = "The change history could not be started. Nothing else was changed; try again.";
     public const string CreateGitIn = "In ";
     public const string CreateGitRuns = ", Kodemancer runs exactly these two commands, then opens the folder as a project.";
     public const string CreateGitStep1 = "Make the folder a repository";
@@ -88,7 +91,8 @@ public static class ShellText
     public const string NoIdeas = "No ideas yet. Keep one from Conversation to plan it later.";
     public const string Reading = "Reading ";
     public const string ReadingRest = " and Git history…";
-    public const string StateDamagedReload = "The Board reloads by itself when the file changes. A file caught in the middle of a write clears on the next reload.";
+    public const string StateDamagedReload = "The Board tries again by itself when it changes. If it was being saved just now, it shows again in a moment.";
+    /// <summary>Behind Show details only (M3-35): the state folder is for support, not the main path.</summary>
     public const string OpenStateFolder = "Open the state folder";
     public const string NoActiveFeature = "No active feature";
 
@@ -109,12 +113,19 @@ public static class ShellText
 
     public static string Opening(string project) => "Opening " + project;
 
-    public static string CantBeRead(string specId) => specId + " can't be read";
+    /// <summary>"ledgerly can't be read" (a project, by its folder name).</summary>
+    public static string CantBeRead(string project) => project + " can't be read";
 
-    public static string FeatureCantBeShown(string specId) => $"Feature {specId} can't be shown: its state file is damaged";
+    /// <summary>The title chip and the Needs-you card for a feature whose progress cannot be read (M3-35: never its number).</summary>
+    public const string FeatureCantBeRead = "A feature can't be read";
 
-    public static string StateDamaged(string specId) =>
-        $"The Board could not read where {specId}'s tasks are, so its lane is left out instead of guessing. Kodemancer did not change the file.";
+    /// <summary>S7's title (M3-35): the feature by its title, never "Feature 012", and no file or parser words.</summary>
+    public static string FeatureCantBeShown(string? title) => title is { Length: > 0 } t
+        ? $"We couldn't read the progress of “{t}”"
+        : "We couldn't read the progress of a feature";
+
+    public const string StateDamaged =
+        "Its tasks are left off the Board instead of guessed. Kodemancer did not change anything; the details say which file it is.";
 
     public static string CreateGitTitle(string folderName) => $"Create a Git repository in {folderName}?";
 

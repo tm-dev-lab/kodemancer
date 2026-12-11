@@ -37,10 +37,13 @@
             </Border>
             <Border Width="3" HorizontalAlignment="Left" CornerRadius="6,0,0,6" Background="{ThemeResource KmInfoBrush}" IsHitTestVisible="False" />
         </Grid>
-        <StackPanel Orientation="Horizontal" Spacing="10" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.PauseProblem), Mode=OneWay}">
+        <StackPanel Spacing="4" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.PauseProblem), Mode=OneWay}">
             <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}" TextWrapping="Wrap"
                        Text="{x:Bind ViewModel.PauseProblemText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind local:Ui.Code(ViewModel.PauseProblem), Mode=OneWay}" />
+            <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Code(ViewModel.PauseProblem), Mode=OneWay}" />
+            </Expander>
         </StackPanel>
     </StackPanel>
 </UserControl>

@@ -40,6 +40,9 @@ public sealed record ReportPage(
     string ReportPath)
 {
     public static ReportPage NotReady { get; } = new(false, string.Empty, string.Empty, string.Empty, false, [], [], [], [], false, [], string.Empty);
+
+    /// <summary>M3-35 review F2: the models with no price, one sentence each, behind Show details and in the saved file.</summary>
+    public IReadOnlyList<string> UnpricedDetails { get; init; } = [];
 }
 
 /// <summary>M3-13: the final report from the facts, and the same report as a Markdown file ("Save as a file").</summary>
@@ -70,7 +73,10 @@ public static class ReportDisplay
             : (allMet ? FinishText.ReportBodyProven : FinishText.NothingPushed);
         var headline = facts.NoFinalCheck ? FinishText.NoCheckHeadline(facts.Title, onMain, branch) : FinishText.ReportHeadline(facts.Title, allMet, onMain, held, branch);
         return new ReportPage(true, crumb, headline, lede, allMet, tiles, goals,
-            Events(facts, onMain, branch), Worth(facts, goals, branch), !facts.Autonomous, TaskRows(facts), RelativePath(facts.SpecId));
+            Events(facts, onMain, branch), Worth(facts, goals, branch), !facts.Autonomous, TaskRows(facts), RelativePath(facts.SpecId))
+        {
+            UnpricedDetails = DeliveryDisplay.UnpricedDetailsOf(facts),
+        };
     }
 
     private static List<ReportEvent> Events(FinishFacts facts, bool onMain, string branch)
@@ -92,7 +98,7 @@ public static class ReportDisplay
             events.Add((kept.At, new(FinishText.Time(kept.At.ToLocalTime()), FinishText.HeldEvent(branch),
                 FinishText.HeldEventSub(kept.Code == Core.Delivery.Runner.HandoffCodes.HeldNotChecked), EventTone.Bump)));
         else if (facts.Handoff is { } handoff)
-            events.Add((handoff.At, new(FinishText.Time(handoff.At.ToLocalTime()), FinishText.DeliveredEvent, onMain ? FinishText.OnBranch(branch) : FinishText.LeftAsItWas(branch),
+            events.Add((handoff.At, new(FinishText.Time(handoff.At.ToLocalTime()), FinishText.DeliveredEvent, onMain ? FinishText.AddedToYourProject : FinishText.NotAddedYet,
                 onMain ? EventTone.Delivered : EventTone.Bump)));
         return events.OrderBy(e => e.At).Select(e => e.Event).ToList();
     }
@@ -146,6 +152,12 @@ public static class ReportDisplay
         md.AppendLine().Append("## ").AppendLine(FinishText.TasksHeading).AppendLine();
         foreach (var t in page.Tasks)
             md.Append("- ").AppendLine(t.Line);
+        if (page.UnpricedDetails.Count > 0)
+        {
+            md.AppendLine().Append("## ").AppendLine(FinishText.NoPriceHeading).AppendLine();
+            foreach (var u in page.UnpricedDetails)
+                md.Append("- ").AppendLine(u);
+        }
         if (facts.Final?.Proofs is { Count: > 0 } proofs)
         {
             md.AppendLine().Append("## ").AppendLine(FinishText.TestsRunAgain).AppendLine();

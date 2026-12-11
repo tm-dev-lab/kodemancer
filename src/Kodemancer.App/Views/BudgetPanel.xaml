@@ -3,7 +3,7 @@
   M3-10 (gap1/Escalations A): a feature stopped before passing its spending limit. The spend against the limit with its bar,
   then M3-24's raise in place (the new limit with +$5 and +$10, "Raise to $X and continue") and "Not now". Where the limit
   cannot be raised here, the reason sentence instead (the limit came with the app's start, or is set in Settings). The rough
-  cost to finish is left out: nothing estimates it yet. The frame is WaitPanelView's.
+  cost to finish is left out: the app never estimates (owner, M3-35). The frame is WaitPanelView's.
 -->
 <UserControl
     x:Class="Kodemancer.App.Views.BudgetPanel"
@@ -61,15 +61,14 @@
                 <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            Text="{x:Bind local:Ui.Text(ViewModel.Raise.LimitError), Mode=OneWay}"
                            Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Raise.LimitError), Mode=OneWay}" />
-                <Grid ColumnSpacing="10" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.Raise.Problem), Mode=OneWay}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <StackPanel Spacing="4" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.Raise.Problem), Mode=OneWay}">
                     <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
                                Text="{x:Bind ViewModel.Raise.ProblemText, Mode=OneWay}" />
-                    <TextBlock Grid.Column="1" Style="{StaticResource KmCodeTextStyle}" VerticalAlignment="Center" Text="{x:Bind local:Ui.Code(ViewModel.Raise.Problem), Mode=OneWay}" />
-                </Grid>
+                    <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                        <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Code(ViewModel.Raise.Problem), Mode=OneWay}" />
+                    </Expander>
+                </StackPanel>
             </StackPanel>
             <!-- No raise here: where the limit is changed. -->
             <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.NoRaise}"

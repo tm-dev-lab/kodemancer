@@ -19,8 +19,9 @@ public sealed record RefusedCommandRow(string Pattern, string Reason, string Cod
 
 /// <summary>
 /// M3-23 (gap2/IntakeResult): "Here is what Kodemancer learned. Does it look right?" The profile written for a person (what it
-/// is, how to build and test it, its habits, the notes from other AI tools), the one open question, and the proposed commands
-/// as one checkbox. Looks right marks the profile checked with the chosen answer and, when the box is checked, adds the
+/// is, how to build and test it, its habits, the notes from other AI tools), the one open question with the recommended answer
+/// chosen, and the proposed commands, included by Looks right (M3-35: one confirmation; the box to leave them out is behind
+/// Show the commands). Looks right marks the profile checked with the chosen answer and, when the box is checked, adds the
 /// commands to the project's list (the same rules as Settings' own Add); nothing is committed to Git. Ask for changes opens
 /// the conversation (owner Q4): the profile changes only by asking.
 /// </summary>
@@ -81,24 +82,28 @@ public sealed partial class ProfileViewModel(IIntake intake, IUiDispatcher dispa
     /// right adds. A profile committed by someone else meets the same check: what it fails is listed in <see cref="Refused"/>.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasCommands), nameof(CommandsTitle), nameof(AllowLabel))]
+    [NotifyPropertyChangedFor(nameof(HasCommands), nameof(CommandsTitle), nameof(AllowLabel), nameof(HasCommandsCard))]
     public partial IReadOnlyList<string> Commands { get; private set; } = [];
 
     public bool HasCommands => Commands.Count > 0;
 
+    /// <summary>M3-35: the commands card shows when there is anything to say about commands (offered or not offered).</summary>
+    public bool HasCommandsCard => HasCommands || HasRefused;
+
     /// <summary>The proposed commands that are not offered, each with its reason and code (never saved by Looks right).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRefused))]
+    [NotifyPropertyChangedFor(nameof(HasRefused), nameof(HasCommandsCard))]
     public partial IReadOnlyList<RefusedCommandRow> Refused { get; private set; } = [];
 
     public bool HasRefused => Refused.Count > 0;
 
-    public string CommandsTitle => ProfileText.CommandsTitle(Commands.Count);
+    public string CommandsTitle => ProfileText.CommandsTitle(Commands.Count, AllowCommands);
 
     public string AllowLabel => ProfileText.AllowThese(Commands.Count);
 
     /// <summary>"Yes, allow these 4": checked by default; unchecked, Looks right adds nothing to the list.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CommandsTitle))]
     public partial bool AllowCommands { get; set; } = true;
 
     /// <summary>Behind Show details: the file's own text.</summary>

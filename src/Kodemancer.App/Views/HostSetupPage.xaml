@@ -2,8 +2,8 @@
 <!--
   M3-11 (gap1/HostSetupCopy, superseding frame 6): one host-setup step. Header: the breadcrumb "feature › task", "Set up your
   computer" with its status chip, and the one primary "Setup done". Left: the request card (what is needed and why, the app's
-  promise, the scope, Show details for where the need came from, how Kodemancer checks it and the waiting try), then each command
-  with its own Copy, then a still-failing check with what it printed. Right: "How to do it" (open the administrator terminal, run
+  promise, the scope, Show details for where the need came from, how Kodemancer checks it and the waiting try), then (M3-35, B3)
+  the commands folded behind one disclosure, each with its own Copy, then a still-failing check with what it printed behind Show details. Right: "How to do it" (open the administrator terminal, run
   the commands one at a time, come back and press Setup done), the right-click paste warning, and the two ways out (change the
   task, try again with a note; both a new try). The app never runs a command and never elevates.
 -->
@@ -114,8 +114,11 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- The commands, each with its own Copy (built from code: the page staggers their Done). -->
-                        <StackPanel x:Name="CommandsHost" Spacing="8" />
+                        <!-- M3-35 (B3): the commands, folded by default, each with its own Copy (built from code: the page staggers their Done). -->
+                        <Expander x:Name="CommandsExpander" Header="{x:Bind ViewModel.CommandsHeader}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.Name="{x:Bind ViewModel.CommandsHeader}">
+                            <StackPanel x:Name="CommandsHost" Spacing="8" />
+                        </Expander>
 
                         <!-- A check that still fails: when, what to do, and what it printed (Appear). -->
                         <Border x:Name="FailingBox" Padding="14,12,14,12" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmWarningBrush}"
@@ -131,12 +134,15 @@
                                     <TextBlock x:Name="CheckLineText" Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap"
                                                Text="{x:Bind ViewModel.CheckLine, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
                                 </Grid>
+                                <!-- M3-35 (B3): what the check printed is behind Show details. -->
                                 <StackPanel x:Name="OutputBlock" Spacing="4" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.CheckOutput), Mode=OneWay}">
-                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12" Text="{x:Bind shell:HostSetupText.OutputLabel}" />
-                                    <Border Padding="10,8,10,8" CornerRadius="4" Background="{ThemeResource KmSurfaceRaisedBrush}">
-                                        <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                                                   Text="{x:Bind ViewModel.CheckOutput, Mode=OneWay}" AutomationProperties.Name="{x:Bind shell:HostSetupText.OutputLabel}" />
-                                    </Border>
+                                    <Expander Header="{x:Bind shell:HostSetupText.ShowOutput}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                              AutomationProperties.Name="{x:Bind shell:HostSetupText.ShowOutput}">
+                                        <Border Padding="10,8,10,8" CornerRadius="4" Background="{ThemeResource KmSurfaceRaisedBrush}">
+                                            <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                                       Text="{x:Bind ViewModel.CheckOutput, Mode=OneWay}" AutomationProperties.Name="{x:Bind shell:HostSetupText.OutputLabel}" />
+                                        </Border>
+                                    </Expander>
                                 </StackPanel>
                             </StackPanel>
                         </Border>

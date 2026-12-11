@@ -72,7 +72,7 @@ public sealed class ShellStatusTests
     {
         using var repo = Damaged();
 
-        Assert.Equal(new TitleChip(ChipKind.Error, "012 can't be read", null, null), TitleChip.For(Ready(repo)));
+        Assert.Equal(new TitleChip(ChipKind.Error, "A feature can't be read", null, null), TitleChip.For(Ready(repo)));
     }
 
     /// <summary>Frame 2's pending approval lives in the running process (M3-07 broker, M3-10), not on disk: nothing to read yet.</summary>
@@ -115,7 +115,7 @@ public sealed class ShellStatusTests
     {
         using var repo = Damaged();
 
-        Assert.Equal(new NeedsYouSummary(NeedsYouTone.Error, "012 can't be read", 0), NeedsYouSummary.For(Ready(repo)));
+        Assert.Equal(new NeedsYouSummary(NeedsYouTone.Error, "A feature can't be read", 0), NeedsYouSummary.For(Ready(repo)));
     }
 
     [Fact]
@@ -154,7 +154,8 @@ public sealed class ShellStatusTests
         var card = StateErrorCard.For(Ready(repo))!;
 
         Assert.Equal(("012", ".kodemancer/state/012.json"), (card.SpecId, card.File));
-        Assert.Equal("Feature 012 can't be shown: its state file is damaged", card.Title);
+        Assert.Equal("We couldn't read the progress of “Export invoices as CSV”", card.Title); // M3-35: never "Feature 012"
+        Assert.DoesNotContain(".kodemancer", card.Body, StringComparison.Ordinal);
         Assert.Equal(repo.PathOf(".kodemancer/state"), card.Folder);
         // A write cut short (every status in the file is valid): the JSON reader's own words, with the line, as S7 shows.
         Assert.Equal("invalid_state", card.Code);

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  M3-09: the lane's cost beyond the figures. A model with no price is said plainly, always (M3-27's sentence); tokens per
-  model and any unreadable line of the spend log sit behind Show details (Simple first). Nothing here is a live region: the
+  M3-09: the lane's cost beyond the figures. A model with no price is said plainly, always (M3-27; M3-35: one plain line, the
+  model and its AI service behind Show details); tokens per model and any unreadable line of the spending record sit behind
+  Show details (Simple first). Nothing here is a live region: the
   lane's spend text announces a changed limit, and crossing 80% when no notice (M3-24) says it (LaneViewModel.Compare).
 -->
 <UserControl
@@ -36,6 +37,13 @@
                     <DataTemplate x:DataType="x:String">
                         <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="11.5" Typography.NumeralAlignment="Tabular"
                                    Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Display.NoPriceDetails, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind}" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

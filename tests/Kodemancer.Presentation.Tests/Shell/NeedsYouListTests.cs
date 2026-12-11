@@ -47,7 +47,7 @@ public sealed class NeedsYouListTests
         var item = Assert.Single(NeedsYouList.Build(snap, []));
 
         Assert.Equal((WaitKind.Budget, "T03"), (item.Kind, item.TaskId));
-        Assert.Equal(NeedsYouText.PassLimit("$15.00", list: true), item.Title);
+        Assert.Equal("A feature was stopped by its $15.00 spending limit", item.Title);
         Assert.Equal(new DateTimeOffset(2026, 12, 10, 13, 58, 0, TimeSpan.Zero), item.Since);
         Assert.Equal("$15.00", NeedsYouList.Limit(item.Lane));
     }

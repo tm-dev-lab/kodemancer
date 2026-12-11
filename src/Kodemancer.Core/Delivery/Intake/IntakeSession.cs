@@ -27,7 +27,8 @@ public enum IntakeStep
 public sealed record IntakeProgress(IntakeStep Step, decimal Usd);
 
 /// <summary>
-/// One analysis: the whole repository or one part (<see cref="Focus"/>, a top folder), under <see cref="CapUsd"/>. With
+/// One analysis: the whole repository or one part (<see cref="Focus"/>, a top folder), under <see cref="CapUsd"/> when the
+/// person set a limit (M3-35: none by default). With
 /// <see cref="Change"/> it rewrites the current profile with the change the human asked for (owner Q4: only through chat).
 /// </summary>
 public sealed record IntakeRequest(string RepoRoot)
@@ -36,7 +37,7 @@ public sealed record IntakeRequest(string RepoRoot)
 
     public string? Change { get; init; }
 
-    public decimal CapUsd { get; init; } = IntakeEstimate.DefaultCapUsd;
+    public decimal? CapUsd { get; init; }
 }
 
 public enum IntakeEnd
@@ -112,7 +113,7 @@ public sealed class IntakeSession(Func<Tier, Result<ResolvedModel, BindingError>
             Role = AgentRole.Architect,
             Model = model.Model,
             MaxSteps = _options.MaxSteps,
-            Budget = model.Pricing is null ? null : new RunBudget(MaxUsd: request.CapUsd), // unpriced: the step limit bounds it (M3-27)
+            Budget = model.Pricing is null || request.CapUsd is not { } cap ? null : new RunBudget(MaxUsd: cap), // no limit or unpriced: the step limit bounds it (M3-27, M3-35)
             SessionId = "intake",
             CacheKey = PromptCacheKey.For(root, "intake", opening),
             OnEvent = _options.OnEvent,

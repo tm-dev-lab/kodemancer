@@ -30,15 +30,33 @@ public static class SpendText
         _ => (count / 1_000_000m).ToString("0.#", CultureInfo.InvariantCulture) + "M",
     };
 
-    /// <summary>A skipped line is said, never dropped: "1 line of the spend log could not be read and is not counted".</summary>
+    /// <summary>A skipped line is said, never dropped (behind Show details): "1 line of the spending record could not be read and is not counted".</summary>
     public static string Skipped(int lines) => lines == 1
-        ? "1 line of the spend log could not be read and is not counted"
-        : lines.ToString(CultureInfo.InvariantCulture) + " lines of the spend log could not be read and are not counted";
+        ? "1 line of the spending record could not be read and is not counted"
+        : lines.ToString(CultureInfo.InvariantCulture) + " lines of the spending record could not be read and are not counted";
 
-    /// <summary>The spend log could not be read: "The spend log could not be read; the figures are the last ones read (code)".</summary>
-    public static string Unreadable(string code) => "The spend log could not be read; the figures are the last ones read (" + code + ")";
+    /// <summary>Behind Show details: "The spending record could not be read; the figures are the last ones read (code)".</summary>
+    public static string Unreadable(string code) => "The spending record could not be read; the figures are the last ones read (" + code + ")";
 
-    /// <summary>M3-27's one sentence (shared with Settings' Models page): "No price found for m on c; spend shows as $0".</summary>
+    /// <summary>
+    /// M3-35 (audit B11): the main path's one plain line for every model that spent without a price, never naming the model or
+    /// the connection (those are <see cref="NoPrice"/>, behind Show details). Still never a silent $0 (M3-27). Empty when every
+    /// model is priced.
+    /// </summary>
+    public static IReadOnlyList<string> NoPricePlain(IReadOnlyList<UnpricedModel> models)
+    {
+        ArgumentNullException.ThrowIfNull(models);
+        if (models.Count == 0)
+            return [];
+        var partly = models.All(m => m.Partly);
+        if (models.Count == 1)
+            return [partly ? "One AI model has no price for part of its work, so part of its spend may show as $0"
+                : "One AI model has no price list, so its spend shows as $0"];
+        return [models.Count.ToString(CultureInfo.InvariantCulture) + " AI models have no price list, so their spend "
+            + (partly ? "may show" : "shows") + " as $0"];
+    }
+
+    /// <summary>M3-27's one sentence per model (behind Show details, and Settings' Models page): "No price found for m on c; spend shows as $0".</summary>
     public static string NoPrice(UnpricedModel m)
     {
         ArgumentNullException.ThrowIfNull(m);

@@ -65,6 +65,9 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
     /// <summary>M3-09: the chip's visible no-price mark beside the amount (the sentence is its tooltip and in its name).</summary>
     public bool HasNoPrice => NoPrice is not null;
 
+    /// <summary>M3-35 review F2: the chip's tooltip (its details layer): the plain line, then each model with no price, named.</summary>
+    public string? NoPriceTip { get; init; }
+
     /// <summary>What Narrator reads (a polite live region): "Autonomous, Building, $4.68 / $15.00".</summary>
     public string AutomationName => string.Join(", ", new[] { Autonomous ? BoardText.Autonomous : null, Text, Spend, NoPrice }.OfType<string>());
 
@@ -93,10 +96,11 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
                 Autonomous = lane.Consent is not null,
                 Warn = BoardDisplay.Warns(lane.Spend.Fraction),
                 NoPrice = NoPriceOf(lane),
+                NoPriceTip = NoPriceTipOf(lane),
             };
         }
         return project.StateProblem is { } problem
-            ? new(ChipKind.Error, ShellText.CantBeRead(problem.SpecId), null, null)
+            ? new(ChipKind.Error, ShellText.FeatureCantBeRead, null, null)
             : new(ChipKind.Plain, ShellText.NoActiveFeature, null, null);
     }
 
@@ -122,12 +126,15 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
             return new(k, word, null, null);
         var spend = lane.Spend.CapUsd is { } cap ? ShellText.Usd(lane.Spend.Usd) + " / " + ShellText.Usd(cap) : ShellText.Usd(lane.Spend.Usd);
         var fraction = lane.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : (double?)null;
-        return new(k, word, spend, fraction) { Autonomous = lane.Consent is not null, Warn = BoardDisplay.Warns(lane.Spend.Fraction), NoPrice = NoPriceOf(lane) };
+        return new(k, word, spend, fraction) { Autonomous = lane.Consent is not null, Warn = BoardDisplay.Warns(lane.Spend.Fraction), NoPrice = NoPriceOf(lane), NoPriceTip = NoPriceTipOf(lane) };
     }
 
     /// <summary>M3-09: M3-27's sentence per model with no price, one per line; null when every model is priced.</summary>
     private static string? NoPriceOf(LaneView lane) =>
-        lane.Unpriced.Count == 0 ? null : string.Join(Environment.NewLine, lane.Unpriced.Select(SpendText.NoPrice));
+        lane.Unpriced.Count == 0 ? null : string.Join(Environment.NewLine, SpendText.NoPricePlain(lane.Unpriced));
+
+    private static string? NoPriceTipOf(LaneView lane) =>
+        lane.Unpriced.Count == 0 ? null : string.Join(Environment.NewLine, SpendText.NoPricePlain(lane.Unpriced).Concat(lane.Unpriced.Select(SpendText.NoPrice)));
 
     /// <summary>
     /// The active feature's state in one or two words: "Building" while the run lock is held (main/Settings), "Waiting for
@@ -181,7 +188,7 @@ public sealed record NeedsYouSummary(NeedsYouTone Tone, string Text, int Count)
         {
             if (items is [var head, ..])
                 return new(NeedsYouTone.Attention, head.Nav, items.Count);
-            return project.StateProblem is { } unreadable ? new(NeedsYouTone.Error, ShellText.CantBeRead(unreadable.SpecId), 0) : Nothing;
+            return project.StateProblem is { } unreadable ? new(NeedsYouTone.Error, ShellText.FeatureCantBeRead, 0) : Nothing;
         }
         // M3-28: a command waiting in the app's broker is live only (not on disk until the run ends): counted here, so a run
         // that waits for an answer is never silent (M3-10 draws its panel).
@@ -192,7 +199,7 @@ public sealed record NeedsYouSummary(NeedsYouTone Tone, string Text, int Count)
         if (NeedsYouList.Build(snapshot, []) is [var first, ..])
             return new(NeedsYouTone.Attention, first.Nav, snapshot.NeedsYou.Count);
         return project.StateProblem is { } problem
-            ? new(NeedsYouTone.Error, ShellText.CantBeRead(problem.SpecId), 0)
+            ? new(NeedsYouTone.Error, ShellText.FeatureCantBeRead, 0)
             : Nothing;
     }
 

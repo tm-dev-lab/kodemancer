@@ -3,7 +3,8 @@
   M3-23 (gap2/IntakeResult): "Here is what Kodemancer learned. Does it look right?" Header: the breadcrumb (the project name
   leads back to the Board), Ask for changes and the one primary, Looks right. Left: the profile written for a person (what it
   is, how to build and test it, the habits it follows, the notes from other AI tools) with the full file behind Show details.
-  Right: how the analysis finished, the one question, the commands as one checkbox with the list behind Show the commands, and
+  Right: how the analysis finished, the one question (the recommended answer chosen), the commands Looks right includes (M3-35:
+  one confirmation; the list, the box to leave them out and the commands not offered behind Show the commands), and
   the conversation that changes the profile (owner Q4) once Ask for changes is pressed.
 -->
 <UserControl
@@ -82,8 +83,10 @@
                     <StackPanel Spacing="10">
                         <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="16" Text="{x:Bind ViewModel.LoadTitle, Mode=OneWay}" AutomationProperties.HeadingLevel="Level2" />
                         <TextBlock Style="{StaticResource ParagraphStyle}" Text="{x:Bind ViewModel.LoadBody, Mode=OneWay}" />
-                        <TextBlock Style="{StaticResource KmCodeTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.LoadCode, Mode=OneWay}"
-                                   Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.LoadCode), Mode=OneWay}" />
+                        <Expander Header="{x:Bind intake:IntakeText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.Name="{x:Bind intake:IntakeText.ShowDetails}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.LoadCode), Mode=OneWay}">
+                            <TextBlock Style="{StaticResource KmCodeTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.LoadCode, Mode=OneWay}" />
+                        </Expander>
                         <Button x:Name="BackButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.BackCommand}" Content="{x:Bind intake:ProfileText.BackToBoard}" />
                     </StackPanel>
                 </Border>
@@ -186,53 +189,59 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource SideCardStyle}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasCommands), Mode=OneWay}">
+                    <!-- M3-35 (audit C22): one confirmation. Looks right includes the safe commands; the list, the box to leave them out
+                         and the commands not offered (with their codes) are behind Show the commands. -->
+                    <Border Style="{StaticResource SideCardStyle}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasCommandsCard), Mode=OneWay}">
                         <StackPanel Spacing="10">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE756;" Foreground="{ThemeResource KmBrandBrush}" AutomationProperties.AccessibilityView="Raw" />
                                 <TextBlock Style="{StaticResource KmSectionTitleStyle}" TextWrapping="Wrap" Text="{x:Bind ViewModel.CommandsTitle, Mode=OneWay}" AutomationProperties.HeadingLevel="Level2" />
                             </StackPanel>
-                            <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind intake:ProfileText.CommandsBody}" />
-                            <CheckBox IsChecked="{x:Bind ViewModel.AllowCommands, Mode=TwoWay}" Content="{x:Bind ViewModel.AllowLabel, Mode=OneWay}"
-                                      AutomationProperties.Name="{x:Bind ViewModel.AllowLabel, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind intake:ProfileText.CommandsBody}"
+                                       Visibility="{x:Bind local:Ui.Show(ViewModel.HasCommands), Mode=OneWay}" />
                             <Button x:Name="CommandsButton" Style="{StaticResource KmSubtleButtonStyle}" Click="OnShowCommands" AutomationProperties.Name="{x:Bind intake:ProfileText.ShowCommands}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon x:Name="CommandsChevron" Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="&#xE76C;" />
                                     <TextBlock FontSize="12.5" Text="{x:Bind intake:ProfileText.ShowCommands}" />
                                 </StackPanel>
                             </Button>
-                            <ItemsControl x:Name="CommandsList" IsTabStop="False" Visibility="Collapsed" ItemsSource="{x:Bind ViewModel.Commands, Mode=OneWay}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12.5" Margin="0,2,0,2" IsTextSelectionEnabled="True" Text="{x:Bind}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <StackPanel x:Name="CommandsList" Spacing="10" Visibility="Collapsed">
+                                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Commands, Mode=OneWay}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12.5" Margin="0,2,0,2" IsTextSelectionEnabled="True" Text="{x:Bind}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <CheckBox IsChecked="{x:Bind ViewModel.AllowCommands, Mode=TwoWay}" Content="{x:Bind ViewModel.AllowLabel, Mode=OneWay}"
+                                          AutomationProperties.Name="{x:Bind ViewModel.AllowLabel, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasCommands), Mode=OneWay}" />
+                                <!-- Review F-01: proposed commands that are not offered, each with its reason and code (never saved). -->
+                                <StackPanel Spacing="6" Visibility="{x:Bind local:Ui.Show(ViewModel.HasRefused), Mode=OneWay}">
+                                    <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind intake:ProfileText.RefusedTitle}" AutomationProperties.HeadingLevel="Level3" />
+                                    <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Refused, Mode=OneWay}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="intake:RefusedCommandRow">
+                                                <StackPanel Spacing="2" Margin="0,2,0,4">
+                                                    <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12.5" IsTextSelectionEnabled="True" Text="{x:Bind Pattern}" />
+                                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind Reason}" />
+                                                    <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind Code}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
 
-                    <!-- Review F-01: proposed commands that are not offered, each with its reason and code (never saved). -->
-                    <StackPanel Spacing="6" Visibility="{x:Bind local:Ui.Show(ViewModel.HasRefused), Mode=OneWay}">
-                        <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind intake:ProfileText.RefusedTitle}" AutomationProperties.HeadingLevel="Level3" />
-                        <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Refused, Mode=OneWay}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="intake:RefusedCommandRow">
-                                    <StackPanel Spacing="2" Margin="0,2,0,4">
-                                        <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12.5" IsTextSelectionEnabled="True" Text="{x:Bind Pattern}" />
-                                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind Reason}" />
-                                        <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind Code}" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-
-                    <!-- Looks right did not save everything (no frame: one plain line, the code under it). -->
+                    <!-- Looks right did not save everything (no frame: one plain line; M3-35: the code behind Show details). -->
                     <StackPanel Spacing="4" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.ProblemText), Mode=OneWay}">
                         <TextBlock x:Name="ProblemLine" Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Foreground="{ThemeResource KmWarningBrush}"
                                    Text="{x:Bind ViewModel.ProblemText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
-                        <TextBlock Style="{StaticResource KmCodeTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ProblemCode, Mode=OneWay}"
-                                   Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.ProblemCode), Mode=OneWay}" />
+                        <Expander Header="{x:Bind intake:IntakeText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.Name="{x:Bind intake:IntakeText.ShowDetails}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.ProblemCode), Mode=OneWay}">
+                            <TextBlock Style="{StaticResource KmCodeTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ProblemCode, Mode=OneWay}" />
+                        </Expander>
                     </StackPanel>
 
                     <!-- Ask for changes: the conversation (owner Q4). -->
@@ -259,8 +268,10 @@
                                 <TextBlock x:Name="ChangeStatusText" Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.ChangeStatus, Mode=OneWay}"
                                            AutomationProperties.LiveSetting="Polite" />
                             </StackPanel>
-                            <TextBlock Style="{StaticResource KmCodeTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ChangeCode, Mode=OneWay}"
-                                       Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.ChangeCode), Mode=OneWay}" />
+                            <Expander Header="{x:Bind intake:IntakeText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                      AutomationProperties.Name="{x:Bind intake:IntakeText.ShowDetails}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.ChangeCode), Mode=OneWay}">
+                                <TextBlock Style="{StaticResource KmCodeTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ChangeCode, Mode=OneWay}" />
+                            </Expander>
                             <TextBox x:Name="ChangeBox" FontSize="13.5" MinHeight="64" TextWrapping="Wrap" AcceptsReturn="True" PlaceholderText="{x:Bind intake:ProfileText.ChatPlaceholder}"
                                      Text="{x:Bind ViewModel.ChangeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{x:Bind intake:ProfileText.ChatTitle}" />
                             <StackPanel Orientation="Horizontal" Spacing="10">

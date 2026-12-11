@@ -28,7 +28,7 @@ public sealed partial class Scenes
         Run("intake", "no-service", new Launch(theme, 1440, 900), "board:intake-no-service",
             world => new Launch(theme, 1440, 900) { Path = world.CheckedOut("ledgerly", "ledgerly"), Intake = ScriptedIntake.None });
 
-    /// <summary>gap2/Intake B: the analysis under way, its steps, the money so far and Stop.</summary>
+    /// <summary>gap2/Intake B: the analysis under way, its steps, what is spent so far and Stop.</summary>
     [Theory]
     [InlineData("dark")]
     [InlineData("light")]
@@ -55,7 +55,7 @@ public sealed partial class Scenes
             app.Press(IntakeText.Stop);
         }, before: "board:intake-offer");
 
-    /// <summary>gap2/IntakeEdges B: a monorepo over the analysis' limit, offered one top folder at a time.</summary>
+    /// <summary>gap2/IntakeEdges B: a monorepo too large to read at once (by file count), offered one top folder at a time.</summary>
     [Theory]
     [InlineData("dark")]
     [InlineData("light")]

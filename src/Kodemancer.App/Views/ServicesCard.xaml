@@ -131,8 +131,12 @@
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind settings:SettingsText.OpenTheFile}" Command="{x:Bind ViewModel.OpenConfigFolderCommand}"
                                 AutomationProperties.Name="{x:Bind settings:SettingsText.OpenTheFile}" />
-                        <TextBlock Style="{StaticResource KmCodeTextStyle}" VerticalAlignment="Center" Text="{x:Bind local:Ui.Text(ViewModel.ConfigProblemCode), Mode=OneWay}" />
                     </StackPanel>
+                    <!-- M3-35: the code behind Show details. -->
+                    <Expander Header="{x:Bind settings:SettingsText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              AutomationProperties.Name="{x:Bind settings:SettingsText.ShowDetails}">
+                        <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Text(ViewModel.ConfigProblemCode), Mode=OneWay}" />
+                    </Expander>
                 </StackPanel>
             </Border>
 

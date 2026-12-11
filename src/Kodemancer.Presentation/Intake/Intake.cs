@@ -28,7 +28,7 @@ public sealed record IntakeRunResult(IntakeEnd End, string Code, string? Detail,
 }
 
 /// <summary>
-/// M3-23's seam: the offer (read without a model call), the analysis (the Deep tier, read-only, capped), the rebuild of a
+/// M3-23's seam: the offer (read without a model call), the analysis (the Deep tier, read-only), the rebuild of a
 /// cloned project's local state, and the project's command list ("Let the AI run these commands without asking?"). The real
 /// one is <see cref="HostedIntake"/>; tests use the fake model behind it, and the UI scenes a <see cref="ScriptedIntake"/>.
 /// </summary>
@@ -96,13 +96,13 @@ public sealed class HostedIntake(HostContext host, string? configPath = null, Fu
 
     public IPolicyStore Commands(string root) => ProjectPolicy.StoreFor(host, root);
 
-    /// <summary>The project's own spending limit per feature (Settings), which the analysis' $2.00 never exceeds.</summary>
+    /// <summary>The project's own spending limit per feature (Settings): the analysis' only limit (M3-35: none by default).</summary>
     public static Func<string, decimal?> ProjectLimit(HostContext host) =>
         root => ProjectSettingsStore.Load(host, root).TryGetValue(out var loaded) ? loaded.Settings.FeatureLimitUsd : null;
 }
 
 /// <summary>
-/// The UI scenes' intake (launch option <c>--intake</c>): the offer is read from the repository with a fixed price list and
+/// The UI scenes' intake (launch option <c>--intake</c>): the offer is read from the repository with a fixed, priced
 /// model (never a key or a catalog download); <c>hold</c> runs until stopped, showing the steps up to reading the code;
 /// <c>none</c> has no AI service (the default where no intake is wired). Nothing calls a model; the command list is kept in memory.
 /// </summary>
@@ -112,8 +112,6 @@ public sealed class ScriptedIntake(string script) : IIntake
     public const string None = "none";
 
     public const string SceneModel = "claude-sonnet-4-5";
-
-    private static readonly ModelPricing ScenePrice = new(3m, 15m);
 
     private readonly InMemoryPolicyStore _commands = new(CommandPolicy.Empty);
 
@@ -127,19 +125,14 @@ public sealed class ScriptedIntake(string script) : IIntake
             return Result.Fail<IntakeOffer, PresentationError>(new PresentationError(read.Error.Code, read.Error.Message));
         if (script == None)
             return Result.Ok<IntakeOffer, PresentationError>(offer);
-        var files = offer.Survey?.Files ?? 0;
-        var usd = IntakeEstimate.Usd(files, ScenePrice);
         return Result.Ok<IntakeOffer, PresentationError>(offer with
         {
             Binding = null,
             Model = SceneModel,
             Connection = "Anthropic",
             Priced = true,
-            Usd = usd,
-            Minutes = IntakeEstimate.Minutes(files),
-            Large = IntakeEstimate.IsLarge(files, usd, offer.Cap),
-            Parts = offer.Survey is null ? [] : IntakeEstimate.Offered(offer.Survey)
-                .Select(p => new PartOffer(p.Folder, p.Files, IntakeEstimate.Usd(p.Files, ScenePrice), IntakeEstimate.Minutes(p.Files))).ToList(),
+            Large = IntakeEstimate.IsLarge(offer.Survey?.Files ?? 0),
+            Parts = offer.Survey is null ? [] : IntakeEstimate.Offered(offer.Survey).Select(p => new PartOffer(p.Folder, p.Files)).ToList(),
         });
     });
 

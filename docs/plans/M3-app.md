@@ -327,7 +327,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
 - [x] **M3-14** Conversation and plan (frame 1; Win CI): the planner (M2-16) in-process behind a
   question seam (questions with 2-4 options, Recommended and why, answered ones stay visible, a
   note per answer), reply box, planning spend; the proposed feature pane (Done when, tasks in
-  delivery order with tier, dependency and proof command, estimate, cap, skills, autonomy for this
+  delivery order with tier, dependency and proof command, estimate (void: M3-35, never estimate), cap, skills, autonomy for this
   feature); Approve plan (the one primary action), Ask for changes, Open task files; the plan-check
   warnings of M2-05; New feature from the Board and from an idea. Motion: planner messages Appear,
   answered options resolve with Confirm, the plan pane fills task rows with the 40 ms stagger.
@@ -392,7 +392,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   feature is delivered. For `held_not_checked` the primary is Check again. The manual Git command is removed
   entirely (owner, 2026-12-11). Also fixes the held page's empty "Run it in" folder and its green success icon.
   Mockups: gap3 HeldPlanFix frames, approved by the owner on 2026-12-11. Tier complex. Deps M3-13, M3-14.
-- [ ] **M3-35** Plain words and no estimates (owner, 2026-12-11; Presentation + App + Hosting, Linux + Win CI):
+- [x] **M3-35** Plain words and no estimates (owner, 2026-12-11; Presentation + App + Hosting, Linux + Win CI):
   from the simplicity audit (owner direction: show only what was spent, never estimate; the app abstracts Git and
   the terminal away). (a) No estimate anywhere: the intake offer's time and cost, the large-project part costs, the
   "Usually under 5 seconds" line, "about to pass its limit"; a large project is decided by file count; the intake's
@@ -456,7 +456,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
 
 - [x] **M3-23** Project intake for existing codebases (owner, 2026-12-10): on the first open of a
   repository with code and no `.kodemancer`, the app offers "Analyze project" with a cost estimate
-  first; a read-only agent (Deep tier, no writes outside `.kodemancer`) reads the repository and
+  first (estimate removed by M3-35); a read-only agent (Deep tier, no writes outside `.kodemancer`) reads the repository and
   writes `.kodemancer/project.md`: what the project is, its layout, how it builds and proves itself
   as discovered from the repository's own files (no stack list, principles 8 and 9), conventions,
   and a proposed command allowlist. Existing agent instructions (`AGENTS.md`, `CLAUDE.md`,
@@ -1902,8 +1902,32 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   "Allowed by you". Fixtures: `invoicer-needs-scope` carries the engine's request (`last_result.needs_scope`), so the
   needs-you-scope captures show the grant; `invoicer-review-supervised` adds `web/src/strings.ts` (outside T04's scope) to T04 with a grant, so the
   review-supervised capture shows the mark (its pinned reviewed SHA updated).
+- 2026-12-11: M3-35 written (Core + Hosting + Presentation + App; box left unticked; Windows build and captures not run
+  yet). T1, no estimates: `IntakeEstimate` keeps only the large-project rule (by file count, over 5,000 files) and the
+  part list; the offer's time and cost tiles, the parts' costs, "Usually under 5 seconds" and "about to pass its limit"
+  are gone; the offer shows "You can stop it at any time" and what is spent (with the person's own limit, when set); the
+  intake has no limit by default (`IntakeSession.CapUsd` null: the agent loop's step bound is the only stop), and a budget
+  wait says the feature "was stopped by its spending limit". T2, codes behind Show details: every snake_case code still on a main path (consent,
+  budget, raise limit, conversation, lane, new feature, paused banner, profile, report, Settings' commands and limits,
+  Start, Board's run problem and failed card, create Git) is inside a Show details expander; a damaged feature state reads
+  "We couldn't read the progress of “title”" (file, parser error and code in details; never the feature number); models
+  with no price read as one plain line ("One AI model has no price list, so its spend shows as $0"), the per-model lines
+  in details; "spend log" became "spending record"; the last delivery says "added to your project"; the intake result is
+  one confirmation (Looks right, with one sentence on the safe commands it includes; the list and checkbox fold away); the
+  create-Git dialog states the need and folds the two commands. T3, plain words: "your project" instead of "main" in the
+  autonomy consent, weakened checks, delivered/left-as-is headlines, the report's events and the hand-off reasons
+  (the held words excepted; the branch name stays behind Show details); no "usual Git tool"; the push sentence only in the
+  report; "Running from another window"; the close details, the review's "Tested and reviewed: the same version." and the
+  fix card without scope/proof/task id. B18 needed nothing: the file name and "tracked by Git" were already behind
+  Show details. T4: the command request already showed Allow / Don't allow with the rest under
+  More choices (verified, unchanged); host setup states the need and folds the commands ("Show the 4 commands to run")
+  and the failing check's output; Open administrator terminal and Copy stay. CLI: it keeps its codes and has no intake
+  estimate to drop. Presentation's `AppExitEvalTests` failed once or twice under a loaded full run and passed in isolation
+  three times (timing, not wording).
 
 ## Decision Log
+
+- 2026-12-11 — **M3-35 Done** (gate at 88fccda, review approved after 2 rounds; ci/M3-35b and ci/M3-35c green on both OSes). Follow-ups: B6 engine reason text still only behind Show details (M3-36); CheckoutDirty "commit" words (M3-36); layout changes without a new mockup (two intake tiles, no cost column, folded commands, codes under their sentence) TO CONFIRM WITH THE OWNER at the full test; no test for the intake Large flag without an AI service.
 
 - 2026-12-10 (orchestrator, M3-06 size): about 1,230 product lines against the estimate of 600, over the 30% rule,
   accepted. The excess is four new WinUI views (lane, card, lists, lane panel) and the UI scenes, not scope creep.
@@ -2121,7 +2145,8 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10 (owner, spending limits everywhere): no spending limit is set by default anywhere in the product
   (CLI, app, every mode; per task and per feature). The limit is a feature the user turns on only if they want,
   as in comparable tools. Screens show the spend alone when no limit is set (no "/ limit", no bar); the mockups'
-  "$15.00" limits are example values, not defaults. Planner estimates may still be shown as an estimate.
+  "$15.00" limits are example values, not defaults. Planner estimates may still be shown as an estimate. REVOKED
+  2026-12-11 (owner, M3-35): no estimate is ever shown, the planner's included; only what was spent.
 - 2026-12-10 (M3-24 UI part B): the app's Pause writes and removes `state/project.pause.json` itself (Hosting's
   `ProjectPause`): the shell hosts no `ProjectSession` yet, and every run, the CLI's included, already reads that file
   at its next safe point, so one file is the one Pause for the project. The state shown comes back from the snapshot
@@ -2150,7 +2175,8 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   the planner state and listed in the snapshot. `--restart` was not reused because it discards the answers. Market
   check: Claude Code's plan mode, Cursor and Cline change a plan only by chatting with the agent.
 - 2026-12-10 (M3-14): the plan shows the feature's consent limit, else "No limit" (owner: no limit by default). The
-  plan model has no estimate, so the Estimate tile is left out rather than invented.
+  plan model has no estimate, so the Estimate tile is left out rather than invented. (M3-35: the mockups' Estimate tiles
+  are void; none is ever drawn.)
 - 2026-12-10 (M3-14): without an AI service, Start planning is off with the reason beside it, and Save as idea still
   works (M3-05: nothing is locked). The planner's own questions are listed in Conversation and are not counted in
   Needs you (owner).
@@ -2436,13 +2462,16 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   the user then edits by hand; a convention file the user writes and the agent reads on every turn; or a background index
   (embeddings or a symbol map ranked per request) that the user never reads. The tools looked at mostly start the analysis
   without a price or a cap shown first, and some read other tools' instruction files as context while others ignore them. Kodemancer follows the first way (one explicit
-  analysis, a readable file), adds the estimate and the cap before the click (an open project never spends), keeps the
+  analysis, a readable file), adds the estimate and the cap before the click (an open project never spends; estimate and
+  cap removed by M3-35), keeps the
   other tools' files unchanged and listed, and changes the profile only through the conversation (Q4), not by hand edits.
 - 2026-12-11 (M3-23): the estimate is input = 120,000 tokens plus 100 per tracked file, output 12,000 tokens, at the Deep
   model's catalog price; minutes = 1 + files / 1,000. An unpriced model shows the price as unknown (M3-27). The cap is
   $2.00 (gap2/Intake), lowered to the project's limit per feature when that is smaller. A repository is large when the
   whole would cost more than the cap (unpriced: over 5,000 files); its parts are its top folders with 20 files or more,
-  biggest first, up to eight, and "Everything" shows a range up to 1.6 times the estimate.
+  biggest first, up to eight, and "Everything" shows a range up to 1.6 times the estimate. SUPERSEDED by M3-35 (owner,
+  2026-12-11): no estimate and no $2.00 cap; large is over 5,000 tracked files; the person's limit per feature is the
+  analysis' only limit.
 - 2026-12-11 (M3-23): Ask for changes is a chat panel on the summary page (a run of the same read-only analysis with the
   request and, for a part, its folder); the profile is never edited as text in the app.
 - 2026-12-11 (M3-23): the notes line groups files by folder: "AGENTS.md, CLAUDE.md and 3 rule files in .cursor/rules";
@@ -2567,6 +2596,33 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   (M3-38); the same file changed by the person and the AI is resolved with Join both / Keep mine / Keep the AI's,
   nothing lost, final check again, asked in every mode including Autonomous (M3-39); the M3-33 mockups are approved without the Git command. This revokes
   the earlier allowance for planner estimates. The intake's $2.00 cap goes with the estimates (no limit by default).
+- 2026-12-11 (M3-35): a large project is decided by file count alone (over 5,000 files); with no estimate, a token budget
+  per part had no meaning. The intake runs with no spending limit unless the person set one; the agent loop's finite step
+  bound per role is what ends a runaway analysis.
+- 2026-12-11 (M3-35, corrected in review round 1): a budget wait parks either once spend reaches the cap
+  (`SpendCaps.Reached`) or when `BudgetTracker.Check` refuses the next call while spend is still below it (e.g. $14.62 of
+  $15.00). "About to pass" was a forecast and "reached" is untrue on the second path, so every surface says "stopped by its
+  $15.00 spending limit" (Needs you, the panel, Autonomous' parked line, planning, the intake) and "Nothing more is spent
+  until you decide."
+- 2026-12-11 (M3-35, TO CONFIRM WITH THE OWNER): layout changes made without a new mockup: the intake offer has two tiles
+  instead of three (stop at any time and what is spent; the notes); the part rows lost their cost column; the host-setup
+  commands and the intake's command list are folded by default; codes moved into Show details expanders under their
+  sentence (no longer beside it). Captures will change on the next Windows run.
+- 2026-12-11 (M3-35): left for the parallel tasks: the held and "Plan the fix" words, including the held branch name and
+  the `?? "main"` fallbacks of the held text (M3-33, audit B2, B10, B16b); the Git name and email flow (M3-38, B1);
+  Supervised-only screens and the final-fix waiting card (M3-37, B16); the planner's own problems, "Change the task" by
+  the task file and damaged settings (M3-36 and later, B15, B16c, B16d) and the hand-off cases that should be resolved
+  by the engine (C6 to C8; only their words changed: "your project", no branch name, no "usual Git tool"). B7's AI-written sentence over a command (C1) needs
+  the engine to produce it and is not part of this task. The engine's own reason text for a command (LTP ids, PATH) stays
+  in Core, shared with the CLI, and is shown only behind Show details.
+- 2026-12-11 (M3-35 review round 1): F2, the models with no price are named again behind details (Delivery's commits and
+  branches, the report's details and its saved file, the budget panel's details, the chip's tooltip, the ended intake's
+  details), the main path keeps the one plain line. F3, the commands sentence on the summary follows the folded box
+  ("Looks right does not add the commands…" when unchecked). F4, "not delivered yet" and the review's editor note say
+  "your project", without the push sentence. Left for M3-36 (C6, conflicts and hand-off): the CheckoutDirty words ("not
+  committed yet", "Commit or set aside your changes") still name a Git step; M3-36 resolves that case in the engine.
+  Also: a large project is known before an AI service is connected; an analysis that ends without the summary on a
+  project with parts suggests one part at a time.
 
 ## Surprises
 

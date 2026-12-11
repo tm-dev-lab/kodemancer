@@ -21,7 +21,7 @@ public static class RunText
     public const string WaitingForCommand = "Waiting for you: a command";
 
     /// <summary>The lane's running line's second part when the command line holds the run (M2-29: the app starts no second one).</summary>
-    public const string FromCommandLine = "Started from the command line; Kodemancer shows it and starts nothing else meanwhile";
+    public const string FromCommandLine = "Running from another window";
 
     // The Board's line when something can go on (owner: opening a project never starts spending by itself).
     public const string Continue = "Continue";
@@ -59,7 +59,7 @@ public static class RunText
     public const string CloseRefused = "A command waiting for your answer will be refused.";
     public const string CloseShowDetails = "Show details · how it stops and what happens to a waiting question";
     public const string CloseHideDetails = "Hide details";
-    public const string CloseDetails = "An integration that has already started is never cut halfway. Unfinished changes are saved as a work-in-progress commit, and the same try goes on in a new session when you continue after opening the project again. A command waiting for approval is refused.";
+    public const string CloseDetails = "A step that is adding work to your project is never cut halfway. Work in progress is saved, and it continues where it stopped the next time you open the project. A command waiting for approval is refused.";
     public const string KeepWorking = "Keep working";
     public const string CloseWhenSafe = "Close when safe";
 

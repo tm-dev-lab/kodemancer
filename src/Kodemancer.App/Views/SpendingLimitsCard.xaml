@@ -26,7 +26,10 @@
                 <StackPanel Spacing="4">
                     <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind settings:SettingsText.LimitsDamagedTitle}" />
                     <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind settings:SettingsText.LimitsDamagedBody}" />
-                    <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind hosting:ProjectSettingsStore.Unreadable}" />
+                    <Expander Header="{x:Bind settings:SettingsText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              AutomationProperties.Name="{x:Bind settings:SettingsText.ShowDetails}">
+                        <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind hosting:ProjectSettingsStore.Unreadable}" />
+                    </Expander>
                 </StackPanel>
             </Border>
 

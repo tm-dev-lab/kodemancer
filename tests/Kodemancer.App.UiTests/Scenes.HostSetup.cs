@@ -23,7 +23,7 @@ public sealed partial class Scenes
         Run("host-setup", "needs-you-row", new Launch(theme, 1440, 900), "needs-you:hostsetup", world => HostSetupWorld(world, theme, null),
             act: app => app.PressStartingWith("Needs you"), before: "board:content");
 
-    /// <summary>The step's page: one command, several commands, or after a check that still fails (its output shown).</summary>
+    /// <summary>The step's page: one command, several commands, or after a check that still fails (M3-35: commands and output folded).</summary>
     [Theory]
     [InlineData(null, "one-command", "host-setup:waiting", "dark")]
     [InlineData(null, "one-command", "host-setup:waiting", "light")]

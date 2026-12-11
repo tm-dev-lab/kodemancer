@@ -148,13 +148,13 @@ public static class ProjectSnapshotReader
 
     private static SpecRead? LoadFiles(DeliveryPaths paths, string id, List<SpecProblem> problems)
     {
+        SpecHeader? header = null;
         SpecRead? Fail(string? file, DeliveryError e)
         {
-            problems.Add(new SpecProblem(id, file, e.Code, e.Detail));
+            problems.Add(new SpecProblem(id, file, e.Code, e.Detail) { Title = header?.Title });
             return null;
         }
 
-        SpecHeader? header = null;
         SpecFolder? folder = null;
         var specFile = paths.SpecFile(id);
         if (File.Exists(specFile))

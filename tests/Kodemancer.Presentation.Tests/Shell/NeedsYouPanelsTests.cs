@@ -359,7 +359,7 @@ public sealed class NeedsYouPanelsTests
 
         var panel = new BudgetPanelViewModel(item, repo.Root, new RaiseLimitViewModel(new ManualTimeProvider(), (_, _, _, _) => null));
 
-        Assert.Equal((NeedsYouText.PassLimit("$15.00", list: false), "$15.02"), (panel.Title, panel.Spent));
+        Assert.Equal(("This feature was stopped by its $15.00 spending limit", "$15.02"), (panel.Title, panel.Spent)); // M3-35: what is true, not a forecast
         Assert.Equal(panel.CanRaise, panel.NoRaise.Length == 0);
         // M3-09: a later read of the lane (the live spend) moves the figures; the limit stays as opened.
         panel.Follow(item.Lane! with { Spend = item.Lane!.Spend with { Usd = 15.30m, Fraction = 1.02 } });
@@ -367,6 +367,22 @@ public sealed class NeedsYouPanelsTests
         panel.NotNowCommand.Execute(null);
         Assert.True(panel.Deferred);
         Assert.Null(panel.Outcome);
+    }
+
+    /// <summary>M3-35 review F1: the engine also parks when it refuses the next call below the limit; the words stay true.</summary>
+    [Fact]
+    public void Budget_ParkedBelowTheLimit_SaysStoppedByTheLimit_NeverReached_M3_35()
+    {
+        using var repo = AppFixtures.Parked();
+        var snap = AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false));
+        var item = Assert.Single(NeedsYouList.Build(snap, []));
+        var below = item with { Lane = item.Lane! with { Spend = item.Lane!.Spend with { Usd = 14.62m, Fraction = 0.97 } } };
+
+        var panel = new BudgetPanelViewModel(below, repo.Root, new RaiseLimitViewModel(new ManualTimeProvider(), (_, _, _, _) => null));
+
+        Assert.Equal(("This feature was stopped by its $15.00 spending limit", "$14.62"), (panel.Title, panel.Spent));
+        Assert.Equal("Nothing more is spent until you decide.", panel.Body);
+        Assert.DoesNotContain("reached", panel.Title + " " + panel.Body, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>M3-09 review F-02: the budget panel shows spend, so a model with no price is said there too (M3-27).</summary>
@@ -380,14 +396,15 @@ public sealed class NeedsYouPanelsTests
         item = item with { Lane = item.Lane! with { Unpriced = [unpriced] } };
 
         var panel = new BudgetPanelViewModel(item, repo.Root, new RaiseLimitViewModel(new ManualTimeProvider(), (_, _, _, _) => null));
-        Assert.Equal(["No price found for qwen3-coder on local; spend shows as $0"], panel.NoPrice);
+        Assert.Equal(["One AI model has no price list, so its spend shows as $0"], panel.NoPrice); // M3-35: plain, no model name
         Assert.True(panel.HasNoPrice);
+        Assert.Contains("No price found for qwen3-coder on local; spend shows as $0", panel.Details); // review F2: named in details
 
         panel.Follow(item.Lane! with { Unpriced = [] }); // priced later (a price record says so)
         Assert.Empty(panel.NoPrice);
         Assert.False(panel.HasNoPrice);
         panel.Follow(item.Lane! with { Unpriced = [unpriced, new Presentation.Board.UnpricedModel("proxy", "gpt-5")] });
-        Assert.Equal(2, panel.NoPrice.Count);
+        Assert.Equal(["2 AI models have no price list, so their spend shows as $0"], panel.NoPrice);
     }
 
     [Fact]

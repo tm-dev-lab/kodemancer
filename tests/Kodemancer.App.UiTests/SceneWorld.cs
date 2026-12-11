@@ -81,7 +81,7 @@ internal sealed class SceneWorld : IDisposable
 
     /// <summary>
     /// M3-23 (gap2/IntakeEdges B): a monorepo too big to read at once: 14,900 files in 9 top folders, as the frame shows it. Built in
-    /// place and committed as one change; the files are tiny and alike (only the count matters to the estimate).
+    /// place and committed as one change; the files are tiny and alike (only the count matters: it decides a large project).
     /// </summary>
     public string LargeProject(string name)
     {

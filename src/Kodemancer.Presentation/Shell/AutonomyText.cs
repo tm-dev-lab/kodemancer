@@ -18,7 +18,7 @@ public static class AutonomyText
     /// <summary>M3-15: the project-scope intro. The spending limit lives in Settings › Spending limits, not in this dialog.</summary>
     public static string ProjectIntro(string project) =>
         "Every feature of " + project + " will keep going without waiting for you, unless you switch one back to Guided on the Board. "
-        + "Every change is still tested and reviewed before it reaches main, and each decision made alone is written down. "
+        + "Every change is still tested and reviewed before it reaches your project, and each decision made alone is written down. "
         + "Spending limits are set in Settings.";
 
     public const string WillDecide = "What Kodemancer will decide on its own";
@@ -36,7 +36,7 @@ public static class AutonomyText
     public const string QuestionsTitle = "Answer its own questions";
     public const string QuestionsBody = "Always with the most careful option.";
     public const string ChecksTitle = "Refuse work that weakens your tests";
-    public const string ChecksBody = "It redoes the work. Weakened tests never reach main.";
+    public const string ChecksBody = "It redoes the work. Weakened tests never reach your project.";
 
     public const string SpendingLimit = "Spending limit";
 
@@ -75,7 +75,7 @@ public static class AutonomyText
 
     /// <summary>"Export invoices as CSV will keep going without waiting for you. …" (the frame's intro).</summary>
     public static string Intro(string feature) =>
-        feature + " will keep going without waiting for you. Every change is still tested and reviewed before it reaches main, and each decision made alone is written down.";
+        feature + " will keep going without waiting for you. Every change is still tested and reviewed before it reaches your project, and each decision made alone is written down.";
 
     /// <summary>
     /// The limit is optional (owner, 2026-12-10: no limit by default): "Optional. Leave empty for no limit; if you set one, it
@@ -198,8 +198,9 @@ public static class AutonomyText
     /// <summary>A raise must raise: "The new limit must be above $15.00."</summary>
     public static string LimitNotAboveCurrent(string limit) => "The new limit must be above " + limit + ".";
 
-    /// <summary>"Reached its $15.00 spending limit" (or without the amount when no limit is recorded any more).</summary>
-    public static string ReachedLimit(string? limit) => limit is null ? "Reached its spending limit" : "Reached its " + limit + " spending limit";
+    /// <summary>"Stopped by its $15.00 spending limit" (or without the amount when no limit is recorded any more). M3-35: true
+    /// whether the spend reached the limit or the next call was refused below it.</summary>
+    public static string StoppedByLimit(string? limit) => limit is null ? "Stopped by its spending limit" : "Stopped by its " + limit + " spending limit";
 
     /// <summary>The header's count: "1 stopped".</summary>
     public static string StoppedCount(int count) => count.ToString(CultureInfo.InvariantCulture) + " stopped";

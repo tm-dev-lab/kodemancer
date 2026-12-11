@@ -246,4 +246,8 @@ public sealed record WaitFacts(string TaskTitle, string? Detail, DateTimeOffset?
 }
 
 /// <summary>A file or source that could not be read, with its stable code (DLV-008).</summary>
-public sealed record SpecProblem(string SpecId, string? File, string Code, string Detail);
+public sealed record SpecProblem(string SpecId, string? File, string Code, string Detail)
+{
+    /// <summary>M3-35: the feature's own title from its spec, when that was read, so the screen never names it by number.</summary>
+    public string? Title { get; init; }
+}

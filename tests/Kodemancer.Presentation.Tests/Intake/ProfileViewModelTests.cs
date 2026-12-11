@@ -62,7 +62,15 @@ public sealed class ProfileViewModelTests : IDisposable
         var (shell, intake) = await Written(repo, FakeIntake.Profile());
         using var _ = shell;
 
+        var changed = new List<string?>();
+        shell.Profile.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        Assert.StartsWith("Looks right also lets the AI run", shell.Profile.CommandsTitle, StringComparison.Ordinal);
+
         shell.Profile.AllowCommands = false;
+
+        // M3-35 review F3: the title follows the (folded) box and says so when it changes.
+        Assert.Equal("Looks right does not add the commands; the AI asks before it runs them", shell.Profile.CommandsTitle);
+        Assert.Contains(nameof(ProfileViewModel.CommandsTitle), changed);
         shell.Profile.LooksRightCommand.Execute(null);
 
         Assert.Empty(intake.Store.Load().Policy.Allowed);

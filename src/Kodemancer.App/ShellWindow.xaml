@@ -46,7 +46,7 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                 <Border x:Name="Chip" Height="28" Padding="10,0,10,0" CornerRadius="4" BorderThickness="1" VerticalAlignment="Center"
                         Background="{ThemeResource KmSurfaceBrush}" BorderBrush="{ThemeResource KmBorderBrush}"
-                        ToolTipService.ToolTip="{x:Bind ViewModel.Chip.NoPrice, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.Chip.NoPriceTip, Mode=OneWay}"
                         Visibility="{x:Bind views:Ui.ChipVisible(ViewModel.Chip.Kind), Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <!-- "✦ Autonomous" in the accent, then a rule (gap3, recommendation 8). Read with the state word below. -->
@@ -84,7 +84,7 @@
                              its Narrator name (on the state word); the lane says it in full, always. -->
                         <FontIcon x:Name="ChipNoPrice" Style="{StaticResource KmIconStyle}" FontSize="12" VerticalAlignment="Center" Glyph="&#xE7BA;"
                                   Foreground="{ThemeResource KmWarningBrush}" AutomationProperties.AccessibilityView="Raw"
-                                  ToolTipService.ToolTip="{x:Bind ViewModel.Chip.NoPrice, Mode=OneWay}"
+                                  ToolTipService.ToolTip="{x:Bind ViewModel.Chip.NoPriceTip, Mode=OneWay}"
                                   Visibility="{x:Bind views:Ui.Show(ViewModel.Chip.HasNoPrice), Mode=OneWay}" />
                         <Grid Width="72" Height="4" VerticalAlignment="Center" CornerRadius="2" Background="{ThemeResource KmBorderBrush}"
                               Visibility="{x:Bind views:Ui.ShowIf(ViewModel.Chip.Fraction), Mode=OneWay}">

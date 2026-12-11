@@ -156,9 +156,11 @@ public sealed class LiveCostTests : IDisposable
         var lane = shell.Board.Lane;
 
         Assert.Equal("$4.68", lane.Display.Spent);
-        Assert.Equal(["No price found for qwen3-coder on local; spend shows as $0"], lane.Display.NoPrice);
-        Assert.Equal("No price found for qwen3-coder on local; spend shows as $0", shell.Chip.NoPrice);
+        Assert.Equal(["One AI model has no price list, so its spend shows as $0"], lane.Display.NoPrice); // M3-35: the model only behind details
+        Assert.Equal(["No price found for qwen3-coder on local; spend shows as $0"], lane.Display.NoPriceDetails);
+        Assert.Equal("One AI model has no price list, so its spend shows as $0", shell.Chip.NoPrice);
         Assert.True(shell.Chip.HasNoPrice); // review F-02: the chip's visible mark beside the amount
+        Assert.Contains("No price found for qwen3-coder on local", shell.Chip.NoPriceTip, StringComparison.Ordinal); // M3-35 review F2
         Assert.Equal(["claude-opus-4-5 450k · $2.05", "gpt-5 742k · $2.63", "qwen3-coder 249k · $0.00"], lane.Display.ModelLines);
         Assert.Equal(SpendText.Skipped(1), lane.Display.SkippedNote);
         Assert.False(lane.SpendDetailsOpen);

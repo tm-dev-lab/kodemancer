@@ -187,7 +187,7 @@ public sealed class ShellFinishTests : IDisposable
         await shell.InitializeAsync();
 
         Assert.Equal("board:content", shell.SceneState);
-        Assert.Equal(["No price found for gpt-5 on openai; spend shows as $0"], shell.Board.Lane.Display.NoPrice);
+        Assert.Equal(["One AI model has no price list, so its spend shows as $0"], shell.Board.Lane.Display.NoPrice);
     }
 
     private static readonly SystemProcessProbe Real = new();

@@ -229,9 +229,9 @@ public sealed class FinishDisplayTests
         var page = DeliveryDisplay.Page(Facts(repo), Now);
 
         Assert.Equal(DeliveryStage.Delivered, page.Stage);
-        Assert.Equal(("Export invoices as CSV is on your main branch", true), (page.Headline, page.Proven));
-        Assert.Equal("Your copy of main was updated too. Nothing was pushed to GitHub or any other server.", page.Lede);
-        Assert.Equal("Moving main forward", page.MovingStep);
+        Assert.Equal(("Export invoices as CSV is in your project", true), (page.Headline, page.Proven));
+        Assert.Equal("Your project folder already shows the new work.", page.Lede);
+        Assert.Equal("Adding it to your project", page.MovingStep);
         Assert.Equal("main advanced to 4d90b6f (fast-forward from 9a1c2e3)", page.AdvancedLine);
         Assert.Equal(["5 of 5", "3 of 3", "Nothing"], page.Tiles.Where((_, i) => i != 2).Select(t => t.Value));
         Assert.Equal("spent, limit $15.00", page.Tiles[2].Caption);
@@ -289,7 +289,7 @@ public sealed class FinishDisplayTests
         Assert.False(movedReason.Safe);
         Assert.False(failedReason.Safe);
         Assert.DoesNotContain("command in the details", movedReason.Action, StringComparison.Ordinal); // there is none
-        Assert.Equal("Trunk changed during the final check", movedReason.Title);
+        Assert.Equal("Your project changed during the final check", movedReason.Title); // M3-35: never the branch name
         Assert.True(HandoffText.Reason(moved with { FilesApplied = false }, "trunk").Safe);
     }
 
@@ -329,7 +329,8 @@ public sealed class FinishDisplayTests
 
         var page = DeliveryDisplay.Page(Facts(repo), Now);
 
-        Assert.Equal(["No price found for gpt-5 on openai; spend shows as $0"], page.Unpriced);
+        Assert.Equal(["One AI model has no price list, so its spend shows as $0"], page.Unpriced); // M3-35: no model name on the main path
+        Assert.StartsWith("No price found for ", Assert.Single(page.UnpricedDetails), StringComparison.Ordinal); // review F2: named in details
     }
 
     [Fact]
@@ -340,9 +341,13 @@ public sealed class FinishDisplayTests
 
         var page = ReportDisplay.Page(facts, Now);
 
-        const string line = "No price found for gpt-5 on openai; spend shows as $0";
+        const string line = "One AI model has no price list, so its spend shows as $0";
         Assert.Contains(page.Worth, w => w.Text == line && w.Info);
         Assert.Contains(line, ReportDisplay.Markdown(page, facts), StringComparison.Ordinal);
+        // M3-35 review F2: the model is named behind Show details and in the saved file.
+        var named = Assert.Single(page.UnpricedDetails);
+        Assert.StartsWith("No price found for ", named, StringComparison.Ordinal);
+        Assert.Contains("## " + FinishText.NoPriceHeading + "\n\n- " + named, ReportDisplay.Markdown(page, facts), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -353,7 +358,7 @@ public sealed class FinishDisplayTests
         var page = ReportDisplay.Page(Facts(repo), Now);
 
         Assert.True(page.Ready);
-        Assert.Equal("Export invoices as CSV is done and on your main branch", page.Headline);
+        Assert.Equal("Export invoices as CSV is done and in your project", page.Headline);
         Assert.Equal(FinishText.ReportBodyProven, page.Lede);
         Assert.Equal(("7 h 30 min", FinishText.FromPlanToDelivery), (page.Tiles[3].Value, page.Tiles[3].Caption));
         Assert.Equal([FinishText.YouApprovedPlan, FinishText.Retried(1), FinishText.DeliveredEvent], page.Events.Select(e => e.Title));
@@ -408,7 +413,7 @@ public sealed class FinishDisplayTests
         Assert.True(saved.IsSuccess);
         Assert.Equal(Path.Combine(repo.Root, ".kodemancer", "reports", "012.md"), saved.Value);
         var text = File.ReadAllText(saved.Value);
-        Assert.StartsWith("# Export invoices as CSV is done and on your main branch\n", text, StringComparison.Ordinal);
+        Assert.StartsWith("# Export invoices as CSV is done and in your project\n", text, StringComparison.Ordinal);
         Assert.Contains("`npm run typecheck` exit 0, 6.1 s", text, StringComparison.Ordinal);
         Assert.False(File.Exists(saved.Value + ".tmp"));
     }
@@ -436,11 +441,11 @@ public sealed class FinishDisplayTests
         var snapshot = AppFixtures.Read(done);
 
         Assert.True(lane.AtFinalCheck);
-        Assert.Equal(["No price found for gpt-5 on openai; spend shows as $0"], lane.NoPrice);
+        Assert.Equal(["One AI model has no price list, so its spend shows as $0"], lane.NoPrice);
+        Assert.Equal(["No price found for gpt-5 on openai; spend shows as $0"], lane.NoPriceDetails);
         Assert.StartsWith("Last delivered: Export invoices as CSV · 5 tasks · $", BoardDisplay.LastDelivered(snapshot.LastDelivered!), StringComparison.Ordinal);
-        Assert.EndsWith(" · main advanced to 4d90b6f", BoardDisplay.LastDelivered(snapshot.LastDelivered!), StringComparison.Ordinal);
-        // F-03: the feature's own base branch, not the branch checked out now.
-        Assert.EndsWith(" · trunk advanced to 4d90b6f", BoardDisplay.LastDelivered(snapshot.LastDelivered! with { BaseBranch = "trunk" }), StringComparison.Ordinal);
+        Assert.EndsWith(" · added to your project", BoardDisplay.LastDelivered(snapshot.LastDelivered!), StringComparison.Ordinal); // M3-35: no branch or SHA
+        Assert.DoesNotContain("trunk", BoardDisplay.LastDelivered(snapshot.LastDelivered! with { BaseBranch = "trunk" }), StringComparison.Ordinal);
         using var held = AppFixtures.FinalFailed();
         Assert.EndsWith(" · " + FinishText.HeldShort("main"), BoardDisplay.LastDelivered(AppFixtures.Read(held).LastDelivered!), StringComparison.Ordinal);
     }

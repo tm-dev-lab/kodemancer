@@ -44,13 +44,14 @@ public sealed partial class Scenes
         }, act: app =>
         {
             app.WaitForReport("board", "T03:Building");
-            app.WaitUntil(() => app.BoundsOf("No price found for qwen3-coder on local") is not null,
-                () => "the no-price sentence is not on the lane");
+            app.WaitUntil(() => app.BoundsOf("One AI model has no price list") is not null,
+                () => "the no-price sentence is not on the lane"); // M3-35: one plain line; the model is in the details
             app.Press("Show spend details");
         }, settle: app =>
         {
             app.WaitUntil(() => app.BoundsOf("gpt-5 742k") is not null, () => "tokens per model never showed");
-            app.WaitUntil(() => app.BoundsOf("1 line of the spend log could not be read") is not null, () => "the skipped line is not said");
+            app.WaitUntil(() => app.BoundsOf("1 line of the spending record could not be read") is not null, () => "the skipped line is not said");
+            app.WaitUntil(() => app.BoundsOf("No price found for qwen3-coder on local") is not null, () => "the model with no price is not in the details");
         });
 
     /// <summary>The model call a run appends: T03's executor on gpt-5, $0.48.</summary>

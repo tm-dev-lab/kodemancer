@@ -106,14 +106,17 @@ public sealed record LaneDisplay(
     /// <summary>M3-09: the spend log's unreadable lines, said behind Show details; null when every line was read.</summary>
     public string? SkippedNote { get; init; }
 
-    /// <summary>M3-09 (M3-27): one plain sentence per model with no price, always shown (never only behind details).</summary>
+    /// <summary>M3-09 (M3-27): a plain line when a model has no price, always shown (never only behind details); M3-35: no model name.</summary>
     public IReadOnlyList<string> NoPrice { get; init; } = [];
+
+    /// <summary>M3-35: which model on which AI service has no price, behind Show details.</summary>
+    public IReadOnlyList<string> NoPriceDetails { get; init; } = [];
 
     /// <summary>M3-09: the spend log could not be read (the last figures stay), with its code; null when it was read.</summary>
     public string? SpendProblem { get; init; }
 
     /// <summary>M3-09: Show details has something to show.</summary>
-    public bool HasSpendDetails => ModelLines.Count > 0 || SkippedNote is not null || SpendProblem is not null;
+    public bool HasSpendDetails => ModelLines.Count > 0 || NoPriceDetails.Count > 0 || SkippedNote is not null || SpendProblem is not null;
 
     /// <summary>M3-13: every planned task is delivered: the lane links to the final check.</summary>
     public bool AtFinalCheck { get; init; }
@@ -172,7 +175,8 @@ public static class BoardDisplay
             Warn = Warns(lane.Spend.Fraction),
             ModelLines = lane.TokensPerModel.Select(SpendText.ModelLine).ToList(),
             SkippedNote = lane.Spend.SkippedLines > 0 ? SpendText.Skipped(lane.Spend.SkippedLines) : null,
-            NoPrice = lane.Unpriced.Select(SpendText.NoPrice).ToList(),
+            NoPrice = SpendText.NoPricePlain(lane.Unpriced),
+            NoPriceDetails = lane.Unpriced.Select(SpendText.NoPrice).ToList(),
             SpendProblem = lane.Problems.LastOrDefault(p => p.File?.EndsWith(".spend.jsonl", StringComparison.Ordinal) == true) is { } bad
                 ? SpendText.Unreadable(bad.Code) : null,
             AtFinalCheck = lane.AtFinalCheck,
@@ -180,23 +184,24 @@ public static class BoardDisplay
     }
 
     /// <summary>
-    /// Slice S6's line under "No feature is running": "Last delivered: Export invoices as CSV · 5 tasks · $9.84 · main advanced
-    /// to 4d90b6f"; the spend is left out when unknown, the branch part when main was left as it was.
+    /// Slice S6's line under "No feature is running": "Last delivered: Export invoices as CSV · 5 tasks · $9.84 · added to your
+    /// project"; the spend is left out when unknown (M3-35: no branch name or commit).
     /// </summary>
     /// <remarks>Review F-03: the branch named is the feature's own base branch (<see cref="DeliveredFeature.BaseBranch"/>), never the one checked out now.</remarks>
     public static string LastDelivered(DeliveredFeature feature)
     {
         ArgumentNullException.ThrowIfNull(feature);
-        var branch = feature.BaseBranch ?? "main";
+        var branch = feature.BaseBranch ?? "main"; // only the held words use it (M3-33 rewrites them)
         var parts = new List<string> { BoardText.LastDeliveredPrefix + feature.Title, BoardText.Tasks(feature.Tasks) };
         if (feature.Usd is { } usd)
             parts.Add(BoardText.Usd(usd));
-        if (feature.Handoff is { IsDelivered: true, Tip: { } tip })
-            parts.Add(Finish.FinishText.MainAdvanced(branch, tip, null));
+        // M3-35: "your project", never a branch name or a commit on the main path (the held words are M3-33's).
+        if (feature.Handoff is { IsDelivered: true })
+            parts.Add(Finish.FinishText.AddedToYourProject);
         else if (feature.Handoff is { IsHeld: true })
             parts.Add(Finish.FinishText.HeldShort(branch));
         else if (feature.Handoff is { IsDelivered: false })
-            parts.Add(Finish.FinishText.LeftAsItWas(branch));
+            parts.Add(Finish.FinishText.NotAddedYet);
         return ShellText.Join(parts);
     }
 

@@ -31,8 +31,7 @@ public sealed class IntakeViewModelTests : IDisposable
         Assert.Equal("board:intake-offer", shell.SceneState);
         Assert.Empty(intake.Runs); // opening never spends (owner)
         Assert.Equal("Let Kodemancer get to know ledgerly first", shell.Intake.Title);
-        Assert.Equal(("About 1 minute", "never more than $2.00"), (shell.Intake.MinutesTile, shell.Intake.UsdSub));
-        Assert.StartsWith("About $", shell.Intake.UsdTile, StringComparison.Ordinal);
+        Assert.Equal("you see what it spends while it reads", shell.Intake.SpendSub); // M3-35: no time or cost guessed
         Assert.Contains("3 rule files in .cursor/rules", shell.Intake.NotesSub, StringComparison.Ordinal);
         Assert.Contains("CLAUDE.md", shell.Intake.NotesSub, StringComparison.Ordinal);
         Assert.Equal(string.Empty, shell.Intake.DirtyLine);
@@ -65,7 +64,7 @@ public sealed class IntakeViewModelTests : IDisposable
         await shell.OpenPathAsync(repo.Root);
         shell.Intake.ConnectServiceCommand.Execute(null);
 
-        intake.Change = o => o with { Binding = null, Model = ScriptedIntake.SceneModel, Connection = "Anthropic", Priced = true, Usd = 0.55m };
+        intake.Change = o => o with { Binding = null, Model = ScriptedIntake.SceneModel, Connection = "Anthropic", Priced = true };
         shell.Navigate(ShellPage.Board);
         await shell.Intake.Settled;
 
@@ -119,7 +118,7 @@ public sealed class IntakeViewModelTests : IDisposable
         Assert.Equal("board:intake-running", shell.SceneState);
         Assert.Equal([StepState.Done, StepState.Done, StepState.Done, StepState.Now, StepState.Todo], shell.Intake.Steps.Select(s => s.State));
         Assert.Equal("Reading the code, folder by folder", shell.Intake.Steps[3].Text);
-        Assert.Equal("1:52 · $0.41 so far, limit $2.00", shell.Intake.RunStatus);
+        Assert.Equal("1:52 · $0.41 spent", shell.Intake.RunStatus); // M3-35: no limit unless the person set one
         Assert.Equal(0.6, shell.Intake.Progress, 3);
 
         shell.Intake.StopCommand.Execute(null);
@@ -130,6 +129,21 @@ public sealed class IntakeViewModelTests : IDisposable
         Assert.StartsWith(IntakeCodes.Stopped, shell.Intake.EndCode, StringComparison.Ordinal);
         Assert.Single(intake.Runs);
         Assert.Null(intake.Runs[0].Focus);
+    }
+
+    [Fact]
+    public async Task Offer_PersonsOwnLimit_IsTheOnlyLimitShown_M3_35()
+    {
+        using var repo = AppFixtures.Ledgerly();
+        var intake = new FakeIntake { Change = o => o with { Cap = 15m }, Progress = [new(IntakeStep.ReadCode, 0.41m)] };
+        using var shell = Shell(intake);
+        await shell.OpenPathAsync(repo.Root);
+
+        Assert.Equal("it stops at your spending limit of $15.00", shell.Intake.SpendSub);
+        var running = shell.Intake.AnalyzeCommand.ExecuteAsync(null);
+        Assert.EndsWith("$0.41 spent, limit $15.00", shell.Intake.RunStatus, StringComparison.Ordinal);
+        shell.Intake.StopCommand.Execute(null);
+        await running;
     }
 
     [Fact]
@@ -154,7 +168,7 @@ public sealed class IntakeViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Large_OffersOnePartAtATime_WithEverythingOverTheLimit()
+    public async Task Large_OffersOnePartAtATime_ByFileCount_WithNoCost_M3_35()
     {
         using var repo = AppFixtures.Ledgerly();
         var intake = new FakeIntake
@@ -162,8 +176,7 @@ public sealed class IntakeViewModelTests : IDisposable
             Change = o => o with
             {
                 Large = true,
-                Usd = 5.10m,
-                Parts = [new PartOffer("api", 2140, 1.04m, 3), new PartOffer("web", 3310, 1.18m, 4)],
+                Parts = [new PartOffer("api", 2140), new PartOffer("web", 3310)],
             },
         };
         using var shell = Shell(intake);
@@ -171,7 +184,8 @@ public sealed class IntakeViewModelTests : IDisposable
 
         Assert.Equal("board:intake-large", shell.SceneState);
         Assert.Equal(["api", "web", "Everything"], shell.Intake.Parts.Select(p => p.Name));
-        Assert.Equal(("about $1", "$5.20 – $8.20, over your limit"), (shell.Intake.Parts[0].Cost, shell.Intake.Parts[2].Cost));
+        Assert.Equal(["2,140 files", "3,310 files", "2 parts"], shell.Intake.Parts.Select(p => p.Size));
+        Assert.Equal("api, 2,140 files", shell.Intake.Parts[0].Spoken);
         Assert.Equal("Analyze api", shell.Intake.AnalyzePartText);
 
         shell.Intake.ChoosePart(shell.Intake.Parts[1]);

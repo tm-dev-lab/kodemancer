@@ -66,7 +66,7 @@ public sealed class IntakeReviewRound1Tests : IDisposable
     public async Task Ended_UnpricedModel_SaysNoPriceFound_NeverNothingWasSpent_F03()
     {
         using var repo = AppFixtures.Ledgerly();
-        var intake = new FakeIntake { Change = o => o with { Binding = null, Model = "qwen3-coder", Connection = "local", Priced = false, Usd = null } };
+        var intake = new FakeIntake { Change = o => o with { Binding = null, Model = "qwen3-coder", Connection = "local", Priced = false } };
         using var shell = Shell(intake);
         await shell.OpenPathAsync(repo.Root);
 
@@ -74,8 +74,26 @@ public sealed class IntakeReviewRound1Tests : IDisposable
         intake.End(new IntakeRunResult(IntakeEnd.Failed, IntakeCodes.Failed, null, 0m) { Unpriced = true });
         await running;
 
-        Assert.EndsWith("No price found for qwen3-coder on local; spend shows as $0.", shell.Intake.EndBody, StringComparison.Ordinal);
+        Assert.EndsWith("Cost not known: this AI service has no price list.", shell.Intake.EndBody, StringComparison.Ordinal); // M3-35: plain line
         Assert.DoesNotContain("Nothing was spent", shell.Intake.EndBody, StringComparison.Ordinal);
+        // M3-35 review F2: the model is still named, behind Show details.
+        Assert.StartsWith("No price found for qwen3-coder on local", shell.Intake.EndCode, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ended_OutOfStepsOnAProjectWithParts_SuggestsOnePartAtATime_M3_35()
+    {
+        using var repo = AppFixtures.Ledgerly();
+        var intake = new FakeIntake { Change = o => o with { Parts = [new PartOffer("web", 40), new PartOffer("api", 30)] } };
+        using var shell = Shell(intake);
+        await shell.OpenPathAsync(repo.Root);
+
+        var running = shell.Intake.AnalyzeCommand.ExecuteAsync(null);
+        intake.End(new IntakeRunResult(IntakeEnd.Failed, IntakeCodes.ProfileNotWritten, null, 0.20m));
+        await running;
+
+        Assert.Equal(IntakeText.FailedTitle, shell.Intake.EndTitle);
+        Assert.StartsWith(IntakeText.OutOfStepsBody, shell.Intake.EndBody, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -91,8 +109,8 @@ public sealed class IntakeReviewRound1Tests : IDisposable
         await running;
 
         Assert.EndsWith("At least $0.41 was spent; the full amount is not known.", shell.Intake.EndBody, StringComparison.Ordinal);
-        Assert.Equal("What was spent is not known.", IntakeText.EndedCost(null, false, null, null, 0m));
-        Assert.Equal("Nothing was spent.", IntakeText.EndedCost(0m, false, null, null, 0m));
+        Assert.Equal("What was spent is not known.", IntakeText.EndedCost(null, false, 0m));
+        Assert.Equal("Nothing was spent.", IntakeText.EndedCost(0m, false, 0m));
     }
 
     [Fact]

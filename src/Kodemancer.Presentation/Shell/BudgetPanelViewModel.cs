@@ -21,7 +21,7 @@ public sealed partial class BudgetPanelViewModel : ObservableObject
         Raise = raise ?? throw new ArgumentNullException(nameof(raise));
         var lane = item.Lane;
         var limit = NeedsYouList.Limit(lane);
-        Title = NeedsYouText.PassLimit(limit, list: false);
+        Title = NeedsYouText.StoppedByLimit(limit, list: false);
         Spent = ShellText.Usd(lane?.Spend.Usd ?? 0m);
         OfLimit = limit is null ? string.Empty : NeedsYouText.SpentOf + " " + limit;
         Fraction = lane?.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : null;
@@ -46,10 +46,10 @@ public sealed partial class BudgetPanelViewModel : ObservableObject
 
     public string Key => Item.Key;
 
-    /// <summary>"This feature is about to pass its $15.00 spending limit".</summary>
+    /// <summary>"This feature was stopped by its $15.00 spending limit".</summary>
     public string Title { get; }
 
-    public string Body { get; } = NeedsYouText.StoppedBeforeOver;
+    public string Body { get; } = NeedsYouText.StoppedAtLimit;
 
     /// <summary>"$14.62" (tabular figures); M3-09: follows the live spend (<see cref="Follow"/>).</summary>
     [ObservableProperty]
@@ -98,9 +98,10 @@ public sealed partial class BudgetPanelViewModel : ObservableObject
 
     public bool IsResolved => Outcome is not null;
 
-    /// <summary>Show details: the task and the engine's words (the per-task spend is on the card).</summary>
+    /// <summary>Show details: the task, the engine's words and (M3-35 review F2) each model with no price, named.</summary>
     public IReadOnlyList<string> Details => Item.Item?.Facts is { } facts
-        ? [NeedsYouText.TaskLine(facts.TaskTitle), .. facts.Detail is { Length: > 0 } d ? new[] { d } : [], Item.Item.Code]
+        ? [NeedsYouText.TaskLine(facts.TaskTitle), .. facts.Detail is { Length: > 0 } d ? new[] { d } : [], Item.Item.Code,
+            .. Item.Lane?.Unpriced.Select(SpendText.NoPrice) ?? []]
         : [];
 
     public event Action<BudgetPanelViewModel>? Answered;
@@ -117,7 +118,7 @@ public sealed partial class BudgetPanelViewModel : ObservableObject
             NoPrice = noPrice;
     }
 
-    private static List<string> NoPriceOf(LaneView? lane) => lane?.Unpriced.Select(SpendText.NoPrice).ToList() ?? [];
+    private static List<string> NoPriceOf(LaneView? lane) => lane is null ? [] : SpendText.NoPricePlain(lane.Unpriced).ToList();
 
     [RelayCommand]
     private void NotNow() => Deferred = true;

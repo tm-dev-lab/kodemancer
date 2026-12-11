@@ -82,6 +82,9 @@ public sealed record DeliveryPage(
 
     public bool HasUnpriced => Unpriced.Count > 0;
 
+    /// <summary>M3-35 review F2: M3-27's sentence per model ("No price found for m on c; …"), behind Show details.</summary>
+    public IReadOnlyList<string> UnpricedDetails { get; init; } = [];
+
     /// <summary>M3-13 review F-05: finished with no final check (no overall goals, or none ran): no "See the final check" link.</summary>
     public bool NoFinalCheck { get; init; }
 
@@ -105,25 +108,22 @@ public static class DeliveryDisplay
         var crumb = at is { } when ? FinishText.FinishedAt(facts.Title, when.ToLocalTime()) : facts.Title;
         var headline = stage switch
         {
-            DeliveryStage.Delivered => FinishText.OnYourMain(facts.Title, branch),
+            DeliveryStage.Delivered => FinishText.InYourProject(facts.Title),
             DeliveryStage.Held => FinishText.NotOnYourBranch(facts.Title, branch),
             _ => FinishText.IsFinished(facts.Title),
         };
-        var lede = stage switch
-        {
-            DeliveryStage.Delivered when handoff!.Code == Core.Delivery.Runner.HandoffCodes.AdvancedCheckout => FinishText.CopyAlsoUpdated(branch),
-            DeliveryStage.Delivered or DeliveryStage.LeftAsIs or DeliveryStage.Held => FinishText.NothingPushed,
-            _ => string.Empty,
-        };
-        if (facts.NoFinalCheck && lede.Length > 0)
-            lede = FinishText.NoCheckLede(facts.Goals.Count == 0) + " " + lede;
+        // M3-35 (B19): the push sentence lives only in the report.
+        var lede = stage == DeliveryStage.Delivered && handoff!.Code == Core.Delivery.Runner.HandoffCodes.AdvancedCheckout
+            ? FinishText.FolderUpdated : string.Empty;
+        if (facts.NoFinalCheck && stage is DeliveryStage.Delivered or DeliveryStage.LeftAsIs or DeliveryStage.Held)
+            lede = (FinishText.NoCheckLede(facts.Goals.Count == 0) + " " + lede).TrimEnd();
         var left = stage is DeliveryStage.LeftAsIs or DeliveryStage.Held;
         var reason = left ? HandoffText.Reason(handoff!, branch) : null;
         var integration = WorktreeLayout.IntegrationBranch(facts.SpecId);
         var (title, body) = stage switch
         {
             DeliveryStage.NotYet => (FinishText.NotDeliveredYet, FinishText.NotDeliveredYetBody),
-            DeliveryStage.Putting => (FinishText.PuttingOnBranch(branch), FinishText.UsuallyFast),
+            DeliveryStage.Putting => (FinishText.PuttingInProject, FinishText.InProgress),
             _ => (string.Empty, string.Empty),
         };
         return new DeliveryPage(stage, crumb, headline, stage == DeliveryStage.Delivered && AllMet(facts), lede, Tiles(facts),
@@ -133,7 +133,8 @@ public static class DeliveryDisplay
             reason, stage == DeliveryStage.LeftAsIs ? handoff!.InTheWay : [], left ? handoff!.Command : null,
             left ? handoff!.RunIn : null, handoff is { IsDelivered: false } h ? FinishText.Code(h.Code) : string.Empty,
             title, body) {
-            MovingStep = FinishText.StepMoving(branch),
+            MovingStep = FinishText.StepMoving,
+            UnpricedDetails = UnpricedDetailsOf(facts),
             NoFinalCheck = facts.NoFinalCheck,
             HeldNotChecked = handoff?.Code == Core.Delivery.Runner.HandoffCodes.HeldNotChecked,
             Running = facts.Running,
@@ -193,8 +194,15 @@ public static class DeliveryDisplay
         return new DeliveredRow(t.Title, usd, t.IsDelivered, string.Join(", ", new[] { t.Title, t.IsDelivered ? FinishText.DeliveredWord : FinishText.NotDeliveredWord, usd }.OfType<string>()));
     }).ToList();
 
-    /// <summary>M3-27's line wherever spend shows: one per model and connection that spent without a price.</summary>
+    /// <summary>M3-27's line wherever spend shows; M3-35: one plain line on the page (the models are named by <see cref="UnpricedDetailsOf"/>).</summary>
     public static IReadOnlyList<string> Unpriced(FinishFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        return Shell.SpendText.NoPricePlain(facts.Unpriced);
+    }
+
+    /// <summary>M3-35 review F2: one sentence per model with no price, for Show details (Delivery, the report and its file).</summary>
+    public static IReadOnlyList<string> UnpricedDetailsOf(FinishFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
         return facts.Unpriced.Select(Shell.SpendText.NoPrice).ToList();

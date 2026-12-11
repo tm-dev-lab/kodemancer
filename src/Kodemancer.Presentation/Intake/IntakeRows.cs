@@ -13,13 +13,13 @@ public enum IntakeMode
     /// <summary>"Let Kodemancer get to know … first" (with the no-service inset when no AI service is ready).</summary>
     Offer,
 
-    /// <summary>A large repository or monorepo: one part at a time, each with a rough cost (IntakeEdges B).</summary>
+    /// <summary>A large repository or monorepo: one part at a time, each with its file count (IntakeEdges B; M3-35: no cost).</summary>
     Large,
 
     /// <summary>Git is in the middle of something: explained, Check again (IntakeEdges C).</summary>
     Git,
 
-    /// <summary>The analysis runs: five plain steps, the time and the money against the limit, Stop.</summary>
+    /// <summary>The analysis runs: five plain steps, the time and what was spent, Stop.</summary>
     Running,
 
     /// <summary>The analysis ended without a summary (stopped, limit, failed): what happened and Analyze again.</summary>
@@ -50,16 +50,16 @@ public sealed record IntakeStepRow(IntakeStep Step, string Text, StepState State
     public bool IsTodo => State == StepState.Todo;
 }
 
-/// <summary>A part of a large repository (or Everything): its name, size and rough cost; <see cref="Over"/> is over the limit.</summary>
-public sealed record IntakePartRow(string? Folder, string Name, string Size, string Cost, bool Over)
+/// <summary>A part of a large repository (or Everything): its name and size (M3-35: no cost guessed).</summary>
+public sealed record IntakePartRow(string? Folder, string Name, string Size)
 {
     public bool IsEverything => Folder is null;
 
     /// <summary>The row's radio button is the chosen one.</summary>
     public bool Chosen { get; init; }
 
-    /// <summary>Narrator's name for the row: "web, 3,310 files, about $1.20".</summary>
-    public string Spoken => Name + ", " + Size + ", " + Cost;
+    /// <summary>Narrator's name for the row: "web, 3,310 files".</summary>
+    public string Spoken => Name + ", " + Size;
 }
 
 /// <summary>A file of notes for other AI tools, as the details list it: its path and its size in words.</summary>

@@ -47,7 +47,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- S3: the folder is not a Git repository (or sits inside one). -->
+                <!-- S3: the folder is not a Git repository (or sits inside one); M3-35: the code behind Show details. -->
                 <Border Style="{StaticResource KmCardStyle}" BorderBrush="{ThemeResource KmErrorBrush}"
                         Margin="0,24,0,0" Padding="18,16,18,16"
                         Visibility="{x:Bind local:Ui.ShowNotGit(ViewModel.Failure), Mode=OneWay}">
@@ -60,7 +60,7 @@
                                 <Run FontFamily="{StaticResource KmMonoFontFamily}" FontSize="15" FontWeight="Medium" x:Name="NotGitPathRun" /><Run x:Name="NotGitSuffixRun" />
                             </TextBlock>
                         </StackPanel>
-                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind shell:ShellText.NotGitBody}" />
+                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind shell:ShellText.NotGitBody}" />
                         <TextBlock Style="{StaticResource KmMutedTextStyle}" Text="{x:Bind shell:ShellText.NotGitOffer}"
                                    Visibility="{x:Bind local:Ui.Show(ViewModel.Failure.CanCreateGit), Mode=OneWay}" />
                         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
@@ -80,8 +80,10 @@
                                 </StackPanel>
                             </Button>
                         </StackPanel>
-                        <TextBlock Style="{StaticResource KmCodeTextStyle}" HorizontalAlignment="Right"
-                                   Text="{x:Bind ViewModel.Failure.Code, Mode=OneWay}" />
+                        <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                            <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.Failure.Code, Mode=OneWay}" />
+                        </Expander>
                     </StackPanel>
                 </Border>
 
@@ -95,8 +97,10 @@
                         <TextBlock Style="{StaticResource KmMonoTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.Failure.Path, Mode=OneWay}" />
                         <Button Style="{StaticResource KmPrimaryButtonStyle}" Margin="0,4,0,0" Command="{x:Bind ViewModel.OpenProjectCommand}"
                                 Content="{x:Bind shell:ShellText.ChooseAnotherFolder}" />
-                        <TextBlock Style="{StaticResource KmCodeTextStyle}" HorizontalAlignment="Right"
-                                   Text="{x:Bind ViewModel.Failure.Code, Mode=OneWay}" />
+                        <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                            <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.Failure.Code, Mode=OneWay}" />
+                        </Expander>
                     </StackPanel>
                 </Border>
 

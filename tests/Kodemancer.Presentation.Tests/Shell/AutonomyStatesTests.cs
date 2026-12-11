@@ -173,7 +173,7 @@ public sealed class AutonomyStatesTests
         Assert.DoesNotContain(snapshot.Queue, q => q.SpecId is "012" or "011");
         Assert.Empty(snapshot.Problems);
         Assert.Equal("invoicer · 1 being built · 1 stopped · 1 in line · 1 needs you", BoardHeader.Subtitle(view));
-        Assert.Equal("Spending limit reached · Export invoices as CSV", NeedsYouSummary.For(view).Text);
+        Assert.Equal("Stopped by its spending limit · Export invoices as CSV", NeedsYouSummary.For(view).Text);
     }
 
     private const string RunnerCodesSpecBudget = "spec_budget";
@@ -186,7 +186,7 @@ public sealed class AutonomyStatesTests
         var board = Board(view);
 
         var row = Assert.Single(board.Parked);
-        Assert.Equal(("Export invoices as CSV", "Reached its $15.00 spending limit · 2 of 5 delivered · the work so far is kept", ParkedTone.Budget),
+        Assert.Equal(("Export invoices as CSV", "Stopped by its $15.00 spending limit · 2 of 5 delivered · the work so far is kept", ParkedTone.Budget),
             (row.Title, row.Reason, row.Tone));
         Assert.Equal(("Raise the limit", true, "T03", 15.02m, 15.00m), (row.Action, row.ActionEnabled, row.WaitingTask, row.SpentUsd, row.LimitUsd));
         Assert.Equal("Raise the limit for Export invoices as CSV", row.ActionName);

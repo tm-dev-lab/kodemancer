@@ -74,6 +74,9 @@ public sealed partial class HostSetupViewModel : ObservableObject, IDisposable
 
     public bool OneCommand => Commands.Count == 1;
 
+    /// <summary>M3-35: the disclosure over the commands ("Show the 4 commands to run").</summary>
+    public string CommandsHeader => HostSetupText.ShowCommands(Commands.Count);
+
     /// <summary>Step 2's words: one command or several.</summary>
     public string StepRun => OneCommand ? HostSetupText.StepRunOne : HostSetupText.StepRun;
 

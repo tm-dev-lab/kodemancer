@@ -80,7 +80,7 @@ public sealed class FinishNoCheckTests
         var page = ReportDisplay.Page(facts, Now);
         var md = ReportDisplay.Markdown(page, facts);
 
-        Assert.Equal("Export invoices as CSV is finished and on your main branch, without a final check", page.Headline);
+        Assert.Equal("Export invoices as CSV is finished and in your project, without a final check", page.Headline);
         Assert.False(page.AllMet);
         Assert.Equal(3, page.Tiles.Count);
         Assert.Equal(FinishText.FromPlanToDelivery, page.Tiles[^1].Caption);

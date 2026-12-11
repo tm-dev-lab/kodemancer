@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  S3b: "Create a Git repository in notes?" shows the two exact commands before anything runs; Create repository runs
+  S3b: "Create a Git repository in notes?" says in plain words what happens, with the two exact commands behind Show details
+  (M3-35), before anything runs; Create repository runs
   them (GitRepositoryCreator). When Git has no name or email, the panel below replaces the steps (S3b inset): the lines
   to run with Copy, Try again and Cancel, and the code git_identity_missing. Kodemancer never sets the identity.
   When git init worked but the first commit did not (no frame), the dialog says so in plain words, Git's reason and the
@@ -26,60 +27,74 @@
             <StackPanel Padding="24,24,24,20" Spacing="16" Visibility="{x:Bind local:Ui.Hide(ViewModel.IdentityMissing), Mode=OneWay}">
                 <TextBlock Style="{StaticResource KmPageTitleStyle}" TextWrapping="Wrap"
                            Text="{x:Bind ViewModel.CreateGitTitle, Mode=OneWay}" AutomationProperties.HeadingLevel="Level2" />
-                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13.5">
-                    <Run x:Name="CreateGitInRun" /><Run FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12.5" Foreground="{ThemeResource KmTextBrush}" x:Name="CreateGitPathRun" /><Run x:Name="CreateGitRunsRun" />
-                </TextBlock>
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="22" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource KmStepNumberStyle}">
-                        <TextBlock Style="{StaticResource KmKeycapTextStyle}" FontSize="11" FontWeight="SemiBold" Text="1" />
-                    </Border>
-                    <StackPanel Grid.Column="1" Spacing="6">
-                        <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" Text="{x:Bind shell:ShellText.CreateGitStep1}" />
-                        <Border Style="{StaticResource KmCommandBoxStyle}">
-                            <TextBlock Style="{StaticResource KmMonoTextStyle}" VerticalAlignment="Center" IsTextSelectionEnabled="True"
-                                       Text="git init" />
-                        </Border>
-                    </StackPanel>
-                </Grid>
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="22" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource KmStepNumberStyle}">
-                        <TextBlock Style="{StaticResource KmKeycapTextStyle}" FontSize="11" FontWeight="SemiBold" Text="2" />
-                    </Border>
-                    <StackPanel Grid.Column="1" Spacing="6">
-                        <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" Text="{x:Bind shell:ShellText.CreateGitStep2}" />
-                        <Border Style="{StaticResource KmCommandBoxStyle}">
-                            <TextBlock Style="{StaticResource KmMonoTextStyle}" VerticalAlignment="Center" IsTextSelectionEnabled="True"
-                                       Text="git commit --allow-empty -m &quot;Initial commit&quot;" />
-                        </Border>
-                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind shell:ShellText.CreateGitAuthor}" />
-                    </StackPanel>
-                </Grid>
-                <Border Background="{ThemeResource KmInfoSubtleBrush}" CornerRadius="6" Padding="12,10,12,10">
-                    <Grid ColumnSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Style="{StaticResource KmIconStyle}" Glyph="&#xE946;" Foreground="{ThemeResource KmInfoBrush}"
-                                  VerticalAlignment="Top" Margin="0,2,0,0" />
-                        <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13">
-                            <Run x:Name="NothingElseRun" /><Run FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12.5" Text=".kodemancer" /><Run x:Name="LaterRun" />
+                <!-- M3-35: plain words first; the two commands, the author line and the folder notes behind Show details. -->
+                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind shell:ShellText.CreateGitPlain}" />
+                <Expander Header="{x:Bind shell:ShellText.CreateGitDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="{x:Bind shell:ShellText.CreateGitDetails}">
+                    <StackPanel Spacing="16">
+                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13.5">
+                            <Run x:Name="CreateGitInRun" /><Run FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12.5" Foreground="{ThemeResource KmTextBrush}" x:Name="CreateGitPathRun" /><Run x:Name="CreateGitRunsRun" />
                         </TextBlock>
-                    </Grid>
-                </Border>
-                <!-- Any other failure of the two commands (no frame draws it): Git's words and the code. -->
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource KmStepNumberStyle}">
+                                <TextBlock Style="{StaticResource KmKeycapTextStyle}" FontSize="11" FontWeight="SemiBold" Text="1" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" Text="{x:Bind shell:ShellText.CreateGitStep1}" />
+                                <Border Style="{StaticResource KmCommandBoxStyle}">
+                                    <TextBlock Style="{StaticResource KmMonoTextStyle}" VerticalAlignment="Center" IsTextSelectionEnabled="True"
+                                               Text="git init" />
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource KmStepNumberStyle}">
+                                <TextBlock Style="{StaticResource KmKeycapTextStyle}" FontSize="11" FontWeight="SemiBold" Text="2" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" Text="{x:Bind shell:ShellText.CreateGitStep2}" />
+                                <Border Style="{StaticResource KmCommandBoxStyle}">
+                                    <TextBlock Style="{StaticResource KmMonoTextStyle}" VerticalAlignment="Center" IsTextSelectionEnabled="True"
+                                               Text="git commit --allow-empty -m &quot;Initial commit&quot;" />
+                                </Border>
+                                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind shell:ShellText.CreateGitAuthor}" />
+                            </StackPanel>
+                        </Grid>
+                        <Border Background="{ThemeResource KmInfoSubtleBrush}" CornerRadius="6" Padding="12,10,12,10">
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Style="{StaticResource KmIconStyle}" Glyph="&#xE946;" Foreground="{ThemeResource KmInfoBrush}"
+                                          VerticalAlignment="Top" Margin="0,2,0,0" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13">
+                                    <Run x:Name="NothingElseRun" /><Run FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12.5" Text=".kodemancer" /><Run x:Name="LaterRun" />
+                                </TextBlock>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Expander>
+                <!-- Any other failure of the two commands (no frame draws it): one plain line; M3-35: Git's words and the code behind Show details. -->
                 <StackPanel Spacing="4" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.OtherError), Mode=OneWay}">
-                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Foreground="{ThemeResource KmErrorBrush}"
-                               IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Detail(ViewModel.OtherError), Mode=OneWay}" />
-                    <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind local:Ui.Code(ViewModel.OtherError), Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Foreground="{ThemeResource KmErrorBrush}" TextWrapping="Wrap"
+                               Text="{x:Bind shell:ShellText.CreateGitFailed}" />
+                    <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                       Text="{x:Bind local:Ui.Detail(ViewModel.OtherError), Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Code(ViewModel.OtherError), Mode=OneWay}" />
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
                 <!-- The repository exists, its first commit does not (no frame): plain words first, Git's reason behind details. -->
                 <Border BorderBrush="{ThemeResource KmWarningBrush}" BorderThickness="1" CornerRadius="6" Padding="14"

@@ -88,14 +88,12 @@ public sealed partial class IntakeViewModel(IIntake intake, IUiDispatcher dispat
     [ObservableProperty]
     public partial string Title { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// Under "You can stop it at any time" (M3-35: no time or cost guessed): what the person will see while it reads, their
+    /// limit when they set one, or why the spend cannot be known.
+    /// </summary>
     [ObservableProperty]
-    public partial string MinutesTile { get; private set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string UsdTile { get; private set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string UsdSub { get; private set; } = string.Empty;
+    public partial string SpendSub { get; private set; } = string.Empty;
 
     [ObservableProperty]
     public partial string NotesTile { get; private set; } = string.Empty;
@@ -245,10 +243,7 @@ public sealed partial class IntakeViewModel(IIntake intake, IUiDispatcher dispat
     {
         var files = offer.Survey?.Files ?? 0;
         Title = IntakeText.OfferTitle(ProjectName);
-        MinutesTile = IntakeText.AboutMinutes(IntakeEstimate.Minutes(files));
-        (UsdTile, UsdSub) = NeedsService ? (IntakeText.PriceNoService, IntakeText.PriceNoServiceSub)
-            : offer.Usd is { } usd ? (IntakeText.AboutUsd(usd), IntakeText.NeverMore(offer.Cap))
-            : (IntakeText.PriceUnknown, IntakeText.PriceUnknownSub);
+        SpendSub = NeedsService ? IntakeText.PriceNoServiceSub : offer.Priced ? IntakeText.StopSub(offer.Cap) : IntakeText.CostNotKnown;
         (NotesTile, NotesSub) = offer.Notes.Count > 0 ? (IntakeText.NotesTile, IntakeText.NotesTileSub(offer.Notes))
             : (IntakeText.NotesTileNone, IntakeText.NotesTileNoneSub);
         Notes = offer.Notes.Select(n => new IntakeNoteRow(n.Path, IntakeText.NoteFiles(n))).ToList();
@@ -256,12 +251,11 @@ public sealed partial class IntakeViewModel(IIntake intake, IUiDispatcher dispat
         DirtyLine = offer.Health.Changed > 0 ? IntakeText.DirtyLine(offer.Health.Changed) : string.Empty;
         Checklist = Rows(review: false);
         LargeTitle = IntakeText.LargeTitle(files, offer.Parts.Count);
-        var parts = offer.Parts.Select(p => new IntakePartRow(p.Folder, p.Folder, IntakeText.PartFiles(p.Files), IntakeText.PartCost(p.Usd),
-            p.Usd > offer.Cap)).ToList();
-        parts.Add(new IntakePartRow(null, IntakeText.Everything, IntakeText.EverythingParts(offer.Parts.Count),
-            offer.Usd is { } all ? IntakeText.OverLimit(all, all * IntakeEstimate.HighFactor) : IntakeText.PartCost(null), true));
+        // M3-35: the parts by size only (no cost guessed); the biggest part is chosen first, Everything stays last.
+        var parts = offer.Parts.Select(p => new IntakePartRow(p.Folder, p.Folder, IntakeText.PartFiles(p.Files))).ToList();
+        parts.Add(new IntakePartRow(null, IntakeText.Everything, IntakeText.EverythingParts(offer.Parts.Count)));
         Parts = parts;
-        ChoosePart(parts.FirstOrDefault(p => !p.Over) ?? parts[0]);
+        ChoosePart(parts[0]);
     }
 
     /// <summary>A part's radio button: it becomes the one the primary analyzes.</summary>

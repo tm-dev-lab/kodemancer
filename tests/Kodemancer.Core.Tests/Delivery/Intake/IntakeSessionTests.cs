@@ -118,6 +118,17 @@ public sealed class IntakeSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_NoLimitSet_SpendsPastTwoDollars_M3_35()
+    {
+        var big = new Usage(900_000, 1_000, 0, 0, null); // $2.71: the old $2.00 cap is gone (owner: no limit by default)
+        var backend = Script([IntakeFixture.Call("read_file", new { path = "Makefile" }, big), .. Happy()]);
+        var r = await Session(backend, IntakeFixture.Price).RunAsync(new IntakeRequest(_fx.Root), default);
+
+        Assert.Equal(IntakeEnd.Written, r.End);
+        Assert.True(r.Cost.Amount > 2.00m);
+    }
+
+    [Fact]
     public async Task RunAsync_Cap_IsTheLoopBudget_AndWhatWasReadIsKept_M3_23()
     {
         var big = new Usage(900_000, 1_000, 0, 0, null); // $2.71 at $3/$15 per million: over a $2.00 cap

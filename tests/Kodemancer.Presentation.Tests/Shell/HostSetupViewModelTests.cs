@@ -75,6 +75,7 @@ public sealed class HostSetupViewModelTests
         var page = Page();
 
         Assert.Equal("This task needs a change to your computer", page.Heading);
+        Assert.Equal("Show the command to run", page.CommandsHeader);
         Assert.Equal("Export invoices as CSV › Stream large exports in pages of 1,000", page.Breadcrumb);
         Assert.Equal(HostSetupText.ForEveryone, page.Scope);
         Assert.EndsWith(HostSetupText.NeverElevated, page.Why, StringComparison.Ordinal);
@@ -92,6 +93,7 @@ public sealed class HostSetupViewModelTests
         var page = Page("several");
 
         Assert.Equal("This task needs 4 changes to your computer", page.Heading);
+        Assert.Equal("Show the 4 commands to run", page.CommandsHeader); // M3-35: folded behind one disclosure
         Assert.Equal([1, 2, 3, 4], page.Commands.Select(c => c.Number));
         Assert.Equal(("Command 2 of 4", "Copy command 2"), (page.Commands[1].Name, page.Commands[1].CopyName));
         Assert.Equal(HostSetupText.StepRun, page.StepRun);

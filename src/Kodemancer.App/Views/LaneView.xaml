@@ -171,11 +171,14 @@
                                          AutomationProperties.Name="{x:Bind shell:BoardText.SeeFinalCheck}">
                             <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind shell:BoardText.SeeFinalCheck}" />
                         </HyperlinkButton>
-                        <!-- Guided could not be saved (no frame): plain words, the code beside. -->
-                        <StackPanel Orientation="Horizontal" Spacing="10" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.ModeProblem), Mode=OneWay}">
+                        <!-- Guided could not be saved (no frame): plain words; M3-35: the code behind Show details. -->
+                        <StackPanel Spacing="4" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.ModeProblem), Mode=OneWay}">
                             <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}" TextWrapping="Wrap"
                                        Text="{x:Bind shell:AutonomyText.NotWithdrawn}" AutomationProperties.LiveSetting="Polite" />
-                            <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind local:Ui.Code(ViewModel.ModeProblem), Mode=OneWay}" />
+                            <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                      AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                                <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Code(ViewModel.ModeProblem), Mode=OneWay}" />
+                            </Expander>
                         </StackPanel>
                     </StackPanel>
                     <Grid x:Name="HeaderColumns" ColumnSpacing="8" Padding="0,0,0,6" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource KmBorderBrush}" />

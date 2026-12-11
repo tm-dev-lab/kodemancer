@@ -54,12 +54,12 @@ public sealed class IntakeServiceTests : IDisposable
         Assert.NotNull(offer.Binding);
         Assert.True(offer.HasCode);
         Assert.Null(offer.Health.Blocking);
-        Assert.Equal(2.00m, offer.Cap);
+        Assert.Null(offer.Cap); // M3-35: no limit by default
         Assert.False(Directory.Exists(Path.Combine(_box.Repo, ".kodemancer"))); // reading the offer writes nothing
     }
 
     [Fact]
-    public void Read_Priced_EstimatesFromTheCatalog_AndAProjectLimitLowersTheCap()
+    public void Read_Priced_GuessesNoCost_AndTheProjectLimitIsTheCap_M3_35()
     {
         Commit(30, "api");
         Commit(25, "web");
@@ -70,7 +70,6 @@ public sealed class IntakeServiceTests : IDisposable
 
         Assert.Null(offer.Binding);
         Assert.Equal(("claude-sonnet-4-5", true, 1.50m, false), (offer.Model, offer.Priced, offer.Cap, offer.Large));
-        Assert.Equal(0.56m, offer.Usd); // (120,000 + 55 x 100) input and 12,000 output tokens at $3 / $15
         Assert.Equal(["api", "web"], offer.Parts.Select(p => p.Folder));
     }
 

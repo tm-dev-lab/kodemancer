@@ -55,8 +55,8 @@ public static class ReviewText
     public const string Proven = "Proven";
     public const string WhatWasProven = "What was proven";
     public const string CheckedByHand = "for you to check by hand";
-    public const string SameCode = "The code that was tested is exactly the code that was reviewed.";
-    public const string DifferentCode = "The code that was tested is not the code that was reviewed.";
+    public const string SameCode = "Tested and reviewed: the same version.";
+    public const string DifferentCode = "Tested and reviewed: not the same version.";
     public const string TestsPassedNoCount = "Kodemancer ran the tests itself: they passed.";
     public const string NoReceipt = "No receipt was saved with this task, so its test results cannot be shown.";
     public const string ReceiptUnreadable = "This task's receipt could not be read, so its test results cannot be shown.";
@@ -81,7 +81,7 @@ public static class ReviewText
     public const string AnswerNotSaved = "Your answer was not saved. Nothing was changed.";
 
     // Open in editor.
-    public const string NotInFolderYet = "This version is not in your project folder yet. It arrives there when the feature is put on your branch.";
+    public const string NotInFolderYet = "This version is not in your project folder yet. It arrives there when the feature is added to your project.";
     public const string CouldNotOpen = "Windows could not open this file.";
     public const string CouldNotCheck = "Could not check whether this version is in your project folder, so nothing was opened.";
 

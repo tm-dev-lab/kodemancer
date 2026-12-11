@@ -35,19 +35,12 @@ public static partial class FinishText
 
     public const string FailsDeclined = "A test fails on the finished work";
 
-    public static string AllMetGoingOn(string branch) => $"Kodemancer is putting the feature on your {branch} branch.";
+    public const string AllMetGoingOn = "Kodemancer is adding the feature to your project."; // M3-35 (B19)
 
-    public static string PuttingOnBranch(string branch) => $"Putting the feature on {branch}";
+    public const string PuttingInProject = "Adding the feature to your project"; // M3-35 (B19)
 
-    public static string OnBranch(string branch) => $"on {branch}";
-
-    /// <summary>The Putting card's middle step, naming the feature's own base branch.</summary>
-    public static string StepMoving(string branch) => $"Moving {branch} forward";
-
-    /// <summary>Delivered while the base branch was checked out: the files there moved with it.</summary>
-    public static string CopyAlsoUpdated(string branch) => $"Your copy of {branch} was updated too. Nothing was pushed to GitHub or any other server.";
-
-    public static string LeftAsItWas(string branch) => $"{branch} left as it was";
+    /// <summary>The Putting card's middle step.</summary>
+    public const string StepMoving = "Adding it to your project"; // M3-35 (B19)
 
     // F-01: goals that were never judged, because a test failed first (the reviewer runs only after every test passes).
     public const string NotCheckedWord = "Not checked";
@@ -111,8 +104,8 @@ public static partial class FinishText
     public static string NoCheckLede(bool noGoals) => noGoals ? "No final check: the plan has no overall goals." : "No final check ran, so the overall goals are not proven.";
 
     public static string NoCheckHeadline(string feature, bool onBranch, string branch) => onBranch
-        ? $"{feature} is finished and on your {branch} branch, without a final check"
-        : $"{feature} is finished without a final check; your {branch} branch was left as it was";
+        ? $"{feature} is finished and in your project, without a final check"
+        : $"{feature} is finished without a final check and was not added to your project yet";
 
     // Review round 2: Check again on a feature whose final check could not run runs that check once more (the app's run).
     public const string FinalAgainStarted = "The final check is running again. The feature goes on your branch only if it passes.";

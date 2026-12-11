@@ -4,7 +4,7 @@
   new limit with +$5 and +$10, the spend so far and what saving does (the yes to Autonomous saved again with the new limit and
   the date; owner recommendation 2: the current run stops at its next safe point, the next run uses the new limit), Cancel and
   the one primary "Raise to $X" ("… and continue" for a stopped feature). Shown in a Flyout by RaiseLimitFlyout. The rough cost
-  to finish is left out: nothing estimates it yet.
+  to finish is left out: the app never estimates (owner, M3-35).
 -->
 <UserControl
     x:Class="Kodemancer.App.Views.RaiseLimitPanel"
@@ -35,17 +35,15 @@
                        Text="{x:Bind local:Ui.Text(ViewModel.LimitError), Mode=OneWay}"
                        Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.LimitError), Mode=OneWay}" />
             <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.Note, Mode=OneWay}" />
-            <!-- Not saved (no frame): plain words, the code beside. -->
-            <Grid ColumnSpacing="10" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.Problem), Mode=OneWay}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <!-- Not saved (no frame): plain words; M3-35: the code behind Show details. -->
+            <StackPanel Spacing="4" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.Problem), Mode=OneWay}">
                 <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
                            Text="{x:Bind ViewModel.ProblemText, Mode=OneWay}" />
-                <TextBlock Grid.Column="1" Style="{StaticResource KmCodeTextStyle}" VerticalAlignment="Center"
-                           Text="{x:Bind local:Ui.Code(ViewModel.Problem), Mode=OneWay}" />
-            </Grid>
+                <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                    <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Code(ViewModel.Problem), Mode=OneWay}" />
+                </Expander>
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,4,0,0">
                 <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind shell:AutonomyText.Cancel}" Command="{x:Bind ViewModel.CancelCommand}"
                         AutomationProperties.Name="{x:Bind shell:AutonomyText.Cancel}" />

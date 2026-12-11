@@ -8,13 +8,13 @@ using Kodemancer.Core.Models;
 
 namespace Kodemancer.Hosting.Delivery;
 
-/// <summary>A part of a large repository offered on its own, with its rough cost (null: the model has no price).</summary>
-public sealed record PartOffer(string Folder, int Files, decimal? Usd, int Minutes);
+/// <summary>A part of a large repository offered on its own: its top folder and tracked files (M3-35: no cost guessed).</summary>
+public sealed record PartOffer(string Folder, int Files);
 
 /// <summary>
 /// M3-23: what the Board needs to offer the analysis, read without any model call (opening a project never spends, owner):
 /// the Git state, the repository's size and parts, the notes for other AI tools, the profile if one exists, and the Deep
-/// model with its price. <see cref="Binding"/> is set when no AI service can analyse yet (the offer is disabled with
+/// model and whether it has a price (M3-35: what it will cost is never guessed; only what was spent is shown). <see cref="Binding"/> is set when no AI service can analyse yet (the offer is disabled with
 /// "Connect an AI service"); the rest is still read.
 /// </summary>
 public sealed record IntakeOffer(GitHealth Health, RepoSurvey? Survey, IReadOnlyList<AgentNote> Notes, bool HasProfile)
@@ -25,14 +25,10 @@ public sealed record IntakeOffer(GitHealth Health, RepoSurvey? Survey, IReadOnly
 
     public bool Priced { get; init; }
 
-    /// <summary>The whole repository's estimate; null when unpriced or with no commit.</summary>
-    public decimal? Usd { get; init; }
+    /// <summary>The person's own limit (the project's limit per feature); null: no limit (M3-35, the default).</summary>
+    public decimal? Cap { get; init; }
 
-    public int Minutes { get; init; }
-
-    public decimal Cap { get; init; } = IntakeEstimate.DefaultCapUsd;
-
-    /// <summary>Too big to read at once: the parts are offered (gap2/IntakeEdges B).</summary>
+    /// <summary>Too many files to read at once: the parts are offered (gap2/IntakeEdges B).</summary>
     public bool Large { get; init; }
 
     public IReadOnlyList<PartOffer> Parts { get; init; } = [];
@@ -76,28 +72,23 @@ public static class IntakeService
             var offer = new IntakeOffer(h, survey, AgentNotes.Find(root), File.Exists(new DeliveryPaths(root).ProfileFile))
             {
                 Cap = IntakeEstimate.Cap(projectCap),
+                // M3-35: by file count, so it is known before an AI service is connected.
+                Large = IntakeEstimate.IsLarge(survey?.Files ?? 0),
+                Parts = survey is null ? [] : IntakeEstimate.Offered(survey).Select(p => new PartOffer(p.Folder, p.Files)).ToList(),
             };
             var model = Model(host, root, catalog, configPath);
             if (!model.TryGetValue(out var m))
                 return offer with { Binding = model.Error };
-            var cap = offer.Cap;
-            var files = survey?.Files ?? 0;
-            var usd = IntakeEstimate.Usd(files, m.Pricing);
             return offer with
             {
                 Model = m.Model,
                 Connection = m.ConnectionId,
                 Priced = m.Pricing is not null,
-                Usd = usd,
-                Minutes = IntakeEstimate.Minutes(files),
-                Large = IntakeEstimate.IsLarge(files, usd, cap),
-                Parts = survey is null ? [] : IntakeEstimate.Offered(survey)
-                    .Select(p => new PartOffer(p.Folder, p.Files, IntakeEstimate.Usd(p.Files, m.Pricing), IntakeEstimate.Minutes(p.Files))).ToList(),
             };
         }
     }
 
-    /// <summary>Runs the analysis (Deep tier, read-only, capped). Every expected failure is an outcome, never an exception.</summary>
+    /// <summary>Runs the analysis (Deep tier, read-only; capped only by the person's own limit). Every expected failure is an outcome, never an exception.</summary>
     public static async Task<Result<IntakeOutcome, HostingError>> RunAsync(HostContext host, IntakeCall call, Func<ModelCatalog> catalog,
         Action<IntakeProgress>? onProgress, CancellationToken ct)
     {

@@ -143,17 +143,16 @@ public sealed class ProjectProfileTests
     }
 
     [Fact]
-    public void Estimate_RoundsAsTheMockupSays_AndLargeIsOverTheCap()
+    public void Large_IsByFileCount_AndTheCapIsOnlyThePersonsLimit_M3_35()
     {
-        Assert.Equal(1.18m, IntakeEstimate.Usd(2140, IntakeFixture.Price)); // "About $1" for Billing API's 2,140 files
-        Assert.Equal(3, IntakeEstimate.Minutes(2140));
-        Assert.Null(IntakeEstimate.Usd(2140, null));
-        Assert.True(IntakeEstimate.IsLarge(14_900, IntakeEstimate.Usd(14_900, IntakeFixture.Price), 2.00m));
-        Assert.False(IntakeEstimate.IsLarge(2140, 1.18m, 2.00m));
-        Assert.True(IntakeEstimate.IsLarge(IntakeEstimate.LargeFiles + 1, null, 2.00m));
+        Assert.True(IntakeEstimate.IsLarge(14_900));
+        Assert.False(IntakeEstimate.IsLarge(2140));
+        Assert.False(IntakeEstimate.IsLarge(IntakeEstimate.LargeFiles));
+        Assert.True(IntakeEstimate.IsLarge(IntakeEstimate.LargeFiles + 1));
         Assert.Equal(1.50m, IntakeEstimate.Cap(1.50m));
-        Assert.Equal(2.00m, IntakeEstimate.Cap(15m));
-        Assert.Equal(2.00m, IntakeEstimate.Cap(null));
+        Assert.Equal(15m, IntakeEstimate.Cap(15m));
+        Assert.Null(IntakeEstimate.Cap(null));
+        Assert.Null(IntakeEstimate.Cap(0m));
     }
 
     [Fact]

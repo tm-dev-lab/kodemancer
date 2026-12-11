@@ -24,41 +24,44 @@ public static class HandoffText
         var hasCommand = handoff.Command is not null;
         var bringIn = hasCommand
             ? "Bring the finished work in yourself with the command in the details, or check again."
-            : $"Switch to {branch} and bring the finished work in yourself (the branch name is in the details), or check again.";
+            : "Bring the finished work in yourself (the details say where it is), or check again.";
         var inTheWay = Math.Max(handoff.InTheWayCount, handoff.InTheWay.Count);
         return handoff.Code switch
         {
             HandoffCodes.HeldNotProven or HandoffCodes.HeldNotChecked => new(FinishText.HeldTitle(branch),
                 FinishText.HeldBody(branch, handoff.Code == HandoffCodes.HeldNotChecked), FinishText.HeldAction(branch, hasCommand), true),
-            HandoffCodes.FilesInTheWay => new(LeftAsItWas(branch), InTheWayBody(inTheWay), MoveThem(inTheWay, handoff.InTheWay.Count), safe),
-            HandoffCodes.CheckoutDirty => new(LeftAsItWas(branch),
-                $"Your project folder has changes to {branch} that are not committed yet. Kodemancer does not overwrite your changes.",
-                "Commit your changes in your usual tool, then check again.", safe),
-            HandoffCodes.BaseMoved when handoff.FilesApplied => new($"{Cap(branch)} changed during the final check",
-                $"Your files already show the finished work, but someone added work to {branch} meanwhile, so it was not moved. Nothing of yours was overwritten.",
+            HandoffCodes.FilesInTheWay => new(LeftAsItWas, InTheWayBody(inTheWay), MoveThem(inTheWay, handoff.InTheWay.Count), safe),
+            HandoffCodes.CheckoutDirty => new(LeftAsItWas,
+                "Your project folder has changes that are not committed yet. Kodemancer does not overwrite your changes.",
+                "Commit or set aside your changes, then check again.", safe),
+            HandoffCodes.BaseMoved when handoff.FilesApplied => new(ProjectChanged,
+                "Your files already show the finished work, but someone added work to your project meanwhile, so it was not finished. Nothing of yours was overwritten.",
                 bringIn, false),
-            HandoffCodes.BaseMoved => new($"{Cap(branch)} changed during the final check",
-                $"Someone added work to {branch} meanwhile, so the feature was not put on it. The finished work is kept safe.", bringIn, safe),
-            HandoffCodes.NotFastForward => new($"{Cap(branch)} and the finished work went separate ways",
-                $"{Cap(branch)} has work the feature did not start from, so Kodemancer did not move it. The finished work is kept safe.", bringIn, safe),
-            HandoffCodes.BaseCheckedOut => new(LeftAsItWas(branch),
-                $"{Cap(branch)} is busy in another working folder, or in the middle of a rebase there, so Kodemancer left it as it was.",
+            HandoffCodes.BaseMoved => new(ProjectChanged,
+                "Someone added work to your project meanwhile, so the feature was not added. The finished work is kept safe.", bringIn, safe),
+            HandoffCodes.NotFastForward => new("Your project and the finished work went separate ways",
+                "Your project has work the feature did not start from, so Kodemancer did not add it. The finished work is kept safe.", bringIn, safe),
+            HandoffCodes.BaseCheckedOut => new(LeftAsItWas,
+                "Your project is busy in another working folder, so Kodemancer left it as it was.",
                 "Finish what is going on there, then check again.", safe),
             HandoffCodes.BaseUnknown => new("Kodemancer does not know which branch to put it on",
                 "No branch was checked out when the plan was approved. The finished work is kept safe on its own branch.",
                 "Bring it into the branch you want; the branch name is in the details.", safe),
-            HandoffCodes.CheckoutFailed => new(LeftAsItWas(branch),
-                $"Updating your files stopped part-way, so {branch} was not moved. Nothing of yours was overwritten, but some files may already show the new work.",
-                "Look at your project folder in your usual Git tool, then check again.", false),
-            _ when handoff.FilesApplied => new(LeftAsItWas(branch),
-                $"Your files already show the finished work, but Git could not move {branch}. Nothing of yours was overwritten.",
-                "Look at your project folder in your usual Git tool, then check again; the details say what Git reported.", false),
-            _ => new(LeftAsItWas(branch), "Git could not move it. The finished work is kept safe on its own branch.",
+            HandoffCodes.CheckoutFailed => new(LeftAsItWas,
+                "Updating your files stopped part-way, so the feature was not added. Nothing of yours was overwritten, but some files may already show the new work.",
+                "Look at your project folder, then check again.", false),
+            _ when handoff.FilesApplied => new(LeftAsItWas,
+                "Your files already show the finished work, but it could not be finished. Nothing of yours was overwritten.",
+                "Look at your project folder, then check again; the details say what went wrong.", false),
+            _ => new(LeftAsItWas, "It could not be added. The finished work is kept safe.",
                 "Check again in a moment; the details say what Git reported.", safe),
         };
     }
 
-    private static string LeftAsItWas(string branch) => $"Your {branch} branch was left as it was";
+    // M3-35 (B8, B19): "your project", never the branch name (it stays behind Show details).
+    private const string ProjectChanged = "Your project changed during the final check";
+
+    private const string LeftAsItWas = "The feature was not added to your project yet";
 
     /// <summary>Review round 1: an old state may name no count; then no number is said ("0 files" would be untrue).</summary>
     private static string InTheWayBody(int count) => count switch

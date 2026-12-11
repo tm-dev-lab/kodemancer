@@ -61,9 +61,12 @@ public static class NeedsYouText
         _ => "The AI wants to change " + files.ToString(CultureInfo.InvariantCulture) + " files that were not in the plan",
     };
 
-    /// <summary>"A feature is about to pass its $10.00 spending limit" (the list), "This feature …" (the panel).</summary>
-    public static string PassLimit(string? limit, bool list) => (list ? "A feature" : "This feature")
-        + (limit is null ? " reached its spending limit" : " is about to pass its " + limit + " spending limit");
+    /// <summary>
+    /// "A feature was stopped by its $10.00 spending limit" (the list), "This feature …" (the panel). M3-35: true on both paths, never
+    /// a forecast: the run parks when the spend reached the limit, or when the next call was refused below it (BudgetTracker.Check).
+    /// </summary>
+    public static string StoppedByLimit(string? limit, bool list) => (list ? "A feature" : "This feature")
+        + (limit is null ? " was stopped by its spending limit" : " was stopped by its " + limit + " spending limit");
 
     /// <summary>
     /// "A task is stuck: the reviewer turned it down 3 times" (gap1/NeedsYou), on the row and the panel alike: the breadcrumb
@@ -92,7 +95,7 @@ public static class NeedsYouText
     public const string HeldOpenReport = "Open the report";
 
     public const string HeldSeeCheck = "See the final check";
-    public const string NavLimit = "Spending limit reached";
+    public const string NavLimit = "Stopped by its spending limit"; // M3-35: true when parked below the limit too
     public const string NavQuestion = "A question";
     public const string NavChecks = "Weaker checks";
 
@@ -208,7 +211,7 @@ public static class NeedsYouText
         ShellText.Join(model is null ? ["Try " + number.ToString(CultureInfo.InvariantCulture), tier] : ["Try " + number.ToString(CultureInfo.InvariantCulture), tier, model]);
 
     // Escalations (gap1/Escalations).
-    public const string StoppedBeforeOver = "It stopped before going over. Nothing more is spent until you decide.";
+    public const string StoppedAtLimit = "Nothing more is spent until you decide.";
     public const string SpentOf = "spent of";
     public const string NewLimit = "New limit";
     public const string NotNowStays = "Not now: the feature stays stopped and nothing more is spent.";
@@ -238,7 +241,7 @@ public static class NeedsYouText
     public const string WhatShouldItDo = "What should it do instead?";
     public const string SendBackWithNote = "Send back with this note";
     public const string AcceptAnyway = "Accept anyway";
-    public const string NothingGoesToMain = "The reviewer flagged it. Nothing goes to main until you decide.";
+    public const string NothingGoesToMain = "The reviewer flagged it. Nothing is added to your project until you decide.";
     public const string SendAnswer = "Send answer";
     public const string AnswerKept = "The answer goes to the AI with the task.";
     public const string YourAnswer = "Your answer";

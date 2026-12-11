@@ -6,7 +6,8 @@ namespace Kodemancer.Presentation.Intake;
 
 /// <summary>
 /// M3-23: the analysis itself, from the panel. It starts only from a click (Analyze project, Analyze a part, Analyze
-/// again); the progress inset shows five plain steps, the time and the money against the limit; Stop keeps what was read.
+/// again); the progress inset shows five plain steps, the time and what was spent (and the limit only when the person set
+/// one, M3-35); Stop keeps what was read.
 /// A written summary opens the result page; any other end says what happened, with its code behind Show details.
 /// </summary>
 public sealed partial class IntakeViewModel
@@ -50,7 +51,7 @@ public sealed partial class IntakeViewModel
     [RelayCommand(CanExecute = nameof(CanAnalyze))]
     private Task Analyze() => _project is { } p && CanAnalyze() ? RunAsync(new IntakeRun(p.Root)) : Task.CompletedTask;
 
-    /// <summary>A large repository: the chosen part, or everything (which stops at the limit and keeps what was read).</summary>
+    /// <summary>A large repository: the chosen part, or everything.</summary>
     [RelayCommand(CanExecute = nameof(CanAnalyzePart))]
     private Task AnalyzePart() =>
         _project is { } p && CanAnalyzePart() ? RunAsync(new IntakeRun(p.Root) { Focus = SelectedPart!.Folder }) : Task.CompletedTask;
@@ -109,7 +110,7 @@ public sealed partial class IntakeViewModel
     }
 
     private void Status() =>
-        RunStatus = IntakeText.RunStatus(_time.GetUtcNow() - _started, _spent, _offer?.Cap ?? IntakeEstimate.DefaultCapUsd, _offer?.Priced ?? false);
+        RunStatus = IntakeText.RunStatus(_time.GetUtcNow() - _started, _spent, _offer?.Cap, _offer?.Priced ?? false);
 
     private void Finish(IntakeRunResult result)
     {
@@ -127,11 +128,15 @@ public sealed partial class IntakeViewModel
         {
             IntakeEnd.Stopped => (IntakeText.StoppedTitle, IntakeText.StoppedBody),
             IntakeEnd.LimitReached => (IntakeText.LimitTitle, IntakeText.LimitBody),
+            // M3-35: it ended without the summary (its steps ran out); a project with parts can be read one part at a time.
+            IntakeEnd.Failed when result.Code == IntakeCodes.ProfileNotWritten && _offer is { Parts.Count: > 0 } => (IntakeText.FailedTitle, IntakeText.OutOfStepsBody),
             _ => (IntakeText.FailedTitle, IntakeText.FailedBody),
         };
         var unpriced = result.Unpriced || _offer is { Priced: false, Model: not null };
-        EndBody += " " + IntakeText.EndedCost(result.Usd, unpriced, _offer?.Model, _offer?.Connection, _spent);
-        EndCode = IntakeText.CodeLine(result.Code, result.Detail);
+        EndBody += " " + IntakeText.EndedCost(result.Usd, unpriced, _spent);
+        EndCode = IntakeText.EndedNoPrice(unpriced, _offer?.Model, _offer?.Connection) is { } named
+            ? named + Environment.NewLine + IntakeText.CodeLine(result.Code, result.Detail)
+            : IntakeText.CodeLine(result.Code, result.Detail);
         Mode = IntakeMode.Ended;
     }
 

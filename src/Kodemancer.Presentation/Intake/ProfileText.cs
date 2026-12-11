@@ -49,9 +49,16 @@ public static class ProfileText
 
     public static string Option(string text, bool recommended) => recommended ? text + " (recommended)" : text;
 
-    public static string CommandsTitle(int count) => count == 1
-        ? "Let the AI run 1 safe command without asking?"
-        : "Let the AI run " + IntakeText.N(count) + " safe commands without asking?";
+    // M3-35 (audit C22): one confirmation. Looks right includes the safe commands (a statement, not a second question); the
+    // commands, the box to leave them out and the ones not offered (with their codes) sit behind Show the commands.
+    /// <summary>M3-35: what Looks right does about the commands; review F3: it follows the (folded) box.</summary>
+    public static string CommandsTitle(int count, bool allow = true) => count switch
+    {
+        0 => "The AI asks before it runs any command",
+        _ when !allow => "Looks right does not add the commands; the AI asks before it runs them",
+        1 => "Looks right also lets the AI run 1 safe command without asking",
+        _ => "Looks right also lets the AI run " + IntakeText.N(count) + " safe commands without asking",
+    };
 
     public const string CommandsBody = "Only these commands, exactly as listed. You can change this later in Settings.";
 

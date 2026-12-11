@@ -106,7 +106,7 @@ public static class NeedsYouList
         var lane = LaneOf(snapshot, item.SpecId);
         var (kind, title, nav) = item.Kind switch
         {
-            NeedsYouKind.Budget => (WaitKind.Budget, NeedsYouText.PassLimit(Limit(lane), list: true), NeedsYouText.NavLimit),
+            NeedsYouKind.Budget => (WaitKind.Budget, NeedsYouText.StoppedByLimit(Limit(lane), list: true), NeedsYouText.NavLimit),
             NeedsYouKind.NeedsScope => (WaitKind.Scope, NeedsYouText.OutsidePlan(AskedFiles(facts).Count), NeedsYouText.NavFiles),
             NeedsYouKind.Question => (WaitKind.Question, NeedsYouText.HasQuestion, NeedsYouText.NavQuestion),
             NeedsYouKind.WeakenedChecks => (WaitKind.WeakenedChecks, NeedsYouText.WeakenedChecks, NeedsYouText.NavChecks),

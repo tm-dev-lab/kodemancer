@@ -61,7 +61,10 @@
             <StackPanel Spacing="2" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.Problem), Mode=OneWay}">
                 <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Foreground="{ThemeResource KmErrorBrush}" Text="{x:Bind ViewModel.ProblemText, Mode=OneWay}"
                            AutomationProperties.LiveSetting="Assertive" />
-                <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind local:Ui.Code(ViewModel.Problem), Mode=OneWay}" />
+                <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                    <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Code(ViewModel.Problem), Mode=OneWay}" />
+                </Expander>
             </StackPanel>
         </StackPanel>
         <Grid Padding="18,12,18,14" ColumnSpacing="12" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0">

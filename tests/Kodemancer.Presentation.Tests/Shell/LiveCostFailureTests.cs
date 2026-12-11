@@ -99,7 +99,8 @@ public sealed class LiveCostFailureTests : IDisposable
 
         Assert.Equal("$4.68 / $15.00", shell.Chip.Spend); // never a $0 for a read that failed
         Assert.Equal("$4.68", lane.Display.Spent);
-        Assert.Equal(["No price found for qwen3-coder on local; spend shows as $0"], lane.Display.NoPrice);
+        Assert.Equal(["One AI model has no price list, so its spend shows as $0"], lane.Display.NoPrice);
+        Assert.Equal(["No price found for qwen3-coder on local; spend shows as $0"], lane.Display.NoPriceDetails);
         Assert.True(shell.Chip.HasNoPrice);
         Assert.Equal(SpendText.Unreadable(PresentationCodes.SpendUnreadable), lane.Display.SpendProblem);
 

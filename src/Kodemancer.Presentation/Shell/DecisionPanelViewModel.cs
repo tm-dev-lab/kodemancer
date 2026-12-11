@@ -47,7 +47,7 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
         {
             case WaitKind.Stuck:
                 Title = NeedsYouText.Stuck(NeedsYouList.Rejected(facts));
-                Body = finding?.Description ?? facts?.Detail ?? string.Empty;
+                Body = finding?.Description ?? string.Empty; // M3-35: the engine's own detail is behind Show details only
                 Primary = Offer(offered, "retry", NeedsYouText.TryAgainWithNote, note: true);
                 Secondary = Offer(offered, "revise_task", NeedsYouText.ChangeTheTask, note: false);
                 Third = Offer(offered, "retry_higher_tier", NeedsYouText.TryStronger, note: true);
@@ -89,7 +89,7 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
             case WaitKind.HostSetup:
                 // M3-11: the step has its own page (gap1/HostSetupCopy); the panel says what is needed and opens it.
                 Title = item.Title;
-                Body = facts?.HostSetup is { } setup ? HostSetupText.NeedLine(setup.What) : facts?.Detail ?? string.Empty;
+                Body = facts?.HostSetup is { } setup ? HostSetupText.NeedLine(setup.What) : string.Empty;
                 Primary = new WaitChoice(OpenSetupOption, HostSetupText.PageTitle, false);
                 break;
             case WaitKind.Held: // M3-13 review round 2: nothing to answer; the way to the report and the final check
@@ -100,7 +100,7 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
                 break;
             default:
                 Title = item.Title;
-                Body = facts?.Detail ?? string.Empty;
+                Body = string.Empty; // M3-35 (audit B16): only dictionary text on the main path; the engine's detail is in Details
                 var choices = facts?.Options.Select(o => Generic(o)).ToList() ?? [];
                 Primary = choices.ElementAtOrDefault(0);
                 Secondary = choices.ElementAtOrDefault(1);

@@ -30,6 +30,12 @@ over it:
   reference for layout only.
 - **Frame 2 (Board):** under owner answer Q1, "no answer in 10:00 means deny" is removed. An unanswered
   approval shows only how long it has waited (M3-10).
+- **Every frame, estimates (owner, 2026-12-11; M3-35):** no estimate is ever shown, only what was spent. Void
+  wherever a frame draws one: the plan's Estimate tile and "about $6 to $9" (frame 1), the queue rows' estimates
+  and the cost-to-finish in the limit flyout (frame 2, slice frames), the intake offer's "About 1 minute",
+  "About $0.60" and "never more than $2.00" and the large project's part costs (gap2/Intake, IntakeEdges), and
+  "Usually under 5 seconds" (Delivery). The intake has no limit of its own; a large project is one over 5,000
+  files.
 
 ## Slice frames (M3-00a)
 

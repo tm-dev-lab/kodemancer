@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   M3-23 (gap2/Intake, IntakeEdges): the Board's project-intake panel, in place of the empty Board. Left: one card at a time,
-  the offer ("Let Kodemancer get to know … first", three tiles, one primary, Skip, Show details), the no-service variant, a
-  large repository's parts, a Git state, the progress inset (five plain steps, time and money, Stop), an analysis that ended
+  the offer ("Let Kodemancer get to know … first", two tiles (M3-35: no time or cost guessed), one primary, Skip, Show details), the no-service variant, a
+  large repository's parts, a Git state, the progress inset (five plain steps, time and what was spent, Stop), an analysis that ended
   without a summary, a summary to check, or a project rebuilt from Git; then "Nothing here yet". Right: "Before the first
   feature". Codes and the model sit behind Show details. Nothing here spends: only Analyze does.
 -->
@@ -82,25 +82,19 @@
                             <TextBlock Style="{StaticResource CardTitleStyle}" Text="{x:Bind ViewModel.Title, Mode=OneWay}" AutomationProperties.HeadingLevel="Level2" />
                             <TextBlock Style="{StaticResource BodyStyle}" Text="{x:Bind intake:IntakeText.OfferBody}" />
                         </StackPanel>
+                        <!-- M3-35 (owner: never estimate): no time or cost tile; Stop and what is spent, then the notes. -->
                         <Grid ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource TileStyle}">
                                 <StackPanel Spacing="6">
-                                    <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="17" TextWrapping="Wrap" Text="{x:Bind ViewModel.MinutesTile, Mode=OneWay}" />
-                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind intake:IntakeText.StopAnyTime}" />
+                                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Text="{x:Bind intake:IntakeText.StopAnyTime}" />
+                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.SpendSub, Mode=OneWay}" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="1" Style="{StaticResource TileStyle}">
-                                <StackPanel Spacing="6">
-                                    <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="17" TextWrapping="Wrap" Text="{x:Bind ViewModel.UsdTile, Mode=OneWay}" />
-                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.UsdSub, Mode=OneWay}" />
-                                </StackPanel>
-                            </Border>
-                            <Border Grid.Column="2" Style="{StaticResource TileStyle}">
                                 <StackPanel Spacing="6">
                                     <TextBlock Style="{StaticResource KmTextStyle}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Text="{x:Bind ViewModel.NotesTile, Mode=OneWay}" />
                                     <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.NotesSub, Mode=OneWay}" />
@@ -227,14 +221,9 @@
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" Text="{x:Bind Name}" />
                                                 <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" FontSize="13" VerticalAlignment="Center" Text="{x:Bind Size}" />
-                                                <TextBlock Grid.Column="2" Style="{StaticResource KmTextStyle}" FontSize="13" VerticalAlignment="Center" Text="{x:Bind Cost}"
-                                                           Visibility="{x:Bind local:Ui.Hide(Over)}" />
-                                                <TextBlock Grid.Column="2" Style="{StaticResource KmTextStyle}" FontSize="13" VerticalAlignment="Center" Text="{x:Bind Cost}"
-                                                           Foreground="{ThemeResource KmWarningBrush}" Visibility="{x:Bind local:Ui.Show(Over)}" />
                                             </Grid>
                                         </RadioButton>
                                     </Grid>
@@ -291,7 +280,7 @@
                 </Grid>
             </Border>
 
-            <!-- The analysis runs (gap2/Intake inset): five steps, the time and the money against the limit, Stop. -->
+            <!-- The analysis runs (gap2/Intake inset): five steps, the time and what was spent (the limit only if the person set one), Stop. -->
             <Border x:Name="RunCard" Style="{StaticResource IntakeCardStyle}" Visibility="{x:Bind local:Ui.Show(ViewModel.IsRunning), Mode=OneWay}">
                 <StackPanel Spacing="14">
                     <Grid ColumnSpacing="12">
