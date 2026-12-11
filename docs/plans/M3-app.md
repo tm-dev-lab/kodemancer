@@ -1712,8 +1712,8 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   (admin once), or no sandbox. The owner chose no sandbox: commands run as the user, unelevated, inside the Job
   Object limits, behind the gate, the approvals and the M3-24 F-07 text rules, which stay as they are (nothing
   relaxed). Market: some agents run commands as the user with approval prompts and say plainly that it is not a
-  security boundary; others confine. The work is kept on the `wip/M3-26` branch (restricted token, Low labels,
-  per-scope SIDs, per-project tool cache) should the decision change. Follow-up for the next app task that
+  security boundary; others confine. The work was not kept (owner: no leftovers); it used a restricted token, Low labels,
+  per-scope SIDs and a per-project tool cache. Follow-up for the next app task that
   touches the consent: the Autonomous consent text must not imply OS confinement ("Inside this project, within
   the app's limits" becomes plain: commands run as you on this computer; anything aimed outside the project or
   that cannot be undone is refused). BLUEPRINT's "later layer" line stays.
