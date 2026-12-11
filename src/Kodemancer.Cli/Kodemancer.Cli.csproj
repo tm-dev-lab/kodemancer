@@ -23,4 +23,14 @@
     <RootNamespace>Kodemancer.Cli</RootNamespace>
   </PropertyGroup>
 
+  <!--
+    M3-31: a RID-specific publish (the test package) is ReadyToRun. A project property, never `-p:PublishReadyToRun=true`
+    on the command line: a global property flows to the Cli's references (Kodemancer.PowerShell, Kodemancer.Core) while
+    the helper's reference removes it, so the two reached them as two project instances building one obj/ in parallel.
+    `_IsPublishing` is the global `dotnet publish` sets. The helper's own publish passes PublishReadyToRun=true itself.
+  -->
+  <PropertyGroup>
+    <PublishReadyToRun Condition="'$(_IsPublishing)' == 'true' and '$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+  </PropertyGroup>
+
 </Project>

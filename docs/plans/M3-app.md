@@ -599,6 +599,16 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   reference removes it), same `obj/`, since M1-18c; (b) in `app.yml`'s `Kodemancer.Windows.slnx -c Release` build the
   app's other references (Presentation, Hosting, Core, PowerShell) build Debug through the same
   `ShouldUnsetParentConfigurationAndPlatform`. Tier mechanical. Est. 60.
+- [x] **M3-31** Release builds are really Release (orchestrator, 2026-12-11; build, Win CI): M3-30's follow-ups.
+  (a) `package.yml`'s Cli publish no longer passes `-p:PublishReadyToRun=true`; the Cli project sets
+  `PublishReadyToRun` when `_IsPublishing` (the global `dotnet publish` sets) and a RID are set, so it does not flow to
+  the Cli's references and Kodemancer.PowerShell and Kodemancer.Core are one build instance again (the helper's own
+  publish still passes ReadyToRun). (b) `Kodemancer.Windows.slnx` lists every project the app, its UI tests and the
+  helper reference (Core, Hosting, PowerShell, Presentation, Shell, Testing; AnyCPU on x64 and ARM64), so `app.yml`'s
+  Release build builds them Release instead of Debug. `SolutionClosureTests` guards both solutions' closure, the
+  AnyCPU mapping, the Cli property and the absence of the flag in workflows. Windows CI confirms the real WinUI build,
+  the helper copy, `dotnet test --no-build` on the larger solution and a cold-cache ReadyToRun restore. Tier mechanical.
+  Est. 40.
 
 ## Open decisions (owner)
 
@@ -2476,6 +2486,22 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   pre-existing: `dotnet publish src/Kodemancer.Cli -r win-x64 -c Release --self-contained true -p:PublishReadyToRun=true`
   builds PowerShell and Core with and without `PublishReadyToRun=true` (the reference removes it) into one `obj/`; the
   same binlog shape with the targets before M3-17. Not fixed here (Shell needs PublishReadyToRun off at build time).
+- 2026-12-11 (M3-31): causes confirmed from binlogs on Linux (SDK 10.0.115). (a) `dotnet publish src/Kodemancer.Cli -r
+  win-x64 -c Release --self-contained true -p:PublishReadyToRun=true`: Core and PowerShell had 3 global-property sets;
+  the one with `PublishReadyToRun=true` (from the Cli) and the one without it (through the helper, which removes it)
+  overlapped in time (3.0-15.0 s and 3.5-11.1 s) on one `obj/Release/net10.0`. `_IsPublishing=true` is a global of
+  `dotnet publish`, so a project property `PublishReadyToRun` conditioned on it and on a RID stays in the Cli. After: 2
+  sets each; the second is `KmPublishShellHelper`'s publish (`PublishDir=...shell/`, `PublishReadyToRun=true`), which
+  starts after the Cli's build finished (50.4 s vs 15.2 s) and ran no Csc: sequential, not a race. Same file list and
+  sizes in the output (ReadyToRun kept; `project.assets.json` still lists the Crossgen2 pack after a clean restore).
+  (b) A throwaway copy of `Kodemancer.Windows.slnx` with plain stand-ins for the app (x64/ARM64 Exe, same RID rule,
+  Presentation reference, helper import) and the UI tests (Presentation, Testing): with `-c Release -p:Platform=x64`
+  Presentation, Hosting, Core, PowerShell and Testing had no Configuration (built to `bin/Debug`) and the Release helper
+  linked a Debug PowerShell and Core, through `ShouldUnsetParentConfigurationAndPlatform` (also in the UI tests, so
+  `ShouldUnsetParentConfigurationAndPlatform=false` on the app alone would not cover them, and would push x64 into the
+  libraries). Listing the closure: one set per project, `Configuration=Release; Platform=AnyCPU`, for x64 and ARM64
+  with `-m`. `package.yml`'s app publish (`-p:Platform=x64`): libraries at x64 (`obj/x64/Release`) and the helper chain
+  at AnyCPU (`obj/Release`), different folders; the helper's publish instances again start after the build.
 
 - 2026-12-11 (owner answers, morning): (1) a final check that fails or cannot run never moves the base branch:
   confirmed, with the condition that the app explains why and directs the person (M3-33, "Plan the fix"); (2) M3-18

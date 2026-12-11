@@ -14,10 +14,11 @@
     - the importer's Platform is not AnyCPU (the app builds x64/ARM64, M3-17): the helper, which is AnyCPU (its RID picks
       the architecture), gets Platform=AnyCPU. Never removed: RemoveProperties wins over SetPlatform/Properties, and a
       removed Platform split the helper from Kodemancer.slnx's own build of it;
-    - a solution that does not list the helper (Kodemancer.Windows.slnx): AssignProjectConfiguration then adds
-      Configuration;Platform to the reference's GlobalPropertiesToRemove (ShouldUnsetParentConfigurationAndPlatform), so
-      the helper built Debug while KmCopyShellHelper read the Release path. KmPinShellHelperReference puts the importer's
-      Configuration back (and the Platform rule above).
+    - a solution that does not list the helper: AssignProjectConfiguration then adds Configuration;Platform to the
+      reference's GlobalPropertiesToRemove (ShouldUnsetParentConfigurationAndPlatform), so the helper built Debug while
+      KmCopyShellHelper read the Release path. KmPinShellHelperReference puts the importer's Configuration back (and the
+      Platform rule above). Both solutions list the helper and its references since M3-31 (SolutionClosureTests); this
+      stays for a solution or a build that does not.
     KmCopyShellHelper asks the same instance for its path. Guarded by ShellHelperTargetsTests.
   -->
   <ItemGroup>

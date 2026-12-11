@@ -21,10 +21,12 @@ jobs:
 
       # Self-contained, ReadyToRun, never trimmed (trimming breaks the PowerShell engine).
       # The Cli project publishes the shell helper into out\kodemancer\shell\ (ShellHelper.targets).
+      # ReadyToRun comes from the Cli project (M3-31), never a command-line property: a global property flows to the
+      # Cli's references but not through the helper's reference, and the two builds raced on one obj/ folder.
       - name: Publish
         shell: pwsh
         run: |
-          dotnet publish src/Kodemancer.Cli -r win-x64 -c Release --self-contained true -p:PublishReadyToRun=true -o out/kodemancer
+          dotnet publish src/Kodemancer.Cli -r win-x64 -c Release --self-contained true -o out/kodemancer
           if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited $LASTEXITCODE" }
 
       - name: Smoke - helper present

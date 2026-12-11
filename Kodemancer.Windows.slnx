@@ -2,6 +2,10 @@
   <!--
     Windows-only solution (M3): the WinUI 3 app and its UI tests. The XAML compiler does not run on Linux, so these
     projects stay out of Kodemancer.slnx. Build with an explicit platform: -p:Platform=x64 or -p:Platform=ARM64.
+    M3-31: every project they reference (and the shell helper ShellHelper.targets adds) is listed too, AnyCPU on both
+    platforms. A solution build removes Configuration and Platform from a reference to a project it does not list
+    (ShouldUnsetParentConfigurationAndPlatform), so those built Debug and CI did not test the Release code that ships.
+    Guarded by SolutionClosureTests.
   -->
   <Configurations>
     <Platform Name="x64" />
@@ -12,6 +16,12 @@
       <Platform Solution="*|x64" Project="x64" />
       <Platform Solution="*|ARM64" Project="ARM64" />
     </Project>
+    <Project Path="src/Kodemancer.Core/Kodemancer.Core.csproj" />
+    <Project Path="src/Kodemancer.Hosting/Kodemancer.Hosting.csproj" />
+    <Project Path="src/Kodemancer.PowerShell/Kodemancer.PowerShell.csproj" />
+    <Project Path="src/Kodemancer.Presentation/Kodemancer.Presentation.csproj" />
+    <Project Path="src/Kodemancer.Shell/Kodemancer.Shell.csproj" />
+    <Project Path="src/Kodemancer.Testing/Kodemancer.Testing.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Kodemancer.App.UiTests/Kodemancer.App.UiTests.csproj" />
