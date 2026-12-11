@@ -30,6 +30,7 @@
                         <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Text="{x:Bind Path}" />
                         <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmSuccessBrush}" Text="{x:Bind Added}" />
                         <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmErrorBrush}" Text="{x:Bind Deleted}" />
+                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12" Text="{x:Bind Allowed}" Visibility="{x:Bind local:Ui.ShowIfText(Allowed)}" />
                     </StackPanel>
                 </Button>
             </Grid>

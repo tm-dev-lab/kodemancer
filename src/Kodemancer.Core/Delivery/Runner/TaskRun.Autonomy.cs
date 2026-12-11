@@ -153,7 +153,7 @@ internal sealed partial class TaskRun
         var diff = GitTreeReader.ThreeDotDiff(parts.Main, baseSha, head);
         if (!diff.TryGetValue(out var files))
             return [$"(the changed files could not be listed: {diff.Error.Code})"];
-        var gate = new ScopeWriteGate(Doc.Scope);
+        var gate = new ScopeWriteGate(Doc.Scope, granted: ScopeGrants.Granted(t)); // M3-34: the person's grant is in scope
         return files.SelectMany(f => f.OldPath is { } old ? new[] { f.Path, old } : [f.Path])
             .Where(p => !p.StartsWith(DeliveryPaths.FolderName + "/", StringComparison.OrdinalIgnoreCase) && !gate.InScope(p))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();

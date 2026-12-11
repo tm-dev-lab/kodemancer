@@ -142,7 +142,9 @@ public static class DeliveryService
     }
 
     /// <summary><c>unblock</c> and <c>accept</c> (Q12); the final-fix options (M2-18) go to <see cref="DeliveryRunner.ConfirmFinalFix"/>.</summary>
-    public static Result<UnblockOutcome, HostingError> Unblock(HostContext host, string repo, DeliverySettings settings, string taskId, string option, string? note)
+    /// <param name="shown">M3-34 review F-01: for <c>allow_files</c>, the paths the person was shown; another request now is refused.</param>
+    public static Result<UnblockOutcome, HostingError> Unblock(HostContext host, string repo, DeliverySettings settings, string taskId, string option, string? note,
+        IReadOnlyList<string>? shown = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(settings);
@@ -172,8 +174,9 @@ public static class DeliveryService
             var task = folder.Tasks.Tasks.FirstOrDefault(t => t.Id == taskId) ?? FixDocument(paths, spec, taskId);
             if (task is null)
                 return HostingError.Of($"spec {spec} has no task {taskId}");
-            var applied = runner.Unblock(spec, task, option, note);
-            return applied.TryGetValue(out var state) ? new UnblockOutcome(task.Id, state.Status, null) : HostingError.Of(applied.Error.ToString());
+            var applied = runner.Unblock(spec, task, option, note, shown);
+            // M3-34 review F-01: the engine's code travels (the app tells grant_request_changed apart); the CLI prints "code: detail" as before.
+            return applied.TryGetValue(out var state) ? new UnblockOutcome(task.Id, state.Status, null) : new HostingError(applied.Error.Code, applied.Error.Detail);
         }
     }
 

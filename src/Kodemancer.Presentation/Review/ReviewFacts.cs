@@ -1,4 +1,5 @@
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Runner;
 
 namespace Kodemancer.Presentation.Review;
@@ -66,11 +67,14 @@ public sealed record ReviewFacts(
     /// <summary>The reviewer's model (the receipt's, else the state's); null when unknown.</summary>
     public string? ReviewerModel => Receipt is { Review.ReviewerModel: { Length: > 0 } m } ? m : State.ReviewerModel;
 
+    /// <summary>M3-34: the files the person allowed for the task beyond its plan (the receipt's, else the state's).</summary>
+    public IReadOnlyList<string> Granted => Receipt is { AllowedByPerson.Count: > 0 } r ? r.AllowedByPerson : ScopeGrants.Granted(State);
+
     /// <summary>The feature's integration commit message prefix found it: the change is in the feature for good.</summary>
     public bool IsDelivered => Stage == ReviewStage.Delivered;
 
     /// <summary>A plain identity of what is drawn: a reload whose signature is the same redraws nothing (M3-06 F-01).</summary>
-    public string Signature => string.Join('|', Stage, State.Status, Commit, TestedSha, ReviewedSha, Attempts.Count, State.Findings.Count, Usd);
+    public string Signature => string.Join('|', Stage, State.Status, Commit, TestedSha, ReviewedSha, Attempts.Count, State.Findings.Count, Usd, Granted.Count);
 }
 
 /// <summary>The lab that made each model, for "built by … · reviewed by …"; null when the catalog does not know it.</summary>

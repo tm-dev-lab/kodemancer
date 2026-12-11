@@ -76,6 +76,9 @@ public sealed record CliArgs(CliCommand Command)
 
     public string? Note { get; init; }
 
+    /// <summary>M3-34 review F-01: <c>unblock --option allow_files --paths a,b</c>: grant only if the request still names these paths.</summary>
+    public string? Paths { get; init; }
+
     /// <summary><c>plan --answer &lt;question&gt;=&lt;option&gt;</c>, repeatable (RPL-033).</summary>
     public IReadOnlyList<string> Answers { get; init; } = [];
 
@@ -104,7 +107,7 @@ public static class CliArgsParser
         [CliCommand.Approve] = ["--repo"],
         [CliCommand.Deliver] = ["--repo", "--config", "--autonomy", "--mode", "--max-usd", "--final-verification"],
         [CliCommand.Status] = ["--repo"],
-        [CliCommand.Unblock] = ["--repo", "--option", "--note"],
+        [CliCommand.Unblock] = ["--repo", "--option", "--note", "--paths"],
         [CliCommand.Accept] = ["--repo", "--note"],
         [CliCommand.Receipt] = ["--repo"],
         [CliCommand.Report] = ["--repo"],
@@ -309,6 +312,7 @@ public static class CliArgsParser
                 Task = command == CliCommand.Plan && positional.Count == 2 ? positional[1] : null,
                 Option = command == CliCommand.Accept ? "accept" : o.GetValueOrDefault("--option"),
                 Note = o.GetValueOrDefault("--note"),
+                Paths = o.GetValueOrDefault("--paths"),
             };
         }
         else if (command == CliCommand.SetupDone)

@@ -83,9 +83,9 @@ internal sealed class AppExitEval : IAsyncDisposable
                 var done = await SetupDoneService.ResumeAsync(_box.Host(), root, spec, task, ct).ConfigureAwait(false);
                 return done.IsSuccess ? null : new DeliveryError(done.Error.Code, done.Error.Message);
             },
-            AnswerWait = (root, spec, task, option, note) =>
+            AnswerWait = (root, spec, task, option, note, shown) =>
             {
-                var done = DeliveryService.Unblock(_box.Host(), root, new DeliverySettings(spec), task, option, note);
+                var done = DeliveryService.Unblock(_box.Host(), root, new DeliverySettings(spec), task, option, note, shown);
                 return done.IsSuccess ? null : new DeliveryError(done.Error.Code, done.Error.Message);
             },
             // Nothing in the scenario raises a limit, accepts a review or checks a hand-off: these would run on the system's host.

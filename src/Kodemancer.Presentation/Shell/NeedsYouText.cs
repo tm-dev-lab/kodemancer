@@ -212,8 +212,29 @@ public static class NeedsYouText
     public const string SpentOf = "spent of";
     public const string NewLimit = "New limit";
     public const string NotNowStays = "Not now: the feature stays stopped and nothing more is spent.";
-    public const string NotWrittenYet = "Nothing is written yet. Go on without these files, or change the task to include them.";
-    public const string GoOnWithout = "Go on without them";
+    public const string NotWrittenYet = "Nothing is written yet.";
+
+    /// <summary>M3-34 (gap1/Escalations B): "Allow these 2 files", "Allow this file".</summary>
+    public static string AllowFiles(int files) => files switch
+    {
+        0 => "Allow these files",
+        1 => "Allow this file",
+        _ => "Allow these " + files.ToString(CultureInfo.InvariantCulture) + " files",
+    };
+
+    /// <summary>M3-34: the outcome of the grant, in place of the buttons.</summary>
+    public const string AllowedForTask = "Allowed for this task. It goes on when the feature runs again.";
+
+    /// <summary>M3-34 review F-01: the AI asked for other files since this panel was drawn; nothing was allowed.</summary>
+    public const string RequestChanged = "The AI asked for different files since. Nothing was allowed; look at the new request.";
+
+    /// <summary>M3-34: the outcome of "Don't allow".</summary>
+    public const string FilesNotAllowed = "Not allowed. The AI finishes the task inside its plan.";
+
+    /// <summary>M3-34: requested files that can never be allowed (protected settings, the app's own files, a pattern, or outside the project).</summary>
+    public static string CannotAllow(IReadOnlyList<string> files) => files.Count == 1
+        ? files[0] + " can't be allowed here, so it stays as it is."
+        : string.Join(", ", files) + " can't be allowed here, so they stay as they are.";
     public const string WhatShouldItDo = "What should it do instead?";
     public const string SendBackWithNote = "Send back with this note";
     public const string AcceptAnyway = "Accept anyway";
@@ -223,6 +244,6 @@ public static class NeedsYouText
     public const string YourAnswer = "Your answer";
     public const string StaysWaiting = "It stays here until you decide.";
 
-    /// <summary>The note sent with "Go on without them" (the engine has no scope grant; the AI is told to stay inside the task).</summary>
+    /// <summary>The note sent with "Don't allow": the AI is told to stay inside the task.</summary>
     public static string WithoutFilesNote(string files) => "Do not change " + files + ". Finish the task with the files it already allows.";
 }

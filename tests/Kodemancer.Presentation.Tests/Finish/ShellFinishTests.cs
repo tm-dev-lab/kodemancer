@@ -99,7 +99,7 @@ public sealed class ShellFinishTests : IDisposable
         var answers = new List<(string Spec, string Task, string Option)>();
         var services = _h.Services with
         {
-            AnswerWait = (_, spec, task, option, _) =>
+            AnswerWait = (_, spec, task, option, _, _) =>
             {
                 answers.Add((spec, task, option));
                 return (DeliveryError?)null;

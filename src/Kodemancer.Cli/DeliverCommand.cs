@@ -32,7 +32,8 @@ public static class DeliverCommand
     {
         ArgumentNullException.ThrowIfNull(cli);
         ArgumentNullException.ThrowIfNull(host);
-        var applied = DeliveryService.Unblock(host.Context, cli.Repo!, Settings(cli), cli.TaskId!, cli.Option!, cli.Note);
+        var shown = cli.Paths?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); // M3-34 review F-01
+        var applied = DeliveryService.Unblock(host.Context, cli.Repo!, Settings(cli), cli.TaskId!, cli.Option!, cli.Note, shown);
         if (!applied.TryGetValue(out var outcome))
             return DeliveryCommands.Fail(host, applied.Error);
         host.Out.WriteLine(outcome.FinalStatus is { } final

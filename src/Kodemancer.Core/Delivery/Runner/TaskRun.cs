@@ -98,7 +98,10 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         if (Worktree() is { } noWorktree)
             return noWorktree;
         t = Task;
-        var brief = new BriefInput(Doc, input.Skills, t.Findings.Where(f => f.Status == FindingStatus.Open).ToList(), t.LastFailureTail, t.Progress, t.Note);
+        var brief = new BriefInput(Doc, input.Skills, t.Findings.Where(f => f.Status == FindingStatus.Open).ToList(), t.LastFailureTail, t.Progress, t.Note)
+        {
+            Granted = ScopeGrants.Granted(t), // M3-34: the person's grant, from the state (a resumed or reworked attempt keeps it)
+        };
         var request = new ExecutorRequest(parts.Main.WorkingDirectory!, state.SpecId, _worktree!, t.BaseSha!, brief,
             t.Contested.ToHashSet(StringComparer.Ordinal), _o.TaskBudget, _o.SpecBudget) { SpendAppended = Spent, Autonomous = Autonomous, DecisionTaken = Autonomous ? DecidedNow : null };
         var outcome = await parts.Executor.RunAsync(request, t.AttemptLog[^1].Tier, ct).ConfigureAwait(false);
@@ -352,6 +355,7 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         var json = JsonSerializer.Serialize(t.LastResult, DeliveryJson.Options);
         if (_gaps.Count > 0)
             json += "\nGaps found by the app (RPL-020):\n- " + string.Join("\n- ", _gaps);
+        json += ScopeGrants.ForReviewer(t); // M3-34
         // M3-24 (2): facts from Git, not claims; approving accepts these files.
         return outside.Count == 0 ? json : json + "\nFiles changed outside the task's scope (found by the app; they are integrated only if you "
             + "approve, so request changes for any the task does not need):\n- " + string.Join("\n- ", outside);

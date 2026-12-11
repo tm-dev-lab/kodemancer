@@ -42,6 +42,7 @@ internal static class RunnerReceipt
             Prices = PriceLog.For(prices ?? [], task.AttemptLog.Select(a => a.Model ?? "").Append(task.ReviewerModel ?? ""),
                 task.AttemptLog.Count > 0 ? task.AttemptLog[0].StartedAt : now, now),
             DecidedAlone = task.DecidedAlone, // M3-24: redacted when recorded (AloneDecision.Of)
+            AllowedByPerson = ScopeGrants.Granted(task), // M3-34
         }.ToJson();
     }
 }

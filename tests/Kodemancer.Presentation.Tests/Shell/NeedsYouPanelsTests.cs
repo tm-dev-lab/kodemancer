@@ -18,6 +18,7 @@ public sealed class NeedsYouPanelsTests
     private readonly FakeClipboard _clipboard = new();
     private readonly FakeLauncher _launcher = new();
     private readonly List<(string Spec, string Task, string Option, string? Note)> _answers = [];
+    private readonly List<IReadOnlyList<string>?> _shown = [];
 
     private ApprovalPanelViewModel Panel(LiveApproval approval, ResolveResult result, List<ApprovalDecision>? asked = null) =>
         new(approval, "Stream large exports in pages of 1,000", (_, d) =>
@@ -26,18 +27,19 @@ public sealed class NeedsYouPanelsTests
             return Task.FromResult(result);
         }, _clipboard, At.AddSeconds(42));
 
-    private DeliveryError? Answer(string root, string spec, string task, string option, string? note)
+    private DeliveryError? Answer(string root, string spec, string task, string option, string? note, IReadOnlyList<string>? shown = null)
     {
+        _shown.Add(shown);
         _answers.Add((spec, task, option, note));
         return null;
     }
 
-    private DecisionPanelViewModel Decision(Func<Testing.Repos.FixtureRepo> fixture, Func<string, string, string, string, string?, DeliveryError?>? answer = null)
+    private DecisionPanelViewModel Decision(Func<Testing.Repos.FixtureRepo> fixture, Func<string, string, string, string, string?, IReadOnlyList<string>?, DeliveryError?>? answer = null)
     {
         using var repo = fixture();
         var snap = AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false));
         var item = Assert.Single(NeedsYouList.Build(snap, []));
-        return new DecisionPanelViewModel(item, repo.Root, (r, s, t, o, n) => (answer ?? Answer)(r, s, t, o, n), _launcher);
+        return new DecisionPanelViewModel(item, repo.Root, (r, s, t, o, n, p) => (answer ?? Answer)(r, s, t, o, n, p), _launcher);
     }
 
     [Fact]
@@ -143,7 +145,7 @@ public sealed class NeedsYouPanelsTests
     [Fact]
     public async Task Decision_AnswerThrows_NotBusy_SaysSo_WithItsCode()
     {
-        var panel = Decision(AppFixtures.Blocked, (_, _, _, _, _) => throw new IOException("disk full"));
+        var panel = Decision(AppFixtures.Blocked, (_, _, _, _, _, _) => throw new IOException("disk full"));
         panel.PrimaryActionCommand.Execute(null); // opens the note card
         panel.Note = "Use the server's export endpoint.";
 
@@ -161,7 +163,7 @@ public sealed class NeedsYouPanelsTests
         FinalFixFixture.Propose(repo.Root, "012", "T06");
         var snap = AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false));
         var item = Assert.Single(NeedsYouList.Build(snap, []), i => i.Item?.Code == Core.Delivery.Runner.RunnerCodes.FinalFixProposed);
-        var panel = new DecisionPanelViewModel(item, repo.Root, (r, s, t, o, n) => Answer(r, s, t, o, n), _launcher);
+        var panel = new DecisionPanelViewModel(item, repo.Root, (r, s, t, o, n, p) => Answer(r, s, t, o, n, p), _launcher);
 
         Assert.Equal((NeedsYouText.RunFinalFix, NeedsYouText.FinishWithFailure), (panel.PrimaryText, panel.SecondaryText));
         await panel.PrimaryActionCommand.ExecuteAsync(null);
@@ -281,15 +283,41 @@ public sealed class NeedsYouPanelsTests
     }
 
     [Fact]
-    public async Task Scope_GoOnWithout_ContinuesWithANoteNamingTheFiles()
+    public async Task Scope_AllowTheseFiles_GrantsThemForThisTask_M3_34()
     {
         var panel = Decision(AppFixtures.NeedsScope);
         Assert.Equal(["docs/api.md", "CHANGELOG.md"], panel.Files);
-        Assert.Equal(NeedsYouText.GoOnWithout, panel.PrimaryText);
+        Assert.Equal("Allow these 2 files", panel.PrimaryText);
+        Assert.Equal(NeedsYouText.DontAllow, panel.SecondaryText);
+        Assert.Equal(NeedsYouText.ChangeTheTask, panel.ThirdText); // behind More choices
+        Assert.False(panel.SecondaryEdits);
 
         await panel.PrimaryActionCommand.ExecuteAsync(null);
 
+        Assert.Equal([("012", "T03", "allow_files", (string?)null)], _answers);
+        Assert.Equal(NeedsYouText.AllowedForTask, panel.Outcome);
+    }
+
+    [Fact]
+    public async Task Scope_DontAllow_ContinuesWithANoteNamingTheFiles()
+    {
+        var panel = Decision(AppFixtures.NeedsScope);
+
+        await panel.SecondaryActionCommand.ExecuteAsync(null);
+
         Assert.Equal([("012", "T03", "continue", (string?)NeedsYouText.WithoutFilesNote("docs/api.md, CHANGELOG.md"))], _answers);
+        Assert.Equal(NeedsYouText.FilesNotAllowed, panel.Outcome);
+    }
+
+    [Fact]
+    public async Task Scope_ChangeTheTask_OpensTheTaskFileAnswersNothing()
+    {
+        var panel = Decision(AppFixtures.NeedsScope);
+
+        await panel.ThirdActionCommand.ExecuteAsync(null);
+
+        Assert.EndsWith("T03.md", Assert.Single(_launcher.Files), StringComparison.Ordinal);
+        Assert.Empty(_answers);
     }
 
     [Fact]
@@ -311,7 +339,7 @@ public sealed class NeedsYouPanelsTests
     [Fact]
     public async Task Weakened_AcceptAnyway_Accepts_AFailedAnswerKeepsItsCode()
     {
-        var failing = Decision(AppFixtures.Weakened, (_, _, _, _, _) => new DeliveryError("run_live", "a run holds the feature"));
+        var failing = Decision(AppFixtures.Weakened, (_, _, _, _, _, _) => new DeliveryError("run_live", "a run holds the feature"));
         var panel = Decision(AppFixtures.Weakened);
         Assert.Equal((NeedsYouText.SendBackWithNote, NeedsYouText.AcceptAnyway), (panel.PrimaryText, panel.SecondaryText));
 

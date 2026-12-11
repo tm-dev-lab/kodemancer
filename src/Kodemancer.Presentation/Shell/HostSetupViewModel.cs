@@ -310,7 +310,7 @@ public sealed partial class HostSetupViewModel : ObservableObject, IDisposable
         var spec = Item.SpecId;
         try
         {
-            error = await Task.Run(() => _services.Answer(_root, spec, task, "retry", note)).ConfigureAwait(true);
+            error = await Task.Run(() => _services.Answer(_root, spec, task, "retry", note, null)).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

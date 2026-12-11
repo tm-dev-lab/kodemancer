@@ -267,6 +267,12 @@ public sealed record TaskState
 
     /// <summary>M3-24 (3): the planner's one rewrite of the stuck task; the next attempts use it in place of the file's text.</summary>
     public TaskRewrite? Rewrite { get; init; }
+
+    /// <summary>
+    /// M3-34: the exact paths the person allowed for this task beyond its scope ("Allow these files"), each answer with its time.
+    /// Written in the same save as the answer; kept through retries and reworks; empty in files written before it.
+    /// </summary>
+    public IReadOnlyList<ScopeGrant> ScopeGrants { get; init; } = [];
 }
 
 public sealed record AttemptRecord(int Number, TaskTier Tier, string? Model, DateTimeOffset StartedAt);

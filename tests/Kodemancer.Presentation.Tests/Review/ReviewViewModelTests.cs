@@ -131,6 +131,21 @@ public sealed partial class ReviewViewModelTests
     }
 
     [Fact]
+    public async Task Files_AFileThePersonAllowed_IsMarkedAllowedByYou_M3_34()
+    {
+        using var repo = AppFixtures.ReviewSupervised();
+        using var vm = new Harness().Create();
+
+        vm.Follow(repo.Root, AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false)));
+        await WaitFor(() => vm.SceneWord == "review:supervised");
+
+        var allowed = vm.Files.Single(f => f.Path == "web/src/strings.ts");
+        Assert.Equal(ReviewText.AllowedByYou, allowed.Allowed);
+        Assert.EndsWith(", allowed by you", allowed.AutomationName, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, vm.Files.Single(f => f.Path == "web/src/InvoiceList.tsx").Allowed);
+    }
+
+    [Fact]
     public async Task SendBack_NeedsANote_AndAFailedAnswerSaysNothingChanged()
     {
         using var repo = AppFixtures.ReviewSupervised();

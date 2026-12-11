@@ -30,7 +30,7 @@ public sealed class NeedsYouViewModelTests : IDisposable
     private NeedsYouViewModel Make()
     {
         var vm = new NeedsYouViewModel(new NeedsYouServices(_time, new InlineDispatcher(), new FakeClipboard(), new FakeLauncher(),
-            (r, d) => _resolve(r, d), (_, _, _, _, _) => null, (_, _, _, _) => null));
+            (r, d) => _resolve(r, d), (_, _, _, _, _, _) => null, (_, _, _, _) => null));
         vm.Arrived += _arrived.Add;
         vm.Answered += () => _answered++;
         return vm;
@@ -108,7 +108,7 @@ public sealed class NeedsYouViewModelTests : IDisposable
     {
         var early = new EarlyTimers(_time);
         var vm = new NeedsYouViewModel(new NeedsYouServices(early, new InlineDispatcher(), new FakeClipboard(), new FakeLauncher(),
-            (r, d) => _resolve(r, d), (_, _, _, _, _) => null, (_, _, _, _) => null));
+            (r, d) => _resolve(r, d), (_, _, _, _, _, _) => null, (_, _, _, _) => null));
         var project = Project;
         vm.Apply(project, [Approval("r1", At)]);
         var panel = vm.Lane.Approval!;
@@ -212,7 +212,7 @@ public sealed class NeedsYouViewModelTests : IDisposable
     {
         using var ui = new Session.QueuedDispatcher();
         var vm = new NeedsYouViewModel(new NeedsYouServices(_time, ui, new FakeClipboard(), new FakeLauncher(),
-            (_, d) => Task.FromResult(new ResolveResult(ResolveStatus.Resolved, d)), (_, _, _, _, _) => null, (_, _, _, _) => null));
+            (_, d) => Task.FromResult(new ResolveResult(ResolveStatus.Resolved, d)), (_, _, _, _, _, _) => null, (_, _, _, _) => null));
         var project = Project;
         vm.Apply(project, [Approval("r1", At)]);
         vm.Select("cmd:r1");

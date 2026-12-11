@@ -427,10 +427,15 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   the final check runs again before delivery; a goal no longer met goes to Plan the fix. Asked in every mode,
   Autonomous included: the app never resolves this collision by itself (owner, 2026-12-11). Replaces the "files in the way" and "uncommitted changes" stops. Tier
   complex. Deps M3-36.
-- [ ] **M3-34** Allow extra files for one task (owner, 2026-12-11; Core + Presentation, Linux + Win CI): when the
+- [x] **M3-34** Allow extra files for one task (owner, 2026-12-11; Core + Presentation, Linux + Win CI): when the
   AI asks to change files outside a task's scope, the primary answer is the approved mockup's "Allow these N files"
   (replacing M3-10's "Go on without them"): the engine grants those exact paths to that task only, recorded with the
   answer and shown in the review; "Change the task" stays. Tier complex. Deps M3-10.
+  Done 2026-12-11 (2 review rounds): a grant covers exactly the files the person was shown (a changed request is
+  refused, nothing granted); unsafe or protected names are never offered. Follow-ups: case-only differences on
+  Linux collapse in the guard and de-duplication; "The AI asked for different files since." reads better with
+  "since you opened this"; the "Allowed by you" capture rides on the Supervised review fixture, which M3-37 removes;
+  the CLI grants without `--paths` keep a small race (documented).
 - [ ] **M3-19** Plan and docs sync: AGENTS.md map (new projects, `Kodemancer.Windows.slnx`, app job),
   BLUEPRINT wording if owner answers change it, rulebook notes. Tier mechanical. Deps M3-18.
   Est. docs only.
@@ -1879,6 +1884,24 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   second feature) and opened in a new window resumes on Continue, and the Board (lane, queue, Needs you, last delivered,
   task states, integration-branch files) equals the uninterrupted run's. About 10 s on Linux; the whole Presentation
   project passed 12 times in a row. The Windows leg (ci.yml runs the same tests on windows-latest) has not run yet.
+- 2026-12-11: M3-34 written (Core + Presentation + App; box left unticked; Windows captures not run yet). Core:
+  `ScopeGrants` (Executor) checks a scope request's paths once for every caller (the `allow_files` option, the CLI's
+  `status` options, the panel's count): exact repository-relative paths only; a pattern, a folder, the root, a path outside
+  the repository, and anything under `.git`, `.kodemancer` or another protected entry (`PathFacts.ProtectedEntry`) are
+  refused with a code (`grant_outside_repository`, `grant_protected_path`, `grant_not_one_file`) and never offered.
+  `Unblock` offers `allow_files` first on a scope wait when at least one path can be allowed; applying it resumes like
+  `continue` and appends a `ScopeGrant` (paths, time) to `TaskState.ScopeGrants` in the same save (crash-safe like any
+  answer). The grant lives on that task's state only, so retries and reworks keep it and no other task sees it. Enforcement
+  is the existing `ScopeWriteGate`: the granted paths are matched whole (never through `Glob`), the app-folder deny stays
+  first, and the written and real paths must both pass (a granted link to elsewhere is refused). The executor brief lists
+  the granted files, the reviewer's claims say the person allowed them, and the receipt records them
+  (`allowed_by_person`). Autonomous is unchanged (it never asks; granted files are simply not "outside the scope" there).
+  Presentation/App: the scope panel reads "Allow these N files" ("Allow this file"), "Don't allow" (the old "Go on without
+  them" with its note), and "Change the task" under More choices; outcomes "Allowed for this task. …" and "Not allowed. …";
+  refused files are named in one plain sentence (codes stay behind Show details). The Review page marks a granted file
+  "Allowed by you". Fixtures: `invoicer-needs-scope` carries the engine's request (`last_result.needs_scope`), so the
+  needs-you-scope captures show the grant; `invoicer-review-supervised` adds `web/src/strings.ts` (outside T04's scope) to T04 with a grant, so the
+  review-supervised capture shows the mark (its pinned reviewed SHA updated).
 
 ## Decision Log
 
@@ -2508,6 +2531,35 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   closes on the view-model eval, the real-app run is M3-32; (3) the scope panel gets a real grant, "Allow these N
   files" (M3-34). Still to confirm: the final-fix words, the Supervised bar on Review and on the final check, the
   no-price "partly" rule, the report path, dismissing a held item, and what "Proven" means with no goals.
+- 2026-12-11 (M3-34, TO CONFIRM WITH THE OWNER): the approved frame (gap1/Escalations B) has two buttons, "Allow these 2
+  files" and "Don't allow"; the owner's decision keeps "Change the task". Built: the two drawn buttons, with "Don't allow"
+  being M3-10's "Go on without them" (continue with a note naming the files), and "Change the task" behind "More choices"
+  (the approval panel's pattern), so the panel shows the fewest choices the frame allows. When nothing asked for can be
+  allowed, "Don't allow" is the one primary.
+- 2026-12-11 (M3-34): a grant is exact paths from the engine's stored request (`last_result.needs_scope`), never from the
+  answer's caller nor parsed from the wait's text; it is not added to the task's `scope` globs (those feed the final fix's
+  scope union, the planner's rewrite check and the approval hash). A grant outlives "Change the task" and retries (the
+  person allowed those files for that task); it ends with the task. Protected entries are refused rather than granted: a
+  write there still goes to the person once, through the protected-file approval. Market check (reference sources, read
+  only): one tool lets the agent ask to write under a whole folder for the rest of the session; others remember an approval
+  for the session or save an "always" rule for the project. Here the grant is exact files for one task, which is narrower.
+  A partial grant names the refused paths in the task's note ("must stay unchanged"), so the AI does not ask for them
+  again; the refusal codes are behind Show details on the panel and on `status` ("cannot be allowed: <path> (<code>)").
+  `unblock --option allow_files` on a scope wait with nothing grantable fails with `grant_nothing_to_allow`.
+- 2026-12-11 (M3-34 review round 1): F-01, a panel drawn for one scope request could grant a later one (the wait was
+  answered elsewhere and the AI asked again before the app re-read). The engine stays the only source of paths, but the
+  answer now carries what the person was shown: the panel sends its grantable paths and `Unblock.Apply` refuses with
+  `grant_request_changed` (nothing granted; the app says "The AI asked for different files since…") when the saved request
+  would grant anything else. A scope wait's key includes its request time, so a new request is a new panel. The CLI guard is
+  optional: `status` prints "allow_files grants: a,b (add --paths a,b …)" and `unblock --option allow_files --paths a,b`
+  refuses the same way; without `--paths` the CLI grants what is saved at that moment (the race stays for a CLI user who skips
+  it). Hosting's `unblock` now returns the engine's code instead of `invalid` (the CLI prints the same "code: detail").
+  Also: Unicode format characters and names Windows would change (trailing dots or spaces) are refused
+  (`grant_unsafe_name`); the same file asked twice (case, `./`, `\`) is listed once, so the title's count is the button's;
+  a brief with grants but no scope says so instead of an empty heading. Owner: "Change the task" behind More choices is fine.
+- 2026-12-11 (M3-34, TO CONFIRM WITH THE OWNER): the review capture that shows "Allowed by you" is `review-supervised`
+  (T04 gains `web/src/strings.ts`, outside its scope, allowed by the person; the Export diff stays the first file). M3-36/37
+  remove Supervised, so the mark will need another carrier then (a delivered task whose receipt lists `allowed_by_person`).
 
 - 2026-12-11 (owner, after the simplicity audit): show only what was spent, never an estimate; the app must
   abstract Git and the terminal away, with as few exceptions and human actions as possible. Decisions: Supervised

@@ -27,7 +27,7 @@ public sealed class HostSetupViewModelTests
     {
         _checks.Add((spec, task));
         return Task.FromResult(_checkResult());
-    }, (_, spec, task, option, note) =>
+    }, (_, spec, task, option, note, _) =>
     {
         _answers.Add((spec, task, option, note));
         return null;
@@ -257,7 +257,7 @@ public sealed class HostSetupViewModelTests
         var item = Item();
         var opened = new List<string>();
         var answered = 0;
-        var panel = new DecisionPanelViewModel(item, "/repo", (_, _, _, _, _) =>
+        var panel = new DecisionPanelViewModel(item, "/repo", (_, _, _, _, _, _) =>
         {
             answered++;
             return null;

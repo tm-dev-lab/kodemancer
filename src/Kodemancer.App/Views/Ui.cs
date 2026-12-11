@@ -253,7 +253,10 @@ public static partial class Ui
         Show(primary is not null && !(third is not null && kind == WaitKind.Stuck));
 
     /// <summary>The third choice as its own button (not on the stuck panel, where it is in the split button's menu).</summary>
-    public static Visibility OfferedThird(WaitChoice? third, WaitKind kind) => Show(third is not null && kind != WaitKind.Stuck);
+    public static Visibility OfferedThird(WaitChoice? third, WaitKind kind) => Show(third is not null && kind is not (WaitKind.Stuck or WaitKind.Scope));
+
+    /// <summary>M3-34: the scope panel's third choice ("Change the task") is behind More choices (gap1/Escalations B: two buttons).</summary>
+    public static Visibility OfferedMore(WaitChoice? third, WaitKind kind) => Show(third is not null && kind == WaitKind.Scope);
 
     /// <summary>The panel's buttons, until an answer went through (then the outcome line takes their place).</summary>
     public static Visibility Unanswered(string? outcome) => Show(outcome is null);

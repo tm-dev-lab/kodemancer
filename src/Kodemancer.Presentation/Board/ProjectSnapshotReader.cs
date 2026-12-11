@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Planner;
 using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Core.Git;
@@ -295,6 +296,8 @@ public static class ProjectSnapshotReader
             Rejections = task.Attempts,
             BlockCode = task.Status == DeliveryTaskStatus.Blocked ? task.Block?.Code : null,
             TaskFile = doc is null ? null : paths.TaskFile(spec.SpecId, task.TaskId),
+            ScopeAsked = ScopeGrants.Requested(task),
+            ScopeOffer = ScopeGrants.Requested(task).Count > 0 ? ScopeGrants.Offer(task) : null,
         };
     }
 }

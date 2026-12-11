@@ -71,8 +71,9 @@ public sealed class ReviewReaderTests
         Assert.Null(facts.Commit);
         Assert.Equal(["accept", "retry"], facts.Options.Select(o => o.Id));
         Assert.Equal("the button links to /invoices/export, a test checks the request", facts.Criteria[0].Evidence);
-        Assert.Equal(["web/src/InvoiceList.tsx"], diff.Value.Files.Select(f => f.Path));
-        Assert.Equal((6, 1), (diff.Value.Added, diff.Value.Deleted));
+        Assert.Equal(["web/src/InvoiceList.tsx", "web/src/strings.ts"], diff.Value.Files.Select(f => f.Path)); // the Export diff stays first
+        Assert.Equal((7, 1), (diff.Value.Added, diff.Value.Deleted));
+        Assert.Equal(["web/src/strings.ts"], facts.Granted); // M3-34: the person allowed it for T04
     }
 
     [Fact]

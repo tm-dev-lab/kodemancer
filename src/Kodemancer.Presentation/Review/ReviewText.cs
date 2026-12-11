@@ -166,7 +166,11 @@ public static class ReviewText
         : "on " + at.ToString("d MMM", CultureInfo.InvariantCulture) + " at " + at.ToString("HH:mm", CultureInfo.InvariantCulture);
 
     /// <summary>Narrator's name for a file button: "src/export/stream.ts, 17 lines added, 4 removed".</summary>
-    public static string FileName(string path, int added, int deleted) => $"{path}, {N(added)} lines added, {N(deleted)} removed";
+    public static string FileName(string path, int added, int deleted, bool allowed = false) =>
+        $"{path}, {N(added)} lines added, {N(deleted)} removed" + (allowed ? ", allowed by you" : string.Empty);
+
+    /// <summary>M3-34: a file outside the task's plan that the person allowed for it.</summary>
+    public const string AllowedByYou = "Allowed by you";
 
     private static string Ordinal(int n) => n switch
     {

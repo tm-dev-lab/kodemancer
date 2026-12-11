@@ -25,7 +25,7 @@ public static class CliApp
           kodemancer approve <spec> --repo <path>
           kodemancer deliver <spec> --repo <path> [--autonomy ...] [--mode ...] [--max-usd N] [--final-verification] [--config <file>]
           kodemancer status <spec> --repo <path> | report <spec> --repo <path> | receipt <spec> <task> --repo <path>
-          kodemancer unblock <spec> <task> --option <id> [--note "<text>"] --repo <path>
+          kodemancer unblock <spec> <task> --option <id> [--note "<text>"] [--paths a,b] --repo <path>
           kodemancer accept <spec> <task> [--note "<text>"] --repo <path>
           kodemancer setup-done <spec> <task> [--repo <path>]
           kodemancer --help | --version

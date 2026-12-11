@@ -20,7 +20,11 @@ public sealed record BriefInput(
     IReadOnlyList<Finding> OpenFindings,
     string? LastFailureTail = null,
     string? Progress = null,
-    string? Note = null);
+    string? Note = null)
+{
+    /// <summary>M3-34: the exact paths the person allowed for this task beyond its scope (<see cref="ScopeGrants.Granted"/>).</summary>
+    public IReadOnlyList<string> Granted { get; init; } = [];
+}
 
 /// <summary>The executor's first user message (RPL-003, RPL-022), pure. Dynamic data lives here, not in the system prompt (RPL-060).</summary>
 public static class ExecutorBrief
@@ -43,7 +47,14 @@ public static class ExecutorBrief
             sb.Append(i + 1).Append(". ").Append(R(t.Criteria[i])).Append('\n');
         }
         sb.Append("\n## Scope (you may write only here)\n");
-        Lines(sb, t.Scope.Count == 0 ? ["(none: ask with needs_scope before writing)"] : t.Scope.Select(s => $"`{R(s)}`"));
+        Lines(sb, t.Scope.Count > 0 ? t.Scope.Select(s => $"`{R(s)}`")
+            : input.Granted.Count > 0 ? ["(none beyond the files the human allowed, below)"]
+            : ["(none: ask with needs_scope before writing)"]);
+        if (input.Granted.Count > 0)
+        {
+            sb.Append("\n## Files the human allowed for this task (outside the scope; these exact paths only)\n");
+            Lines(sb, input.Granted.Select(g => $"`{R(g)}`"));
+        }
         sb.Append("\n## Proof (the app runs each entry exactly as written on your final code)\n");
         Lines(sb, t.Proof.Select(p => $"`{R(p)}`"));
         foreach (var skill in input.Skills)

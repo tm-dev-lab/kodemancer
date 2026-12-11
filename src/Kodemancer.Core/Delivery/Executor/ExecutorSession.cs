@@ -154,7 +154,7 @@ public sealed class ExecutorSession(ExecutorHost host)
         };
         var context = ToolContext.ForWorkspace(request.Worktree.Path);
         context.WriteGate = gate;
-        context.ScopeGate = new ScopeWriteGate(task.Scope, request.Autonomous);
+        context.ScopeGate = new ScopeWriteGate(task.Scope, request.Autonomous, request.Brief.Granted); // M3-34
         var submit = new SubmitResultTool();
         ITool[] tools = [.. FileTools.All(), new RunCommandTool(host.Runner, gate, host.Commands), new RequestHostSetupTool(() => store.Load().Policy), submit];
         var expected = new ResultExpectations(task.Criteria.Count, request.Brief.OpenFindings.Select(f => f.Id).ToList(), request.ContestedBefore);

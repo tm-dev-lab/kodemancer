@@ -107,7 +107,7 @@ public static class NeedsYouList
         var (kind, title, nav) = item.Kind switch
         {
             NeedsYouKind.Budget => (WaitKind.Budget, NeedsYouText.PassLimit(Limit(lane), list: true), NeedsYouText.NavLimit),
-            NeedsYouKind.NeedsScope => (WaitKind.Scope, NeedsYouText.OutsidePlan(ScopeFiles(facts?.Detail).Count), NeedsYouText.NavFiles),
+            NeedsYouKind.NeedsScope => (WaitKind.Scope, NeedsYouText.OutsidePlan(AskedFiles(facts).Count), NeedsYouText.NavFiles),
             NeedsYouKind.Question => (WaitKind.Question, NeedsYouText.HasQuestion, NeedsYouText.NavQuestion),
             NeedsYouKind.WeakenedChecks => (WaitKind.WeakenedChecks, NeedsYouText.WeakenedChecks, NeedsYouText.NavChecks),
             NeedsYouKind.HostSetup => (WaitKind.HostSetup, NeedsYouText.SetUpComputer, "Set up your computer"),
@@ -120,6 +120,9 @@ public static class NeedsYouList
             _ => (WaitKind.Stuck, NeedsYouText.Stuck(Rejected(facts)), NeedsYouText.NavStuck),
         };
         var key = "wait:" + item.SpecId + "/" + (item.TaskId ?? string.Empty) + "/" + item.Code;
+        // M3-34 review F-01: a new scope request is a new panel (its files and count), never the cached one of an earlier request.
+        if (kind == WaitKind.Scope && facts?.Since is { } asked)
+            key += "@" + asked.UtcTicks.ToString(CultureInfo.InvariantCulture);
         return new WaitItem(key, kind, item.SpecId, feature, item.TaskId ?? facts?.FixTaskId, title, Nav(nav, feature), facts?.Since, PausedHere: false)
         {
             Item = item,
@@ -152,6 +155,9 @@ public static class NeedsYouList
             return [];
         return detail[..colon].Split(", ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
     }
+
+    /// <summary>M3-34: the files a scope request names: the engine's own list, else the ones its detail names.</summary>
+    public static IReadOnlyList<string> AskedFiles(WaitFacts? facts) => facts is { ScopeAsked.Count: > 0 } ? facts.ScopeAsked : ScopeFiles(facts?.Detail);
 
     /// <summary>The reason of a scope request (the text after the paths), or null.</summary>
     public static string? ScopeReason(string? detail)

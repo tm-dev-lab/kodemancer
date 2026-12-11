@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Hosting.Delivery;
 using Kodemancer.Presentation.Board;
@@ -11,7 +12,8 @@ namespace Kodemancer.Presentation.Shell;
 /// Applies one of a waiting or stuck task's code-generated options (Q12; the CLI's <c>unblock --option</c>), under the feature's
 /// run lock; no model is called. A seam so the Linux tests need no runner; the app's is <see cref="DecisionPanelViewModel.Unblock"/>.
 /// </summary>
-public delegate DeliveryError? AnswerWait(string root, string specId, string taskId, string option, string? note);
+/// <param name="shown">M3-34 review F-01: for <c>allow_files</c>, the paths the panel showed; null for every other answer.</param>
+public delegate DeliveryError? AnswerWait(string root, string specId, string taskId, string option, string? note, IReadOnlyList<string>? shown);
 
 /// <summary>One of the panel's buttons: the runner's option it applies, its words, and whether it sends the note.</summary>
 public sealed record WaitChoice(string Option, string Text, bool SendsNote);
@@ -22,8 +24,7 @@ public sealed record WaitChoice(string Option, string Text, bool SendsNote);
 /// decide, one primary, and a closed Show details (tries with their tier and model, the finding's id, severity and place, the
 /// engine's own words). Every button applies one of the runner's options (<see cref="WaitFacts.Options"/>, Q12), so the panel
 /// never offers what the engine cannot do: Retry one tier up appears only when offered (never after a try on Deep), and the
-/// frame's "Allow these 2 files" is "Go on without them" (no scope grant exists: Continue resumes with a note, Change the task
-/// edits the scope). Results, never exceptions; answering runs off the UI thread and then the shell starts what can run.
+/// frame's "Allow these 2 files" (M3-34) is the engine's grant of those exact paths to the task. Results, never exceptions; answering runs off the UI thread and then the shell starts what can run.
 /// </summary>
 public sealed partial class DecisionPanelViewModel : ObservableObject
 {
@@ -56,11 +57,19 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
                 NoteOnRequest = true;
                 break;
             case WaitKind.Scope:
+                // M3-34 (gap1/Escalations B): "Allow these N files" grants the exact paths to this task; "Don't allow" goes on
+                // without them; "Change the task" stays, behind More choices. N is the engine's own count of what it can allow.
                 Title = item.Title;
-                Files = NeedsYouList.ScopeFiles(facts?.Detail);
-                Body = (NeedsYouList.ScopeReason(facts?.Detail) is { Length: > 0 } why ? why.TrimEnd('.') + ". " : string.Empty) + NeedsYouText.NotWrittenYet;
-                Primary = Offer(offered, "continue", NeedsYouText.GoOnWithout, note: false);
-                Secondary = Offer(offered, "revise_task", NeedsYouText.ChangeTheTask, note: false);
+                Files = NeedsYouList.AskedFiles(facts);
+                var refused = facts?.ScopeOffer?.Refused.Select(r => r.Path).ToList() ?? [];
+                Body = (NeedsYouList.ScopeReason(facts?.Detail) is { Length: > 0 } why ? why.TrimEnd('.') + ". " : string.Empty) + NeedsYouText.NotWrittenYet
+                    + (refused.Count > 0 ? " " + NeedsYouText.CannotAllow(refused) : string.Empty);
+                Grantable = facts?.ScopeOffer?.Grantable ?? [];
+                Primary = Offer(offered, Core.Delivery.Runner.Unblock.AllowFilesId, NeedsYouText.AllowFiles(Grantable.Count), note: false);
+                Secondary = Offer(offered, "continue", NeedsYouText.DontAllow, note: false);
+                Third = Offer(offered, "revise_task", NeedsYouText.ChangeTheTask, note: false);
+                if (Primary is null) // nothing the engine can allow: going on without the files is the one primary
+                    (Primary, Secondary) = (Secondary, null);
                 break;
             case WaitKind.Question:
                 Title = NeedsYouText.HasQuestion;
@@ -128,6 +137,9 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
     public IReadOnlyList<string> Files { get; } = [];
 
     public bool HasFiles => Files.Count > 0;
+
+    /// <summary>M3-34: the exact paths "Allow these N files" grants, as shown; sent with the answer so a changed request is refused.</summary>
+    public IReadOnlyList<string> Grantable { get; } = [];
 
     public WaitChoice? Primary { get; }
 
@@ -295,7 +307,8 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
         DeliveryError? error;
         try
         {
-            error = await Task.Run(() => _answer(_root, spec, task, choice.Option, note)).ConfigureAwait(true);
+            var shown = choice.Option == Core.Delivery.Runner.Unblock.AllowFilesId ? Grantable : null;
+            error = await Task.Run(() => _answer(_root, spec, task, choice.Option, note, shown)).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -306,11 +319,13 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
         if (error is not null)
         {
             Problem = new PresentationError(error.Code, error.Detail);
-            ProblemText = NeedsYouText.NotAnswered;
+            ProblemText = error.Code == ScopeGrants.RequestChanged ? NeedsYouText.RequestChanged : NeedsYouText.NotAnswered;
             AnswerFailed?.Invoke(this);
             return;
         }
-        Outcome = NeedsYouText.Answered;
+        Outcome = Item.Kind != WaitKind.Scope ? NeedsYouText.Answered
+            : choice.Option == Core.Delivery.Runner.Unblock.AllowFilesId ? NeedsYouText.AllowedForTask
+            : NeedsYouText.FilesNotAllowed;
         Answered?.Invoke(this);
     }
 
@@ -333,6 +348,7 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
         "retry" => new(option.Id, NeedsYouText.TryAgainWithNote, true),
         "retry_higher_tier" => new(option.Id, NeedsYouText.TryStronger, true),
         "revise_task" => new(option.Id, NeedsYouText.ChangeTheTask, false),
+        Core.Delivery.Runner.Unblock.AllowFilesId => new(option.Id, NeedsYouText.AllowFiles(0), false),
         "confirm_final_fix" => new(option.Id, NeedsYouText.RunFinalFix, false), // DLV-095: a proposed final fix
         "complete_with_failure" => new(option.Id, NeedsYouText.FinishWithFailure, false),
         _ => new(option.Id, NeedsYouText.GoOn, false),
@@ -348,6 +364,8 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
             lines.AddRange(facts.OpenFindings.Select(f => ShellText.Join([f.Id, f.Severity.ToString().ToUpperInvariant(), f.Location])));
             if (facts.Detail is { Length: > 0 } detail)
                 lines.Add(detail);
+            // M3-34: a requested file the engine cannot allow, with its code (the body says it in plain words).
+            lines.AddRange(facts.ScopeOffer?.Refused.Select(r => ShellText.Join([r.Path, r.Code])) ?? []);
         }
         if (item.Item is { } waiting)
             lines.Add(waiting.Code);
@@ -363,9 +381,9 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
     };
 
     /// <summary>The app's <see cref="AnswerWait"/>: Hosting's <c>unblock</c> under the feature's run lock, as the CLI does it.</summary>
-    public static DeliveryError? Unblock(string root, string specId, string taskId, string option, string? note)
+    public static DeliveryError? Unblock(string root, string specId, string taskId, string option, string? note, IReadOnlyList<string>? shown)
     {
-        var done = DeliveryService.Unblock(Hosting.HostContext.System(), root, new DeliverySettings(specId), taskId, option, note);
+        var done = DeliveryService.Unblock(Hosting.HostContext.System(), root, new DeliverySettings(specId), taskId, option, note, shown);
         return done.IsSuccess ? null : new DeliveryError(done.Error.Code, done.Error.Message);
     }
 }

@@ -1,4 +1,5 @@
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Core.Models;
 
@@ -236,6 +237,12 @@ public sealed record WaitFacts(string TaskTitle, string? Detail, DateTimeOffset?
 
     /// <summary>M3-11: the attempt that waits (it resumes, nothing counted); 0 before the first attempt started.</summary>
     public int Attempt { get; init; }
+
+    /// <summary>M3-34: the files a scope request names, as the engine stored them; empty for any other wait.</summary>
+    public IReadOnlyList<string> ScopeAsked { get; init; } = [];
+
+    /// <summary>M3-34: which of them the engine can allow (exact paths) and which it refuses (<see cref="ScopeGrants.Offer"/>).</summary>
+    public GrantCheck? ScopeOffer { get; init; }
 }
 
 /// <summary>A file or source that could not be read, with its stable code (DLV-008).</summary>

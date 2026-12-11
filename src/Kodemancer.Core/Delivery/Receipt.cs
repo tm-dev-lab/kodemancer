@@ -68,6 +68,9 @@ public sealed record Receipt
     /// <summary>M3-24: every decision Autonomous mode took alone for this task (kind, reason, time, details; redacted).</summary>
     public IReadOnlyList<AloneDecision> DecidedAlone { get; init; } = [];
 
+    /// <summary>M3-34: the exact paths outside the scope that the person allowed for this task; empty in receipts made before it.</summary>
+    public IReadOnlyList<string> AllowedByPerson { get; init; } = [];
+
     public required DateTimeOffset StartedAt { get; init; }
 
     public required DateTimeOffset CompletedAt { get; init; }

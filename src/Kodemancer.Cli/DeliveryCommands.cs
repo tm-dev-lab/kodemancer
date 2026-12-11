@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Core.Git;
@@ -58,6 +59,12 @@ public static class DeliveryCommands
                 if (t.Status == DeliveryTaskStatus.NeedsYou && t.NeedsYou.Count > 0)
                 {
                     host.Out.WriteLine($"    needs you ({t.NeedsYou[^1].Kind}): {R(t.NeedsYou[^1].Detail)}");
+                    // M3-34: requested paths that `allow_files` never grants, each with its code.
+                    var offer = ScopeGrants.Offer(t);
+                    if (offer.Grantable.Count > 0) // review F-01: --paths makes unblock grant only these, or refuse if the request changed
+                        host.Out.WriteLine($"    allow_files grants: {R(string.Join(",", offer.Grantable))} (add --paths {R(string.Join(",", offer.Grantable))} to grant only these)");
+                    foreach (var r in offer.Refused)
+                        host.Out.WriteLine($"    cannot be allowed: {R(r.Path)} ({r.Code})");
                     // Executor approvals are not asked in the terminal during delivery: widen the allowed list, then continue.
                     if (t.NeedsYou[^1].Kind == NeedsYouKind.PendingApproval)
                         host.Out.WriteLine($"    to allow it, add the command to \"allowed_commands\" in {ProjectPolicy.FileFor(host.Context, main.WorkingDirectory ?? main.OpenedPath) ?? "the project's command settings"}"

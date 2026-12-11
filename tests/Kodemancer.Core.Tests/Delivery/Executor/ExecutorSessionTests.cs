@@ -148,6 +148,27 @@ public sealed class ExecutorSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_GrantedPath_IsWrittenThroughTheRealToolsOthersStayRefused_M3_34()
+    {
+        var backend = FakeScript.Create()
+            .ToolCall("write_file", new { path = "lib/x.txt", content = "x" })
+            .ToolCall("write_file", new { path = "lib/y.txt", content = "y" })
+            .Text("stopping").Text("stopping").Text("stopping").Build();
+        var request = Request() with { Brief = Request().Brief with { Granted = ["lib/x.txt"] } };
+
+        await new ExecutorSession(Host(backend)).RunAsync(request, default);
+
+        var results = backend.Requests[^1].Messages.SelectMany(m => m.Parts.OfType<ToolResultPart>()).ToList();
+        Assert.False(results[0].IsError, results[0].Content);
+        Assert.True(results[1].IsError);
+        Assert.Contains("allowed by the person: `lib/x.txt`", results[1].Content, StringComparison.Ordinal);
+        using var repo = new Repository(_fx.RepoPath);
+        var tip = repo.Branches["kodemancer-task/S1/T1"].Tip;
+        Assert.NotNull(tip["lib/x.txt"]);
+        Assert.Null(tip["lib/y.txt"]);
+    }
+
+    [Fact]
     public async Task RunAsync_Question_ParksAsNeedsYou_Q9()
     {
         var ask = new { criteria = Array.Empty<object>(), finding_responses = Array.Empty<object>(), warnings = Array.Empty<string>(), summary = "s",

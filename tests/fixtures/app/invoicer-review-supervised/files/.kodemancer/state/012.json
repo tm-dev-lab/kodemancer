@@ -93,8 +93,8 @@
           "started_at": "2026-12-10T14:10:00+00:00"
         }
       ],
-      "tested_sha": "6aa4bf321ebcd1a317e3a35073626a217e31e908",
-      "reviewed_sha": "6aa4bf321ebcd1a317e3a35073626a217e31e908",
+      "tested_sha": "4383a830406f1d26bf74d93a03d8038b34c66b75",
+      "reviewed_sha": "4383a830406f1d26bf74d93a03d8038b34c66b75",
       "base_sha": "9b24f525fd5c10bf23da9d7ed18c6fc4cf7aaa68",
       "needs_you": [
         {
@@ -105,6 +105,14 @@
       ],
       "resume_status": "APPROVED",
       "reviewer_model": "claude-opus-4-5",
+      "scope_grants": [
+        {
+          "paths": [
+            "web/src/strings.ts"
+          ],
+          "at": "2026-12-10T14:12:00+00:00"
+        }
+      ],
       "last_result": {
         "criteria": [
           {

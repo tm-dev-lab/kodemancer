@@ -176,7 +176,8 @@ public sealed class DeliveryRunner
     /// Q12: applies one code-generated option to a BLOCKED or waiting task (the CLI's <c>unblock</c> and <c>accept</c>, M2-13),
     /// under the run lock, compare-before-write. The next run continues from the new state.
     /// </summary>
-    public Result<TaskState, DeliveryError> Unblock(string specId, TaskDocument task, string optionId, string? note)
+    /// <param name="shown">M3-34 review F-01: for <c>allow_files</c>, the paths the person was shown (null: not checked).</param>
+    public Result<TaskState, DeliveryError> Unblock(string specId, TaskDocument task, string optionId, string? note, IReadOnlyList<string>? shown = null)
     {
         ArgumentNullException.ThrowIfNull(task);
         var locked = ReconcileStep.Lock(_parts, specId, []); // a takeover here clears the dead run's Git locks too (M2-03)
@@ -189,7 +190,7 @@ public sealed class DeliveryRunner
                 return broken;
             if (state.State.Tasks.All(t => t.TaskId != task.Id))
                 return new DeliveryError(RunnerCodes.TaskNotFound, $"spec '{specId}' has no task '{task.Id}' in its state");
-            var applied = Runner.Unblock.Apply(state.Task(task.Id), task.Tier, optionId, note);
+            var applied = Runner.Unblock.Apply(state.Task(task.Id), task.Tier, optionId, note, _parts.Options.Clock(), shown);
             if (!applied.TryGetValue(out var updated))
                 return applied.Error;
             return state.Save(updated) is { } notSaved ? notSaved : updated;

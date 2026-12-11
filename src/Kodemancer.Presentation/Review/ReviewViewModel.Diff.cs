@@ -77,8 +77,13 @@ public sealed partial class ReviewViewModel
     public void Select(int index)
     {
         SelectedFile = index;
-        Files = _diff.Files.Select((f, i) => new FileChip(i, f.Path, ReviewText.Added(f.Added), ReviewText.Deleted(f.Deleted),
-            ReviewText.FileName(f.Path, f.Added, f.Deleted), i == index)).ToList();
+        var granted = _facts?.Granted ?? [];
+        Files = _diff.Files.Select((f, i) =>
+        {
+            var allowed = granted.Contains(f.Path, StringComparer.OrdinalIgnoreCase); // M3-34
+            return new FileChip(i, f.Path, ReviewText.Added(f.Added), ReviewText.Deleted(f.Deleted),
+                ReviewText.FileName(f.Path, f.Added, f.Deleted, allowed), i == index) { Allowed = allowed ? ReviewText.AllowedByYou : string.Empty };
+        }).ToList();
         var file = index < _diff.Files.Count ? _diff.Files[index] : null;
         UnifiedRows = file?.Unified ?? [];
         SideRows = file?.SideBySide ?? [];

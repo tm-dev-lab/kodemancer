@@ -12,6 +12,7 @@
       "from": "kodemancer/012",
       "message": "T04: Export button on the invoice list\n",
       "files": {
+        "web/src/strings.ts": "export const exportLabel = \"Export\";\n",
         "web/src/InvoiceList.tsx": "export function InvoiceList({ invoices }: { invoices: Invoice[] }) {\n  return (\n    <section>\n      <header>\n        <h2>Invoices</h2>\n        <a className=\"button\" href=\"/invoices/export\" download>\n          Export\n        </a>\n      </header>\n      <InvoiceTable rows={invoices} />\n    </section>\n  );\n}\n"
       }
     }

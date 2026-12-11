@@ -22,8 +22,12 @@ public enum DiffState
     Failed,
 }
 
-/// <summary>One file button above the diff: "src/export/stream.ts +17 −4".</summary>
-public sealed record FileChip(int Index, string Path, string Added, string Deleted, string AutomationName, bool Selected);
+/// <summary>One file button above the diff: "src/export/stream.ts +17 −4"; M3-34: "Allowed by you" on a file the person allowed.</summary>
+public sealed record FileChip(int Index, string Path, string Added, string Deleted, string AutomationName, bool Selected)
+{
+    /// <summary>M3-34: <see cref="ReviewText.AllowedByYou"/> when the person allowed this file for the task, else empty.</summary>
+    public string Allowed { get; init; } = string.Empty;
+}
 
 /// <summary>
 /// M3-12: the Review page (main/Review; frame 3's details behind Show details; gap2/StatesA). It follows the open project: with

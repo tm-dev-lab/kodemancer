@@ -64,7 +64,7 @@ public sealed class NeedsYouListTests
         var w = Assert.Single(NeedsYouList.Build(AppFixtures.Read(weakened, AppFixtures.Options(lockAlive: false)), []));
 
         Assert.Equal((WaitKind.Scope, NeedsYouText.OutsidePlan(2)), (s.Kind, s.Title));
-        Assert.Equal(["continue", "revise_task"], s.Item!.Facts!.Options.Select(o => o.Id));
+        Assert.Equal(["allow_files", "continue", "revise_task"], s.Item!.Facts!.Options.Select(o => o.Id)); // M3-34
         Assert.Equal((WaitKind.Question, NeedsYouText.HasQuestion), (q.Kind, q.Title));
         Assert.Equal((WaitKind.WeakenedChecks, NeedsYouText.WeakenedChecks), (w.Kind, w.Title));
         Assert.Equal(["accept", "retry"], w.Item!.Facts!.Options.Select(o => o.Id));
