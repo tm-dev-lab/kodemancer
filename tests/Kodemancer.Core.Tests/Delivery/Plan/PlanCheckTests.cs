@@ -113,13 +113,13 @@ public sealed class PlanCheckTests
     public void Run_CitesOutsideScope_IsOnlyAWarning_RPL030_RPL031()
     {
         var task = Task("T1", scope: ["src/**"], objective: "Edit `src/a.cs` and docs/README.md.",
-            criteria: ["Returns application/json from https://x.io/a.json", "Uses clojure.Test and lib/*.cs and pkg@1.2.3", "Touches build/"]);
+            criteria: ["Returns application/json from https://x.io/a.json", "Uses clojure.Test and lib/*.cs and pkg@1.2.3", "Touches assets/"]);
         var report = Run(task);
         Assert.True(report.CanApprove);
         var cites = report.Warnings.Where(w => w.Code == PlanCodes.ScopeCite).Select(w => w.Detail).ToList();
         Assert.Equal(2, cites.Count);
         Assert.Contains(cites, c => c.Contains("docs/README.md", StringComparison.Ordinal));
-        Assert.Contains(cites, c => c.Contains("build/", StringComparison.Ordinal));
+        Assert.Contains(cites, c => c.Contains("assets/", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public static class ApprovalService
             var loaded = SpecFolder.Load(paths, specId);
             if (!loaded.TryGetValue(out var folder))
                 return Failed(specId, [], null, loaded.Error.ToString());
-            var check = PlanCheck.Run(folder.Spec, folder.Tasks);
+            var check = PlanCheck.Run(folder.Spec, folder.Tasks, IgnoredPaths.ForRepository(Path.GetDirectoryName(paths.Root)!));
             var problems = folder.Tasks.Problems.Select(p => $"{p.FileName}: {p.Error}").Concat(check.Errors.Select(e => $"{e.Code}: {e.Detail}")).ToList();
             if (problems.Count > 0)
                 return Failed(specId, check.Warnings, null, "the plan has errors: " + string.Join("; ", problems));

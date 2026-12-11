@@ -471,7 +471,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
     itself. Tier complex.
   - [ ] **M3-22b** Session logs that explain a stop: tool calls, command and proof lines with exit code and
     output tail, the agent's question and the answer taken, setup runs (all redacted). Tier normal.
-  - [ ] **M3-22c** Plan honesty: no "Planning stopped before the plan was ready" beside an approvable plan;
+  - [x] **M3-22c** Plan honesty: no "Planning stopped before the plan was ready" beside an approvable plan;
     scope warnings name the file, merge duplicates, never count generated or ignored folders (`dist/`,
     `node_modules/`), and the planner fixes them itself before showing the plan. Tier normal.
   - [ ] **M3-22d** Screens (mockups first, owner approval): Ready cards with number, wrapped title and
@@ -2242,13 +2242,48 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   runner over a fake process runner, LLM simulation: the app installs then proves, `npm -v` denied and recorded, no
   question, one session, integrated. Not run here: Windows-only behaviour (the real `npm.cmd` spawn through cmd under the
   Job Object, `GetOEMCP`) needs a `ci/M3-22a` run.
+- 2026-12-11: M3-22c on `worktree-agent-ab4161236fbdee4bd` (review pending). Reproduced on the owner's plan, kept as test data in
+  `tests/fixtures/plans/owner-run-001`. (1) Scope warnings: the five lines were T01 citing `src/`, `tests/`, `dist/` and
+  `node_modules/`, and T06 citing the route `/api/`. Three false-positive classes, not one: build output, a folder whose files
+  the scope lists file by file (the `src/x` probe matched only globs), and a rooted route. The check moved to `ScopeCiteCheck`.
+  It leaves out `IgnoredPaths`, a stack-neutral output list (`dist`, `build`, `out`, `bin`, `obj`, `node_modules`, `target`, `coverage`)
+  plus the root `.gitignore`, read by all three callers that have the repository (planner, approval, app). It also skips
+  rooted tokens and every path in a sentence naming `.gitignore` (RPL-031), and counts a folder as covered when the scope
+  lists something inside it. `PlanIssue.Path` carries the path. Real scope gaps join RPL-030's first correction only: a
+  warning never buys M3-36's retry and never blocks. The app merges lines per path: "Tasks 2 and 4 mention X, a file they
+  are not allowed to change." (2) Stop block: the logs (questions, then Planned; `turns: 2`; corrections run only on errors)
+  rule out both of the brief's guesses. Reproduced by reading the code: when a call ends, `Update()` runs on the snapshot a
+  feed refresh read mid-call (phase Planning, no plan). "Reopened after a stop" then matched, and the panel showed until the
+  read after the call. It is fixed with a `_rereading` guard and a test that fails without it; review: only a read started after the call ended
+  clears the guard (a read sequence number), so a late mid-call read cannot bring the flash back (tested). The owner's block has no
+  Continue planning button, but every `StoppedTitle` panel has one. So `Panel` was already null when the screen was taken,
+  and the view kept drawing the card. The likely cause is that `Ui.ShowIf(ViewModel.Panel)` and the `Panel.Title`/`Panel.Body`
+  paths did not update when `Panel` became null, while the two buttons' functions did run again because `PanelIsPrimary`
+  changed. The likely sequence: the flash at the end of the first call (`StartNewAsync` never sets `_starting`), then the card
+  stuck. The card now binds `Ui.Show(ViewModel.HasPanel)`. That is a binding change, not a layout change, and it needs the
+  Windows CI (`app` job) to confirm. As a further guard, a Cancelled result never shows a panel beside a plan ready to approve
+  (this changes `Thinking_ShowsTheCardAndStopEndsTheCallKeepingEverything`).
+  Tests: `ScopeCiteCheckTests`, `PlannerScopeCorrectionTests` (scripted backend), `PlanHonestyTests`.
 
 ## Decision Log
+- 2026-12-11: M3-22c done. No "Planning stopped" beside a ready plan (re-read guard with a read sequence number; the card binds `HasPanel`); scope warnings come from `ScopeCiteCheck`, name the path, merge per path, skip build output (`IgnoredPaths`, stack-neutral, plus the root .gitignore), folders listed file by file and routes; real gaps join the planner's first correction. Windows CI ci/M3-22c, ci/M3-22cb and ci/M3-22cc green.
 - 2026-12-11: M3-22a done. Setup lines (`setup`, `setup_inputs`) come with each task and are approved with the plan; the app runs them before the session and the proof (and in integration, final check and fix tasks, which inherit the feature's setup), commits what they write within .gitignore; CarefulAnswer never picks out-of-reach options and a question after a denial blocks as `command_needed`; the rewrite sees environment facts; output decoded per line (UTF-8, else the OEM code page); pure-read PowerShell idioms allowed. Owner to confirm the TO CONFIRM items. Windows CI ci/M3-22a and ci/M3-22ab green.
 - 2026-12-11: M3-22e done. The zip root holds README.txt and `Open Kodemancer.cmd` (starts `app\Kodemancer.App.exe`); the app stays in `app\`, the CLI moves to `cli\` with its shell helper; evals and docs stay at the root. Package run on pkg/M3-22e green.
 
 - 2026-12-11 (owner, M3-22d): planning questions get a last option "Other: write your own answer"; picked, a text box opens under it (focused) and the text is the answer, no option forced; the optional note is hidden for that question. Owner: simple enough to build without a mockup, in the existing question-card style.
 
+- 2026-12-11 (orchestrator brief vs gap4 NOTES, M3-22c): (a) NOTES keeps "Task 1 mentions dist/, a folder the build creates.",
+  but the brief says never count generated or ignored output. The brief wins: such paths raise no line, so that variant is not
+  shipped. A folder outside scope reads "a folder it is not allowed to change", the file line's wording with "folder". (b) The
+  brief says "one line lists each task's files", but the mockup merges per path ("Tasks 2 and 4 mention src/server.ts, ..."). The
+  approved mockup words win: one line per path, naming every task that mentions it. (c) A stopped change beside a ready plan
+  shows no panel: the plan is still ready, so "Planning stopped before the plan was ready" would be false. The typed change
+  stays saved (the planner state's changes) and visible in the conversation; it is applied with the next change, and approving
+  now approves the plan without it. (d) Scope findings join RPL-030's one in-turn correction, which the rule already lists (the scope check). They
+  never buy M3-36's second retry (RPL-031: false positives once cost paid turns). The fix planner's check keeps the generic
+  output list only (`FixFeature` has no repository path). (e) A criterion or objective that names `.gitignore` is an exclusion
+  sentence (RPL-031), and every path in it is skipped. A real scope gap written in that same sentence is neither warned about
+  nor corrected; this is accepted to stay conservative.
 - 2026-12-11 (owner, M3-22d): the gap4 mockups (`docs/design/mockups/gap4/`) are approved as drawn, including "Proof: <name>" on Ready cards and In line beside Ideas when both are empty. The stuck panel shows a plain sentence first and then the real failure line in a quiet block (main path, that panel only). Narrow windows are supported (below 1024 px): the expanded sidebar overlay gets its own background and shadow. Orchestrator calls on the designer's open points: a model's display name comes from the catalog (models.dev name), falling back to the id; the planner writes a short plain name for each task's proof.
 
 - 2026-12-11 — **Done: M3-19** (plan and docs sync). AGENTS.md map (all projects, both solutions, CI jobs); BLUEPRINT, rulebook, README and TESTING-WINDOWS free of Supervised, estimates, a default spending limit and Accept anyway; TESTING-WINDOWS section 10 covers the Git name form, Plan the fix, the same-file question, the keyboard, text size and reduced motion; old mockup notes marked superseded. Gate at 6d0aceb. Follow-ups: the dead open_question/threshold reasons in PlanApproval; the Autonomous row of BLUEPRINT §4.1 omits proof_not_allowed and missing consent (pre-existing).

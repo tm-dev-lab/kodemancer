@@ -270,11 +270,13 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
         // before the person sees them. Both run in the same conversation and within the same budget (the turn carries what is
         // left); the planner is already on Deep, the strongest tier, so the retry has no stronger model to move to. A later call
         // starts from the snapshot, which lists what still fails.
-        for (var round = 0; round < Corrections && !report.CanApprove; round++)
+        // M3-22c: real scope gaps (RPL-030's scope finding, the ignored output already left out) join the first correction, so a
+        // plan the planner can fix reaches the person without them; they never cost a second turn and never block (RPL-031).
+        for (var round = 0; round < Corrections && (!report.CanApprove || (round == 0 && ScopeGaps(report).Count > 0)); round++)
         {
             if (store.Save(state) is { } error)
                 return Failed(error.Code, error.Detail);
-            loop = await turn.RunAsync(Redact(Correction(report.Errors)), ct).ConfigureAwait(false);
+            loop = await turn.RunAsync(Redact(Correction(report.Errors, ScopeGaps(report))), ct).ConfigureAwait(false);
             state = state with { Turns = state.Turns + 1 };
             if (Stopped(loop) is { } again)
                 return Saved(store, state, again, turn, spending);
@@ -309,7 +311,7 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
                 return Missing($"spec.md: {spec.Error}");
             var dir = paths.TasksDir(specId);
             var files = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.md").Order(StringComparer.Ordinal).Select(f => (Path.GetFileName(f), File.ReadAllText(f, Encoding.UTF8))) : [];
-            return PlanCheck.Run(doc, TaskSet.Parse(files.ToList()));
+            return PlanCheck.Run(doc, TaskSet.Parse(files.ToList()), IgnoredPaths.ForRepository(Path.GetDirectoryName(paths.Root)!));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -319,10 +321,27 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
         static PlanReport Missing(string detail) => new([], [new(PlannerCodes.PlanMissing, detail)], []);
     }
 
-    /// <summary>RPL-030: the single correction message, listing the coded errors (warnings never cost a turn, RPL-031).</summary>
-    internal static string Correction(IReadOnlyList<PlanIssue> errors) =>
-        "The app's plan check found these errors. Fix them and call write_plan once more with the whole plan:\n"
-        + string.Join('\n', errors.Select(e => $"- {e.Code}: {e.Detail}"));
+    /// <summary>RPL-030: the scope findings the planner is asked to fix (M3-22c); other warnings never cost a turn (RPL-031).</summary>
+    internal static IReadOnlyList<PlanIssue> ScopeGaps(PlanReport report) => [.. report.Warnings.Where(w => w.Code == PlanCodes.ScopeCite)];
+
+    /// <summary>RPL-030: the single correction message, listing the coded errors and, M3-22c, the paths cited outside a task's scope.</summary>
+    internal static string Correction(IReadOnlyList<PlanIssue> errors, IReadOnlyList<PlanIssue>? scope = null)
+    {
+        var text = new StringBuilder();
+        if (errors.Count > 0)
+            text.Append("The app's plan check found these errors. Fix them and call write_plan once more with the whole plan:\n")
+                .AppendJoin('\n', errors.Select(e => $"- {e.Code}: {e.Detail}"));
+        if (scope is { Count: > 0 })
+        {
+            if (text.Length > 0)
+                text.Append("\n\n");
+            text.Append(errors.Count > 0 ? "Also, these" : "The app's plan check found these")
+                .Append(" paths cited outside their task's scope. For each, add it to that task's scope if the task changes it, ")
+                .Append("or reword the criterion so it does not name a file the task does not change; then call write_plan once more with the whole plan:\n")
+                .AppendJoin('\n', scope.Select(e => $"- {e.Code}: {e.Detail}"));
+        }
+        return text.ToString();
+    }
 
     private static PlannerOutcome? Stopped(LoopOutcome outcome) => outcome switch
     {

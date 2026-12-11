@@ -353,7 +353,7 @@
                         </Border>
 
                         <!-- PlannerStates B and C, StatesA: one state, one sentence, one action; the code behind Show details. -->
-                        <Grid x:Name="PanelCard" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.Panel), Mode=OneWay}">
+                        <Grid x:Name="PanelCard" Visibility="{x:Bind local:Ui.Show(ViewModel.HasPanel), Mode=OneWay}">
                             <Border Style="{StaticResource PanelStyle}" BorderBrush="{ThemeResource KmErrorBrush}" Visibility="{x:Bind local:Ui.PanelError(ViewModel.Panel), Mode=OneWay}" />
                             <Border Style="{StaticResource PanelStyle}" BorderBrush="{ThemeResource KmWarningBrush}" Visibility="{x:Bind local:Ui.PanelWarning(ViewModel.Panel), Mode=OneWay}" />
                             <Grid Padding="16,14,16,12" ColumnSpacing="12">

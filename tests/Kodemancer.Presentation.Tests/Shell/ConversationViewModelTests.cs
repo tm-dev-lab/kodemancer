@@ -247,8 +247,10 @@ public sealed class ConversationViewModelTests
         await sending;
 
         Assert.False(Vm.IsThinking);
-        Assert.Equal((ConversationText.StoppedTitle, PanelAction.Continue), (Vm.Panel!.Title, Vm.Panel.Action));
-        Assert.Equal(5, Vm.Pane!.Tasks.Count); // the plan on disk is untouched
+        // M3-22c: the plan on disk is untouched and still ready, so no "Planning stopped before the plan was ready" beside it.
+        Assert.Null(Vm.Panel);
+        Assert.True(Vm.CanApprove);
+        Assert.Equal(5, Vm.Pane!.Tasks.Count);
     }
 
     [Fact]

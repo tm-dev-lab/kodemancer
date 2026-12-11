@@ -239,7 +239,7 @@ public static class ConversationText
             PlanCodes.ProofShellWrapper => "One of its checks starts another shell; it must run the command itself.",
             PlanCodes.SetupInputInvalid => "One of the files its setup reads is not a plain file in this project.",
             PlanCodes.SetupInputsWithoutSetup => "It lists files for a setup but no setup command.",
-            PlanCodes.ScopeCite => "It mentions a file it is not allowed to change.",
+            PlanCodes.ScopeCite => "It mentions a file it is not allowed to change.", // a finding with no path; named ones use ScopeCite
             PlanCodes.Uncovered => "A goal in Done when is checked by no task.",
             PlanCodes.UnknownCover => "It points to a goal that is not in Done when.",
             PlannerCodes.PlanMissing => "The plan is missing.",
@@ -249,6 +249,23 @@ public static class ConversationText
             _ => "A task file cannot be read.",
         };
         return task is { } n ? "Task " + N(n) + ": " + Lower(sentence) : sentence;
+    }
+
+    /// <summary>
+    /// M3-22c (gap4 NOTES, ScopeCite): one line per path, naming it and every task that mentions it: "Task 1 mentions docs/, a folder
+    /// it is not allowed to change.", "Tasks 2 and 4 mention src/server.ts, a file they are not allowed to change."
+    /// </summary>
+    public static string ScopeCite(IReadOnlyList<int> tasks, string path)
+    {
+        ArgumentNullException.ThrowIfNull(tasks);
+        ArgumentNullException.ThrowIfNull(path);
+        var kind = path.EndsWith('/') ? "a folder" : "a file";
+        if (tasks.Count == 0)
+            return "The plan mentions " + path + ", " + kind + " no task is allowed to change.";
+        if (tasks.Count == 1)
+            return "Task " + N(tasks[0]) + " mentions " + path + ", " + kind + " it is not allowed to change.";
+        var list = string.Join(", ", tasks.Take(tasks.Count - 1).Select(N)) + " and " + N(tasks[^1]);
+        return "Tasks " + list + " mention " + path + ", " + kind + " they are not allowed to change.";
     }
 
     /// <summary>The panel of a planner call that did not end with a plan (PlannerStates B), by its code.</summary>

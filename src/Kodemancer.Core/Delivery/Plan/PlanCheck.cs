@@ -5,7 +5,11 @@ using Kodemancer.Core.Tools.Files;
 namespace Kodemancer.Core.Delivery.Plan;
 
 /// <summary>A coded plan check result; <see cref="TaskId"/> is null for spec-level issues.</summary>
-public sealed record PlanIssue(string Code, string Detail, string? TaskId = null);
+public sealed record PlanIssue(string Code, string Detail, string? TaskId = null)
+{
+    /// <summary>M3-22c: the path a <see cref="PlanCodes.ScopeCite"/> names (a folder ends in <c>/</c>); null for other codes.</summary>
+    public string? Path { get; init; }
+}
 
 /// <summary>The deterministic plan checks (RPL-030): execution order, blocking errors, advisory warnings.</summary>
 public sealed record PlanReport(IReadOnlyList<string> Order, IReadOnlyList<PlanIssue> Errors, IReadOnlyList<PlanIssue> Warnings)
@@ -55,8 +59,12 @@ public static class PlanCheck
     /// <summary>Top-level folders no scope may cover: the app's state and Git's.</summary>
     private static readonly string[] Reserved = [DeliveryPaths.FolderName, ".git"];
 
-    public static PlanReport Run(SpecDocument spec, TaskSet tasks)
+    public static PlanReport Run(SpecDocument spec, TaskSet tasks) => Run(spec, tasks, IgnoredPaths.Generic);
+
+    /// <summary>The checks, with the project's ignored output (M3-22c) left out of the scope check.</summary>
+    public static PlanReport Run(SpecDocument spec, TaskSet tasks, IgnoredPaths ignored)
     {
+        ArgumentNullException.ThrowIfNull(ignored);
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(tasks);
         var errors = tasks.Problems.Select(p => new PlanIssue(p.Error.Code, $"{p.FileName}: {p.Error.Detail}")).ToList();
@@ -74,7 +82,7 @@ public static class PlanCheck
                 errors.Add(new(PlanCodes.ScopeReserved, $"{task.Id} scope `{glob}` covers `.kodemancer/` or `.git/`", task.Id));
             errors.AddRange(task.Proof.Select(p => ProofEntry(task.Id, p)).OfType<PlanIssue>());
             errors.AddRange(SetupIssues(task));
-            warnings.AddRange(ScopeCites(task));
+            warnings.AddRange(ScopeCiteCheck.Run(task, ignored));
             var known = spec.GlobalCriteria.Select(g => g.Ref).ToHashSet(StringComparer.Ordinal);
             warnings.AddRange(task.Covers.Where(c => !known.Contains(c))
                 .Select(c => new PlanIssue(PlanCodes.UnknownCover, $"{task.Id} covers unknown criterion {c} (DLV-091)", task.Id)));
@@ -159,61 +167,5 @@ public static class PlanCheck
         // Folder segments match as globs; the last one may name a file (`*.*`), so only a literal reserved name counts.
         return segments[..^1].Where(s => s.Any(c => c != '*')).Any(s => Reserved.Any(r => Permissions.GlobPattern.IsMatch(s, r, ignoreCase: true)))
             || Reserved.Contains(segments[^1], StringComparer.OrdinalIgnoreCase);
-    }
-
-    /// <summary>
-    /// RPL-030 scope check with RPL-031 path tokens: an objective or criterion citing a path no scope glob matches is a
-    /// warning, never an error. A token is a path only when it ends in <c>/</c> or has a short lowercase extension; URLs,
-    /// globs, package coordinates and MIME types (no extension) never count.
-    /// </summary>
-    public static IEnumerable<PlanIssue> ScopeCites(TaskDocument task)
-    {
-        ArgumentNullException.ThrowIfNull(task);
-        var cited = new[] { task.Objective }.Concat(task.Criteria).SelectMany(PathTokens).Distinct(StringComparer.Ordinal);
-        foreach (var path in cited)
-        {
-            var probe = path.EndsWith('/') ? path + "x" : path;
-            if (!task.Scope.Any(s => Glob.IsMatch(s, probe, ignoreCase: OperatingSystem.IsWindows())))
-                yield return new(PlanCodes.ScopeCite, $"{task.Id} cites `{path}`, outside its scope (RPL-030)", task.Id);
-        }
-    }
-
-    private static IEnumerable<string> PathTokens(string text)
-    {
-        foreach (var raw in text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-        {
-            var t = raw.Trim('`', '"', '\'', '(', ')', '[', ']', ',', ';', ':', '!', '?').TrimEnd('.').Replace('\\', '/');
-            while (t.StartsWith("./", StringComparison.Ordinal))
-                t = t[2..];
-            if (t.Length == 0 || t.Contains("://", StringComparison.Ordinal) || t.IndexOfAny(['*', '?', '@', ':', '<', '>', '{', '=']) >= 0)
-                continue;
-            if (t.EndsWith('/') ? t.Length > 1 : HasExtension(t) && !IsProductName(t))
-                yield return t;
-        }
-    }
-
-    /// <summary>
-    /// M3-25: a bare word that names a tool or library (`Node.js`, `Vue.js`, `socket.io`), not a file. Without a slash, a
-    /// well-known library name or a capitalized <c>Name.js</c> is a product; bare files such as <c>Program.cs</c> or
-    /// <c>README.md</c> and any path with a folder still count.
-    /// </summary>
-    private static bool IsProductName(string token) =>
-        !token.Contains('/', StringComparison.Ordinal)
-        && (ProductNames.Contains(token) || (char.IsAsciiLetterUpper(token[0]) && token.EndsWith(".js", StringComparison.Ordinal)));
-
-    private static readonly HashSet<string> ProductNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "node.js", "vue.js", "next.js", "nuxt.js", "nest.js", "express.js", "react.js", "three.js", "d3.js", "chart.js",
-        "ember.js", "backbone.js", "alpine.js", "solid.js", "svelte.js", "deno.js", "bun.js", "socket.io",
-    };
-
-    private static bool HasExtension(string token)
-    {
-        var name = token[(token.LastIndexOf('/') + 1)..];
-        var dot = name.LastIndexOf('.');
-        if (dot <= 0 || dot == name.Length - 1)
-            return false;
-        var ext = name[(dot + 1)..];
-        return ext.Length <= 5 && ext.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c)) && ext.Any(char.IsAsciiLetterLower);
     }
 }

@@ -60,7 +60,7 @@ public static class ConversationDisplay
         var goals = plan.Spec.GlobalCriteria.Select((g, i) => new GoalRow((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), g.Text)).ToList();
         var skills = plan.Tasks.SelectMany(t => t.Skills).Distinct(StringComparer.Ordinal).ToList();
         var errors = plan.Report.Errors.Select(e => Issue(e, plan, numbers, isError: true)).ToList();
-        var warnings = plan.Report.Warnings.Select(w => Issue(w, plan, numbers, isError: false)).ToList();
+        var warnings = Warnings(plan, numbers);
         var eyebrow = snapshot.Approved ? ConversationText.ApprovedPaneEyebrow
             : errors.Count > 0 ? ConversationText.ProblemsEyebrow : ConversationText.ProposedEyebrow;
         // M3-15 review F-01: the limit the run will use (Settings' feature limit and the covering consent's, the smaller).
@@ -75,6 +75,31 @@ public static class ConversationDisplay
         return new PlanTaskRow(task.Id, number.ToString(System.Globalization.CultureInfo.InvariantCulture), task.Title,
             after.Count == 0 ? ConversationText.StartsFirst : ConversationText.After(after),
             ConversationText.Difficulty(task.Tier), string.Join("\n", [.. task.Setup.Select(ConversationText.PreparesFirst), .. task.Proof]), string.Join("\n", task.Scope), string.Join(", ", task.Skills));
+    }
+
+    /// <summary>
+    /// The advisory lines; M3-22c: scope findings name their path and merge, one line per path listing every task that
+    /// mentions it ("Tasks 1 and 6 mention README.md, …"), at the place of its first finding.
+    /// </summary>
+    private static List<IssueRow> Warnings(WrittenPlan plan, Dictionary<string, int> numbers)
+    {
+        var rows = new List<IssueRow>();
+        var merged = new HashSet<string>(StringComparer.Ordinal);
+        var warnings = plan.Report.Warnings;
+        foreach (var w in warnings)
+        {
+            if (w.Code != PlanCodes.ScopeCite || w.Path is not { } path)
+            {
+                rows.Add(Issue(w, plan, numbers, isError: false));
+                continue;
+            }
+            if (!merged.Add(path))
+                continue;
+            var same = warnings.Where(o => o.Code == PlanCodes.ScopeCite && string.Equals(o.Path, path, StringComparison.Ordinal)).ToList();
+            var tasks = same.Select(o => o.TaskId is { } id && numbers.TryGetValue(id, out var n) ? n : 0).Where(n => n > 0).Distinct().Order().ToList();
+            rows.Add(new IssueRow(ConversationText.ScopeCite(tasks, path), false, w.Code, string.Join("\n", same.Select(o => o.Detail))));
+        }
+        return rows;
     }
 
     private static IssueRow Issue(PlanIssue issue, WrittenPlan plan, Dictionary<string, int> numbers, bool isError)

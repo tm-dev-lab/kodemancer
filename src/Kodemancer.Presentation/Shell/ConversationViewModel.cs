@@ -61,6 +61,14 @@ public sealed partial class ConversationViewModel : ObservableObject, IDisposabl
     private string? _approving;
     private bool _wasBusy;
     private string? _starting;
+
+    /// <summary>The feature whose call just ended and whose disk is being read again (M3-22c): its mid-call snapshot is no stop.</summary>
+    private string? _rereading;
+
+    /// <summary>Disk reads started so far, and the count when the last call ended (M3-22c review: a mid-call read can land late).</summary>
+    private long _reads;
+
+    private long _rereadAfter;
     private CancellationTokenSource? _cts;
     private int _generation;
     private bool _opening;
@@ -157,7 +165,14 @@ public sealed partial class ConversationViewModel : ObservableObject, IDisposabl
     /// <summary>The state panel in the conversation (a failed or stopped call, a missing or incomplete plan); null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Scene))]
+    [NotifyPropertyChangedFor(nameof(HasPanel))]
     public partial StatePanel? Panel { get; private set; }
+
+    /// <summary>
+    /// M3-22c: whether the state panel shows. The view binds this, not <see cref="Panel"/>'s null-ness: on the owner's run a
+    /// panel that went null stayed drawn (title and body kept, its button gone) beside the ready plan.
+    /// </summary>
+    public bool HasPanel => Panel is not null;
 
     /// <summary>The plan's problems (PlannerStates D): shown in the conversation with "Ask the AI to fix these".</summary>
     [ObservableProperty]
@@ -315,12 +330,15 @@ public sealed partial class ConversationViewModel : ObservableObject, IDisposabl
         if (Root is not { } root || SpecId is not { } spec)
             return;
         var generation = _generation;
+        var started = Interlocked.Increment(ref _reads);
         var read = await Task.Run(() => PlanReader.Read(root, spec, SettingsCapFor(root))).ConfigureAwait(false);
         await OnUi(() =>
         {
             if (generation != _generation)
                 return;
             _snapshot = read;
+            if (_rereading == spec && started > _rereadAfter)
+                _rereading = null; // only a read started after the call ended; an older one still holds the mid-call state
             if (read.Phase is not null)
                 _pendingRequest = null; // the planner saved the request
             Update();
@@ -343,102 +361,6 @@ public sealed partial class ConversationViewModel : ObservableObject, IDisposabl
             }
         });
         return done.Task;
-    }
-
-    /// <summary>Every shown word from the snapshot, the call in flight and how the last call ended.</summary>
-    private void Update()
-    {
-        var s = _snapshot;
-        NeedsService = Root is not null && _connections.Count() == 0;
-        State = Root is not null && _opening && SpecId is null ? ConversationState.Loading
-            : Root is null || SpecId is null ? ConversationState.Empty
-            : s is null ? ConversationState.Loading
-            : s.Problem is { } p && p.Code != PlannerCodes.PlanMissing ? ConversationState.Unreadable
-            : ConversationState.Content;
-        ReadProblem = State == ConversationState.Unreadable ? s?.Problem : null;
-        IsThinking = _busySpec is not null && _busySpec == SpecId;
-        IsApproving = _approving is not null && _approving == SpecId;
-        var request = s?.Request ?? _pendingRequest;
-        Title = FirstLine(s?.Plan?.Spec.Title ?? request ?? string.Empty);
-        IsApproved = s?.Approved == true;
-        Eyebrow = IsApproved ? ConversationText.ApprovedEyebrow : ConversationText.PlanningEyebrow;
-        Request = request ?? string.Empty;
-        SyncQuestions(s);
-        AwaitsAnswers = s?.AwaitsAnswers == true;
-        Intro = Questions.Count == 0 ? string.Empty : ConversationText.QuestionsFirst(Questions.Count);
-        Changes = s?.Changes ?? [];
-        var pane = s is null ? null : ConversationDisplay.Pane(s);
-        if (pane is not null && s?.Approved == true && _boardActive.SpecId is { } active && active == SpecId)
-            pane = pane with { Eyebrow = ConversationText.ActivePaneEyebrow(_boardActive.Kind) }; // M3-28 (review note 6): honest about the lane
-        if (pane?.RowsDigest != Pane?.RowsDigest && pane is not null)
-            _dispatcher.Post(() => RowsChanged?.Invoke()); // after the rows are bound
-        Pane = pane;
-        IsAutonomous = s?.Consent is not null;
-        PlanLine = pane is { HasErrors: false } ? ConversationText.PlanOnTheRight(pane.Tasks.Count) : string.Empty;
-        ProblemsTitle = pane is { HasErrors: true } ? ConversationText.ThingsToFix(pane.Errors.Count) : string.Empty;
-        ThinkingSpend = ConversationText.SpentSoFar(ShellText.Usd(s?.PlanningUsd ?? 0m));
-        PlanningCost = s is null ? string.Empty : ConversationText.PlanningCost(ShellText.Usd(s.PlanningUsd));
-        Panel = IsThinking || s is null ? null : PanelFor(s, pane);
-        CanApprove = pane is { HasErrors: false } && !IsApproved && !AwaitsAnswers && !IsBusy;
-        PanelIsPrimary = pane is not { HasErrors: false } || IsApproved;
-        ApproveReason = IsApproving ? ConversationText.CheckingPlan
-            : pane is { HasErrors: true } ? ConversationText.FixFirst(pane.Errors.Count)
-            : IsBusy && !IsThinking && !IsApproved ? ConversationText.WaitsForOtherPlan
-            : string.Empty;
-        ActReason = IsApproving ? ConversationText.CheckingPlan : IsBusy && !IsThinking ? ConversationText.WaitsForOtherPlan : string.Empty;
-        var started = s?.Phase is not null;
-        ReplyPlaceholder = IsThinking ? ConversationText.ReplyWhileThinking
-            : IsApproving ? ConversationText.ReplyWhileChecking
-            : AwaitsAnswers ? ConversationText.ReplyWhileQuestions
-            : IsApproved ? ConversationText.ReplyApproved
-            : NeedsService ? ConversationText.ReplyNeedsService
-            : ConversationText.ReplyPlaceholder;
-        CanReply = started && !IsApproved && !AwaitsAnswers && !NeedsService && !IsBusy;
-        AnswersHint = AwaitsAnswers && Questions.Any(q => q.Chosen is null) ? ConversationText.ChooseEach : string.Empty;
-        NotifyCommands();
-        OnPropertyChanged(nameof(Scene));
-        if (_wasBusy != IsBusy)
-        {
-            _wasBusy = IsBusy;
-            OnPropertyChanged(nameof(IsBusy)); // the shell turns Start planning and "Plan this" off and on with it
-        }
-    }
-
-    private StatePanel? PanelFor(PlanSnapshot s, PlanPane? pane)
-    {
-        if (s.Problem is { Code: PlannerCodes.PlanMissing } missing)
-            return new(ConversationText.MissingTitle, ConversationText.MissingBody, PanelAction.PlanAgain, ConversationText.PlanItAgain, true, missing.Code, missing.Detail, false);
-        if (_modeProblem is { } mode)
-            return new(AutonomyText.NotWithdrawn, string.Empty, PanelAction.None, string.Empty, true, mode.Code, mode.Detail, false);
-        if (_notApproved is { } refused)
-            return new(ConversationText.NotApprovedTitle, ConversationText.NotApproved(refused.Code), PanelAction.None, string.Empty, true, refused.Code, refused.Detail, false);
-        if (_last is { End: PlannerEnd.PlanHasErrors } && pane is null)
-            return new(ConversationText.IncompleteTitle, ConversationText.IncompleteBody, PanelAction.FixIt, ConversationText.AskToFixIt, false, _last.Code, _last.Detail ?? string.Empty, false);
-        if (_last is { End: PlannerEnd.Failed or PlannerEnd.Cancelled or PlannerEnd.BudgetExceeded } last)
-        {
-            var (title, body) = ConversationText.Failure(last.End, last.Code);
-            var stopped = last.End == PlannerEnd.Cancelled;
-            return new(title, body, stopped ? PanelAction.Continue : PanelAction.TryAgain, stopped ? ConversationText.ContinuePlanning : ConversationText.TryAgain,
-                !stopped, last.Code, last.Detail ?? string.Empty, last.Code is PlannerCodes.PlannerUnavailable or PlannerCodes.PlannerStopped);
-        }
-        // Reopened after a stop (the app closed mid-planning): the request is kept; nothing runs until the user continues.
-        if (s.Phase == PlannerPhase.Planning && pane is null && !s.AwaitsAnswers && _starting != s.SpecId)
-            return new(ConversationText.StoppedTitle, ConversationText.StoppedBody, PanelAction.Continue, ConversationText.ContinuePlanning, false,
-                PlannerCodes.PlannerStopped, string.Empty, false);
-        return null;
-    }
-
-    /// <summary>Keeps the question view models (and the choices being made) while the same questions are read again.</summary>
-    private void SyncQuestions(PlanSnapshot? s)
-    {
-        var questions = s?.Questions ?? [];
-        PlanAnswer? AnswerOf(PlanQuestion q) => s!.Answers.FirstOrDefault(a => a.QuestionId == q.Id);
-        if (questions.Count == Questions.Count && questions.Select((q, i) => Questions[i].Matches(q, AnswerOf(q))).All(m => m))
-            return;
-        var wasWaiting = Questions.Any(q => !q.Answered);
-        Questions = questions.Select((q, i) => new QuestionViewModel(SpecId!, q, i + 1, questions.Count, AnswerOf(q), Update)).ToList();
-        if (wasWaiting && Questions.Count > 0 && Questions.All(q => q.Answered))
-            _dispatcher.Post(() => AnswersConfirmed?.Invoke(Questions.Select(q => q.Id).ToList()));
     }
 
     /// <summary>Stops a call in flight (the window closes); the planner stops at its next safe point.</summary>

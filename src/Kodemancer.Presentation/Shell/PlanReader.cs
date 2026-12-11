@@ -65,7 +65,7 @@ public static class PlanReader
             var folder = SpecFolder.Load(paths, specId);
             if (folder.TryGetValue(out var f))
             {
-                var report = PlanCheck.Run(f.Spec, f.Tasks);
+                var report = PlanCheck.Run(f.Spec, f.Tasks, IgnoredPaths.ForRepository(Path.GetDirectoryName(paths.Root)!));
                 plan = new WrittenPlan(f.Spec, InOrder(f.Tasks.Tasks, report.Order), report);
             }
             else

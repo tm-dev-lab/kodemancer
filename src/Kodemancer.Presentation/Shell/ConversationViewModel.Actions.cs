@@ -257,6 +257,11 @@ public sealed partial class ConversationViewModel
                 _busySpec = null;
                 _cts?.Dispose();
                 _cts = null;
+                if (SpecId == call.SpecId)
+                {
+                    _rereading = call.SpecId; // cleared by the read below, not by one started mid-call
+                    _rereadAfter = Interlocked.Read(ref _reads);
+                }
                 if (result is not null && SpecId == call.SpecId)
                     _last = result.End is PlannerEnd.Planned or PlannerEnd.NeedsYou && result.Code != PlannerCodes.PendingQuestions ? null : result;
                 Update();
