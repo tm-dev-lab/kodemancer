@@ -1,5 +1,7 @@
 # Gap frames, batch 1 redrawn under Simple first (M3-00b)
 
+> Superseded in part (2026-12-11, M3-35..M3-37): Supervised mode, estimates, the intake's $2.00 limit and "Accept anyway" are gone. See "Every frame, estimates" and "Supervised mode" in `docs/design/mockups/README.md`. The text below is the history of the frames as drawn.
+
 These frames replace the batch 1 frames in `docs/design/mockups/gap1/`, whose approval the 2026-12-10 decision superseded. The owner's batch 1 answers still hold:
 - frame 6 has no "Copy all";
 - the budget escalation offers only a higher limit or "Not now";

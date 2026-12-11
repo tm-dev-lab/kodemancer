@@ -140,7 +140,7 @@ kodemancer setup-done <spec> <task> [--repo <path>]
   editing a task (`unblock --option revise_task`). On a spec that already has a state, `approve` refreshes every task's
   hash and resumes the tasks parked for an external edit (`external_edit`); the branch keeps the first approved copy.
 - `deliver` reconciles the state with Git, then runs the tasks one at a time. Running it again resumes.
-  `--max-usd` caps the whole spec. Supervised mode left v1: `--autonomy supervised` runs Guided, with a warning. A delivery an earlier version left waiting for your OK, or with a final fix not yet confirmed, goes on by itself at the next `deliver`.
+  `--max-usd` caps the whole spec. There is no Supervised mode: `--autonomy supervised` runs Guided, with a warning. A delivery an earlier version left waiting for your OK, or with a final fix not yet confirmed, goes on by itself at the next `deliver`.
   `--final-verification` checks the spec's global criteria at the end. On a failure, the run creates and runs one
   final-fix task itself and verifies once more; a second failure completes the spec with the failure reported. A
   proposed fix that was not confirmed (an interrupted run) is confirmed by the next `deliver`, or answered with

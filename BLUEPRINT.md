@@ -90,9 +90,9 @@ Not a "describe your app and we build it" tool for non-developers.
 2. **Spec.** Intent, acceptance criteria (verifiable), tasks with `depends_on`, file scope,
    tier (`simple` / `normal` / `complex`), the skills each task loads, and each task's **proof**:
    the commands that show its criteria hold, chosen by the models and written in the task file.
-3. **Approval.** Depends on the autonomy mode (section 4.1): in Guided (the default) and
-   Supervised the user approves the plan; in Autonomous the plan proceeds unless the planner has
-   an open question or the plan exceeds the size or cost threshold the user set.
+3. **Approval.** Depends on the autonomy mode (section 4.1): in Guided (the default) the
+   user approves the plan; in Autonomous the plan proceeds unless the planner has an open
+   question.
 4. **Execution**, task by task in dependency order:
    1. create a worktree for the task;
    2. the executor works on the task's tier model, with the task's skills;
@@ -109,13 +109,15 @@ Not a "describe your app and we build it" tool for non-developers.
    8. approved: squash into the spec's integration branch `kodemancer/<spec>`, write the receipt,
       DONE comes from the commit.
 5. **Final verification** (behind a flag). The reviewer checks the spec's global criteria against
-   the integrated base. Guided and Autonomous confirm the fix themselves; Supervised asks.
+   the integrated base. Both modes confirm the fix themselves. A feature the check does not prove is held:
+   the base branch never moves, the app says why in plain words and offers to plan a fix, and a proven
+   fix is delivered.
 6. **Landing.** At COMPLETED the app fast-forwards the user's base branch to `kodemancer/<spec>`
    when that is safe, including a checked-out base whose working tree is clean and unmoved; in any
    doubt it leaves the base alone and prints the command.
 7. **Report.** A final report lists receipts, total cost and pending items.
 8. **Acceptance.** Optional review of the delivered feature. Delivery to the base branch never
-   waits for a human click except in Supervised mode: the code gates are the proof.
+   waits for a human click: the code gates are the proof.
 
 Only one feature (spec) is delivered at a time per project. The others wait in a queue, and a
 blocked feature does not let another one start. Approvals and blocks appear inline under the
@@ -131,21 +133,26 @@ independent review, approved SHA equals delivered SHA) are what make delivery sa
 
 | Mode | The user approves | Set per |
 | --- | --- | --- |
-| Supervised | the plan and every delivery to the base branch | project, overridable per feature |
 | **Guided** (default) | the plan only | project, overridable per feature |
-| Autonomous | nothing, unless the planner has an open question or the plan exceeds the user's size or cost threshold | project, overridable per feature |
+| Autonomous | nothing, unless the planner has an open question | project, overridable per feature |
+
+There is no Supervised mode (removed from v1, 2026-12-11): a project saved as Supervised loads as Guided. The app
+shows no estimates anywhere, only what was actually spent; there is no spending limit unless the user sets one.
+Git's name and email come from an in-app form, asked once per computer and written only after the person clicks Save.
 
 **Escalations** stop the flow and land in "Needs you" in every mode:
 - a task rejected three times, or failing twice for the same reason (BLOCKED);
-- the budget cap of the task or feature would be exceeded;
+- the spending limit of the task or feature would be exceeded (only when the user set one);
 - a change outside the task's allowed scope;
-- removing or weakening existing tests or checks of delivered work (the reviewer flags it);
+- the person and the AI changed the same file: the app always asks (Join both / Keep mine / Keep the AI's; files Git ignores and the app's own files are backed up, shown with Restore, and replaced); the version not kept goes to a backup with Restore;
 - a blocking question from the planner;
 - a command outside the allowed list (see below), or one classified as dangerous;
 - a step that needs administrator rights: the agent never runs it; it becomes a host-setup
   request (what, why, exact commands, where the need came from, a verify command) that the user
   performs in their own admin terminal; the app then refreshes the environment, runs the verify
   command and resumes the task. Only that task waits; it is not a denial or a failed attempt.
+
+Work that removes or weakens existing tests or checks is always rejected and redone; it never reaches Needs you.
 
 In **Autonomous** mode nothing waits for a person (owner, 2026-12-10). Turning it on shows a consent
 dialog the user accepts. Commands run in Full auto inside the Job Object limits; only the irreversible
@@ -155,7 +162,7 @@ text, so a target computed at run time (`$HOME`, `~`, a bare `cd`) is denied, an
 read (a script's contents) is the accepted residual risk of Full auto. A change outside the scope is accepted
 when the reviewer approves; a BLOCKED task is rewritten once by the planner and retried; an agent
 question gets the most conservative option; weakened checks become an automatic rejection, so nothing
-unproven is integrated. The budget cap stops only that feature. A feature with no way out alone (an
+unproven is integrated. The spending limit (if set) stops only that feature. A feature with no way out alone (an
 administrator step, which the app never runs, or a task still failing after the rewrite) is parked in
 Needs you, and the queue goes on with the next feature. Every such decision is in the task's receipt.
 

@@ -1,5 +1,7 @@
 # Frames 1-8 redrawn under Simple first (main1b)
 
+> Superseded in part (2026-12-11, M3-35..M3-37): Supervised mode, estimates, the intake's $2.00 limit and "Accept anyway" are gone. See "Every frame, estimates" and "Supervised mode" in `docs/design/mockups/README.md`. The text below is the history of the frames as drawn.
+
 These are the approved frames 1-8, with the same layout, brand and motion intent. Only what BLUEPRINT principle 10 demands was changed:
 - Plain words.
 - One primary action.

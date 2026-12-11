@@ -1,5 +1,7 @@
 # Gap frames, batch 2 (M3-00b), drawn under Simple first
 
+> Superseded in part (2026-12-11, M3-35..M3-37): Supervised mode, estimates, the intake's $2.00 limit and "Accept anyway" are gone. See "Every frame, estimates" and "Supervised mode" in `docs/design/mockups/README.md`. The text below is the history of the frames as drawn.
+
 Every frame follows BLUEPRINT principle 10:
 - Plain words.
 - One primary action.

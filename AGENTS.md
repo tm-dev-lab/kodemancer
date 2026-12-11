@@ -17,17 +17,32 @@ a receipt per task. Read `BLUEPRINT.md` for the what and why.
 | `src/Kodemancer.Testing` | Test support shared by test projects: fake model backend, eval harness, `FixtureRepo` (temp Git repositories built from data layers, optionally checked out), `ManualTimeProvider`. |
 | `tests/fixtures/app/` | Data layers for `FixtureRepo`: the mockups' project ("invoicer") and the states of frames 2 and 5. |
 | `src/Kodemancer.Cli` | Headless CLI: a thin shell over Hosting and the core (parses, prints, maps exit codes). |
+| `src/Kodemancer.App` | The WinUI 3 desktop app (Windows only; XAML views, platform glue, keyboard and access keys). It holds no rules: words come from Presentation, behaviour from Hosting. Not in `Kodemancer.slnx`. |
 | `src/Kodemancer.PowerShell` | The PowerShell 7.6 parser: shell text to the core's `ShellPlan` (no runspace). |
 | `src/Kodemancer.Shell` | The shell helper exe `run_command` runs per command (Windows; copied to `shell\` next to the app). |
-| `tests/` | xUnit tests, one project per source project. |
+| `tests/Kodemancer.*.Tests` | xUnit tests, one project per source project: `Core.Tests`, `Hosting.Tests`, `Presentation.Tests`, `Cli.Tests`, `PowerShell.Tests`, `Shell.Tests`, `Testing.Tests`. |
+| `tests/Kodemancer.EvalHost` | Small host the CLI tests run as a child process (the CLI exit evals: `deliver` killed and resumed, M2-14). |
+| `tests/Kodemancer.App.UiTests` | Windows-only UI tests of the real app (FlaUI, UI Automation): scenes with screenshots, a Tab walk per screen, real keypresses, plus the `a11y-passes.ps1`, `display-mode.ps1` and `smoke-app.ps1` scripts. |
+| `tests/Kodemancer.AdminTerminal.Spike` | Windows-only spike tests for the administrator-terminal hand-off (M3-01b); built and run by the `admin-terminal` job. |
+| `Kodemancer.slnx` | Cross-platform solution: Core, Hosting, Presentation, Cli, PowerShell, Shell, Testing and their tests (builds on Linux and Windows). |
+| `Kodemancer.Windows.slnx` | Windows-only solution (build with `-p:Platform=x64` or `ARM64`): the app, the UI tests and every project they reference. Guarded by `SolutionClosureTests`. |
+| `.github/workflows/` | CI, see "CI jobs" below. |
 | `scripts/test.sh` | The only way to run tests (isolated temp dir, cleaned up). |
 
-Windows-only projects (WinUI app, Job Object runner) arrive with the milestones that need them and
-build in CI on `windows-latest`.
+The WinUI app and its UI tests build and run only on `windows-latest` (the XAML compiler does not run on Linux).
+
+## CI jobs (`.github/workflows/`)
+
+| Workflow | Runs on | What it covers |
+| --- | --- | --- |
+| `ci.yml` | push to `main` and `ci/**`, pull requests; Ubuntu and Windows | Release build of `Kodemancer.slnx`, then `scripts/test.sh` (all cross-platform tests); size report on Linux. |
+| `app.yml` (jobs `app`, `admin-terminal`) | Windows; push to `main` and `ci/M3-*`, or manual | `app`: builds `Kodemancer.Windows.slnx` for x64 (ARM64 non-blocking), runs the UI tests (scenes, screenshots, Tab walk) and the accessibility passes (text size, reduced motion, high contrast; non-blocking). `admin-terminal`: the M3-01b spike tests. |
+| `package.yml` | Windows; push to `main` and `pkg/**`, or manual | Publishes the self-contained CLI and app, smoke-tests both (the app starts, shows its shell, closes), uploads the `kodemancer-win-x64` zip. |
+| `prune-ci-branches.yml` | push to `main`, or manual | Deletes `ci/<task>`, `wip/<task>` and `pkg/<task>` branches once the task's `feat(...)` commit is on `main`. |
 
 ## Commands
 
-- Build: `dotnet build Kodemancer.slnx`
+- Build: `dotnet build Kodemancer.slnx` (cross-platform); on Windows the app: `dotnet build Kodemancer.Windows.slnx -p:Platform=x64`
 - Tests: `scripts/test.sh` (all) or `scripts/test.sh --filter "FullyQualifiedName~Providers"`
 - Windows test package: `.github/workflows/package.yml` (push to `main`/`pkg/**`, or manual) publishes the self-contained CLI, smoke-tests it and uploads the `kodemancer-win-x64` zip (14 days); guide in `docs/TESTING-WINDOWS.md`.
 - Size report: `scripts/loc.sh` (raw and code lines per `src/` project; `--tests` adds `tests/`).

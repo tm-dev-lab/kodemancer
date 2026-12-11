@@ -436,7 +436,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   Linux collapse in the guard and de-duplication; "The AI asked for different files since." reads better with
   "since you opened this"; the "Allowed by you" capture rides on the Supervised review fixture, which M3-37 removes;
   the CLI grants without `--paths` keep a small race (documented).
-- [ ] **M3-19** Plan and docs sync: AGENTS.md map (new projects, `Kodemancer.Windows.slnx`, app job),
+- [x] **M3-19** Plan and docs sync: AGENTS.md map (new projects, `Kodemancer.Windows.slnx`, app job),
   BLUEPRINT wording if owner answers change it, rulebook notes. Tier mechanical. Deps M3-18.
   Est. docs only.
 - [ ] **M3-20** Real-model exit run (owner, Windows 11 hardware): open a sample repository, plan in
@@ -2174,8 +2174,20 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   reads anonymous pipes through `FileStream(isAsync: false)`, so every running command keeps two pool threads blocked for its
   whole life. .NET's own `Process` does the same. The Posix runner's pipes are truly async. On a timeout the test now prints
   the pool's thread count and queued work. Follow-up for the orchestrator: overlapped pipes for the Windows runner.
+- 2026-12-11 (M3-19, not ticked): plan and docs sync, docs only (no code, tests, scripts or workflows touched).
+  AGENTS.md: the map lists every project under `src/` and `tests/` (adds the app, the UI tests, the eval host and the
+  admin-terminal spike), both solutions (`Kodemancer.slnx`, `Kodemancer.Windows.slnx`) and a table of the CI jobs (`ci`,
+  `app` with `admin-terminal`, `package`, `prune-ci-branches`). BLUEPRINT: §4 and §4.1 lose Supervised and the
+  Autonomous size or cost threshold; the final check holds an unproven feature (the base never moves, the app plans a fix);
+  weakened checks are always redone; the same file is always asked; the spending limit is only when set. Rulebook
+  DLV final-fix line, README `--autonomy supervised` wording and the mockups' NOTES (a superseded note at the top) synced.
+  TESTING-WINDOWS: the `--max-usd` caveat now says the cap is only as exact as the price and is optional; section 10 gains
+  hand checks for the Git name and email form, a held feature with Plan the fix, the same-file question with Restore,
+  the keyboard, text size and reduced motion.
 
 ## Decision Log
+
+- 2026-12-11 — **Done: M3-19** (plan and docs sync). AGENTS.md map (all projects, both solutions, CI jobs); BLUEPRINT, rulebook, README and TESTING-WINDOWS free of Supervised, estimates, a default spending limit and Accept anyway; TESTING-WINDOWS section 10 covers the Git name form, Plan the fix, the same-file question, the keyboard, text size and reduced motion; old mockup notes marked superseded. Gate at 6d0aceb. Follow-ups: the dead open_question/threshold reasons in PlanApproval; the Autonomous row of BLUEPRINT §4.1 omits proof_not_allowed and missing consent (pre-existing).
 
 - 2026-12-11 — **Done: M3-16** (motion, keyboard and accessibility pass). Board cards Tab by column with arrows/Home/End; F6 region cycling; access keys A/D/R/W/N/S, all refused while a dialog is open (AccessKeyGate); focus held inside the dialog layer; Esc closes forms but never an open list or popup; disabled buttons with theme tokens (GrayText in high contrast); Tab walk on every scene (names, no traps) and real-keypress scenes; a11y passes (text 150/200%, reduced/full motion, high contrast) restoring Windows settings; SharedRead so the app never blocks a person's or the AI's save; feeds raise nothing after Dispose. Test harness: QueuedDispatcher now resumes awaits through its queue like the app's UI thread (root cause of the ShellRunsTests.KeepWorking hang). Gate at ee37f17; CI ci/M3-16e green. Follow-ups: Windows command runner reads pipes synchronously (two pool threads per command), the suspected cause of a one-off ApprovalBrokerTests timeout on Windows CI (diagnostics added); ExitEvalKillTests reference run measured cold; SceneReport.Write retry on a locked file.
 

@@ -220,6 +220,27 @@ job). These need a person, once, on Windows 11 with the app from `main`:
   app asks first. "Keep working" (the default) changes nothing and the run goes on. "Close when safe" shows "Finishing
   the current step" and the window closes by itself once the run stopped at a safe point; no `Kodemancer.App.exe` is
   left in Task Manager. Reopen the project: the board shows where it stopped.
+- **Git name and email (first start):** on a PC whose Git has no name or email, start a feature (or press Continue).
+  The form "Add your name and email" appears with "Your name", "Your email" and Save; the footer says "Saved on this
+  computer only." Check that nothing is written before you press Save (Cancel leaves Git untouched: run
+  `git config --global user.name` in a terminal, it stays empty), a name with `<` or an email without `@` shows a plain
+  message, and after Save the bar says "Saved." and the work is signed with that name.
+- **A held feature, "Plan the fix":** use a feature whose final check cannot be proven. The feature stays on hold, your
+  base branch does not move, and the page says why in plain words. Press "Plan the fix": the conversation opens with
+  the unmet goals, the AI proposes a fix, and "Approve fix" builds it; the final check runs again and a proven feature
+  is delivered. No Git command is shown anywhere.
+- **The same file (the question):** while a feature runs, change in your editor a file the AI is also changing, and
+  save. At delivery the card reads "You changed <file> while I was working, and I changed it too." with "Join both",
+  "Keep mine" and "Keep the AI's" ("See the differences" behind it); this is asked in Guided and in Autonomous. After
+  your choice the version not kept shows a backup with "Restore": press it and check the file is back. A file only
+  you changed is left alone.
+- **Keyboard:** Tab on the Board visits the cards column by column; arrows, Home and End move between cards; F6 and
+  Shift+F6 move between title bar, navigation and page; Alt shows the access keys (Alt, A Allow; Alt, D Don't allow;
+  Alt, N New feature; Alt, S Settings) and they do nothing while a dialog is open; Esc closes an open form or dialog and
+  puts focus back where it was. The full list is in `docs/design/keymap.md`.
+- **Text size and motion:** Windows Settings, Accessibility, Text size at 150%, then 200% (every screen stays
+  readable and nothing is cut off). Turn "Animation effects" off in Windows, or "Reduce motion" on in the app's
+  Settings: fades replace movement.
 
 Write what you see (and the Windows version, scale and monitor) in `docs/plans/M3-app.md` under M3-17.
 
@@ -231,7 +252,7 @@ Write what you see (and the Windows version, scale and monitor) in `docs/plans/M
   1 h, `kodemancer catalog refresh` tries at once). The hand-written, unverified snapshot is used when models.dev was
   never reached (`config check` and `models` warn about it) and, even with a fresh copy, for a configured model
   models.dev no longer lists (a retired id such as `claude-sonnet-4-5`): `config check`, `run`, `deliver`, `plan` and
-  `--max-usd` then say `price_unverified` for that model. Treat `--max-usd` as approximate and watch your provider's own usage page.
+  `--max-usd` then say `price_unverified` for that model. The cap is only as exact as that price, so for such a model watch your provider's own usage page. `--max-usd` is optional: with none, `run` and `plan` have no cost cap, and `deliver` is capped only by a spending limit set in the app (Settings, or the Autonomous consent). The cap is enforced, but only as exact as the model's price.
 - Unsigned, self-contained build (the CLI plus the app, several hundred MB unzipped; the job summary of the `package` run shows the zip size).
 
 ## Remove everything

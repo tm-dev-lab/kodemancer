@@ -681,7 +681,7 @@ The receipt MUST be derivable again from Git plus stored evidence.
 1. run the full tests and checks on base;
 2. ask the reviewer to verify the global criteria against the integrated base, with mechanical path checking (DLV-055), the per-task test runs, and the observations and pending items demoted along the way.
 
-If it fails, the app MAY create one final-fix task (kind `final_fix`, next id, union of scopes, the unmet criteria as acceptance criteria), in which Guided and Autonomous confirm the fix themselves; Supervised asks. A mode that confirms the fix itself delivers it in the same run and verifies once more, recording that the mode confirmed it. If the final verification fails again after a fix task, the spec completes with the failure reported and no further task. If the verification itself is unavailable, completion goes ahead with a notice.
+If it fails, the app MAY create one final-fix task (kind `final_fix`, next id, union of scopes, the unmet criteria as acceptance criteria), in which Guided and Autonomous (the only modes in Kodemancer) confirm the fix themselves. A mode that confirms the fix itself delivers it in the same run and verifies once more, recording that the mode confirmed it. If the final verification fails again after a fix task, the spec completes with the failure reported and no further task. If the verification itself is unavailable, completion goes ahead with a notice.
 **Source:** runner.rs:6350-6587, 3930-3937.
 **Scenarios:** Given G2 unmet after all tasks are DONE, then T07 "Fix final verification" is created (after confirmation), runs through the full flow, and the spec completes after the second verification.
 
