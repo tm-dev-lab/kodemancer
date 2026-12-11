@@ -1,5 +1,6 @@
 using Kodemancer.Presentation.Shell;
 using Kodemancer.Presentation.Tests.Board;
+using Kodemancer.Testing.Repos;
 
 namespace Kodemancer.Presentation.Tests.Shell;
 

@@ -2,8 +2,8 @@
 <!--
   M3-24 UI part B (gap3/Parked): "Stopped, waits for you", between the active lane and In line. One row per feature an
   Autonomous run parked: the feature by its name, the reason in one line and its one action. "Raise the limit" opens the
-  shared flyout ("Raise to $X and continue"); "See what's stuck" (M3-10) and "Set up your computer" (M3-11) are drawn
-  disabled until their panels exist. A row is a Border (no automation peer), so it carries no name: Narrator reads its
+  shared flyout ("Raise to $X and continue"); "See what's stuck" opens the item in Needs you (M3-10); "Set up your computer"
+  (M3-11) is drawn disabled until its page exists. A row is a Border (no automation peer), so it carries no name: Narrator reads its
   texts in order and the button names its feature.
 -->
 <UserControl

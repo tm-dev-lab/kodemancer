@@ -33,6 +33,8 @@ public sealed class LaunchOptionsTests
     [Theory]
     [InlineData("off")]
     [InlineData("hold")]
+    [InlineData("ask")]
+    [InlineData("ask-composite")]
     public void Parse_Runs_ReadsTheWord_M3_28(string word) =>
         Assert.Equal(word, LaunchOptions.Parse(["--data-dir", "scene-data", "--runs", word]).Value.RunsInForce);
 
@@ -67,6 +69,8 @@ public sealed class LaunchOptionsTests
     /// <summary>Review note 4 (M3-28): the scene switches never run against a user's own data folder.</summary>
     [Theory]
     [InlineData("--runs", "hold")]
+    [InlineData("--runs", "ask")]
+    [InlineData("--runs", "ask-composite")]
     [InlineData("--planner", "hold")]
     [InlineData("--settings-scene", "ok")]
     public void Parse_SceneSwitch_WithoutScreenshotOrDataDir_IsInvalidArgument(string option, string value)

@@ -249,6 +249,20 @@ internal sealed class AppSession : IDisposable
         button.Invoke();
     }
 
+    /// <summary>
+    /// M3-10: invokes the button whose name starts with <paramref name="prefix"/> (the navigation's Needs-you card reads
+    /// "Needs you, 1 item: …", its words following the list).
+    /// </summary>
+    public void PressStartingWith(string prefix)
+    {
+        var button = Retry.WhileNull(
+            () => Window.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button))
+                .FirstOrDefault(b => b.Properties.Name.ValueOrDefault?.StartsWith(prefix, StringComparison.Ordinal) == true)?.AsButton(),
+            TimeSpan.FromSeconds(10)).Result;
+        Assert.True(button is not null, $"no button whose name starts with \"{prefix}\"");
+        button.Invoke();
+    }
+
     /// <summary>Every enabled, keyboard-focusable element on screen has a name Narrator can read (premium bar).</summary>
     /// <summary>
     /// Windows App SDK's own island hosts: the HWND-level panes that carry the XAML content into the window. They are

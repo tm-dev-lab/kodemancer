@@ -30,6 +30,7 @@ public sealed class MotionCatalogTests
             Assert.Equal(0, spec.RisePx);
             Assert.NotEqual(MotionKind.FadeRise, spec.Kind);
             Assert.NotEqual(MotionKind.Slide, spec.Kind);
+            Assert.NotEqual(MotionKind.Reveal, spec.Kind); // M3-10: no clip reveal under reduced motion either
             Assert.True(spec.Duration <= MotionCatalog.ReducedCrossFade, moment.ToString());
             Assert.Equal(TimeSpan.Zero, spec.Delay);
         }
@@ -54,6 +55,10 @@ public sealed class MotionCatalogTests
     [InlineData(MotionMoment.SettingSaved, MotionKind.CrossFade, 240.0, MotionEasing.Decelerate)]
     [InlineData(MotionMoment.KeyStateChanges, MotionKind.CrossFade, 120.0, MotionEasing.Linear)]
     [InlineData(MotionMoment.SettingsAppear, MotionKind.FadeRise, 180.0, MotionEasing.Decelerate)]
+    [InlineData(MotionMoment.NeedsYouAppears, MotionKind.Reveal, 180.0, MotionEasing.Decelerate)]
+    [InlineData(MotionMoment.NeedsYouResolves, MotionKind.CrossFade, 240.0, MotionEasing.Decelerate)]
+    [InlineData(MotionMoment.NeedsYouLeaves, MotionKind.CrossFade, 120.0, MotionEasing.Accelerate)]
+    [InlineData(MotionMoment.NeedsYouCount, MotionKind.CrossFade, 120.0, MotionEasing.Linear)]
     [InlineData(MotionMoment.ReviewOpensFromCard, MotionKind.Slide, 240.0, MotionEasing.Decelerate)]
     [InlineData(MotionMoment.ProofMoment, MotionKind.Slide, 320.0, MotionEasing.Decelerate)]
     [InlineData(MotionMoment.AttemptResolves, MotionKind.CrossFade, 240.0, MotionEasing.Decelerate)]

@@ -28,7 +28,8 @@ public enum ThemeChoice
 /// catalog offline and answers every Test with that word (never a provider, never Credential Manager).</param>
 /// <param name="PlannerScript">M3-14 scenes: <c>hold</c> or <c>busy</c> puts a <see cref="ScriptedPlanner"/> behind the Conversation (never a real model).</param>
 /// <param name="Runs">M3-28 scenes: <c>off</c> hosts no run (the Board follows the files only); <c>hold</c> builds with the simulated model
-/// of <see cref="Session.SimulatedRuns"/>, which holds every call (never a provider, never Credential Manager). Null is the real
+/// of <see cref="Session.SimulatedRuns"/>, which holds every call (never a provider, never Credential Manager); M3-10's <c>ask</c> and
+/// <c>ask-composite</c> have it ask for one command first (nothing runs). Null is the real
 /// run, except in screenshot mode, where it is <c>off</c>, so no scene can start a real one.</param>
 public sealed record LaunchOptions(
     string? Path,
@@ -116,7 +117,7 @@ public sealed record LaunchOptions(
                 case "--runs":
                     var runs = Next();
                     if (!Session.SimulatedRuns.IsKnown(runs))
-                        return Bad("expected off or hold");
+                        return Bad("expected off, hold, ask or ask-composite");
                     o = o with { Runs = runs };
                     break;
                 default:
@@ -135,7 +136,7 @@ public sealed record LaunchOptions(
     }
 
     private static string? SceneOnly(LaunchOptions o) =>
-        o.Runs == Session.SimulatedRuns.Hold ? "--runs hold"
+        Session.SimulatedRuns.IsSimulated(o.Runs) ? "--runs " + o.Runs
         : o.PlannerScript is not null ? "--planner"
         : o.SettingsScene is not null ? "--settings-scene"
         : null;

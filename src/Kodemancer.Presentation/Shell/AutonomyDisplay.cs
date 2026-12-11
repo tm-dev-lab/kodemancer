@@ -32,7 +32,7 @@ public enum ParkedTone
 
 /// <summary>
 /// M3-24 (gap3/Parked): a row of "Stopped, waits for you": the feature by its name, the reason in one line and its one action.
-/// Only "Raise the limit" acts here; "See what's stuck" (M3-10's stuck panel) and "Set up your computer" (M3-11) are drawn
+/// "Raise the limit" and (M3-10) "See what's stuck", which opens the item in Needs you, act here; "Set up your computer" (M3-11) is drawn
 /// disabled until those panels exist, as the queue rows' Open is until M3-14. A row is a Border (no automation peer), so
 /// Narrator reads its texts in order and the button carries <see cref="ActionName"/>.
 /// </summary>
@@ -163,12 +163,13 @@ public static class AutonomyDisplay
         }
         return parked.Wait switch
         {
+            // M3-10: "See what's stuck" opens the item in Needs you; "Set up your computer" waits for M3-11's page.
             null => new ParkedRow(lane.SpecId, lane.Title, ShellText.Join([AutonomyText.StillStuck, delivered]), ParkedTone.Stuck,
-                AutonomyText.SeeWhatsStuck, false),
+                AutonomyText.SeeWhatsStuck, true),
             NeedsYouKind.HostSetup => new ParkedRow(lane.SpecId, lane.Title, ShellText.Join([AutonomyText.NeedsComputerStep, delivered]),
                 ParkedTone.Waiting, AutonomyText.SetUpComputer, false),
             { } wait => new ParkedRow(lane.SpecId, lane.Title, ShellText.Join([BoardText.WaitingFor(BoardText.WaitingWhat(wait)), delivered]),
-                ParkedTone.Waiting, AutonomyText.SeeWhatsStuck, false),
+                ParkedTone.Waiting, AutonomyText.SeeWhatsStuck, true),
         };
     }
 }

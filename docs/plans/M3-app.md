@@ -249,7 +249,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   lane spend update within one second of a model call; tokens per model; per-task spend on cards;
   the cap shown as drawn; the budget escalation lands in Needs you (M3-10). Tier normal. Deps
   M3-03, M3-06, M3-07. Est. 250.
-- [ ] **M3-10** Needs you and inline approvals (frames 2 and 5; Win CI): the command approval panel
+- [x] **M3-10** Needs you and inline approvals (frames 2 and 5; Win CI): the command approval panel
   under the lane (Allow once, For this run, Always, Deny; Always disabled with the broker's reason
   when not offered; protected-file writes once-only), its parts list for composite commands; the
   Blocked panel (root finding, attempts and tiers, the 1-4 code-generated options; Retry one tier
@@ -1547,6 +1547,45 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     fixed, else "Replaced by the next try". F-05 Show and Clear reset the selected file. Layout as `main/Review`: the badge on the title
     line, the verdict a full-width band above the two columns (What changed, Proof). `ReviewViewModel` split
     (`ReviewViewModel.Diff.cs`).
+- 2026-12-11: M3-10 written (Presentation + App; not yet reviewed; the M3-10 box stays unticked).
+  - One list of what waits (`NeedsYouList`): the hosted run's live approvals first (oldest first), then the files' NEEDS_YOU
+    and BLOCKED tasks by when they began, blocks (no time recorded) last; planner questions listed apart with Answer, never
+    counted. It feeds the navigation card (up to three lines with the kind's icon, the count), the Board header's count, the
+    panel under the lane (the lane feature's first item) and the Needs you page (rows, breadcrumb, panel; S6 empty state).
+  - Command approval panel (gap1/ApprovalComposite, main frames): Allow, Don't allow, More choices (Allow for the rest of this
+    try; Always allow, disabled with the broker's reason when not offered); a protected file or a once-only request offers
+    Allow once and Don't allow only; a composite line lists its parts behind Show details; the wait reads "waiting 0:42" and
+    never expires. Answering goes to `ProjectSession.Resolve` off the UI thread; the panel says what the broker applied.
+  - Stuck panel (frame 5, gap1/BlockedRetry): the finding, Try again with a note (note card), Change the task (opens the
+    task file), "Try again with a stronger AI" only when the runner offers it (never after Deep); tries, tiers, models and the finding's
+    id behind Show details. M3-24's disabled "See what's stuck" now opens the page on that feature.
+  - Escalations (gap1/Escalations A-D): budget (M3-24's raise in place, or the reason it cannot be raised here, and Not now),
+    a change outside the plan, a question, weakened checks. Every button is one of the runner's options (`unblock`).
+  - Motion through `MotionCatalog`: NeedsYouAppears (new `Reveal`: clip from the top, 6 px rise, 180 ms), NeedsYouResolves
+    (240 ms), NeedsYouLeaves (120 ms accelerate), NeedsYouCount (badge cross-fade, 120 ms). Narrator: a new item is said
+    once, assertively, from the window; the outcome line is polite; nothing on reloads or wait-time ticks.
+  - `AutonomyText.CommandsBody` is the honest M3-26 wording ("Commands run as you on this computer. …"), pinned by a test.
+  - Scenes: `--runs ask|ask-composite` (the simulated model asks for one command, then holds; nothing runs). New scenes
+    (dark and light, 1440x900): needs-you-command, -composite, -page-command, -stuck, -stuck-note, -page, -empty, -budget,
+    -scope, -question, -weakenedchecks. Fixture layers: invoicer-needs-scope, invoicer-question, invoicer-weakened.
+  - Linux checks: full suite green, 4380 tests (Core 2992, Presentation 663, PowerShell 291, Cli 176, Hosting 161, Testing
+    83, Shell 14). The ask scenes' world is proven on Linux (`NeedsYouSceneTests`: Allow and Don't allow resume the hosted
+    run), and so are the scene words of every file-based scene. The App code-behind compiles against Windows App SDK
+    2.7.2 with stubs; the UI test project compiles. XAML compile, the scenes, Narrator and motion need Windows CI.
+  - `ConversationViewModel.cs` was not touched (its split stays open).
+  - Review round 1 (main with M3-12 merged in first, both sides kept: the Review and Needs you pages, their motion moments,
+    fixtures, text classes and scene words). F-01: a panel being answered is held (marked when the answer starts), and an
+    answered or failed one lingers, in the page and under the lane, whatever order the broker's PermissionResolved and the
+    answer's continuation arrive in; the page is not "empty" while a held panel shows. F-02: the outcome follows Applied and
+    Persisted (some parts saved as always, the rest for this try or this time; an Always that saved nothing and ran once says
+    so); before the answer, Always's note says only some parts are saved when a part cannot be. NotPending reads "This is no
+    longer waiting". One list feeds the badge, the card, the Board header and the rows (`NeedsYouViewModel.Items`; it also
+    reads the last good snapshot of a failed reload, as the Board does). A seam that throws never leaves a panel busy: plain
+    words, the code behind Show details. A linger post after Dispose does nothing; a key whose item left a read is forgotten
+    (announced again if it returns; a failed read forgets nothing); a live request is stamped once, when first seen. A
+    proposed final fix offers its own options ("Run the final fix", "Finish with the failure reported", DLV-095). The stuck
+    headline is "A task is stuck: the reviewer turned it down 3 times" on the panel too (gap1/NeedsYou's row; the crumb names
+    the task). The panels' outcome, problem and "task file opened" lines are announced through M3-12's `LiveAnnouncer`.
 
 ## Decision Log
 
@@ -1946,6 +1985,33 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   a redrawn Advanced frame (the 2026-12-10 decision says Supervised screens are drawn again when their task starts).
   The owner was asleep; per the overnight rule the recommended option was taken (ship as built, the screenshot
   `review-supervised` sent for approval). If the owner changes it, a follow-up task redraws and adjusts the bar.
+
+- 2026-12-11 (M3-10): the approved gap1 frames govern the words ("Allow", "Don't allow", "More choices", Show details
+  closed); the brief's four answers (once, run, always, deny) are all reachable. The run grant reads "Allow for the rest of
+  this try": the broker's run grant ends with the executor session, so the frame's "rest of this feature" would overstate it.
+- 2026-12-11 (M3-10): the frames' model-written sentences ("…that fills your test database", "about $2 to $4 more") have no
+  source in the engine; panels say what kind of thing waits and show the command, question or finding itself. No "See the
+  change" for a protected file (the request carries no diff).
+- 2026-12-11 (M3-10): "Allow these 2 files" is "Go on without them" (continue with a note naming the files) plus "Change the
+  task": the engine has no scope grant. Weakened checks: "Send back with this note" is retry, "Accept anyway" is accept.
+- 2026-12-11 (M3-10): "Change the task" opens the task file in its editor (checked again before it runs); the BlockedEditTask
+  sheet is left for M3-11, which shares it. "Set up your computer" stays M3-11's (disabled).
+- 2026-12-11 (M3-10): list order is paused work first, then the longest wait; a block has no wait time (none is recorded)
+  and sorts last. An unanswered approval never expires (owner Q1).
+- 2026-12-11 (M3-10): the budget panel reuses M3-24's raise; where a raise cannot take effect it shows the reason and Not now.
+- 2026-12-11 (M3-10): the ask scenes approve 015 from the plan (as run-approved-building) instead of continuing 012: the
+  frame-2 fixture's T03 has no base commit to resume from, so its run stops before the executor asks.
+- 2026-12-11 (M3-10 review round 1): the scope escalation's primary stays "Go on without them" (orchestrator decision, to
+  confirm with the owner). A proposed final fix gets its own two options in the panel rather than an empty bar (the item
+  carries the fix task's id, which Hosting's `unblock` requires): "Run the proposed fix" and "Complete the feature now", the
+  Supervised choices main/FinalCheck's NOTES list as dropped from the simple frame (owner to confirm). A failed answer
+  holds its panel for the same linger as an outcome, then the panel leaves if its item no longer waits.
+- 2026-12-11 (M3-10 integrated; TO CONFIRM WITH THE OWNER): (1) the scope escalation's primary "Go on without them"
+  instead of the approved "Allow these 2 files" (the engine has no scope grant); (2) the final-fix words; the reviewer
+  recommends "Complete the feature now with the failure reported", since `complete_with_failure` leaves a criterion unmet.
+  Follow-ups: the generic and final-fix panels show the engine's `facts.Detail` as the body (plain, but not from the
+  text classes); one shared linger timer keeps an earlier answered panel up until a later one's linger ends (cosmetic);
+  `ShellViewModel.cs` is 403 lines, split it in the next task that touches it (M3-13).
 
 ## Surprises
 

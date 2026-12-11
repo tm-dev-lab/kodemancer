@@ -18,7 +18,7 @@ namespace Kodemancer.Presentation.Shell;
 /// <see cref="IUiDispatcher"/>, in order. With no <see cref="ShellServices.Runs"/> host nothing is hosted and the Board reads
 /// the files alone, as for a command-line run. Every member is called on the UI thread.
 /// </summary>
-public sealed class ProjectRuns : IAsyncDisposable
+public sealed partial class ProjectRuns : IAsyncDisposable
 {
     private readonly ShellServices _services;
     private readonly RunCaps _caps;
@@ -107,10 +107,11 @@ public sealed class ProjectRuns : IAsyncDisposable
         }
         _root = root;
         _session = session;
+        _asked.Clear(); // M3-10: stamps belong to the session that asked
         _seen = session.Status;
         session.StatusChanged += status => OnStatus(session, status);
         session.DeliveryRaised += e => OnDelivery(session, e);
-        session.PermissionRaised += _ => Refresh();
+        session.PermissionRaised += e => OnPermission(session, e);
         _ = RefreshCatalogAsync(catalog);
         Refresh();
     }
@@ -226,12 +227,14 @@ public sealed class ProjectRuns : IAsyncDisposable
         if (_session is { } session)
         {
             _session = null;
+            _asked.Clear();
             _afterClose = null;
             _lane = null;
             _snapshot = null;
             _seen = null;
             _root = null;
             _elsewhere = false;
+            _asked.Clear();
             View = RunView.None;
             Changed?.Invoke();
             _closing = session.DisposeAsync().AsTask();

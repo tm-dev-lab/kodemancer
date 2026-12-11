@@ -113,6 +113,17 @@ public sealed partial class BoardHostViewModel
         Raise.Open(_root, display.SpecId, display.Title, display.SpentUsd, raise, stopped: false, waitingTask: null);
     }
 
+    /// <summary>M3-10: Needs you, on the first item of a feature (a stopped row's "See what's stuck"); set by the shell.</summary>
+    public Action<string>? OpenNeedsYou { get; set; }
+
+    /// <summary>M3-10: a stopped row's "See what's stuck": the feature's item in Needs you.</summary>
+    [RelayCommand]
+    private void SeeStuck(ParkedRow? row)
+    {
+        if (row is { ActionEnabled: true, Tone: not ParkedTone.Budget })
+            OpenNeedsYou?.Invoke(row.Key);
+    }
+
     /// <summary>A stopped row's "Raise the limit": the flyout for that feature; "Raise to $X and continue" also answers its wait.</summary>
     [RelayCommand]
     private void RaiseStopped(ParkedRow? row)

@@ -1,0 +1,322 @@
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Permissions;
+using Kodemancer.Presentation.Board;
+using Kodemancer.Presentation.Shell;
+using Kodemancer.Presentation.Tests.Board;
+using Kodemancer.Testing.Fakes;
+using static Kodemancer.Presentation.Tests.Shell.NeedsYouListTests;
+
+namespace Kodemancer.Presentation.Tests.Shell;
+
+/// <summary>
+/// M3-10: the panels (gap1/ApprovalComposite, BlockedRetry, Escalations) and the page's view model. Answers go to fakes of the
+/// broker and of the runner's <c>unblock</c>; what the broker applied is said, never the button pressed (LTP-078/079).
+/// </summary>
+public sealed class NeedsYouPanelsTests
+{
+    private static readonly DateTimeOffset At = new(2026, 12, 10, 14, 0, 0, TimeSpan.Zero);
+    private readonly FakeClipboard _clipboard = new();
+    private readonly FakeLauncher _launcher = new();
+    private readonly List<(string Spec, string Task, string Option, string? Note)> _answers = [];
+
+    private ApprovalPanelViewModel Panel(LiveApproval approval, ResolveResult result, List<ApprovalDecision>? asked = null) =>
+        new(approval, "Stream large exports in pages of 1,000", (_, d) =>
+        {
+            asked?.Add(d);
+            return Task.FromResult(result);
+        }, _clipboard, At.AddSeconds(42));
+
+    private DeliveryError? Answer(string root, string spec, string task, string option, string? note)
+    {
+        _answers.Add((spec, task, option, note));
+        return null;
+    }
+
+    private DecisionPanelViewModel Decision(Func<Testing.Repos.FixtureRepo> fixture, Func<string, string, string, string, string?, DeliveryError?>? answer = null)
+    {
+        using var repo = fixture();
+        var snap = AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false));
+        var item = Assert.Single(NeedsYouList.Build(snap, []));
+        return new DecisionPanelViewModel(item, repo.Root, (r, s, t, o, n) => (answer ?? Answer)(r, s, t, o, n), _launcher);
+    }
+
+    [Fact]
+    public async Task Approval_Allow_SaysWhatTheBrokerApplied_AndLocksTheButtons()
+    {
+        var asked = new List<ApprovalDecision>();
+        var panel = Panel(Approval("r1", At), new ResolveResult(ResolveStatus.Resolved, ApprovalDecision.Once), asked);
+        Assert.Equal(("waiting 0:42", NeedsYouText.Allow, true), (panel.Waited, panel.AllowText, panel.OffersMore));
+        Assert.False(panel.AlwaysEnabled); // scripts: Always is not offered, so its choice is disabled
+        Assert.False(panel.AlwaysAllowCommand.CanExecute(null));
+        Assert.True(panel.AllowForTryCommand.CanExecute(null));
+        Assert.Equal(NeedsYouText.NotAlways("arbitrary"), panel.AlwaysNote);
+
+        await panel.AllowCommand.ExecuteAsync(null);
+
+        Assert.Equal([ApprovalDecision.Once], asked);
+        Assert.Equal((NeedsYouText.AllowedOnce, true, true), (panel.Outcome, panel.Allowed, panel.IsResolved));
+        Assert.False(panel.DontAllowCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Approval_AlwaysNotSaved_ReadsAsTheRunGrant_LTP_079()
+    {
+        var panel = Panel(Approval("r1", At, always: true), new ResolveResult(ResolveStatus.Resolved, ApprovalDecision.Run));
+        Assert.True(panel.AlwaysEnabled);
+
+        await panel.AlwaysAllowCommand.ExecuteAsync(null);
+
+        Assert.Equal(NeedsYouText.AlwaysNotSaved, panel.Outcome);
+    }
+
+    [Fact]
+    public async Task Approval_AlreadyGone_SaysSo_DenyStaysNeutral()
+    {
+        var gone = Panel(Approval("r1", At), new ResolveResult(ResolveStatus.NotPending));
+        var denied = Panel(Approval("r2", At), new ResolveResult(ResolveStatus.Resolved, ApprovalDecision.Deny));
+
+        await gone.AllowCommand.ExecuteAsync(null);
+        await denied.DontAllowCommand.ExecuteAsync(null);
+
+        Assert.Equal((NeedsYouText.NoLongerWaiting, false), (gone.Outcome, gone.Allowed)); // a run that stopped says the same
+        Assert.Equal((NeedsYouText.NotAllowed, false), (denied.Outcome, denied.Allowed));
+    }
+
+    /// <summary>Review F-02: the words follow what the broker applied and saved (M1-18b pins (Run, true) and (Once, true)).</summary>
+    [Theory]
+    [InlineData(ApprovalDecision.Always, ApprovalDecision.Always, true, NeedsYouText.AllowedAlways)]
+    [InlineData(ApprovalDecision.Always, ApprovalDecision.Run, true, NeedsYouText.PartsSavedForTry)]
+    [InlineData(ApprovalDecision.Always, ApprovalDecision.Once, true, NeedsYouText.PartsSavedOnce)]
+    [InlineData(ApprovalDecision.Always, ApprovalDecision.Run, false, NeedsYouText.AlwaysNotSaved)]
+    [InlineData(ApprovalDecision.Always, ApprovalDecision.Once, false, NeedsYouText.AlwaysNotSavedOnce)]
+    [InlineData(ApprovalDecision.Run, ApprovalDecision.Run, false, NeedsYouText.AllowedForTry)]
+    [InlineData(ApprovalDecision.Run, ApprovalDecision.Once, false, NeedsYouText.AllowedOnce)]
+    [InlineData(ApprovalDecision.Once, ApprovalDecision.Once, false, NeedsYouText.AllowedOnce)]
+    [InlineData(ApprovalDecision.Always, ApprovalDecision.Deny, false, NeedsYouText.NotAllowed)]
+    public void OutcomeText_FollowsAppliedAndPersisted_LTP_078(ApprovalDecision asked, ApprovalDecision applied, bool persisted, string expected)
+    {
+        Assert.Equal(expected, ApprovalPanelViewModel.OutcomeText(new ResolveResult(ResolveStatus.Resolved, applied, persisted), asked));
+    }
+
+    [Fact]
+    public async Task Approval_CompositeAlways_SomePartsSaved_SaysSoBeforeAndAfter()
+    {
+        var parts = new PendingPart[]
+        {
+            new("npm test", "not on the allowed list", false, true, null, false),
+            new("node scripts/seed-invoices.mjs", "not on the allowed list", false, false, "arbitrary", false),
+        };
+        var panel = Panel(Approval("r1", At, command: "npm test && node scripts/seed-invoices.mjs", always: true, parts: parts),
+            new ResolveResult(ResolveStatus.Resolved, ApprovalDecision.Run, Persisted: true));
+        Assert.Equal(NeedsYouText.AlwaysSomeParts, panel.AlwaysNote);
+
+        await panel.AlwaysAllowCommand.ExecuteAsync(null);
+
+        Assert.Equal((NeedsYouText.PartsSavedForTry, true), (panel.Outcome, panel.Allowed));
+    }
+
+    [Fact]
+    public async Task Approval_ResolveThrows_NotBusy_SaysSo_CodeBehindDetails_CanAnswerAgain()
+    {
+        var calls = 0;
+        var failed = 0;
+        var panel = new ApprovalPanelViewModel(Approval("r1", At), null, (_, d) =>
+        {
+            if (calls++ == 0)
+                throw new InvalidOperationException("the session is gone");
+            return Task.FromResult(new ResolveResult(ResolveStatus.Resolved, d));
+        }, _clipboard, At);
+        panel.AnswerFailed += _ => failed++;
+
+        await panel.AllowCommand.ExecuteAsync(null);
+
+        Assert.Equal((false, (string?)null, NeedsYouText.ApprovalFailed, 1), (panel.IsBusy, panel.Outcome, panel.ProblemText, failed));
+        Assert.Equal(NeedsYouText.CodeLine(ApprovalPanelViewModel.ResolveFailed), panel.ProblemCode);
+        Assert.Contains("the session is gone", panel.Problem!.Detail, StringComparison.Ordinal);
+        Assert.True(panel.AllowCommand.CanExecute(null));
+
+        await panel.AllowCommand.ExecuteAsync(null);
+
+        Assert.Equal((NeedsYouText.AllowedOnce, string.Empty, string.Empty), (panel.Outcome, panel.ProblemText, panel.ProblemCode));
+    }
+
+    [Fact]
+    public async Task Decision_AnswerThrows_NotBusy_SaysSo_WithItsCode()
+    {
+        var panel = Decision(AppFixtures.Blocked, (_, _, _, _, _) => throw new IOException("disk full"));
+        panel.PrimaryActionCommand.Execute(null); // opens the note card
+        panel.Note = "Use the server's export endpoint.";
+
+        await panel.SendCommand.ExecuteAsync(null);
+
+        Assert.Equal((false, (string?)null, NeedsYouText.NotAnswered), (panel.IsBusy, panel.Outcome, panel.ProblemText));
+        Assert.Equal(NeedsYouText.CodeLine(DecisionPanelViewModel.AnswerFailedCode), panel.ProblemCode);
+        Assert.True(panel.SendCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task FinalFix_OffersItsOwnOptions_AnsweredWithTheFixTask_DLV_095()
+    {
+        using var repo = AppFixtures.Blocked();
+        FinalFixFixture.Propose(repo.Root, "012", "T06");
+        var snap = AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false));
+        var item = Assert.Single(NeedsYouList.Build(snap, []), i => i.Item?.Code == Core.Delivery.Runner.RunnerCodes.FinalFixProposed);
+        var panel = new DecisionPanelViewModel(item, repo.Root, (r, s, t, o, n) => Answer(r, s, t, o, n), _launcher);
+
+        Assert.Equal((NeedsYouText.RunFinalFix, NeedsYouText.FinishWithFailure), (panel.PrimaryText, panel.SecondaryText));
+        await panel.PrimaryActionCommand.ExecuteAsync(null);
+
+        Assert.Equal([("012", "T06", "confirm_final_fix", (string?)null)], _answers);
+        Assert.Equal(NeedsYouText.Answered, panel.Outcome);
+    }
+
+    [Fact]
+    public void Approval_ProtectedFile_OnceOrNotAtAll()
+    {
+        var panel = Panel(Approval("r1", At, command: "write_file .github/workflows/build.yml", file: true), new ResolveResult(ResolveStatus.Resolved));
+
+        Assert.Equal((WaitKind.ProtectedFile, NeedsYouText.ChangeProtectedFile, NeedsYouText.AllowOnce), (panel.Kind, panel.Title, panel.AllowText));
+        Assert.False(panel.OffersMore);
+        Assert.False(panel.AllowForTryCommand.CanExecute(null));
+        Assert.False(panel.AlwaysAllowCommand.CanExecute(null));
+        Assert.Equal(NeedsYouText.ProtectedAsksEveryTime, panel.Body);
+    }
+
+    [Fact]
+    public void Approval_Composite_ListsItsParts_AndCopiesTheLine()
+    {
+        var parts = new PendingPart[]
+        {
+            new("npx tsx scripts/reset-test-db.ts", "not on the allowed list", false, false, "arbitrary", false),
+            new("node scripts/seed-invoices.mjs --count 80000", "not on the allowed list", false, false, "arbitrary", false),
+        };
+        var panel = Panel(Approval("r1", At, command: "npx tsx scripts/reset-test-db.ts && node scripts/seed-invoices.mjs --count 80000", parts: parts),
+            new ResolveResult(ResolveStatus.Resolved));
+
+        Assert.Equal(NeedsYouText.Composite(2), panel.Body);
+        Assert.Equal(["1.", "2."], panel.Parts.Select(p => p.Number));
+        Assert.Equal("Not on the allowed list. Not offered: it runs scripts, which can change into anything.", panel.Parts[0].Note);
+        Assert.False(panel.DetailsOpen);
+        panel.CopyCommand.Execute(null);
+        Assert.Equal([panel.Command], _clipboard.Texts);
+        Assert.True(panel.Copied);
+    }
+
+    [Fact]
+    public async Task Stuck_TryAgainOpensTheNote_SendRetriesWithIt_NoStrongerTryAfterDeep()
+    {
+        var panel = Decision(AppFixtures.Blocked);
+        Assert.Equal(("retry", "revise_task"), (panel.Primary!.Option, panel.Secondary!.Option));
+        Assert.Null(panel.Third);
+        Assert.Equal("A task is stuck: the reviewer turned it down 3 times", panel.Title);
+        Assert.Contains(panel.Details, l => l.StartsWith("F-", StringComparison.Ordinal));
+
+        await panel.PrimaryActionCommand.ExecuteAsync(null);
+        Assert.True(panel.NoteOpen);
+        Assert.False(panel.SendCommand.CanExecute(null)); // nothing written yet
+        panel.Note = "  Ask the server for the export.  ";
+        await panel.SendCommand.ExecuteAsync(null);
+
+        Assert.Equal([("012", "T04", "retry", (string?)"Ask the server for the export.")], _answers);
+        Assert.Equal(NeedsYouText.Answered, panel.Outcome);
+    }
+
+    /// <summary>Below Deep the runner offers a stronger try: it sits in the primary's menu and sends the note too.</summary>
+    [Fact]
+    public async Task Stuck_StrongerTryOffered_ItIsTheThirdChoice_WithTheNote()
+    {
+        List<Core.Delivery.Runner.UnblockOption> options = [new("retry", default, "retry"), new("retry_higher_tier", default, "up"), new("revise_task", default, "revise")];
+        var facts = new WaitFacts("Add an Export button", null, null, TaskTier.Normal) { Options = options, Rejections = 3, BlockCode = "rejections" };
+        var item = new WaitItem("wait:012/T04/rejections", WaitKind.Stuck, "012", "Export invoices as CSV", "T04", "stuck", "nav", null, false)
+        {
+            Item = new NeedsYouItem("012", "T04", null, "rejections") { Facts = facts },
+        };
+        var panel = new DecisionPanelViewModel(item, Path.GetTempPath(), Answer, _launcher);
+        Assert.Equal(("retry_higher_tier", NeedsYouText.TryStronger), (panel.Third!.Option, panel.ThirdText));
+
+        await panel.ThirdActionCommand.ExecuteAsync(null);
+        Assert.True(panel.NoteOpen);
+        panel.Note = "Use the streaming API.";
+        await panel.SendCommand.ExecuteAsync(null);
+
+        Assert.Equal([("012", "T04", "retry_higher_tier", (string?)"Use the streaming API.")], _answers);
+    }
+
+    [Fact]
+    public async Task ChangeTheTask_OpensTheTaskFile_AnswersNothing()
+    {
+        var panel = Decision(AppFixtures.Blocked);
+
+        await panel.SecondaryActionCommand.ExecuteAsync(null);
+
+        var file = Assert.Single(_launcher.Files);
+        Assert.EndsWith("T04.md", file, StringComparison.Ordinal);
+        Assert.Equal(NeedsYouText.TaskFileOpened, panel.Opened);
+        Assert.Empty(_answers);
+        Assert.Null(panel.Outcome);
+    }
+
+    [Fact]
+    public async Task Scope_GoOnWithout_ContinuesWithANoteNamingTheFiles()
+    {
+        var panel = Decision(AppFixtures.NeedsScope);
+        Assert.Equal(["docs/api.md", "CHANGELOG.md"], panel.Files);
+        Assert.Equal(NeedsYouText.GoOnWithout, panel.PrimaryText);
+
+        await panel.PrimaryActionCommand.ExecuteAsync(null);
+
+        Assert.Equal([("012", "T03", "continue", (string?)NeedsYouText.WithoutFilesNote("docs/api.md, CHANGELOG.md"))], _answers);
+    }
+
+    [Fact]
+    public async Task Question_SendAnswer_NeedsTheAnswerFirst()
+    {
+        var panel = Decision(AppFixtures.Question);
+        Assert.True(panel.NoteOpen); // the answer box shows at once
+        Assert.True(panel.HasQuote);
+
+        await panel.PrimaryActionCommand.ExecuteAsync(null);
+        Assert.Empty(_answers);
+        Assert.Contains(NeedsYouText.WriteFirst, panel.ProblemText, StringComparison.Ordinal);
+
+        panel.Note = "Inside the Export menu.";
+        await panel.PrimaryActionCommand.ExecuteAsync(null);
+        Assert.Equal([("012", "T03", "continue", (string?)"Inside the Export menu.")], _answers);
+    }
+
+    [Fact]
+    public async Task Weakened_AcceptAnyway_Accepts_AFailedAnswerKeepsItsCode()
+    {
+        var failing = Decision(AppFixtures.Weakened, (_, _, _, _, _) => new DeliveryError("run_live", "a run holds the feature"));
+        var panel = Decision(AppFixtures.Weakened);
+        Assert.Equal((NeedsYouText.SendBackWithNote, NeedsYouText.AcceptAnyway), (panel.PrimaryText, panel.SecondaryText));
+
+        await failing.SecondaryActionCommand.ExecuteAsync(null);
+        await panel.SecondaryActionCommand.ExecuteAsync(null);
+
+        Assert.Equal(("run_live", NeedsYouText.NotAnswered, (string?)null), (failing.Problem!.Code, failing.ProblemText, failing.Outcome));
+        Assert.Equal([("012", "T03", "accept", (string?)null)], _answers);
+    }
+
+    [Fact]
+    public void Budget_RaisesInPlace_OrSaysWhereTheLimitIsSet()
+    {
+        using var repo = AppFixtures.Parked();
+        var snap = AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false));
+        var item = Assert.Single(NeedsYouList.Build(snap, []));
+
+        var panel = new BudgetPanelViewModel(item, repo.Root, new RaiseLimitViewModel(new ManualTimeProvider(), (_, _, _, _) => null));
+
+        Assert.Equal((NeedsYouText.PassLimit("$15.00", list: false), "$15.02"), (panel.Title, panel.Spent));
+        Assert.Equal(panel.CanRaise, panel.NoRaise.Length == 0);
+        panel.NotNowCommand.Execute(null);
+        Assert.True(panel.Deferred);
+        Assert.Null(panel.Outcome);
+    }
+
+    [Fact]
+    public void TierWord_NamesTheTiersAsSettingsDoes()
+    {
+        Assert.Equal(["Fast", "Standard", "Deep"], new[] { TaskTier.Simple, TaskTier.Normal, TaskTier.Complex }.Select(DecisionPanelViewModel.TierWord));
+    }
+}

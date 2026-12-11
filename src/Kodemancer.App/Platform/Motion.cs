@@ -96,6 +96,33 @@ internal static class Motion
         };
     }
 
+    /// <summary>
+    /// M3-10, a Needs-you panel appearing: an inset clip opens from the top edge down over the same curve as the fade and
+    /// the rise. Before the first layout the element has no height; it then only fades and rises (nothing to clip yet).
+    /// The clip is removed when the reveal ends, so focus rings and shadows are never cut afterwards.
+    /// </summary>
+    private static void Reveal(UIElement element, Visual visual, MotionSpec spec, CompositionEasingFunction easing)
+    {
+        var height = element.ActualSize.Y;
+        if (height <= 0)
+        {
+            return;
+        }
+        var compositor = visual.Compositor;
+        var clip = compositor.CreateInsetClip(0, 0, 0, height);
+        visual.Clip = clip;
+        var open = compositor.CreateScalarKeyFrameAnimation();
+        open.InsertKeyFrame(0f, height);
+        open.InsertKeyFrame(1f, 0f, easing);
+        open.Duration = spec.Duration;
+        open.DelayTime = spec.Delay;
+        open.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+        var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+        clip.StartAnimation("BottomInset", open);
+        batch.End();
+        batch.Completed += (_, _) => visual.Clip = null;
+    }
+
     private static void Fade(UIElement element, MotionSpec spec)
     {
         var visual = ElementCompositionPreview.GetElementVisual(element);
@@ -116,7 +143,12 @@ internal static class Motion
         fade.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
         visual.StartAnimation("Opacity", fade);
 
-        if (spec.Kind == MotionKind.FadeRise && spec.RisePx > 0)
+        if (spec.Kind == MotionKind.Reveal)
+        {
+            Reveal(element, visual, spec, easing);
+        }
+
+        if (spec.Kind is (MotionKind.FadeRise or MotionKind.Reveal) && spec.RisePx > 0)
         {
             ElementCompositionPreview.SetIsTranslationEnabled(element, true);
             var rise = compositor.CreateVector3KeyFrameAnimation();

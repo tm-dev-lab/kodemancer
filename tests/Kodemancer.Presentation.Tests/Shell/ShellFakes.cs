@@ -40,6 +40,11 @@ internal sealed class FakeLauncher : ILauncher
     public List<string> Opened { get; } = [];
 
     public void OpenFolder(string path) => Opened.Add(path);
+
+    /// <summary>M3-10: files opened in their editor ("Change the task").</summary>
+    public List<string> Files { get; } = [];
+
+    public void OpenFile(string path) => Files.Add(path);
 }
 
 internal sealed class FakeConnections(int count = 0) : IModelConnections

@@ -24,7 +24,11 @@ public static class AutonomyText
     public const string WillDecide = "What Kodemancer will decide on its own";
 
     public const string CommandsTitle = "Run the commands it needs";
-    public const string CommandsBody = "Inside this project, within the app's limits. Anything that cannot be undone outside the project is refused, and it finds another way.";
+    /// <summary>
+    /// M3-10 (owner, M3-26 dropped: no OS sandbox): honest about where commands run. They run as the user on this computer; the
+    /// app refuses what is aimed outside the project or cannot be undone, and nothing implies the system confines them.
+    /// </summary>
+    public const string CommandsBody = "Commands run as you on this computer. Anything aimed outside the project, or that cannot be undone, is refused and it finds another way.";
     public const string ScopeTitle = "Change files beyond a task's plan";
     public const string ScopeBody = "Only when the reviewer approves the change.";
     public const string RewriteTitle = "Rewrite a stuck task once";

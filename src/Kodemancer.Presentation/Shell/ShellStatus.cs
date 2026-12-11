@@ -148,7 +148,11 @@ public sealed record NeedsYouSummary(NeedsYouTone Tone, string Text, int Count)
         _ => ShellText.NeedsYou + ", " + Count.ToString(CultureInfo.InvariantCulture) + " items: " + Text,
     };
 
-    public static NeedsYouSummary For(ProjectView? project)
+    /// <summary>
+    /// The card and the badge. With <paramref name="items"/> (the shell's one list, <see cref="NeedsYouViewModel.Items"/>) the
+    /// count, the line and the rows are the same list, so they cannot differ (review round 1); without, the snapshot's own list.
+    /// </summary>
+    public static NeedsYouSummary For(ProjectView? project, IReadOnlyList<WaitItem>? items = null)
     {
         if (project is null)
             return Nothing;
@@ -156,13 +160,20 @@ public sealed record NeedsYouSummary(NeedsYouTone Tone, string Text, int Count)
             return new(NeedsYouTone.Plain, ShellText.Checking, 0);
         if (project.Snapshot is not { } snapshot)
             return new(NeedsYouTone.Error, ShellText.CantBeRead(project.Name), 0);
+        if (items is not null)
+        {
+            if (items is [var head, ..])
+                return new(NeedsYouTone.Attention, head.Nav, items.Count);
+            return project.StateProblem is { } unreadable ? new(NeedsYouTone.Error, ShellText.CantBeRead(unreadable.SpecId), 0) : Nothing;
+        }
         // M3-28: a command waiting in the app's broker is live only (not on disk until the run ends): counted here, so a run
         // that waits for an answer is never silent (M3-10 draws its panel).
         if (project.Run.Approvals > 0 && snapshot.Active is { } waiting)
             return new(NeedsYouTone.Attention, Describe(new NeedsYouItem(waiting.SpecId, null, NeedsYouKind.PendingApproval, string.Empty), waiting.Title),
                 snapshot.NeedsYou.Count + project.Run.Approvals);
-        if (snapshot.NeedsYou.Count > 0)
-            return new(NeedsYouTone.Attention, Describe(snapshot.NeedsYou[0], FeatureTitle(snapshot, snapshot.NeedsYou[0].SpecId)), snapshot.NeedsYou.Count);
+        // M3-10: the first item of the Needs you page's order (the longest wait first).
+        if (NeedsYouList.Build(snapshot, []) is [var first, ..])
+            return new(NeedsYouTone.Attention, first.Nav, snapshot.NeedsYou.Count);
         return project.StateProblem is { } problem
             ? new(NeedsYouTone.Error, ShellText.CantBeRead(problem.SpecId), 0)
             : Nothing;
@@ -178,16 +189,16 @@ public sealed record NeedsYouSummary(NeedsYouTone Tone, string Text, int Count)
         ArgumentNullException.ThrowIfNull(item);
         var what = item.Kind switch
         {
-            NeedsYouKind.PendingApproval => "Run a command?",
+            NeedsYouKind.PendingApproval => NeedsYouText.NavCommand,
             NeedsYouKind.HostSetup => "Set up your computer",
-            NeedsYouKind.NeedsScope => "A change outside the task",
-            NeedsYouKind.Question => "A question",
+            NeedsYouKind.NeedsScope => NeedsYouText.NavFiles,
+            NeedsYouKind.Question => NeedsYouText.NavQuestion,
             NeedsYouKind.ExternalEdit => "Files changed outside",
             NeedsYouKind.Acceptance => "Accept and deliver",
-            NeedsYouKind.Budget => "Spending limit reached",
-            NeedsYouKind.WeakenedChecks => "Weaker checks",
+            NeedsYouKind.Budget => NeedsYouText.NavLimit,
+            NeedsYouKind.WeakenedChecks => NeedsYouText.NavChecks,
             null when item.Code == RunnerCodes.FinalFixProposed => "Final fix",
-            _ => "A task is stuck",
+            _ => NeedsYouText.NavStuck,
         };
         return what + " · " + feature;
     }
@@ -206,7 +217,8 @@ public sealed record NeedsYouSummary(NeedsYouTone Tone, string Text, int Count)
 /// <summary>The Board page's header line: "invoicer · 1 being built · 2 in line · 1 needs you" (frames 2 and 5, S4-S7).</summary>
 public static class BoardHeader
 {
-    public static string Subtitle(ProjectView project)
+    /// <param name="needsYou">The shell's Needs-you count (the badge's); null: the snapshot's plus the run's live approvals.</param>
+    public static string Subtitle(ProjectView project, int? needsYou = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         if (project.Phase == ProjectPhase.Opening)
@@ -229,8 +241,10 @@ public static class BoardHeader
             parts.Add("no active feature");
         if (s.Queue.Count > 0)
             parts.Add(s.Queue.Count.ToString(CultureInfo.InvariantCulture) + " in line");
-        if (s.NeedsYou.Count > 0)
-            parts.Add(RecentProjectRow.NeedsYouCount(s.NeedsYou.Count));
+        // M3-10: the same count as the navigation's badge, a command waiting in the hosted run included.
+        var needs = needsYou ?? s.NeedsYou.Count + project.Run.Approvals;
+        if (needs > 0)
+            parts.Add(RecentProjectRow.NeedsYouCount(needs));
         return ShellText.Join(parts);
     }
 }

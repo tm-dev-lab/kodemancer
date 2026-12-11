@@ -56,6 +56,21 @@ internal sealed class ExplorerLauncher : ILauncher
             CrashLog.Write("explorer", ex); // nothing opened; the card still shows the file's path
         }
     }
+
+    /// <summary>M3-10, "Change the task": the task file in the editor Windows opens it with.</summary>
+    public void OpenFile(string path)
+    {
+        var start = new ProcessStartInfo(path) { UseShellExecute = true };
+        try
+        {
+            using var process = Process.Start(start);
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            CrashLog.Write("open-file", ex); // no app for the file: its folder instead, so the file can still be found
+            OpenFolder(Path.GetDirectoryName(path) ?? path);
+        }
+    }
 }
 
 /// <summary>

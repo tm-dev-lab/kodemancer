@@ -58,6 +58,21 @@ public enum MotionMoment
     SettingsAppear,
 
     /// <summary>
+    /// M3-10: a Needs-you panel enters (under the lane, beside the list): Appear with a clip reveal, top to bottom, plus the
+    /// 6 px rise and the fade, 180 ms decelerate, on the composition thread.
+    /// </summary>
+    NeedsYouAppears,
+
+    /// <summary>M3-10: an answered panel resolves with Confirm: its outcome line fades in, muted to success, 240 ms decelerate.</summary>
+    NeedsYouResolves,
+
+    /// <summary>M3-10: the panel leaves (S10 "Needs-you panel leaves"): fade out, 120 ms accelerate; no movement.</summary>
+    NeedsYouLeaves,
+
+    /// <summary>M3-10: the navigation's count changes: the badge cross-fades, 120 ms linear, never counting.</summary>
+    NeedsYouCount,
+
+    /// <summary>
     /// M3-12: the Board card the person opened travels to the Review header (<c>ConnectedAnimationService</c>), 240 ms
     /// decelerate; reduced: the page cross-fades, 100 ms.
     /// </summary>
@@ -92,6 +107,9 @@ public enum MotionKind
 
     /// <summary>No animation: the change is shown at once.</summary>
     Instant,
+
+    /// <summary>M3-10: a clip reveal from the top edge with the fade and the rise of <see cref="FadeRise"/> (Needs-you panels).</summary>
+    Reveal,
 }
 
 public enum MotionEasing
@@ -161,7 +179,10 @@ public static class MotionCatalog
             MotionMoment.ProofMoment => new MotionSpec(MotionKind.Slide, ProofMomentLength, MotionEasing.Decelerate),
             MotionMoment.CardReachesDelivered or MotionMoment.AnswerResolves or MotionMoment.SettingSaved or MotionMoment.AttemptResolves =>
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
-            MotionMoment.DialogLeaves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Accelerate),
+            MotionMoment.DialogLeaves or MotionMoment.NeedsYouLeaves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Accelerate),
+            MotionMoment.NeedsYouAppears => new MotionSpec(MotionKind.Reveal, ms180, MotionEasing.Decelerate, RisePx),
+            MotionMoment.NeedsYouResolves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
+            MotionMoment.NeedsYouCount => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),
             _ => throw new ArgumentOutOfRangeException(nameof(moment), moment, null),
         };
     }

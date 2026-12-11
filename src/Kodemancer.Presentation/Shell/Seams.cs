@@ -16,6 +16,9 @@ public interface IClipboard
 public interface ILauncher
 {
     void OpenFolder(string path);
+
+    /// <summary>M3-10: opens a file in its default Windows app ("Change the task" opens the task file); the folder by default.</summary>
+    void OpenFile(string path) => OpenFolder(Path.GetDirectoryName(path) ?? path);
 }
 
 /// <summary>How many model connections are configured (S1 step 1). M3-15 adds the tested-green check.</summary>

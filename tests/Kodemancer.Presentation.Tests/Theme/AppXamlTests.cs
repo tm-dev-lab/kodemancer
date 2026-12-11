@@ -47,6 +47,11 @@ public sealed partial class AppXamlTests
         ["ModelsPage.xaml"] = typeof(TiersViewModel),
         ["CommandsPage.xaml"] = typeof(CommandsViewModel),
         ["CloseRunningDialog.xaml"] = typeof(CloseRunningViewModel),
+        ["ApprovalPanel.xaml"] = typeof(ApprovalPanelViewModel),
+        ["DecisionPanel.xaml"] = typeof(DecisionPanelViewModel),
+        ["BudgetPanel.xaml"] = typeof(BudgetPanelViewModel),
+        ["WaitPanelView.xaml"] = typeof(WaitPanelViewModel),
+        ["NeedsYouView.xaml"] = typeof(NeedsYouViewModel),
         ["ReviewView.xaml"] = typeof(ReviewViewModel),
         ["DiffView.xaml"] = typeof(ReviewViewModel),
         ["ProofPanel.xaml"] = typeof(ReviewViewModel),
@@ -67,6 +72,7 @@ public sealed partial class AppXamlTests
         ["EffortOption"] = typeof(EffortOption),
         ["TiersViewModel"] = typeof(TiersViewModel),
         ["RunText"] = typeof(RunText),
+        ["NeedsYouText"] = typeof(NeedsYouText),
         ["ReviewText"] = typeof(ReviewText),
     };
 
@@ -288,7 +294,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"(?:shell|settings|review):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|ReviewText)\.(\w+)")]
+    [GeneratedRegex(@"(?:shell|settings|review):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|NeedsYouText|ReviewText)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]

@@ -113,6 +113,8 @@ public static class Ui
 
     public static Visibility HasCount(int count) => Show(count > 0);
 
+    public static Visibility NoCount(int count) => Show(count == 0);
+
     public static string Count(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     public static Visibility ShowNotGit(OpenFailure? failure) => Show(failure is { IsNotGit: true });
@@ -203,6 +205,58 @@ public static class Ui
     public static string DetailsWord(bool shown) => shown ? SettingsText.HideDetails : SettingsText.ShowDetails;
 
     public static Visibility ShowBoth(bool first, bool second) => Show(first && second);
+
+    // M3-10: Needs you (gap1/NeedsYou, ApprovalComposite, Escalations, BlockedRetry).
+
+    /// <summary>The kind's icon: a prompt for a command, a lock for a protected file, a warning for stuck work…</summary>
+    public static string WaitGlyph(WaitKind kind) => kind switch
+    {
+        WaitKind.Command => "\uE756",
+        WaitKind.ProtectedFile => "\uE72E",
+        WaitKind.Stuck => "\uE7BA",
+        WaitKind.Budget => "\uE8C7",
+        WaitKind.Scope => "\uE8A5",
+        WaitKind.Question => "\uE8BD",
+        WaitKind.WeakenedChecks => "\uEA18",
+        WaitKind.HostSetup => "\uE7F4",
+        _ => "\uE946",
+    };
+
+    /// <summary>Stuck work and weakened checks are drawn in the error colour; every other wait in amber.</summary>
+    public static Visibility WaitError(WaitKind kind) => Show(kind is WaitKind.Stuck or WaitKind.WeakenedChecks);
+
+    public static Visibility WaitWarn(WaitKind kind) => Hide(kind is WaitKind.Stuck or WaitKind.WeakenedChecks);
+
+    /// <summary>"Show details" or "Hide details" on a Needs-you panel.</summary>
+    public static string WaitDetails(bool open) => open ? NeedsYouText.HideDetails : NeedsYouText.ShowDetails;
+
+    public static bool Not(bool value) => !value;
+
+    /// <summary>The note box in the panel itself (a question, weakened checks), not the stuck panel's note card.</summary>
+    public static Visibility NoteInline(bool open, bool onRequest) => Show(open && !onRequest);
+
+    /// <summary>"Copy", then "Copied".</summary>
+    public static string CopyWord(bool copied) => copied ? NeedsYouText.Copied : NeedsYouText.Copy;
+
+    /// <summary>A choice the panel offers (null: not offered by the runner, so not shown).</summary>
+    public static Visibility Offered(WaitChoice? choice) => ShowIf(choice);
+
+    /// <summary>The stuck panel's primary as a split button: only when a stronger try is offered beside it.</summary>
+    public static Visibility OfferedSplit(WaitChoice? primary, WaitChoice? third, WaitKind kind) =>
+        Show(primary is not null && third is not null && kind == WaitKind.Stuck);
+
+    /// <summary>The primary as a plain button: always, except where the split button carries it.</summary>
+    public static Visibility OfferedPlain(WaitChoice? primary, WaitChoice? third, WaitKind kind) =>
+        Show(primary is not null && !(third is not null && kind == WaitKind.Stuck));
+
+    /// <summary>The third choice as its own button (not on the stuck panel, where it is in the split button's menu).</summary>
+    public static Visibility OfferedThird(WaitChoice? third, WaitKind kind) => Show(third is not null && kind != WaitKind.Stuck);
+
+    /// <summary>The panel's buttons, until an answer went through (then the outcome line takes their place).</summary>
+    public static Visibility Unanswered(string? outcome) => Show(outcome is null);
+
+    /// <summary>The budget panel's raise row, while it can raise and the answer has not gone through.</summary>
+    public static Visibility RaiseRow(bool canRaise, string? outcome) => Show(canRaise && outcome is null);
 
     // M3-12, the Review page.
     public static Visibility ReviewEmpty(ReviewState state) => Show(state == ReviewState.Empty);

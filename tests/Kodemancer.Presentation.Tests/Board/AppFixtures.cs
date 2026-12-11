@@ -32,6 +32,14 @@ internal static class AppFixtures
     /// </summary>
     public static FixtureRepo Parked() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-parked"));
 
+    /// <summary>M3-10 (gap1/Escalations B): 012 stopped, T03 wants two files outside its plan.</summary>
+    public static FixtureRepo NeedsScope() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-needs-scope"));
+
+    /// <summary>M3-10 (gap1/Escalations C): 012 stopped, T03 asks a question.</summary>
+    public static FixtureRepo Question() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-question"));
+
+    /// <summary>M3-10 (gap1/Escalations D): 012 stopped, the reviewer says T03 weakened existing checks (approved otherwise).</summary>
+    public static FixtureRepo Weakened() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-weakened"));
     /// <summary>M3-12 (main/Review): 012 not running, T03 delivered on its second try, with its receipt in the integration commit.</summary>
     public static FixtureRepo Review() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-review"));
 

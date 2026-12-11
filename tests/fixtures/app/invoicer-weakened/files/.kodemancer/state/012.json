@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "spec_id": "012",
+  "status": "IN_PROGRESS",
+  "approval": {
+    "approved_at": "2026-12-10T09:12:00+00:00",
+    "approved_by": "Owner",
+    "spec_hash": "7314da24ba6e2a3222e94ff9b8b6f9314da33b6e188fe99bf2fa6d4760e33d5d"
+  },
+  "delivering": false,
+  "tasks": [
+    {
+      "task_id": "T01",
+      "status": "DONE",
+      "attempt_log": [
+        {
+          "number": 1,
+          "tier": "NORMAL",
+          "model": "gpt-5",
+          "started_at": "2026-12-10T09:20:00+00:00"
+        }
+      ],
+      "approval_hash": "d341ad83b06d3fc900823af86e6ebe97a64648d41202c5143782894d29978500",
+      "reviewer_model": "claude-opus-4-5"
+    },
+    {
+      "task_id": "T02",
+      "status": "DONE",
+      "attempt_log": [
+        {
+          "number": 1,
+          "tier": "NORMAL",
+          "model": "gpt-5",
+          "started_at": "2026-12-10T09:20:00+00:00"
+        }
+      ],
+      "approval_hash": "a2000a992f84b7a4a37b6babb714a644c51637a4cb6f2debb6c772906dfb7b43",
+      "reviewer_model": "claude-opus-4-5"
+    },
+    {
+      "task_id": "T03",
+      "status": "NEEDS_YOU",
+      "phase": "REVIEWING",
+      "attempts": 1,
+      "attempt_log": [
+        {
+          "number": 1,
+          "tier": "NORMAL",
+          "model": "gpt-5",
+          "started_at": "2026-12-10T13:02:00+00:00"
+        },
+        {
+          "number": 2,
+          "tier": "NORMAL",
+          "model": "gpt-5",
+          "started_at": "2026-12-10T13:35:00+00:00"
+        }
+      ],
+      "findings": [
+        {
+          "id": "F-01",
+          "severity": "HIGH",
+          "location": "src/export/stream.ts:6",
+          "description": "Reads every row before writing; memory grows with the account.",
+          "expected": "Rows are read in pages and streamed.",
+          "recommendation": "Page the reads with a cursor.",
+          "status": "OPEN"
+        }
+      ],
+      "approval_hash": "a7a18eb5b3b9676b0be8381270cc759346aae6f3dcb40314140accee62150be2",
+      "resume_status": "APPROVED",
+      "needs_you": [
+        {
+          "kind": "WEAKENED_CHECKS",
+          "detail": "the reviewer says the work removes or weakens existing tests or checks",
+          "at": "2026-12-10T13:58:00+00:00"
+        }
+      ]
+    },
+    {
+      "task_id": "T04",
+      "status": "TODO",
+      "approval_hash": "179bc4c608039d88be016653b8b75a0d8563b45b0a1b8370b5c5b4046a101acb"
+    },
+    {
+      "task_id": "T05",
+      "status": "TODO",
+      "approval_hash": "7dfc464c3cd52bc40ce12d3186a4ced2ce39ab67f72d098b83fbbc5335cd341b"
+    }
+  ],
+  "base_branch": "main"
+}

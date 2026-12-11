@@ -18,11 +18,19 @@ public sealed partial class StoppedView : UserControl
 
     public BoardHostViewModel ViewModel { get; }
 
-    /// <summary>A row's one action; only "Raise the limit" is enabled (the others wait for their panels).</summary>
+    /// <summary>
+    /// A row's one action: "Raise the limit" opens the shared flyout; (M3-10) "See what's stuck" opens the item in Needs you.
+    /// "Set up your computer" stays disabled until M3-11's page.
+    /// </summary>
     private void OnAction(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: ParkedRow row } button)
             return;
+        if (row.Tone != ParkedTone.Budget)
+        {
+            ViewModel.SeeStuckCommand.Execute(row);
+            return;
+        }
         ViewModel.RaiseStoppedCommand.Execute(row);
         _raise.ShowAt(button);
     }

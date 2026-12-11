@@ -24,6 +24,8 @@ public sealed partial class ShellWindow : Window
     private readonly CloseRunningDialog _closeDialog;
     private bool _closeAllowed;
     private readonly SettingsView _settings;
+    private readonly NeedsYouView _needsYou;
+    private int _needsCount;
     private readonly ReviewView _review;
     private bool _syncingNav;
     private readonly MotionGate _motion;
@@ -67,11 +69,12 @@ public sealed partial class ShellWindow : Window
         InitializeComponent();
 
         _start = new StartView(ViewModel.Start);
-        _board = new BoardView(ViewModel.Board, ViewModel.NewFeature, _motion);
+        _board = new BoardView(ViewModel.Board, ViewModel.NewFeature, ViewModel.Waits.Lane, _motion);
         _conversation = new ConversationView(ViewModel.Conversation, _motion);
         _dialog = new CreateGitDialog(ViewModel.Start);
         _closeDialog = new CloseRunningDialog(ViewModel.CloseRunning);
         _settings = new SettingsView(ViewModel.Settings, _motion);
+        _needsYou = new NeedsYouView(ViewModel.Waits, _motion);
         _review = new ReviewView(ViewModel.Review, _motion);
         _pages = new()
         {
@@ -80,6 +83,7 @@ public sealed partial class ShellWindow : Window
             [ShellPage.Conversation] = _conversation,
             [ShellPage.Review] = _review,
             [ShellPage.Settings] = _settings,
+            [ShellPage.NeedsYou] = _needsYou,
         };
 
         SetUpChrome();
@@ -89,6 +93,7 @@ public sealed partial class ShellWindow : Window
         ViewModel.Board.PropertyChanged += OnBoardChanged;
         ViewModel.CloseRunning.PropertyChanged += OnCloseRunningChanged;
         ViewModel.WindowCanClose += CloseWhenSafe;
+        ViewModel.Waits.Arrived += AnnounceArrival;
         AppWindow.Closing += OnClosing;
         Closed += (_, _) => ViewModel.Dispose();
         ShowPage(ViewModel.Page, animate: false);
@@ -119,6 +124,9 @@ public sealed partial class ShellWindow : Window
         {
             case nameof(ShellViewModel.Page):
                 ShowPage(ViewModel.Page, animate: true);
+                break;
+            case nameof(ShellViewModel.NeedsYou):
+                CrossFadeCount();
                 break;
             case nameof(ShellViewModel.Chip):
                 Appear(Chip, MotionMoment.TitleBarChip);
@@ -278,22 +286,48 @@ public sealed partial class ShellWindow : Window
             _conversation.FocusPrimary();
         else if (ViewModel.Page == ShellPage.Settings)
             _settings.FocusPrimary();
+        else if (ViewModel.Page == ShellPage.NeedsYou)
+            _needsYou.FocusInitial();
         else if (ViewModel.Page == ShellPage.Review)
             _review.FocusPrimary();
     });
 
     /// <summary>
+    /// M3-10: a new item in Needs you is said at once, wherever the user is (an assertive live region in the window, premium bar
+    /// 7); raised only when an item really arrived, never on a reload or a tick.
+    /// </summary>
+    private void AnnounceArrival(string words)
+    {
+        Announcer.Text = words;
+        var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(Announcer)
+                   ?? Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(Announcer);
+        peer?.RaiseAutomationEvent(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.LiveRegionChanged);
+    }
+
+    /// <summary>M3-10: the badges' count cross-fades when it changes (120 ms linear), never counts up or down.</summary>
+    private void CrossFadeCount()
+    {
+        var count = ViewModel.NeedsYou.Count;
+        if (count == _needsCount)
+            return;
+        _needsCount = count;
+        Appear(BoardBadge, MotionMoment.NeedsYouCount);
+        Appear(CardCount, MotionMoment.NeedsYouCount);
+    }
+
+    /// <summary>
     /// M3-28: the host of the project's run. <c>off</c> (and any screenshot run that does not ask): none, the Board follows the
-    /// files only. <c>hold</c>: the simulated model, everything in the scene's data folder. Otherwise the real one.
+    /// files only. <c>hold</c>, <c>ask</c>, <c>ask-composite</c>: the simulated model, everything in the scene's data folder. Otherwise the real one.
     /// </summary>
     private static HostContext? RunsHost(LaunchOptions options, string dataDir) => options.RunsInForce switch
     {
         Presentation.Session.SimulatedRuns.Off => null,
-        Presentation.Session.SimulatedRuns.Hold => Presentation.Session.SimulatedRuns.Host(Environment.GetEnvironmentVariable, dataDir),
+        var word when Presentation.Session.SimulatedRuns.IsSimulated(word) =>
+            Presentation.Session.SimulatedRuns.Host(Environment.GetEnvironmentVariable, dataDir, word!),
         _ => HostContext.System(),
     };
 
-    private static bool Simulated(LaunchOptions options) => options.RunsInForce == Presentation.Session.SimulatedRuns.Hold;
+    private static bool Simulated(LaunchOptions options) => Presentation.Session.SimulatedRuns.IsSimulated(options.RunsInForce);
 
     private static Presentation.Settings.SettingsServices RealSettings()
     {

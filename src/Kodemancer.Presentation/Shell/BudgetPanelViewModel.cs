@@ -1,0 +1,99 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Kodemancer.Presentation.Board;
+
+namespace Kodemancer.Presentation.Shell;
+
+/// <summary>
+/// M3-10: the budget escalation (gap1/Escalations A; owner: only a higher limit or "Not now"). The money spent against the
+/// limit with its bar, then the raise of M3-24 (<see cref="RaiseLimitViewModel"/>, one raise path in the app): a new-limit field
+/// with +$5 and +$10 and the primary "Raise to $20.00 and continue", which saves the feature's yes again with the new limit and
+/// continues the wait. Where a raise cannot take effect here (<see cref="AutonomyDisplay.RaiseFor"/>: the limit was set at open,
+/// in Settings, or is the project's), the panel says where it is changed, in one sentence, and offers only "Not now". "Not now"
+/// changes nothing: the feature stays stopped, nothing more is spent, the item stays in Needs you.
+/// </summary>
+public sealed partial class BudgetPanelViewModel : ObservableObject
+{
+    public BudgetPanelViewModel(WaitItem item, string root, RaiseLimitViewModel raise)
+    {
+        Item = item ?? throw new ArgumentNullException(nameof(item));
+        ArgumentException.ThrowIfNullOrEmpty(root);
+        Raise = raise ?? throw new ArgumentNullException(nameof(raise));
+        var lane = item.Lane;
+        var limit = NeedsYouList.Limit(lane);
+        Title = NeedsYouText.PassLimit(limit, list: false);
+        Spent = ShellText.Usd(lane?.Spend.Usd ?? 0m);
+        OfLimit = limit is null ? string.Empty : NeedsYouText.SpentOf + " " + limit;
+        Fraction = lane?.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : null;
+        if (lane is not null && AutonomyDisplay.RaiseFor(lane) is { } figures)
+        {
+            CanRaise = true;
+            Raise.Open(root, lane.SpecId, lane.Title, lane.Spend.Usd, figures, stopped: true, waitingTask: item.TaskId);
+        }
+        else
+        {
+            NoRaise = (lane is null ? null : AutonomyDisplay.NoRaiseReason(lane)) ?? AutonomyText.LimitSetInSettings;
+        }
+        Raise.Raised += () =>
+        {
+            Outcome = NeedsYouText.Answered;
+            Answered?.Invoke(this);
+        };
+    }
+
+    public WaitItem Item { get; }
+
+    public string Key => Item.Key;
+
+    /// <summary>"This feature is about to pass its $15.00 spending limit".</summary>
+    public string Title { get; }
+
+    public string Body { get; } = NeedsYouText.StoppedBeforeOver;
+
+    /// <summary>"$14.62" (tabular figures).</summary>
+    public string Spent { get; }
+
+    /// <summary>"spent of $15.00"; empty without a known limit.</summary>
+    public string OfLimit { get; }
+
+    public double? Fraction { get; }
+
+    /// <summary>A limit is known, so the bar is drawn.</summary>
+    public bool HasFraction => Fraction is not null;
+
+    /// <summary>The shared raise (M3-24): the field, +$5, +$10, "Raise to $20.00 and continue", its errors.</summary>
+    public RaiseLimitViewModel Raise { get; }
+
+    public bool CanRaise { get; }
+
+    /// <summary>Where the limit is changed when it cannot be raised here; empty when it can.</summary>
+    public string NoRaise { get; } = string.Empty;
+
+    public string NotNowNote { get; } = NeedsYouText.NotNowStays;
+
+    [ObservableProperty]
+    public partial bool DetailsOpen { get; set; }
+
+    /// <summary>"Not now" was chosen: the panel says the feature stays stopped (nothing is written).</summary>
+    [ObservableProperty]
+    public partial bool Deferred { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsResolved))]
+    public partial string? Outcome { get; private set; }
+
+    public bool IsResolved => Outcome is not null;
+
+    /// <summary>Show details: the task and the engine's words (the per-task spend is on the card).</summary>
+    public IReadOnlyList<string> Details => Item.Item?.Facts is { } facts
+        ? [NeedsYouText.TaskLine(facts.TaskTitle), .. facts.Detail is { Length: > 0 } d ? new[] { d } : [], Item.Item.Code]
+        : [];
+
+    public event Action<BudgetPanelViewModel>? Answered;
+
+    [RelayCommand]
+    private void NotNow() => Deferred = true;
+
+    [RelayCommand]
+    private void ToggleDetails() => DetailsOpen = !DetailsOpen;
+}

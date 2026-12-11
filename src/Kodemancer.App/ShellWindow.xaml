@@ -128,7 +128,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="BoardItemText" Text="{x:Bind shell:ShellText.Board}" VerticalAlignment="Center" />
-                        <Border Grid.Column="1" CornerRadius="4" Padding="8,2,8,2" Background="{ThemeResource KmWarningSubtleBrush}"
+                        <Border x:Name="BoardBadge" Grid.Column="1" CornerRadius="4" Padding="8,2,8,2" Background="{ThemeResource KmWarningSubtleBrush}"
                                 Visibility="{x:Bind views:Ui.HasCount(ViewModel.NeedsYou.Count), Mode=OneWay}">
                             <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{ThemeResource KmWarningBrush}" Text="{x:Bind views:Ui.Count(ViewModel.NeedsYou.Count), Mode=OneWay}" />
@@ -147,8 +147,37 @@
                         HorizontalContentAlignment="Stretch" Style="{StaticResource KmButtonStyle}" Background="{ThemeResource KmSurfaceBrush}"
                         Command="{x:Bind ViewModel.GoToNeedsYouCommand}" AutomationProperties.Name="{x:Bind ViewModel.NeedsYou.AutomationName, Mode=OneWay}">
                     <StackPanel Spacing="4">
-                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind shell:ShellText.NeedsYou}" />
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind shell:ShellText.NeedsYou}" />
+                            <Border x:Name="CardCount" Grid.Column="1" CornerRadius="4" Padding="6,0,6,0" Background="{ThemeResource KmWarningSubtleBrush}"
+                                    Visibility="{x:Bind views:Ui.HasCount(ViewModel.NeedsYou.Count), Mode=OneWay}">
+                                <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{ThemeResource KmWarningBrush}" Text="{x:Bind views:Ui.Count(ViewModel.NeedsYou.Count), Mode=OneWay}" />
+                            </Border>
+                        </Grid>
+                        <!-- M3-10 (gap1/NeedsYou): up to three lines, each with its kind's icon. -->
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.Waits.NavLines, Mode=OneWay}" Visibility="{x:Bind views:Ui.HasCount(ViewModel.Waits.Count), Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="shell:NavLine">
+                                    <Grid ColumnSpacing="6" Margin="0,2,0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Foreground="{ThemeResource KmWarningBrush}"
+                                                  Glyph="{x:Bind views:Ui.WaitGlyph(Kind)}" Visibility="{x:Bind views:Ui.WaitWarn(Kind)}" />
+                                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Foreground="{ThemeResource KmErrorBrush}"
+                                                  Glyph="{x:Bind views:Ui.WaitGlyph(Kind)}" Visibility="{x:Bind views:Ui.WaitError(Kind)}" />
+                                        <TextBlock Grid.Column="1" FontSize="12" Foreground="{ThemeResource KmTextBrush}" TextTrimming="CharacterEllipsis" Text="{x:Bind Text}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind views:Ui.NoCount(ViewModel.Waits.Count), Mode=OneWay}">
                             <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE7BA;" Foreground="{ThemeResource KmWarningBrush}"
                                       Visibility="{x:Bind views:Ui.NeedsAttention(ViewModel.NeedsYou.Tone), Mode=OneWay}" />
                             <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xEA39;" Foreground="{ThemeResource KmErrorBrush}"
@@ -178,6 +207,10 @@
 
             <Grid x:Name="PageSlot" />
         </NavigationView>
+
+        <!-- M3-10: a new Needs-you item, said at once (assertive); drawn transparent, it takes no room and no clicks. -->
+        <TextBlock x:Name="Announcer" Grid.Row="1" Width="1" Height="1" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
+                   AutomationProperties.LiveSetting="Assertive" />
 
         <!-- Modal layer (S3b). -->
         <Grid x:Name="Overlay" Grid.RowSpan="2" Visibility="Collapsed" Background="{ThemeResource KmScrimBrush}"

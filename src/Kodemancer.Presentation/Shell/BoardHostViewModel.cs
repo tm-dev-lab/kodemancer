@@ -150,14 +150,15 @@ public sealed partial class BoardHostViewModel : ObservableObject
 
     public bool HasIdeas => Ideas.Count > 0;
 
-    public void Apply(ProjectView? project, bool skeleton, DateTimeOffset now)
+    /// <param name="needsYou">The shell's Needs-you count, so the header says what the badge says (M3-10).</param>
+    public void Apply(ProjectView? project, bool skeleton, DateTimeOffset now, int? needsYou = null)
     {
         if (project is null)
             return;
         ProjectName = project.Name;
         _root = project.Root;
         ApplyRun(project);
-        Subtitle = BoardHeader.Subtitle(project);
+        Subtitle = BoardHeader.Subtitle(project, needsYou);
         State = project.Phase switch
         {
             ProjectPhase.Opening => BoardHostState.Opening,

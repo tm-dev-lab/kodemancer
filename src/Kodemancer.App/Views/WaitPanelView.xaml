@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-10: where a waiting item's panel is drawn. Under the Board's lane (main/Board, gap1/ApprovalComposite and Escalations): a
+  card with an amber edge, red for stuck work and weakened checks. Beside the Needs you list (gap1/NeedsYou): a quiet card with
+  the breadcrumb "feature › task" on top. The panel inside (ApprovalPanel, DecisionPanel, BudgetPanel) is swapped from code:
+  it appears with a clip reveal and a 6 px rise and leaves on an accelerating fade (S10), never in screenshot runs.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.WaitPanelView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid x:Name="Frame" Visibility="Collapsed">
+        <Border Padding="18,16,18,16" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmSurfaceBrush}">
+            <StackPanel Spacing="12">
+                <TextBlock x:Name="BreadcrumbText" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+                <Grid x:Name="Host" />
+            </StackPanel>
+        </Border>
+        <!-- The lane's edge: amber, or red for stuck work and weakened checks (drawn over the quiet border). -->
+        <Border x:Name="WarnEdge" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmWarningBrush}" IsHitTestVisible="False" Visibility="Collapsed" />
+        <Border x:Name="ErrorEdge" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmErrorBrush}" IsHitTestVisible="False" Visibility="Collapsed" />
+    </Grid>
+</UserControl>

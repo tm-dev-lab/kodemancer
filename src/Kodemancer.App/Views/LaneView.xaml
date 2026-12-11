@@ -171,8 +171,8 @@
                     </StackPanel>
                     <Grid x:Name="HeaderColumns" ColumnSpacing="8" Padding="0,0,0,6" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource KmBorderBrush}" />
                     <local:LanePanel x:Name="Cards" />
-                    <!-- Reserved for the Needs-you panels (M3-10): an approval, a stuck task. M3-24 UI part B puts the 80% notice here. -->
-                    <Grid x:Name="NeedsYouSlot" />
+                    <!-- The 80% notice (M3-24 UI part B) and the first Needs-you panel of this feature (M3-10): an approval, a stuck task, an escalation. -->
+                    <StackPanel x:Name="NeedsYouSlot" Spacing="8" />
                 </StackPanel>
             </Border>
             <!-- A stuck feature's lane is outlined in the error colour (frame 5). -->

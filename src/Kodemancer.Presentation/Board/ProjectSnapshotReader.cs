@@ -86,7 +86,7 @@ public static class ProjectSnapshotReader
         if (persisted.Problem is { } qp)
             problems.Add(new SpecProblem("", paths.QueueFile, qp.Code, qp.Detail));
         var queue = Queue(specs, actives.Count > 0 ? actives[0].Spec.SpecId : null, persisted.Order);
-        return new ProjectSnapshot(name, branch, true, lane, queue, ideas, NeedsYou(specs), problems)
+        return new ProjectSnapshot(name, branch, true, lane, queue, ideas, NeedsYou(paths, specs), problems)
         {
             Paused = ProjectPause.IsPaused(paths),
             Parked = Parked(git, paths, specs, cap),
@@ -186,7 +186,7 @@ public static class ProjectSnapshotReader
     }
 
     /// <summary>NEEDS_YOU and BLOCKED tasks and proposed final fixes of every feature not completed, in spec then task order.</summary>
-    private static List<NeedsYouItem> NeedsYou(IReadOnlyList<SpecRead> specs)
+    private static List<NeedsYouItem> NeedsYou(DeliveryPaths paths, IReadOnlyList<SpecRead> specs)
     {
         var items = new List<NeedsYouItem>();
         foreach (var s in specs.Where(s => s.State is { Status: not SpecStatus.Completed }))
@@ -194,13 +194,41 @@ public static class ProjectSnapshotReader
             foreach (var t in s.State!.Tasks)
             {
                 if (t.Status == DeliveryTaskStatus.NeedsYou && t.NeedsYou.Count > 0)
-                    items.Add(new NeedsYouItem(s.SpecId, t.TaskId, t.NeedsYou[^1].Kind, JsonNamingPolicy.SnakeCaseLower.ConvertName(t.NeedsYou[^1].Kind.ToString())));
+                    items.Add(new NeedsYouItem(s.SpecId, t.TaskId, t.NeedsYou[^1].Kind, JsonNamingPolicy.SnakeCaseLower.ConvertName(t.NeedsYou[^1].Kind.ToString()))
+                    {
+                        Facts = Facts(paths, s, t),
+                    });
                 else if (t.Status == DeliveryTaskStatus.Blocked)
-                    items.Add(new NeedsYouItem(s.SpecId, t.TaskId, null, t.Block?.Code ?? nameof(DeliveryTaskStatus.Blocked).ToLowerInvariant()));
+                    items.Add(new NeedsYouItem(s.SpecId, t.TaskId, null, t.Block?.Code ?? nameof(DeliveryTaskStatus.Blocked).ToLowerInvariant())
+                    {
+                        Facts = Facts(paths, s, t),
+                    });
             }
-            if (s.State.Final?.Status == FinalVerificationStatus.FixProposed)
-                items.Add(new NeedsYouItem(s.SpecId, null, null, RunnerCodes.FinalFixProposed));
+            if (s.State.Final is { Status: FinalVerificationStatus.FixProposed } final)
+                items.Add(new NeedsYouItem(s.SpecId, null, null, RunnerCodes.FinalFixProposed)
+                {
+                    // M3-10 review round 1: the proposed fix's own options (DLV-095), answered with the fix task's id as the CLI does.
+                    Facts = final.Fix is { } fix
+                        ? new WaitFacts(fix.Id, final.Detail, final.At, fix.Tier) { Options = DeliveryRunner.FinalFixOptions, FixTaskId = fix.Id }
+                        : null,
+                });
         }
         return items;
+    }
+
+    /// <summary>M3-10: what the panels show about a waiting task; the options are the runner's own (Q12), from the planned tier.</summary>
+    private static WaitFacts Facts(DeliveryPaths paths, SpecRead spec, TaskState task)
+    {
+        var doc = spec.Folder?.Tasks.Tasks.FirstOrDefault(d => d.Id == task.TaskId);
+        var last = task.Status == DeliveryTaskStatus.NeedsYou && task.NeedsYou.Count > 0 ? task.NeedsYou[^1] : null;
+        return new WaitFacts(doc?.Title ?? task.TaskId, last?.Detail ?? task.Block?.Detail, last?.At, doc?.Tier)
+        {
+            OpenFindings = task.Findings.Where(f => f.Status == FindingStatus.Open).ToList(),
+            Tries = task.AttemptLog,
+            Options = doc is null ? [] : Unblock.OptionsFor(task, doc.Tier),
+            Rejections = task.Attempts,
+            BlockCode = task.Status == DeliveryTaskStatus.Blocked ? task.Block?.Code : null,
+            TaskFile = doc is null ? null : paths.TaskFile(spec.SpecId, task.TaskId),
+        };
     }
 }

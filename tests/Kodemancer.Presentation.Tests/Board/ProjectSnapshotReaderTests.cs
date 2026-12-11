@@ -70,7 +70,7 @@ public sealed class ProjectSnapshotReaderTests
         Assert.Equal(7.51m, lane.Spend.Usd);
         Assert.Equal([("claude-opus-4-5", 702_000L), ("gemini-2.5-flash", 249_000L), ("gpt-5", 1_210_000L)],
             lane.TokensPerModel.Select(m => (m.Model, m.Tokens)));
-        Assert.Equal([new NeedsYouItem("012", "T04", null, "rejections")], snap.NeedsYou);
+        Assert.Equal([new NeedsYouItem("012", "T04", null, "rejections")], snap.NeedsYou.Select(i => i with { Facts = null }));
         Assert.Equal(["011", "013"], snap.Queue.Select(q => q.SpecId));
     }
 
@@ -98,7 +98,7 @@ public sealed class ProjectSnapshotReaderTests
         var t03 = snap.Active!.Cards[2];
         Assert.Equal((BoardColumn.Building, CardBadge.NeedsYou, NeedsYouKind.PendingApproval), (t03.Column, t03.Badge, t03.WaitingFor));
         Assert.Equal((FeatureActivity.NeedsYou, RunningKind.WaitingForYou, "T03"), (snap.Active.Activity, snap.Active.Running!.Kind, snap.Active.Running.TaskId));
-        Assert.Equal([new NeedsYouItem("012", "T03", NeedsYouKind.PendingApproval, "pending_approval")], snap.NeedsYou);
+        Assert.Equal([new NeedsYouItem("012", "T03", NeedsYouKind.PendingApproval, "pending_approval")], snap.NeedsYou.Select(i => i with { Facts = null }));
     }
 
     /// <summary>BLUEPRINT §4.1: only the waiting task waits; a live run names the task it is working on.</summary>

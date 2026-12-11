@@ -29,6 +29,9 @@ public sealed record ShellServices(
     /// <summary>M3-24 UI part B: answers a stopped feature's spending-limit wait after its limit is raised (tests: a fake).</summary>
     public ContinueWait ContinueWait { get; init; } = RaiseLimitViewModel.Continue;
 
+    /// <summary>M3-10: applies a waiting or stuck task's option (the CLI's <c>unblock</c>; tests: a fake).</summary>
+    public AnswerWait AnswerWait { get; init; } = DecisionPanelViewModel.Unblock;
+
     /// <summary>M3-24 UI part B: writes (true) or removes (false) the project's pause file (tests: a failing write).</summary>
     public PauseWrite PauseWrite { get; init; } = (paths, pause, now) => pause ? ProjectPause.Pause(paths, now) : ProjectPause.Resume(paths);
 

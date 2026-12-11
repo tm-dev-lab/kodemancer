@@ -25,8 +25,9 @@ public sealed partial class BoardView : UserControl
     private readonly Flyout _newFeatureFlyout;
     private int _consentGeneration;
 
-    internal BoardView(BoardHostViewModel viewModel, NewFeatureViewModel newFeature, MotionGate motion)
+    internal BoardView(BoardHostViewModel viewModel, NewFeatureViewModel newFeature, WaitPanelViewModel lanePanel, MotionGate motion)
     {
+        ArgumentNullException.ThrowIfNull(lanePanel);
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _newFeature = newFeature ?? throw new ArgumentNullException(nameof(newFeature));
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
@@ -48,6 +49,8 @@ public sealed partial class BoardView : UserControl
         // M3-24 UI part B: one raise flyout for the 80% notice (in the lane's Needs-you slot) and the stopped rows.
         var raise = new RaiseLimitFlyout(viewModel.Raise, motion);
         _lane.ShowInSlot(new SpendNoticeView(viewModel, raise, motion));
+        // M3-10: the first item of the feature on the lane, answered in place (main/Board, gap1/ApprovalComposite).
+        _lane.ShowInSlot(new WaitPanelView(lanePanel, motion, onPage: false));
         PausedHost.Children.Add(new PausedBanner(viewModel, motion));
         StoppedHost.Children.Add(new StoppedView(viewModel, raise));
         _consent = new AutonomyConsentDialog(viewModel.Consent);

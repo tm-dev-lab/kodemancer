@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-10: a task waiting in the files. Stuck (main/BoardLight, gap1/BlockedRetry): "Try again with a note" opens the note card
+  (its menu holds the stronger try when the runner offers one), "Change the task" opens the task file. Change outside the plan
+  (gap1/Escalations B): the files listed, "Go on without them" and "Change the task". Question (C): the AI's words quoted, the
+  answer box and "Send answer". Weakened checks (D): what it should do instead, "Send back with this note" and "Accept anyway".
+  Every button is one of the runner's options; one primary; ids, tiers and models behind Show details. The frame is
+  WaitPanelView's.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.DecisionPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:shell="using:Kodemancer.Presentation.Shell">
+
+    <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid VerticalAlignment="Top" Margin="0,2,0,0" AutomationProperties.AccessibilityView="Raw">
+            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="18" Foreground="{ThemeResource KmWarningBrush}"
+                      Glyph="{x:Bind local:Ui.WaitGlyph(ViewModel.Kind)}" Visibility="{x:Bind local:Ui.WaitWarn(ViewModel.Kind)}" />
+            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="18" Foreground="{ThemeResource KmErrorBrush}"
+                      Glyph="{x:Bind local:Ui.WaitGlyph(ViewModel.Kind)}" Visibility="{x:Bind local:Ui.WaitError(ViewModel.Kind)}" />
+        </Grid>
+        <StackPanel Grid.Column="1" Spacing="8">
+            <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="15" TextWrapping="Wrap" Text="{x:Bind ViewModel.Title}"
+                       AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.Quote}"
+                       FontStyle="Italic" Visibility="{x:Bind local:Ui.Show(ViewModel.HasQuote)}" />
+            <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.Body}"
+                       Visibility="{x:Bind local:Ui.Show(ViewModel.HasBody)}" />
+
+            <!-- The files a change outside the plan names. -->
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Files}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasFiles)}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Border Padding="0,6,0,6" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource KmBorderBrush}">
+                            <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind}" />
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- The note where the decision is the note itself (a question, weakened checks). -->
+            <StackPanel Spacing="6" Visibility="{x:Bind local:Ui.NoteInline(ViewModel.NoteOpen, ViewModel.NoteOnRequest), Mode=OneWay}">
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind ViewModel.NoteLabel}" />
+                <TextBox x:Name="InlineNote" MinHeight="56" AcceptsReturn="True" TextWrapping="Wrap" IsSpellCheckEnabled="True"
+                         Text="{x:Bind ViewModel.Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="{x:Bind ViewModel.NoteLabel}" AutomationProperties.HelpText="{x:Bind ViewModel.NoteHint}" />
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12" TextWrapping="Wrap" Text="{x:Bind ViewModel.NoteHint}"
+                           Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.NoteHint)}" />
+            </StackPanel>
+
+            <!-- The buttons: one primary, then the rest, Show details at the end. -->
+            <Grid ColumnSpacing="10" Visibility="{x:Bind local:Ui.Unanswered(ViewModel.Outcome), Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="PrimaryButton" Style="{StaticResource KmPrimaryButtonStyle}" Content="{x:Bind ViewModel.PrimaryText}"
+                            Command="{x:Bind ViewModel.PrimaryActionCommand}" AutomationProperties.Name="{x:Bind ViewModel.PrimaryText}"
+                            Visibility="{x:Bind local:Ui.OfferedPlain(ViewModel.Primary, ViewModel.Third, ViewModel.Kind)}" />
+                    <SplitButton x:Name="PrimarySplit" Command="{x:Bind ViewModel.PrimaryActionCommand}" AutomationProperties.Name="{x:Bind ViewModel.PrimaryText}"
+                                 Visibility="{x:Bind local:Ui.OfferedSplit(ViewModel.Primary, ViewModel.Third, ViewModel.Kind)}">
+                        <TextBlock Text="{x:Bind ViewModel.PrimaryText}" />
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="{x:Bind ViewModel.ThirdText}" Command="{x:Bind ViewModel.ThirdActionCommand}" />
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+                    <Button Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.SecondaryActionCommand}" AutomationProperties.Name="{x:Bind ViewModel.SecondaryText}"
+                            Visibility="{x:Bind local:Ui.Offered(ViewModel.Secondary)}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE70F;" Visibility="{x:Bind local:Ui.Show(ViewModel.SecondaryEdits)}" />
+                            <TextBlock Text="{x:Bind ViewModel.SecondaryText}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind ViewModel.ThirdText}" Command="{x:Bind ViewModel.ThirdActionCommand}"
+                            AutomationProperties.Name="{x:Bind ViewModel.ThirdText}" Visibility="{x:Bind local:Ui.OfferedThird(ViewModel.Third, ViewModel.Kind)}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Text="{x:Bind ViewModel.Aside}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Aside)}" />
+                <Button Grid.Column="2" Style="{StaticResource KmSubtleButtonStyle}" Command="{x:Bind ViewModel.ToggleDetailsCommand}"
+                        AutomationProperties.Name="{x:Bind local:Ui.WaitDetails(ViewModel.DetailsOpen), Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="{x:Bind local:Ui.Chevron(ViewModel.DetailsOpen), Mode=OneWay}" />
+                        <TextBlock FontSize="12.5" Text="{x:Bind local:Ui.WaitDetails(ViewModel.DetailsOpen), Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- "Try again with a note": the note card (gap1/BlockedRetry). -->
+            <StackPanel x:Name="NoteCard" Spacing="8" Padding="14,12,14,12" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
+                        Visibility="{x:Bind local:Ui.ShowBoth(ViewModel.NoteOpen, ViewModel.NoteOnRequest), Mode=OneWay}">
+                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" FontWeight="SemiBold" Text="{x:Bind ViewModel.NoteLabel}" />
+                <TextBox x:Name="CardNote" MinHeight="56" AcceptsReturn="True" TextWrapping="Wrap" IsSpellCheckEnabled="True"
+                         Text="{x:Bind ViewModel.Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="{x:Bind ViewModel.NoteLabel}" AutomationProperties.HelpText="{x:Bind ViewModel.NoteHint}" />
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE946;" Foreground="{ThemeResource KmInfoBrush}"
+                              VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                               Text="{x:Bind ViewModel.NoteHint}" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                        <Button Style="{StaticResource KmSubtleButtonStyle}" Content="{x:Bind shell:NeedsYouText.Cancel}" Command="{x:Bind ViewModel.CancelNoteCommand}"
+                                AutomationProperties.Name="{x:Bind shell:NeedsYouText.Cancel}" />
+                        <Button Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.SendCommand}" AutomationProperties.Name="{x:Bind shell:NeedsYouText.TryAgain}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE768;" />
+                                <TextBlock Text="{x:Bind shell:NeedsYouText.TryAgain}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+
+            <!-- "Change the task" opened the file; an answer that did not go through (its code is behind Show details). -->
+            <TextBlock x:Name="OpenedLine" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       Text="{x:Bind ViewModel.Opened, Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Opened), Mode=OneWay}" />
+            <TextBlock x:Name="ProblemLine" Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
+                       Text="{x:Bind ViewModel.ProblemText, Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.ProblemText), Mode=OneWay}" />
+
+            <!-- The answer went through (Confirm). -->
+            <Grid x:Name="OutcomeLine" ColumnSpacing="8" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Outcome), Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock x:Name="OutcomeText" Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap"
+                           Text="{x:Bind local:Ui.Text(ViewModel.Outcome), Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
+            </Grid>
+
+            <!-- Show details: tries with their tier and model, the finding, the engine's words and code. -->
+            <Border Padding="12,8,12,8" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
+                    Visibility="{x:Bind local:Ui.Show(ViewModel.DetailsOpen), Mode=OneWay}">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Details}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,3,0,3" Text="{x:Bind}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource KmCodeTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,3,0,3" Text="{x:Bind ViewModel.ProblemCode, Mode=OneWay}"
+                               Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.ProblemCode), Mode=OneWay}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -15,6 +15,9 @@ public enum ShellPage
     Board,
     Review,
     Settings,
+
+    /// <summary>M3-10: everything that waits for the human (gap1/NeedsYou), Ctrl+4 and the navigation's card.</summary>
+    NeedsYou,
 }
 
 /// <summary>
@@ -83,6 +86,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             }
         };
         SetUpRuns();
+        SetUpNeedsYou();
         SyncPlanning();
         Chip = TitleChip.None;
         NeedsYou = NeedsYouSummary.Nothing;
@@ -169,6 +173,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         },
         ShellPage.Conversation => "conversation:" + Conversation.Scene,
         ShellPage.Settings => SettingsScene,
+        ShellPage.NeedsYou => "needs-you:" + Waits.Word,
         ShellPage.Review => Review.SceneWord, // M3-12
         _ => Page.ToString().ToLowerInvariant(),
     };
@@ -253,8 +258,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Project = project;
         Pause = PauseControl.For(project);
         Chip = TitleChip.For(project);
-        NeedsYou = NeedsYouSummary.For(project);
-        Board.Apply(project, _skeleton, _services.Time.GetLocalNow());
+        Waits.Apply(project, _runs.Approvals);
+        NeedsYou = NeedsYouSummary.For(project, Waits.Items); // M3-10: one list for the badge, the card and the header
+        Board.Apply(project, _skeleton, _services.Time.GetLocalNow(), Waits.Count);
         Conversation.Follow(project?.Root, project?.Snapshot, project?.Phase == ProjectPhase.Opening, _skeleton);
         Review.Follow(project?.Root, project?.Snapshot); // M3-12
         if (project is null)
@@ -302,9 +308,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Ctrl+4 (S11): where the waiting items are. They live on the Board's lane (M3-10 focuses the first).</summary>
-    [RelayCommand]
-    private void GoToNeedsYou() => Navigate(HasProject ? ShellPage.Board : ShellPage.Start);
 
     private void SetPage(ShellPage page, bool remember)
     {
@@ -391,6 +394,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         _openGeneration++; // review F-01: an open still in flight neither draws nor starts a run after the window closed
         Conversation.Dispose();
+        Waits.Dispose();
         _review?.Dispose();
         _ = _runs.DisposeAsync().AsTask(); // nothing live: the window closes only after the run stopped (RequestWindowClose)
         _feed?.Dispose();

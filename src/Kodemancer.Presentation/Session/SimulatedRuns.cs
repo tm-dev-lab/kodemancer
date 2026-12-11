@@ -16,14 +16,28 @@ public static class SimulatedRuns
     public const string Off = "off";
     public const string Hold = "hold";
 
-    public static bool IsKnown(string? word) => word is Off or Hold;
+    /// <summary>
+    /// M3-10: the executor asks once to run a command the allowlist does not hold, then holds (a command panel waits under the
+    /// lane); <c>ask-composite</c> asks for a line of two commands joined by <c>&amp;&amp;</c> (the parts list).
+    /// </summary>
+    public const string Ask = "ask";
+    public const string AskComposite = "ask-composite";
+
+    /// <summary>The commands the asking scenes request: scripts, so Always is never offered (they can change into anything).</summary>
+    public const string AskedCommand = "node scripts/seed-invoices.mjs --count 80000";
+    public const string AskedComposite = "npx tsx scripts/reset-test-db.ts && node scripts/seed-invoices.mjs --count 80000";
+
+    public static bool IsKnown(string? word) => word is Off or Hold or Ask or AskComposite;
+
+    /// <summary>Every simulated word (the held model, with or without one command asked first).</summary>
+    public static bool IsSimulated(string? word) => word is Hold or Ask or AskComposite;
 
     /// <summary>
     /// A host for held runs: the process environment for the config file, no real key store, the held backend, and everything
     /// a run writes outside the project (task worktrees, the catalog's copy) under <paramref name="dataDir"/>, the scene's own
     /// folder, never the user's. Commands are refused without starting anything (the held executor never asks for one).
     /// </summary>
-    public static HostContext Host(Func<string, string?> getEnv, string dataDir)
+    public static HostContext Host(Func<string, string?> getEnv, string dataDir, string word = Hold)
     {
         ArgumentNullException.ThrowIfNull(getEnv);
         ArgumentException.ThrowIfNullOrEmpty(dataDir);
@@ -31,7 +45,12 @@ public static class SimulatedRuns
         {
             GetEnv = getEnv,
             Credentials = new PlaceholderKeys(),
-            BackendOverride = _ => new HeldBackend(),
+            BackendOverride = _ => word switch
+            {
+                Ask => new AskingBackend(AskedCommand),
+                AskComposite => new AskingBackend(AskedComposite),
+                _ => new HeldBackend(),
+            },
             LocalDataRoot = Path.Combine(dataDir, "simulated", "local"),
             CatalogFolder = Path.Combine(dataDir, "catalog"),
             CommandRunner = () => new NoCommands(),
@@ -45,6 +64,28 @@ public static class SimulatedRuns
         {
             await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
             throw new OperationCanceledException(cancellationToken); // not reached: the delay ends only by cancellation
+        }
+    }
+
+    /// <summary>
+    /// M3-10: the first request that offers <c>run_command</c> gets one call to it (<paramref name="command"/>); every later one,
+    /// and any request without the tool, holds like <see cref="HeldBackend"/>. The broker asks the human before anything runs, and
+    /// an allowed command then fails to start (<see cref="NoCommands"/>): nothing runs on the machine.
+    /// </summary>
+    public sealed class AskingBackend(string command) : IModelBackend
+    {
+        private readonly HeldBackend _held = new();
+
+        public Task<Result<ModelResponse, ProviderError>> CompleteAsync(ModelRequest request, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            var offered = request.Tools.Any(t => t.Name == "run_command");
+            var asked = request.Messages.Any(m => m.ToolCalls.Any(c => c.Name == "run_command"));
+            if (!offered || asked)
+                return _held.CompleteAsync(request, cancellationToken);
+            var args = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["command"] = command });
+            var message = new ChatMessage(MessageRole.Assistant, new ContentPart[] { new ToolCallPart("simulated-call-1", "run_command", args) });
+            return Task.FromResult(Result.Ok<ModelResponse, ProviderError>(new ModelResponse(message, StopReason.ToolCalls, new Usage(0, 0, 0, 0, null))));
         }
     }
 
