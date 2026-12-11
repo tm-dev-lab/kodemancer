@@ -92,6 +92,7 @@ public sealed partial class FinishViewModel
         (IsChecking, CheckOutcome, CheckCode, Copied, SaveOutcome, SaveCode) = (false, string.Empty, string.Empty, false, string.Empty, string.Empty);
         (CopyOutcome, CopyCode, RerunAnnouncement) = (string.Empty, string.Empty, string.Empty);
         Announcement = string.Empty;
+        ResetIdentity();
     }
 
     [RelayCommand]
@@ -176,6 +177,23 @@ public sealed partial class FinishViewModel
     private void CheckFinal(string specId)
     {
         var refused = CheckFinalAgain is { } start ? start(specId) : new PresentationError(NoRunCode, "this window hosts no run");
+        if (!ReferenceEquals(refused, FinalAgainPending))
+            ReportFinalAgain(refused);
+    }
+
+    /// <summary>Check again waits for the Git name and email: the outcome is reported later (M3-38 review F-04).</summary>
+    public static readonly PresentationError FinalAgainPending = new("final_again_pending", "waiting for the Git name and email");
+
+    /// <summary>The name and email form was cancelled: the final check did not start.</summary>
+    public void ReportFinalNotStarted()
+    {
+        (CheckOutcome, CheckCode) = (FinishText.FinalAgainNotStarted, string.Empty);
+        Announcement = CheckOutcome;
+    }
+
+    /// <summary>What starting the final check again did: started (null), or why not (M3-38: reported once the name and email are in).</summary>
+    public void ReportFinalAgain(PresentationError? refused)
+    {
         (CheckOutcome, CheckCode) = refused is { } e ? (FinishText.FinalAgainRefused, FinishText.Code(e.Code)) : (FinishText.FinalAgainStarted, string.Empty);
         Announcement = CheckOutcome;
     }

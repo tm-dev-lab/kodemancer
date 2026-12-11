@@ -31,10 +31,21 @@ public sealed partial class ShellViewModel
     [RelayCommand(CanExecute = nameof(CanTogglePause))]
     private void TogglePause()
     {
-        if (Project is not { Snapshot: { } snapshot } project || !Pause.IsEnabled)
+        if (Project is not { Snapshot: not null } project || !Pause.IsEnabled)
+            return;
+        var resume = Pause.State == PauseState.Resume;
+        // M3-38 review F-01: Resume of a hosted run starts work, so it asks for the Git name and email first.
+        if (resume && _runs.Session is not null && project.Run.Activity != RunActivity.Elsewhere)
+            ResumeWithIdentity(() => ApplyPause(resume: true));
+        else
+            ApplyPause(resume);
+    }
+
+    private void ApplyPause(bool resume)
+    {
+        if (Project is not { Snapshot: { } snapshot } project)
             return;
         var paths = new DeliveryPaths(project.Root);
-        var resume = Pause.State == PauseState.Resume;
         // M3-28: a run the app hosts is paused through its session (it stops at its next safe point; Resume starts it again).
         // A command-line run, or no hosted session, is paused through the file alone, which every run reads.
         var failed = _runs.Session is not null && project.Run.Activity != RunActivity.Elsewhere

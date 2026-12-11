@@ -62,14 +62,8 @@ public static class ShellText
     public const string CreateGitLater = " comes later, with the first plan.";
     public const string Cancel = "Cancel";
     public const string CreateRepository = "Create repository";
-    public const string IdentityTitle = "Git needs your name and email first";
-    public const string IdentityBody = "The first commit records who made it, and Git has no name or email set on this computer. Nothing was created. Kodemancer never sets them for you.";
-    public const string IdentityHint = "Run each line in a terminal with your own name and email, then try again.";
-    public const string IdentityNameLine = "git config --global user.name \"Your Name\"";
-    public const string IdentityEmailLine = "git config --global user.email \"you@example.com\"";
     public const string Copy = "Copy";
     public const string TryAgain = "Try again";
-    public const string IdentityBodyRepositoryCreated = "The first commit records who made it, and Git has no name or email set on this computer. The repository was created; only its first commit is missing. Kodemancer never sets them for you.";
 
     // The first commit failed after git init worked (no frame): plain words, Git's reason and the code behind Show details.
     public const string CommitPendingTitle = "The repository was created, but it has no first commit yet";

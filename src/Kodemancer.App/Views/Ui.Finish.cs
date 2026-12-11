@@ -66,7 +66,13 @@ public static partial class Ui
 
     public static Visibility DeliveryNotYet(DeliveryPage? page) => Show(page?.Stage == DeliveryStage.NotYet);
 
-    public static Visibility DeliveryPutting(DeliveryPage? page) => Show(page?.Stage == DeliveryStage.Putting);
+    public static Visibility DeliveryPutting(DeliveryPage? page) => Show(page is { Stage: DeliveryStage.Putting, WaitingForIdentity: false });
+
+    /// <summary>M3-38 (gap3/GitName): the delivery waits for the person's name and email.</summary>
+    public static Visibility DeliveryIdentity(DeliveryPage? page) => Show(page is { WaitingForIdentity: true });
+
+    /// <summary>G1's waiting steps, or G3's once the name and email are saved (the hand-off decided again).</summary>
+    public static Visibility IdentityWaiting(bool resuming) => Hide(resuming);
 
     /// <summary>The feature's card (main/Handoff, left): delivered, or finished with main left as it was.</summary>
     public static Visibility DeliveryCard(DeliveryPage? page) => Show(page?.Stage is DeliveryStage.Delivered or DeliveryStage.LeftAsIs or DeliveryStage.Held);

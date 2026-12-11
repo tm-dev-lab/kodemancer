@@ -20,6 +20,7 @@ public sealed partial class AutonomyConsentDialog : UserControl
     {
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
+        IdentityHost.Content = new IdentityForm(viewModel.IdentityForm); // M3-38: built in code (the form takes its view model)
         // Review N-7: the name sits on the control, which has a peer (below); a Border has none, so Narrator never read it.
         AutomationProperties.SetName(this, viewModel.Title);
         viewModel.PropertyChanged += (_, e) =>

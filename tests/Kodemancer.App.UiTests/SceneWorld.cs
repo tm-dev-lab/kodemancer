@@ -169,6 +169,9 @@ internal sealed class SceneWorld : IDisposable
             Environment.SetEnvironmentVariable(name, null);
     }
 
+    /// <summary>M3-38: the scene's private global Git config as it is now (the form writes there, never the machine's).</summary>
+    public string GlobalGitConfig() => File.ReadAllText(Path.Combine(Scratch, "gitconfig"));
+
     /// <summary>The model connections the app counts (S1 step 1): a private APPDATA with that many in its config.</summary>
     public void Connections(int count)
     {

@@ -22,7 +22,7 @@ public sealed partial class ShellViewModel
         var labs = new Lazy<LabOf>(() => ReviewReader.Labs(Session.ProjectSessionOptions.DefaultCatalog()));
         var review = new ReviewViewModel(new ReviewDeps(_services.Dispatcher, _services.Clipboard, _services.FileOpener, _services.ReviewAnswer,
             _services.Time, model => labs.Value(model), () => Navigate(ShellPage.Board)));
-        review.AnswerSaved += _runs.Kick; // accepted or sent back: the feature goes on, as after a raised limit (M3-28)
+        review.AnswerSaved += () => StartWithIdentity(_runs.Kick); // M3-38 // accepted or sent back: the feature goes on, as after a raised limit (M3-28)
         review.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(ReviewViewModel.SceneWord) && Page == ShellPage.Review)

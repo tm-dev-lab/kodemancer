@@ -108,6 +108,13 @@ public sealed record RunnerOptions
     /// <summary>M2-18 (O5, DLV-095): verify the spec's global criteria once every task is DONE; off by default until M2-21 measures it.</summary>
     public bool FinalVerification { get; init; }
 
+    /// <summary>
+    /// M3-38 (the app only): true when Git has no name or email; the hand-off then waits (<see cref="HandoffCodes.IdentityMissing"/>)
+    /// instead of moving the base with the DLV-084 fallback, so the person can add them first. Null: DLV-084 unchanged (the CLI).
+    /// The app reads Git's settings as the form writes them (the git program), so the check and the write agree. Must not throw.
+    /// </summary>
+    public Func<bool>? IdentityMissing { get; init; }
+
     public RunBudget? TaskBudget { get; init; }
 
     public RunBudget? SpecBudget { get; init; }

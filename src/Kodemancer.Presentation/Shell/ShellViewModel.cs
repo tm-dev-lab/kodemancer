@@ -154,7 +154,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public bool HasProject => Project is not null;
 
     /// <summary>A dialog covers the page (S3b, or M3-24's consent): only Esc acts, and focus stays inside it.</summary>
-    public bool IsModalOpen => Start.IsCreateGitOpen || Board.Consent.IsOpen || Conversation.Consent.IsOpen || FixPlan.Consent.IsOpen || SettingsConsentOpen
+    public bool IsModalOpen => Start.IsCreateGitOpen || Finish.IsIdentityFormOpen || IsRunIdentityOpen || Board.Consent.IsOpen || Conversation.Consent.IsOpen || FixPlan.Consent.IsOpen || SettingsConsentOpen
         || CloseRunning.IsOpen;
 
     /// <summary>The title bar's second word: the project name, or "No project open" (S1).</summary>

@@ -85,6 +85,9 @@ internal static class AppFixtures
 
     public static FixtureRepo FinalFallback() => Final("invoicer-final-met", "invoicer-final-fallback");
 
+    /// <summary>M3-38 (gap3/GitName): finished and checked, the hand-off waiting for the person's name and email.</summary>
+    public static FixtureRepo FinalIdentity() => Final("invoicer-final-met", "invoicer-final-identity");
+
     public static FixtureRepo FinalFix() => Final("invoicer-final-fix");
 
     public static FixtureRepo FinalFixWaiting() => Final("invoicer-final-fix-waiting");

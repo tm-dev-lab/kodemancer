@@ -2,6 +2,8 @@ using System.ComponentModel;
 using Kodemancer.App.Platform;
 using Kodemancer.App.Views;
 using Kodemancer.Hosting;
+using Kodemancer.Hosting.Processes;
+using Kodemancer.Presentation.Finish;
 using Kodemancer.Presentation.Shell;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -22,6 +24,9 @@ public sealed partial class ShellWindow : Window
     private readonly Dictionary<ShellPage, FrameworkElement> _pages;
     private readonly CreateGitDialog _dialog;
     private readonly CloseRunningDialog _closeDialog;
+    private readonly IdentityDialog _startIdentity;
+    private readonly IdentityDialog _deliveryIdentity;
+    private readonly IdentityDialog _runIdentity;
     private bool _closeAllowed;
     private readonly SettingsView _settings;
     private readonly NeedsYouView _needsYou;
@@ -67,6 +72,7 @@ public sealed partial class ShellWindow : Window
                 ? new Presentation.Fix.ScriptedFixPlanner(fixScript, Simulated(options) ? runs : null)
                 : new Presentation.Fix.HostedFixPlanner(HostContext.System(), catalog: settings.Catalog.Prime),
             Settings = settings,
+            AskForIdentity = true, // M3-38: the delivery waits for the name and email form, never DLV-084's fallback
             // M3-28: the project's run in the app; --runs off (every screenshot run by default) hosts none, --runs hold the held model.
             Runs = runs,
             FileOpener = new ShellFileOpener(), // M3-12: Open in editor
@@ -87,6 +93,9 @@ public sealed partial class ShellWindow : Window
         _conversation = new ConversationView(ViewModel.Conversation, _motion);
         _dialog = new CreateGitDialog(ViewModel.Start);
         _closeDialog = new CloseRunningDialog(ViewModel.CloseRunning);
+        _startIdentity = new IdentityDialog(ViewModel.Start.IdentityForm); // M3-38
+        _deliveryIdentity = new IdentityDialog(ViewModel.Finish.IdentityForm);
+        _runIdentity = new IdentityDialog(ViewModel.RunIdentityForm); // M3-38: before the work starts
         _settings = new SettingsView(ViewModel.Settings, _motion);
         _needsYou = new NeedsYouView(ViewModel.Waits, _motion);
         _review = new ReviewView(ViewModel.Review, _motion);
@@ -112,6 +121,12 @@ public sealed partial class ShellWindow : Window
         ViewModel.Start.PropertyChanged += OnStartChanged;
         ViewModel.Board.PropertyChanged += OnBoardChanged;
         ViewModel.CloseRunning.PropertyChanged += OnCloseRunningChanged;
+        ViewModel.Finish.PropertyChanged += OnFinishIdentityChanged;
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ShellViewModel.IsRunIdentityOpen))
+                ShowOverlay(ViewModel.IsRunIdentityOpen ? _runIdentity : null, _runIdentity.FocusPrimary);
+        };
         ViewModel.WindowCanClose += CloseWhenSafe;
         ViewModel.Waits.Arrived += AnnounceArrival;
         AppWindow.Closing += OnClosing;
@@ -169,7 +184,7 @@ public sealed partial class ShellWindow : Window
 
     private void OnStartChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(StartViewModel.IsCreateGitOpen))
+        if (e.PropertyName is nameof(StartViewModel.IsCreateGitOpen) or nameof(StartViewModel.IdentityMissing))
             ShowOverlay(ViewModel.Start.IsCreateGitOpen);
         if (e.PropertyName is nameof(StartViewModel.IsCreateGitOpen) or nameof(StartViewModel.IdentityMissing)
             or nameof(StartViewModel.CommitPending) or nameof(StartViewModel.Failure) or nameof(StartViewModel.RecentLoaded))
@@ -275,7 +290,21 @@ public sealed partial class ShellWindow : Window
         WriteReport();
     }
 
-    private void ShowOverlay(bool open) => ShowOverlay(open ? _dialog : null, _dialog.FocusPrimary);
+    /// <summary>S3b, or (M3-38) the name and email form when Git has none.</summary>
+    private void ShowOverlay(bool open)
+    {
+        if (open && ViewModel.Start.IdentityMissing)
+            ShowOverlay(_startIdentity, _startIdentity.FocusPrimary);
+        else
+            ShowOverlay(open ? _dialog : null, _dialog.FocusPrimary);
+    }
+
+    /// <summary>M3-38 (gap3/GitName G1): the delivery's name and email form in the overlay.</summary>
+    private void OnFinishIdentityChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(FinishViewModel.IsIdentityFormOpen))
+            ShowOverlay(ViewModel.Finish.IsIdentityFormOpen ? _deliveryIdentity : null, _deliveryIdentity.FocusPrimary);
+    }
 
     /// <summary>The modal layer with <paramref name="dialog"/> in it, or closed (null).</summary>
     private void ShowOverlay(UserControl? dialog, Action? focus = null)

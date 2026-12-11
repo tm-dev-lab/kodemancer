@@ -13,6 +13,7 @@ using Kodemancer.Core.Git;
 using Kodemancer.Core.Git.Worktrees;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Permissions;
+using Kodemancer.Hosting.Processes;
 using Kodemancer.PowerShell;
 
 namespace Kodemancer.Hosting.Delivery;
@@ -32,6 +33,12 @@ public sealed record DeliverySettings(string SpecId)
 
     /// <summary>M2-18, off by default (O5 until M2-21).</summary>
     public bool FinalVerification { get; init; }
+
+    /// <summary>M3-38: the app asks for a Git name and email before the hand-off (<see cref="RunnerOptions.IdentityMissing"/>); the CLI does not.</summary>
+    public bool AskForIdentity { get; init; }
+
+    /// <summary>M3-38 review F-06: the runner that reads the name and email (the app's own; tests a fake); null: the system's git.</summary>
+    public IProcessRunner? IdentityGit { get; init; }
 }
 
 /// <summary>
@@ -116,6 +123,15 @@ public static class DeliveryComposer
         // stops the run too (FollowConsent and the lane read the same covering consent).
         if (autonomous && AutonomyConsents.Covering(paths, settings.SpecId) is { } started)
             options = options with { AutonomyWithdrawn = () => AutonomyConsents.Covering(paths, settings.SpecId) != started };
+        if (settings.AskForIdentity) // M3-38: the app's runs and checks wait for a name and email (read as the form writes them)
+        {
+            var folder = main.WorkingDirectory ?? main.OpenedPath;
+            var git = settings.IdentityGit ?? new SystemProcessRunner();
+            options = options with
+            {
+                IdentityMissing = () => GitIdentityWriter.IsMissingAsync(git, folder).GetAwaiter().GetResult(),
+            };
+        }
         if (autonomous && binder is not null) // M3-24 (3): the planner's model rewrites a stuck task once
             options = options with { Rewriter = new ModelTaskRewriter(() => resolve(ModelConfig.DefaultTier(AgentFunction.Plan))) };
         return new DeliveryRunner(main, wt, who, executor, proof, reviewer, integration, options);

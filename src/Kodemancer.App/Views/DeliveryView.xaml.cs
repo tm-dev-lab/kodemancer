@@ -34,6 +34,7 @@ public sealed partial class DeliveryView : UserControl
         {
             FinishState.Empty => EmptyBoardButton,
             FinishState.Failed => RetryButton,
+            FinishState.Content when ViewModel.Delivery?.WaitingForIdentity == true => AddIdentityButton,
             FinishState.Content when ViewModel.Delivery?.Stage == DeliveryStage.LeftAsIs => CheckAgainButton,
             FinishState.Content when ViewModel.Delivery?.Hold is { NotChecked: true } => HeldCheckAgainButton,
             FinishState.Content when ViewModel.Delivery?.IsHeld == true => PlanFixButton,
@@ -86,6 +87,14 @@ public sealed partial class DeliveryView : UserControl
                 break;
             case nameof(FinishViewModel.CopyOutcome):
                 _live.Announce(CopyOutcomeText, ViewModel.CopyOutcome); // "Copied" said once (review round 1)
+                break;
+            case nameof(FinishViewModel.SavedBarOpen):
+                // M3-38 (G3): the bar's words, said once when it appears; a closed bar forgets them.
+                SavedLeadRun.Text = IdentityText.SavedLead;
+                SavedRestRun.Text = ViewModel.SavedRest;
+                if (ViewModel.SavedBarOpen)
+                    Play(SavedBar, MotionMoment.SettingSaved);
+                _live.Announce(SavedText, ViewModel.SavedBarOpen ? IdentityText.SavedLead + ViewModel.SavedRest : string.Empty);
                 break;
         }
     }

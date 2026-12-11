@@ -20,10 +20,11 @@ public sealed partial class ShellViewModel
         {
             OpenQuestions = OpenFeature,
             OpenHeld = OpenHeld, // M3-13 review round 2, M3-33
+            OpenIdentity = OpenIdentityForm, // M3-38
         };
         Waits.Answered += () =>
         {
-            _runs.Kick(); // the answered feature goes on (nothing starts while paused or while the command line holds the run)
+            StartWithIdentity(_runs.Kick); // M3-38 (Approve fix among them); the answered feature goes on (nothing starts while paused or while the command line holds the run)
             ReloadSoon();
         };
         Waits.PropertyChanged += (_, e) =>
@@ -70,7 +71,14 @@ public sealed partial class ShellViewModel
                 break;
             case DecisionPanelViewModel.CheckFinalOption:
                 // Refused (a run is live, paused): the Delivery page says why with its own Check again.
-                OpenFinish(_runs.CheckFinalAgain(specId) is null ? ShellPage.FinalCheck : ShellPage.Delivery, specId);
+                // M3-38: the name and email first; cancelled, the Delivery page says the check did not start.
+                StartWithIdentity(() =>
+                    {
+                        var refused = _runs.CheckFinalAgain(specId);
+                        OpenFinish(refused is null ? ShellPage.FinalCheck : ShellPage.Delivery, specId);
+                        Finish.ReportFinalAgain(refused); // replaces an earlier "did not start" line with what happened now
+                    },
+                    () => _ = FinalNotStartedAsync(specId));
                 break;
             case DecisionPanelViewModel.SettingsOption:
                 Navigate(ShellPage.Settings);
@@ -79,5 +87,15 @@ public sealed partial class ShellViewModel
                 OpenFinish(option == DecisionPanelViewModel.OpenReportOption ? ShellPage.Report : ShellPage.FinalCheck, specId);
                 break;
         }
+    }
+
+    /// <summary>The form was cancelled: the feature's Delivery page, then (once it is read, so no reload clears it) why nothing ran.</summary>
+    private async Task FinalNotStartedAsync(string specId)
+    {
+        if (Project is not { } project)
+            return;
+        Navigate(ShellPage.Delivery);
+        await Finish.OpenAsync(project.Root, specId).ConfigureAwait(true);
+        Finish.ReportFinalNotStarted();
     }
 }

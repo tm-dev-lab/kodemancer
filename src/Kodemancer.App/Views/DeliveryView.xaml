@@ -122,6 +122,109 @@
                     <TextBlock Style="{StaticResource KmPageTitleStyle}" Text="{x:Bind finish:FinishText.Delivery}" AutomationProperties.HeadingLevel="Level1" />
                 </StackPanel>
 
+                <!-- M3-38 (G3): "Saved. Your work on this computer is signed as …", closes by itself after a few seconds, or with Close. -->
+                <Border x:Name="SavedBar" MaxWidth="788" HorizontalAlignment="Stretch" CornerRadius="6" BorderThickness="1" Padding="16,10,8,10"
+                        Background="{ThemeResource KmSuccessSubtleBrush}" BorderBrush="{ThemeResource KmSuccessBrush}"
+                        Visibility="{x:Bind local:Ui.Show(ViewModel.SavedBarOpen), Mode=OneWay}">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" VerticalAlignment="Center"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="SavedText" Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Polite">
+                            <Run x:Name="SavedLeadRun" FontWeight="SemiBold" /><Run x:Name="SavedRestRun" />
+                        </TextBlock>
+                        <Button Grid.Column="2" Style="{StaticResource KmSubtleButtonStyle}" MinHeight="28" Padding="6,3,6,3" Command="{x:Bind ViewModel.CloseSavedBarCommand}"
+                                AutomationProperties.Name="{x:Bind shell:IdentityText.CloseBar}">
+                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="11" Glyph="&#xE711;" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- M3-38 (G1-G3): putting the feature into the project, waiting for the name and email (or going on once saved). -->
+                <Border Style="{StaticResource KmCardStyle}" Padding="18,16,18,16" MaxWidth="788" HorizontalAlignment="Left"
+                        Visibility="{x:Bind local:Ui.DeliveryIdentity(ViewModel.Delivery), Mode=OneWay}">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="16" Glyph="&#xE8D7;" Foreground="{ThemeResource KmBrandBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="17" TextWrapping="Wrap" Text="{x:Bind ViewModel.Delivery.Title, Mode=OneWay}"
+                                           AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.Delivery.Body, Mode=OneWay}" />
+                            </StackPanel>
+                        </Grid>
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Delivery.IdentityTiles, Mode=OneWay}" ItemTemplate="{StaticResource TileTemplate}">
+                            <ItemsRepeater.Layout>
+                                <UniformGridLayout MaximumRowsOrColumns="3" ItemsStretch="Fill" MinColumnSpacing="8" MinItemWidth="200" />
+                            </ItemsRepeater.Layout>
+                        </ItemsRepeater>
+                        <StackPanel>
+                            <Grid ColumnSpacing="10" Padding="2,9,2,9" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind finish:FinishText.StepGoalsMet}" />
+                            </Grid>
+                            <!-- G1: waiting (the clock in the warning colour); Cancel leaves it so, with the way to the form again. -->
+                            <Grid ColumnSpacing="10" Padding="2,9,2,9" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0"
+                                  Visibility="{x:Bind local:Ui.IdentityWaiting(ViewModel.IsResuming), Mode=OneWay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE823;" Foreground="{ThemeResource KmWarningBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind finish:FinishText.StepSaving}" />
+                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind finish:FinishText.StepWaitingForIdentity}" />
+                                </StackPanel>
+                                <HyperlinkButton x:Name="AddIdentityButton" Grid.Column="2" VerticalAlignment="Center" FontSize="13" Command="{x:Bind ViewModel.AddIdentityCommand}"
+                                                 Visibility="{x:Bind local:Ui.Hide(ViewModel.IsIdentityFormOpen), Mode=OneWay}">
+                                    <TextBlock Text="{x:Bind shell:IdentityText.Title}" />
+                                </HyperlinkButton>
+                            </Grid>
+                            <!-- G3: saved and signed; the hand-off goes on. -->
+                            <Grid ColumnSpacing="10" Padding="2,9,2,9" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0"
+                                  Visibility="{x:Bind local:Ui.Show(ViewModel.IsResuming), Mode=OneWay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind finish:FinishText.StepSaved}" />
+                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind ViewModel.SignedAs, Mode=OneWay}" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid ColumnSpacing="10" Padding="2,9,2,9" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="12" Height="12" AutomationProperties.AccessibilityView="Raw">
+                                    <Ellipse Width="11" Height="11" StrokeThickness="1.2" Stroke="{ThemeResource KmTextMutedBrush}" Visibility="{x:Bind local:Ui.Hide(ViewModel.IsResuming), Mode=OneWay}" />
+                                    <ProgressRing Width="12" Height="12" MinWidth="12" MinHeight="12" IsActive="{x:Bind ViewModel.IsResuming, Mode=OneWay}" Foreground="{ThemeResource KmBrandBrush}"
+                                                  Visibility="{x:Bind local:Ui.Show(ViewModel.IsResuming), Mode=OneWay}" />
+                                </Grid>
+                                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind finish:FinishText.StepPutting}" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- StatesB: not delivered yet, or putting the feature on main. -->
                 <Border Style="{StaticResource KmCardStyle}" Padding="24,40,24,40" MaxWidth="620" HorizontalAlignment="Left" Visibility="{x:Bind local:Ui.DeliveryNotYet(ViewModel.Delivery), Mode=OneWay}">
                     <StackPanel Spacing="8" HorizontalAlignment="Center">

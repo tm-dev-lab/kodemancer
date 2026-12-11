@@ -16,7 +16,21 @@ public sealed record GitIdentity(string Name, string Email)
 
     /// <summary>Per-key fallback (DLV-084): a missing or blank key takes the fallback, the other key is kept.</summary>
     public static GitIdentity From(string? name, string? email) =>
-        new(string.IsNullOrWhiteSpace(name) ? FallbackName : name, string.IsNullOrWhiteSpace(email) ? FallbackEmail : email);
+        new(string.IsNullOrWhiteSpace(name) ? FallbackName : name, string.IsNullOrWhiteSpace(email) ? FallbackEmail : email)
+        {
+            UsesFallback = string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email),
+        };
+
+    /// <summary>
+    /// M3-38: at least one key was missing, so this identity carries the fallback (the app asks for the name and email before
+    /// the hand-off, <see cref="Delivery.Runner.RunnerOptions.IdentityMissing"/>; the CLI keeps DLV-084 as it is).
+    /// </summary>
+    public bool UsesFallback { get; init; }
+
+    /// <summary>Two identities are the same signature: the name and email (how they were found does not count).</summary>
+    public bool Equals(GitIdentity? other) => other is not null && Name == other.Name && Email == other.Email;
+
+    public override int GetHashCode() => HashCode.Combine(Name, Email);
 
     /// <summary>
     /// Reads the effective identity (repository, global, XDG and system levels) through the MAIN repository.

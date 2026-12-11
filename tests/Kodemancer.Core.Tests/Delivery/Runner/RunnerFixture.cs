@@ -58,7 +58,7 @@ public sealed class RunnerFixture : IDisposable
 
     public static RunTask Task(TaskDocument doc, string hash = "h") => new(doc, hash, []);
 
-    public DeliveryRunner Runner(RunnerOptions? options = null, Action<string>? integrationCrash = null)
+    public DeliveryRunner Runner(RunnerOptions? options = null, Action<string>? integrationCrash = null, GitIdentity? identity = null)
     {
         var integration = new IntegrationService(Main, _wt.Layout, Store, WorktreeFixture.Identity,
             (proof, worktree, sha) =>
@@ -66,7 +66,7 @@ public sealed class RunnerFixture : IDisposable
                 IntegrationProofRuns++;
                 return System.Threading.Tasks.Task.FromResult(Evidence(sha, ProofStatus.Passed));
             }, new IntegrationOptions { CrashPoint = integrationCrash });
-        return new DeliveryRunner(Main, _wt.Layout, WorktreeFixture.Identity, Executor, ProofFake, Reviewer, integration, options);
+        return new DeliveryRunner(Main, _wt.Layout, identity ?? WorktreeFixture.Identity, Executor, ProofFake, Reviewer, integration, options);
     }
 
     public SpecState State() => Store.Load(Spec).Value.State!;

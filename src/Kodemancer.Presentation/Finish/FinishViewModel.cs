@@ -37,9 +37,13 @@ public sealed record FinishDeps(IUiDispatcher Dispatcher, TimeProvider Time, ICl
     /// <summary>The app's Check again: the hand-off once more, under the feature's run lock (DLV-001: never forced).</summary>
     public static Result<HandoffState, PresentationError> HostedCheck(string root, string specId)
     {
-        var done = Hosting.Delivery.DeliveryService.CheckHandoff(Hosting.HostContext.System(), root, specId);
+        var done = Hosting.Delivery.DeliveryService.CheckHandoff(Hosting.HostContext.System(), root, specId, askForIdentity: true);
         return done.IsSuccess ? done.Value : new PresentationError(done.Error.Code, done.Error.Message);
     }
+
+    /// <summary>M3-38: the name and email form's write for a project (Hosting, through the process runner; tests: a fake).</summary>
+    public Func<string, IdentitySave> SaveIdentity { get; init; } =
+        root => IdentityFormViewModel.Hosted(new Hosting.Processes.SystemProcessRunner(), () => root);
 }
 
 /// <summary>
@@ -62,9 +66,6 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
     public string? Root { get; private set; }
 
     public string? SpecId { get; private set; }
-
-    /// <summary>The page on screen, or null (the Proof moment and the announcements are only for a page being watched).</summary>
-    public FinishPageKind? Shown { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FinalCheckWord), nameof(DeliveryWord), nameof(ReportWord))]
@@ -132,10 +133,12 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         _ => "all-met",
     });
 
-    /// <summary><c>delivery:not-yet</c>, <c>:putting</c>, <c>:delivered</c>, <c>:held</c>, <c>:left-as-is</c>, <c>:loading</c>, <c>:failed</c>, <c>:empty</c>.</summary>
-    public string DeliveryWord => "delivery:" + (Common() ?? Delivery?.Stage switch
+    /// <summary><c>delivery:not-yet</c>, <c>:putting</c>, <c>:identity-waiting</c>, <c>:identity-form</c>, <c>:identity-error</c>,
+    /// <c>:identity-saved</c>, <c>:saved</c> (G3's bar, over any stage), <c>:delivered</c>, <c>:held</c>, <c>:left-as-is</c>, <c>:loading</c>, <c>:failed</c>, <c>:empty</c>.</summary>
+    public string DeliveryWord => "delivery:" + (Common() ?? (SavedBarOpen ? "saved" : null) ?? Delivery?.Stage switch
     {
         DeliveryStage.NotYet => "not-yet",
+        DeliveryStage.Putting when Delivery.WaitingForIdentity => IdentityWord,
         DeliveryStage.Putting => "putting",
         DeliveryStage.Delivered => "delivered",
         DeliveryStage.Held => "held",
@@ -278,6 +281,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         Report = ReportDisplay.Page(facts, now);
         FixDecision = FinalCheck.Fix is { Waiting: true } ? FixDecision ?? _deps.FixPanel(facts.SpecId) : null;
         State = FinishState.Content;
+        AskForIdentityIfWaiting(); // M3-38 (G1)
         if (before is not null && before.SpecId == facts.SpecId && before.Handoff?.IsDelivered != true && facts.Handoff?.IsDelivered == true)
         {
             if (Shown == FinishPageKind.Delivery)
@@ -347,5 +351,6 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
     {
         _generation++;
         StopSkeleton();
+        _savedBarTimer?.Dispose();
     }
 }

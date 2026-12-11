@@ -38,6 +38,10 @@ public sealed partial class ShellWindow
         {
             if (ViewModel.CloseRunning.IsOpen)
                 ViewModel.CloseRunning.KeepWorkingCommand.Execute(null); // M3-28: Esc keeps working (a no-op once finishing)
+            else if (ViewModel.IsRunIdentityOpen)
+                ViewModel.RunIdentityForm.CancelCommand.Execute(null); // M3-38: nothing starts
+            else if (ViewModel.Finish.IsIdentityFormOpen)
+                ViewModel.Finish.IdentityForm.CancelCommand.Execute(null); // M3-38: Esc is Cancel, nothing written
             else if (ViewModel.Start.IsCreateGitOpen)
                 ViewModel.Start.CloseCreateGitCommand.Execute(null);
             else if (ViewModel.Board.Consent.IsOpen)

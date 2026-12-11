@@ -48,6 +48,7 @@ public sealed partial class AppXamlTests
         ["ModelsPage.xaml"] = typeof(TiersViewModel),
         ["CommandsPage.xaml"] = typeof(CommandsViewModel),
         ["CloseRunningDialog.xaml"] = typeof(CloseRunningViewModel),
+        ["IdentityForm.xaml"] = typeof(IdentityFormViewModel), // M3-38
         ["ApprovalPanel.xaml"] = typeof(ApprovalPanelViewModel),
         ["IntakePanel.xaml"] = typeof(Kodemancer.Presentation.Intake.IntakeViewModel), // M3-23
         ["ProfilePage.xaml"] = typeof(Kodemancer.Presentation.Intake.ProfileViewModel),

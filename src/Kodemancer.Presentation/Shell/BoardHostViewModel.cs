@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Hosting.Delivery;
+using Kodemancer.Hosting.Processes;
 using Kodemancer.Presentation.Board;
 
 namespace Kodemancer.Presentation.Shell;
@@ -45,6 +46,10 @@ public sealed record StateErrorCard(string SpecId, string Title, string Body, st
 /// </summary>
 public sealed partial class BoardHostViewModel : ObservableObject
 {
+    /// <summary>M3-38: "Nothing started. …" after the name and email form was cancelled before a run; empty otherwise.</summary>
+    [ObservableProperty]
+    public partial string StartLine { get; set; } = string.Empty;
+
     private readonly ILauncher _launcher;
     private readonly Action _newFeature;
     private string? _root;

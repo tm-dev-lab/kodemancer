@@ -356,6 +356,33 @@ public sealed class FinishViewModelTests
         Assert.Equal((outcome, code), (vm.CheckOutcome, vm.CheckCode));
     }
 
+    /// <summary>M3-38 review F-04: Check again waiting for the name and email says nothing yet; a cancelled form says it did not start.</summary>
+    [Fact]
+    public async Task CheckAgain_WaitingForIdentity_NeverSaysRunning_CancelSaysNotStarted()
+    {
+        using var repo = AppFixtures.FinalFailed();
+        var state = repo.PathOf(".kodemancer/state/012.json");
+        repo.Write(".kodemancer/state/012.json", File.ReadAllText(state).Replace("\"held_not_proven\"", "\"held_not_checked\"", StringComparison.Ordinal));
+        using var ui = new QueuedDispatcher();
+        var h = new Harness();
+        using var vm = await Shown(h, ui, repo, FinishPageKind.Delivery);
+        var said = new List<string>();
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FinishViewModel.CheckOutcome))
+                said.Add(vm.CheckOutcome);
+        };
+        vm.CheckFinalAgain = _ => FinishViewModel.FinalAgainPending; // the shell's form is open
+
+        await vm.CheckAgainCommand.ExecuteAsync(null);
+        Assert.Equal(string.Empty, vm.CheckOutcome);
+        vm.ReportFinalNotStarted(); // what the shell calls when the form is cancelled
+
+        Assert.DoesNotContain(FinishText.FinalAgainStarted, said);
+        Assert.Equal((FinishText.FinalAgainNotStarted, string.Empty), (vm.CheckOutcome, vm.CheckCode));
+        Assert.Equal(FinishText.FinalAgainNotStarted, vm.Announcement);
+    }
+
     [Fact]
     public async Task Reload_SameFacts_RedrawsNothing()
     {

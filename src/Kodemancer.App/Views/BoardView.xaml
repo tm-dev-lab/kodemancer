@@ -231,6 +231,9 @@
                 </Border>
 
                 <!-- Content (M3-06): the lane or "No feature is running" (LaneView), then In line and Ideas (BoardListsView). -->
+                <!-- M3-38: the name and email form was cancelled before the work started; one plain line (Continue asks again). -->
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.StartLine, Mode=OneWay}"
+                           Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.StartLine), Mode=OneWay}" />
                 <Grid x:Name="PausedHost" Visibility="{x:Bind local:Ui.PausedArea(ViewModel.ShowPaused, ViewModel.PauseProblem), Mode=OneWay}" />
                 <!-- M3-28 (owner: opening a project never starts spending): something can go on; one plain line and Continue. -->
                 <Grid x:Name="ContinuePart" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowContinue), Mode=OneWay}">

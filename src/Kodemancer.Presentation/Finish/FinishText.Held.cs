@@ -113,5 +113,6 @@ public static partial class FinishText
     // Review round 2: Check again on a feature whose final check could not run runs that check once more (the app's run).
     public const string FinalAgainStarted = "The final check is running again. The feature goes on your branch only if it passes.";
 
+    public const string FinalAgainNotStarted = "The final check did not start. Add your name and email first: Check again asks for them.";
     public const string FinalAgainRefused = "The final check could not start again. Nothing was changed.";
 }

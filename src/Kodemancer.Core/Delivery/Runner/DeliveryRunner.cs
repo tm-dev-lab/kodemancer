@@ -118,12 +118,14 @@ public sealed partial class DeliveryRunner
         var tip = GitRefs.Tip(_parts.Main, "refs/heads/" + WorktreeLayout.IntegrationBranch(s.SpecId)).TryGetValue(out var t) ? t : null;
         // M3-13: a failed or unavailable final check never moves the base branch (HeldHandoff); the saved verdict decides, not the report.
         var held = HeldHandoff.CodeForFeature(s);
-        var reuse = s.Handoff is { Tip: { } saved } && saved == tip && (s.Handoff.IsHeld ? s.Handoff.Code == held : held is null || s.Handoff.IsDelivered);
+        // M3-38: a wait for the name and email is decided again on every run (they may have been saved since).
+        var reuse = s.Handoff is { Tip: { } saved, IsWaitingForIdentity: false } && saved == tip && (s.Handoff.IsHeld ? s.Handoff.Code == held : held is null || s.Handoff.IsDelivered);
         var warnings = report.Warnings.ToList();
         if (!reuse && held is null && _parts.Paths.EnsureGitIgnore() is { IsSuccess: false } ignore)
             warnings.Add(new DeliveryWarning(ignore.Error.Code, ignore.Error.Detail)); // the hand-off then sees the spec copies as in the way
         var handoff = reuse ? s.Handoff!
             : held is { } code ? HeldHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, code, _parts.Options.Clock())
+            : MustAskForIdentity ? BaseHandoff.WaitForIdentity(s.SpecId, s.BaseBranch, tip, _parts.Options.Clock())
             : BaseHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, _parts.Identity, _parts.Options.Clock());
         if (!reuse && state.SaveHandoff(handoff) is { } notSaved)
             warnings.Add(new DeliveryWarning(notSaved.Code, notSaved.Detail));
@@ -218,6 +220,9 @@ public sealed partial class DeliveryRunner
         }
     }
 
+    /// <summary>M3-38: the app asks for a name and email first, and Git has neither (or one of them) set.</summary>
+    private bool MustAskForIdentity => _parts.Options.IdentityMissing?.Invoke() == true;
+
     /// <summary>
     /// M3-13 ("Check again"): decides the hand-off of a COMPLETED feature once more, under the run lock, after the person
     /// cleared what stood in the way. The run itself reuses a saved hand-off for the same tip (<see cref="Handoff"/>), so
@@ -243,6 +248,12 @@ public sealed partial class DeliveryRunner
             {
                 var kept = HeldHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, held, _parts.Options.Clock());
                 return state.SaveHandoff(kept) is { } keptNotSaved ? keptNotSaved : kept;
+            }
+            if (MustAskForIdentity)
+            {
+                var tip = GitRefs.Tip(_parts.Main, "refs/heads/" + WorktreeLayout.IntegrationBranch(s.SpecId)).TryGetValue(out var t) ? t : null;
+                var waiting = BaseHandoff.WaitForIdentity(s.SpecId, s.BaseBranch, tip, _parts.Options.Clock());
+                return state.SaveHandoff(waiting) is { } waitNotSaved ? waitNotSaved : waiting;
             }
             if (_parts.Paths.EnsureGitIgnore() is { IsSuccess: false } ignore)
                 return ignore.Error; // the hand-off would see the spec copies as in the way

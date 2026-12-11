@@ -95,6 +95,11 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
             case WaitKind.Held: // M3-33 (gap3/HeldPlanFix 4): Plan the fix, or Check again when the check could not run
                 (Title, Body, Primary, Secondary) = HeldChoices(item);
                 break;
+            case WaitKind.Identity: // M3-38: the form, on the feature's Delivery page
+                Title = item.Title;
+                Body = IdentityText.NeedsYouBody;
+                Primary = new WaitChoice(AddIdentityOption, IdentityText.Title, false);
+                break;
             default:
                 Title = item.Title;
                 Body = string.Empty; // M3-35 (audit B16): only dictionary text on the main path; the engine's detail is in Details
@@ -250,6 +255,9 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
     /// <summary>A held feature's "See the final check" (a page, not one of the runner's options).</summary>
     public const string SeeCheckOption = "see_final_check";
 
+    /// <summary>M3-38: "Add your name and email" (the form on the Delivery page, not one of the runner's options).</summary>
+    public const string AddIdentityOption = "add_identity";
+
     /// <summary>A held feature's page link was chosen: the spec and <see cref="OpenReportOption"/> or <see cref="SeeCheckOption"/>.</summary>
     public event Action<string, string>? OpenPage;
 
@@ -257,7 +265,7 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
     {
         if (choice is null || !CanAct())
             return Task.CompletedTask;
-        if (choice.Option is OpenReportOption or SeeCheckOption or PlanFixOption or CheckFinalOption or SettingsOption)
+        if (choice.Option is OpenReportOption or SeeCheckOption or PlanFixOption or CheckFinalOption or SettingsOption or AddIdentityOption)
         {
             OpenPage?.Invoke(Item.SpecId, choice.Option);
             return Task.CompletedTask;

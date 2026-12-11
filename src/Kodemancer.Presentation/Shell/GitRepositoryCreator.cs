@@ -1,5 +1,6 @@
 using Kodemancer.Core.Git;
 using Kodemancer.Core.Models;
+using Kodemancer.Hosting.Processes;
 
 namespace Kodemancer.Presentation.Shell;
 
@@ -7,8 +8,8 @@ namespace Kodemancer.Presentation.Shell;
 /// M3-05, owner decision (M3-00a, frames S3 and S3b): "Create Git repository here…" runs exactly <see cref="InitArgs"/>
 /// and then <see cref="CommitArgs"/> in the folder, nothing else that writes: no add, no config, no <c>.kodemancer</c>.
 /// Before them it only reads <c>user.name</c> and <c>user.email</c> (<see cref="IdentityQueries"/>); when either is
-/// missing it stops with <c>git_identity_missing</c> before <c>git init</c>, so "Nothing was created" holds, and the
-/// identity is never set by the app (the user runs the <c>git config</c> lines). When the commit fails after the init
+/// missing it stops with <c>git_identity_missing</c> before <c>git init</c>, so "Nothing was created" holds; M3-38's form then
+/// asks for them and writes them only on Save (Hosting's <c>GitIdentityWriter</c>), never this class. When the commit fails after the init
 /// worked, <see cref="CommitAsync"/> makes only the commit on the retry: never a second init, never a deleted <c>.git</c>.
 /// </summary>
 public sealed class GitRepositoryCreator(IProcessRunner runner)
@@ -69,8 +70,8 @@ public sealed class GitRepositoryCreator(IProcessRunner runner)
     }
 
     /// <summary>
-    /// Reads Git's effective identity in <paramref name="folder"/> with <see cref="IdentityQueries"/> only (read-only: the app
-    /// never sets it) and returns <c>user.name</c>; <see cref="ShellCodes.GitIdentityMissing"/> when either key is empty.
+    /// Reads Git's effective identity in <paramref name="folder"/> with <see cref="IdentityQueries"/> only (read-only; M3-38's
+    /// form is the one place that sets it, on Save) and returns <c>user.name</c>; <see cref="ShellCodes.GitIdentityMissing"/> when either key is empty.
     /// M3-24 reuses it: the Autonomous consent is saved with this name, and the dialog's primary stays off without one.
     /// </summary>
     public static async Task<Result<string, PresentationError>> UserNameAsync(IProcessRunner runner, string folder, CancellationToken ct = default)

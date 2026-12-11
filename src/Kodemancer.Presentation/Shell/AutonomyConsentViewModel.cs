@@ -4,10 +4,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Hosting.Delivery;
+using Kodemancer.Hosting.Processes;
 
 namespace Kodemancer.Presentation.Shell;
 
-/// <summary>Where the dialog's Git identity check is: the answer is saved with the user's Git name (M3-05's read, never set).</summary>
+/// <summary>Where the dialog's Git identity check is: the answer is saved with the user's Git name (M3-38's form sets it on Save).</summary>
 public enum IdentityCheck
 {
     Checking,
@@ -21,7 +22,7 @@ public enum IdentityCheck
 /// active feature; "Turn on Autonomous" records the consent through Hosting's <see cref="AutonomyConsents"/> (who: the Git
 /// name read by <see cref="GitRepositoryCreator.UserNameAsync"/>; when: the clock; the optional spending limit typed here,
 /// none when the field is empty) and closes. Cancel closes and records nothing. The primary stays off while a typed limit is
-/// not a positive amount above what is already spent, and while Git has no name or email (Kodemancer never sets them).
+/// not a positive amount above what is already spent, and while Git has no name or email (M3-38: the form writes them on Save).
 /// Results, never exceptions.
 /// </summary>
 public sealed partial class AutonomyConsentViewModel(IProcessRunner runner, TimeProvider time) : ObservableObject
@@ -134,6 +135,31 @@ public sealed partial class AutonomyConsentViewModel(IProcessRunner runner, Time
         await ReadIdentityAsync(root).ConfigureAwait(true);
     }
 
+    private IdentityFormViewModel? _identityForm;
+
+    /// <summary>
+    /// M3-38: Git has no name or email, so the dialog shows the name and email form (gap3/GitName's fields) where it showed a
+    /// command. Save writes them (only on the click) and the name is read again, which turns the primary on; Cancel closes.
+    /// </summary>
+    public IdentityFormViewModel IdentityForm => _identityForm ??= CreateIdentityForm();
+
+    private IdentityFormViewModel CreateIdentityForm()
+    {
+        var form = new IdentityFormViewModel(IdentityFormViewModel.Hosted(_runner,
+            () => _root is { } root && Directory.Exists(root) ? root : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))
+        {
+            CancelNote = IdentityText.CancelNoteAutonomy,
+            ShowsCancel = false, // the dialog's own Cancel closes it
+        };
+        form.Canceled += Cancel;
+        form.Saved += savedName =>
+        {
+            if (_root is { } root)
+                _ = ReadIdentityAsync(root);
+        };
+        return form;
+    }
+
     private async Task ReadIdentityAsync(string root)
     {
         var generation = ++_generation;
@@ -153,6 +179,8 @@ public sealed partial class AutonomyConsentViewModel(IProcessRunner runner, Time
         else
         {
             Identity = name.Error.Code == ShellCodes.GitIdentityMissing ? IdentityCheck.Missing : IdentityCheck.Unreadable;
+            if (Identity == IdentityCheck.Missing)
+                IdentityForm.Reset();
             Problem = Identity == IdentityCheck.Unreadable ? name.Error : null;
         }
     }

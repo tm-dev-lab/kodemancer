@@ -92,6 +92,12 @@ public sealed record DeliveryPage(
     /// <summary>M3-13 review F-05: finished with no final check (no overall goals, or none ran): no "See the final check" link.</summary>
     public bool NoFinalCheck { get; init; }
 
+    /// <summary>M3-38 (gap3/GitName): the finished work waits for the person's name and email; nothing was moved.</summary>
+    public bool WaitingForIdentity { get; init; }
+
+    /// <summary>G1's three tiles (tasks, goals, spend): the "left to do" tile is not drawn there.</summary>
+    public IReadOnlyList<Tile> IdentityTiles => Tiles.Where(t => t.Caption != FinishText.LeftToDo).ToList();
+
     /// <summary>The Putting card's "Moving &lt;branch&gt; forward" step.</summary>
     public string MovingStep { get; init; } = string.Empty;
 
@@ -115,7 +121,9 @@ public static class DeliveryDisplay
         var stage = !facts.IsCompleted ? DeliveryStage.NotYet
             : handoff is null ? DeliveryStage.Putting
             : handoff.IsDelivered ? DeliveryStage.Delivered
-            : handoff.IsHeld ? DeliveryStage.Held : DeliveryStage.LeftAsIs;
+            : handoff.IsHeld ? DeliveryStage.Held
+            : handoff.IsWaitingForIdentity ? DeliveryStage.Putting // M3-38: waiting for the name and email, nothing in the way
+            : DeliveryStage.LeftAsIs;
         var at = handoff?.At ?? facts.Final?.At;
         var crumb = at is { } when ? FinishText.FinishedAt(facts.Title, when.ToLocalTime()) : facts.Title;
         var headline = stage switch
@@ -141,6 +149,7 @@ public static class DeliveryDisplay
         var (title, body) = stage switch
         {
             DeliveryStage.NotYet => (FinishText.NotDeliveredYet, FinishText.NotDeliveredYetBody),
+            DeliveryStage.Putting when handoff is { IsWaitingForIdentity: true } => (FinishText.PuttingIntoProject(facts.Title), FinishText.CheckedNothingPushed),
             DeliveryStage.Putting => (FinishText.PuttingInProject, FinishText.InProgress),
             _ => (string.Empty, string.Empty),
         };
@@ -149,13 +158,14 @@ public static class DeliveryDisplay
             FinishText.WorkOnBranch(integration),
             stage == DeliveryStage.Delivered && handoff!.Tip is { } tip ? FinishText.MainAdvanced(branch, tip, facts.BaseSha) : string.Empty,
             reason, stage == DeliveryStage.LeftAsIs ? handoff!.InTheWay : [], left ? handoff!.Command : null,
-            left ? handoff!.RunIn : null, left ? FinishText.Code(handoff!.Code) : string.Empty,
+            left ? handoff!.RunIn : null, left && handoff is { IsWaitingForIdentity: false } ? FinishText.Code(handoff.Code) : string.Empty,
             title, body) {
             MovingStep = FinishText.StepMoving,
             UnpricedDetails = UnpricedDetailsOf(facts),
             NoFinalCheck = facts.NoFinalCheck,
             HeldNotChecked = handoff?.Code == Core.Delivery.Runner.HandoffCodes.HeldNotChecked,
             Running = facts.Running,
+            WaitingForIdentity = handoff is { IsWaitingForIdentity: true },
             Hold = hold is null ? null : HoldDisplay.Panel(hold, HoldPlace.Delivery, facts.Title),
         };
     }

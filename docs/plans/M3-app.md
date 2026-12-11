@@ -415,7 +415,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
 - [ ] **M3-37** Guided and Autonomous only (owner, 2026-12-11; Core + Presentation + App): the Supervised mode
   leaves v1 with its screens (acceptance, final-fix inset, Supervised bar on Review); existing projects set to
   Supervised read as Guided. Tier normal. Deps M3-36.
-- [ ] **M3-38** Git name and email form (owner, 2026-12-11; mockups gap3 GitName, approved 2026-12-11; Hosting + App): when Git has no name or
+- [x] **M3-38** Git name and email form (owner, 2026-12-11; mockups gap3 GitName, approved 2026-12-11; Hosting + App): when Git has no name or
   email, the app asks once per computer with two fields and Save, and writes the global Git setting only after the
   click (never silently); replaces the `git config` command shown today. Tier normal. Deps M3-35.
 - [ ] **M3-39** You and the AI changed the same file (owner, 2026-12-11; mockups gap3 SameFile, approved 2026-12-11; Core + Hosting +
@@ -1946,7 +1946,20 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   `FixView` on the Conversation page while the fix is open, scenes `held-plan-fix-1..5` (all dark, 1 light too). The CLI
   is unchanged: the engine's command surface did not change.
 
+- 2026-12-11 (M3-38, not ticked): the Git name and email form (gap3/GitName). The app's runs and Check again ask for the
+  name and email before the hand-off (`RunnerOptions.IdentityMissing`, `identity_missing`): the base branch is not moved,
+  Delivery shows "Putting … into your project" with "Saving the finished work on this computer — Waiting for your name and
+  email", Needs you lists "Your name and email · this computer", and the form opens by itself. Save writes
+  `git config --global` user.name and user.email through Hosting's `GitIdentityWriter` (process runner, one argument per
+  value; the runner moved from Presentation to `Kodemancer.Hosting.Processes`), the hand-off is decided again at once and
+  G3's "Saved." bar closes after 6 s or with Close. Cancel writes nothing; the work waits. The same form replaces the
+  `git config` lines in the create-repository dialog (Save writes, then creates) and in the Autonomous dialog (Save only).
+  The CLI printed no Git command and is unchanged (DLV-084's fallback). Linux tests: Core, Hosting, Presentation; Windows
+  scenes added (form dark/light, email error, saved), not run here.
+
 ## Decision Log
+
+- 2026-12-11 — **M3-38 Done** (gate at 07d0f77 after merging M3-35 and M3-33; review approved after 4 rounds plus a merge check; ci/M3-38h green on both OSes). Follow-ups: hosted test runs still sign via LibGit2Sharp GitIdentity.Resolve, which reads the machine's global config (point its global search path at a temp folder for test assemblies); FinishDeps.HostedCheck still reads identity through the system git (give it the shell's runner before a shell-level Check again test is added); git-program vs LibGit2Sharp read mismatch in unusual setups (consider a warning when UsesFallback); one shared overlay slot for all dialogs; codes on the Delivery LeftAsIs card shown without Show details (M3-13/M3-35).
 
 - 2026-12-11 — **M3-33 Done** (gate at 90231e9 after merging M3-35; review approved after 2 rounds plus a merge check; ci/M3-33c and ci/M3-33d green on both OSes, one known CheckEvaluator flake rerun). Follow-ups: no test for `fix_spend_unknown`; a hand-placed task file with no task state is now removed at the next fix approval without being named — name removed files in the round; `CodeOpen` not reset on a new message; `NeedsYouText.Held/HeldBody(branch)` still name the branch (unreachable today) — remove; frame-3 elapsed time and the "fix still failed" / Check again row have no mockup (TO CONFIRM WITH THE OWNER at the full test); CLI `HeldLine` still prints a Git command.
 
@@ -2673,6 +2686,30 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   committed yet", "Commit or set aside your changes") still name a Git step; M3-36 resolves that case in the engine.
   Also: a large project is known before an AI service is connected; an analysis that ends without the summary on a
   project with parts suggests one part at a time.
+
+- 2026-12-11 (M3-38): (1) the wait sits in Core as an opt-in delegate (`RunnerOptions.IdentityMissing`, null for the CLI),
+  so DLV-084 stays as is for the CLI. (2) The app reads "missing" with the git program (`git config --get`), the same tool the
+  form writes with, so the check and the write agree (LibGit2Sharp does not follow `GIT_CONFIG_GLOBAL`, which the scenes and
+  tests use); commits still take `GitIdentity.Resolve`. (3) Task commits made during the run before the wait carry the
+  DLV-084 fallback author ("Kodemancer"), so "Signed as Ana Souza" holds for what is saved after the form, not for every
+  earlier task commit: owner question, no history is rewritten. (4) Deviation from the mockups: a small "Add your name and
+  email" link on the waiting step (G1 draws the way back only in Needs you); the save failure (no frame) is plain words with
+  the code behind Show details (M3-35's rule; merge review F-07). (5) The app has no ContentDialog; the form is an overlay dialog like S3b and CloseRunning.
+- 2026-12-11 (orchestrator, M3-38, answers (3) above): so that "Signed as …" is true for every commit, the app also asks
+  before any work is saved: Approve (and Approve fix, Start), Continue, Try again, a raised limit and the other starts first
+  read Git's name and email; when either is missing, the same form opens and nothing starts. Save writes them and the run
+  starts by itself; Cancel starts nothing, the plan stays approved and the Board says "Nothing started. …". The mockup's
+  delivery wait stays as the safety net (an identity removed mid-run). The CLI keeps DLV-084's fallback.
+- 2026-12-11 (M3-38 review): Resume of a hosted run and "check again" also ask first. The save reads the old global
+  `user.name` and puts it back (or unsets it) if the email write fails; if that fails too, the message no longer says
+  nothing changed. Values go after `--` (`git config --global -- key value`), so `-n` or `--unset` are stored as typed;
+  outer spaces are trimmed, inner ones kept. Name and email are capped at 256 characters.
+- 2026-12-11 (M3-38 third review round): root cause: the identity check was added at several start points and at the
+  hand-off without one injected seam, so each round found a path that bypassed it or the test isolation. Fix: one injected
+  identity check (the shell's process runner) used by all starts and by the hand-off (`DeliverySettings.IdentityGit`).
+  Follow-up: hosted test runs still sign via LibGit2Sharp `GitIdentity.Resolve`, which reads the machine's global config
+  (read-only, pre-existing DLV-084); point LibGit2Sharp's global search path at a temp folder for the test assemblies in a
+  separate task.
 
 ## Surprises
 

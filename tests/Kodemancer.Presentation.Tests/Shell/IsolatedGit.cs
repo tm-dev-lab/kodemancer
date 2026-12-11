@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using Kodemancer.Hosting.Processes;
 using Kodemancer.Presentation.Shell;
 
 namespace Kodemancer.Presentation.Tests.Shell;

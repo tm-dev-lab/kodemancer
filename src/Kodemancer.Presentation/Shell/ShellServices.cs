@@ -2,6 +2,7 @@ using Kodemancer.Core.Binding;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Hosting;
 using Kodemancer.Hosting.Delivery;
+using Kodemancer.Hosting.Processes;
 using Kodemancer.Presentation.Board;
 using Kodemancer.Presentation.Session;
 using Kodemancer.Presentation.Watch;
@@ -62,6 +63,12 @@ public sealed record ShellServices(
 
     /// <summary>M3-12: answers a Supervised acceptance wait (accept, retry with a note); tests: a fake.</summary>
     public Review.ReviewAnswer ReviewAnswer { get; init; } = Kodemancer.Presentation.Review.ReviewDeps.HostedAnswer;
+
+    /// <summary>
+    /// M3-38: the project's runs wait for a Git name and email before the hand-off (the app); off, DLV-084's fallback signs the
+    /// work as before (the view-model tests' default).
+    /// </summary>
+    public bool AskForIdentity { get; init; }
 
     /// <summary>M3-13: Check again's hand-off (Hosting's, under the run lock); tests: a fake.</summary>
     public Finish.CheckHandoff CheckHandoff { get; init; } = Kodemancer.Presentation.Finish.FinishDeps.HostedCheck;

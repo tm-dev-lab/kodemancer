@@ -1,3 +1,4 @@
+using Kodemancer.Hosting.Processes;
 using Kodemancer.Presentation.Shell;
 using Kodemancer.Presentation.Tests.Board;
 using Kodemancer.Testing.Repos;
@@ -155,25 +156,50 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.False(shell.Start.IsCreateGitOpen);
     }
 
+    /// <summary>M3-38: no Git name or email: the form, never a command; Cancel writes nothing; Save writes them, then creates.</summary>
     [Fact]
-    public async Task CreateGit_NoIdentity_ShowsTheLinesToRunAndCopiesThemExactly()
+    public async Task CreateGit_NoIdentity_ShowsTheForm_CancelWritesNothing_SaveWritesThenCreates()
     {
         var notes = Directory.CreateDirectory(Path.Combine(_h.DataDir, "notes")).FullName;
-        _h.Runner.Answer = args => new ProcessOutcome(args[0] == "config" ? 1 : 0, string.Empty);
+        _h.Runner.Effective = true;
+        var saved = false;
+        _h.Runner.Answer = args =>
+        {
+            if (args is ["config", "--global", "--", ..])
+                saved = true;
+            return args[0] != "config" || saved ? new ProcessOutcome(0, "Ana Souza\n") : new ProcessOutcome(1, string.Empty);
+        };
         using var shell = _h.Shell();
         await shell.OpenPathAsync(notes);
         shell.Start.ShowCreateGitCommand.Execute(null);
 
         await shell.Start.CreateRepositoryCommand.ExecuteAsync(null);
-        shell.Start.CopyNameLineCommand.Execute(null);
-        shell.Start.CopyEmailLineCommand.Execute(null);
 
         Assert.Equal("start:identity-missing", shell.SceneState);
-        Assert.Equal(["git config --global user.name \"Your Name\"", "git config --global user.email \"you@example.com\""], _h.Clipboard.Texts);
+        Assert.Equal(IdentityText.CancelNoteRepository, shell.Start.IdentityForm.CancelNote);
+        Assert.Empty(_h.Clipboard.Texts);
+        shell.Start.IdentityForm.CancelCommand.Execute(null);
+        Assert.Equal("start:not-git", shell.SceneState);
         Assert.DoesNotContain(_h.Runner.Runs, r => r.Args is "init" || r.Args.StartsWith("config --global", StringComparison.Ordinal));
 
-        shell.Start.CloseCreateGitCommand.Execute(null);
-        Assert.Equal("start:not-git", shell.SceneState);
+        shell.Start.ShowCreateGitCommand.Execute(null);
+        await shell.Start.CreateRepositoryCommand.ExecuteAsync(null);
+        shell.Start.IdentityForm.Name = "Ana Souza";
+        shell.Start.IdentityForm.Email = "ana@invoicer.app";
+        await shell.Start.IdentityForm.SaveCommand.ExecuteAsync(null);
+        await WaitFor(() => shell.SceneState == "board:new-project");
+
+        Assert.Equal(["config --global -- user.name Ana Souza", "config --global -- user.email ana@invoicer.app"],
+            _h.Runner.Runs.Select(r => r.Args).Where(a => a.StartsWith("config --global --", StringComparison.Ordinal) && !a.Contains("--get", StringComparison.Ordinal)));
+        Assert.Contains(_h.Runner.Runs, r => r.Args == "init");
+        Assert.Equal("board:new-project", shell.SceneState);
+    }
+
+    private static async Task WaitFor(Func<bool> done)
+    {
+        for (var i = 0; i < 200 && !done(); i++)
+            await Task.Delay(10);
+        Assert.True(done());
     }
 
     /// <summary>F-02: init worked, the commit did not: the dialog says so, and Try again makes only the commit.</summary>
@@ -205,7 +231,7 @@ public sealed class ShellViewModelTests : IDisposable
         shell.Start.ShowCreateGitCommand.Execute(null);
         Assert.Equal("start:commit-pending", shell.SceneState);
 
-        _h.Runner.Runs.Clear();
+        _h.Runner.Clear();
         commitWorks = true;
         await shell.Start.CreateRepositoryCommand.ExecuteAsync(null);
 
@@ -230,13 +256,12 @@ public sealed class ShellViewModelTests : IDisposable
         await shell.OpenPathAsync(notes);
         shell.Start.ShowCreateGitCommand.Execute(null);
         await shell.Start.CreateRepositoryCommand.ExecuteAsync(null);
-        _h.Runner.Runs.Clear();
+        _h.Runner.Clear();
         identity = false;
 
         await shell.Start.CreateRepositoryCommand.ExecuteAsync(null);
 
         Assert.Equal("start:identity-missing", shell.SceneState);
-        Assert.Equal(ShellText.IdentityBodyRepositoryCreated, shell.Start.IdentityBodyText);
         Assert.All(_h.Runner.Runs, r => Assert.StartsWith("config --get", r.Args, StringComparison.Ordinal));
         Assert.True(shell.Start.CommitPending);
     }
@@ -269,7 +294,7 @@ public sealed class ShellViewModelTests : IDisposable
         await shell.Start.CreateRepositoryCommand.ExecuteAsync(null);
         Assert.True(shell.Start.CommitPending);
         CommitByHand(notes, init: false);
-        _h.Runner.Runs.Clear();
+        _h.Runner.Clear();
 
         await shell.Start.CreateRepositoryCommand.ExecuteAsync(null);
 

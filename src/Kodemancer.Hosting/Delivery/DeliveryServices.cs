@@ -184,7 +184,8 @@ public static class DeliveryService
     /// M3-13 ("Check again" on Delivery): decides the hand-off of a completed feature to the user's branch once more, under the
     /// feature's run lock (<see cref="DeliveryRunner.HandoffAgain"/>). No model is bound or called.
     /// </summary>
-    public static Result<HandoffState, HostingError> CheckHandoff(HostContext host, string repo, string specId)
+    /// <param name="askForIdentity">M3-38: the app's check waits for a Git name and email instead of using the fallback.</param>
+    public static Result<HandoffState, HostingError> CheckHandoff(HostContext host, string repo, string specId, bool askForIdentity = false)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentException.ThrowIfNullOrEmpty(specId);
@@ -194,7 +195,7 @@ public static class DeliveryService
         using (main)
         {
             var paths = new DeliveryPaths(main.WorkingDirectory ?? main.OpenedPath);
-            var built = DeliveryComposer.Build(new DeliverySettings(specId), host, main, paths, binder: null);
+            var built = DeliveryComposer.Build(new DeliverySettings(specId) { AskForIdentity = askForIdentity }, host, main, paths, binder: null);
             if (!built.TryGetValue(out var runner))
                 return HostingError.Of(built.Error);
             var checkedAgain = runner.HandoffAgain(specId);

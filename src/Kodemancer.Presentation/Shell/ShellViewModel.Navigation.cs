@@ -9,7 +9,8 @@ public sealed partial class ShellViewModel
     /// A stable word for what is on screen, read by the UI-test harness to know a scene has settled (e.g.
     /// <c>board:new-project</c>, <c>start:not-git</c>). Not shown and not read by Narrator.
     /// </summary>
-    public string SceneState => CloseRunning.Word is { } closing ? "close:" + closing : Page switch
+    public string SceneState => CloseRunning.Word is { } closing ? "close:" + closing
+        : IsRunIdentityOpen ? "identity:" + (RunIdentityForm.HasEmailError || RunIdentityForm.HasNameError ? "start-error" : "start") : Page switch
     {
         ShellPage.Start when Start.IsCreateGitOpen => Start.IdentityMissing ? "start:identity-missing"
             : Start.CommitPending ? "start:commit-pending" : "start:create-git",

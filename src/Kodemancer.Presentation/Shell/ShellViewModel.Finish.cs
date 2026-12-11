@@ -15,17 +15,28 @@ public sealed partial class ShellViewModel
     private void SetUpFinish()
     {
         Finish = new FinishViewModel(new FinishDeps(_services.Dispatcher, _services.Time, _services.Clipboard, _services.Launcher,
-            root => Caps.RunCapUsd(root), _services.CheckHandoff, specId => Waits.FinalFixPanel(specId)))
+            root => Caps.RunCapUsd(root), _services.CheckHandoff, specId => Waits.FinalFixPanel(specId))
+        {
+            SaveIdentity = root => IdentityFormViewModel.Hosted(_services.Processes, () => root), // M3-38: only on Save
+        })
         {
             OpenBoard = () => Navigate(ShellPage.Board),
             OpenDelivery = () => Navigate(ShellPage.Delivery),
             OpenReport = () => Navigate(ShellPage.Report),
             OpenFinalCheck = () => Navigate(ShellPage.FinalCheck),
             TryAutonomous = () => Navigate(ShellPage.Settings),
-            CheckFinalAgain = specId => _runs.CheckFinalAgain(specId), // review round 2: held_not_checked runs the check once more
+            // Review round 2: held_not_checked runs the check once more. M3-38 review: it starts work, so the name and email first.
+            CheckFinalAgain = specId =>
+            {
+                // Review F-04: reported only once a run really started (or the form was cancelled), never before.
+                StartWithIdentity(() => Finish.ReportFinalAgain(_runs.CheckFinalAgain(specId)), Finish.ReportFinalNotStarted);
+                return FinishViewModel.FinalAgainPending;
+            },
         };
         Finish.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is nameof(FinishViewModel.IsIdentityFormOpen))
+                OnPropertyChanged(nameof(IsModalOpen)); // M3-38
             if (e.PropertyName is nameof(FinishViewModel.FinalCheckWord) or nameof(FinishViewModel.DeliveryWord) or nameof(FinishViewModel.ReportWord)
                 && Page is ShellPage.FinalCheck or ShellPage.Delivery or ShellPage.Report)
                 OnPropertyChanged(nameof(SceneState));
@@ -53,6 +64,18 @@ public sealed partial class ShellViewModel
         else
             _ = Finish.OpenAsync(project.Root, specId);
         Navigate(page);
+    }
+
+    /// <summary>M3-38: Needs you's "Add your name and email": the feature's Delivery page, then the form (once the page is read).</summary>
+    private void OpenIdentityForm(string specId) => _ = OpenIdentityFormAsync(specId);
+
+    private async Task OpenIdentityFormAsync(string specId)
+    {
+        if (Project is not { } project)
+            return;
+        Navigate(ShellPage.Delivery);
+        await Finish.OpenAsync(project.Root, specId).ConfigureAwait(true);
+        Finish.AddIdentity();
     }
 
     private void SeeFinishPage(ShellPage page) => Finish.Shown = page switch

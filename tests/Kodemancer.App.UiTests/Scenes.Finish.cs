@@ -90,6 +90,49 @@ public sealed partial class Scenes
                 app.Press("Show details · a command to do it yourself");
             }, before: "board:no-feature");
 
+    /// <summary>M3-38 (gap3/GitName G1): the delivery waits for the name and email; the form opens by itself.</summary>
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("light")]
+    public void Finish_IdentityForm(string theme) =>
+        Run("delivery", "identity-form", new Launch(theme, 1440, 900), "delivery:identity-form", world => Identity(world, theme), app =>
+        {
+            OpenDelivery(app);
+            app.WaitFor("delivery:identity-form");
+            app.Type("Your name", "Ana Souza");
+            app.Type("Your email", "ana@invoicer.app");
+        }, before: "board:no-feature");
+
+    /// <summary>G2: the email has no @; the one-line error, nothing written.</summary>
+    [Fact]
+    public void Finish_IdentityEmailError() =>
+        Run("delivery", "identity-error", new Launch("dark", 1440, 900), "delivery:identity-error", world => Identity(world, "dark"), app =>
+        {
+            OpenDelivery(app);
+            app.WaitFor("delivery:identity-form");
+            app.Type("Your name", "Ana Souza");
+            app.Type("Your email", "ana.invoicer.app");
+            app.Press("Save");
+        }, before: "board:no-feature", check: world => Assert.DoesNotContain("ana", world.GlobalGitConfig(), StringComparison.Ordinal));
+
+    /// <summary>G3: saved (in the scene's private global config only); the green bar, and the delivery goes on by itself.</summary>
+    [Fact]
+    public void Finish_IdentitySaved() =>
+        Run("delivery", "identity-saved", new Launch("dark", 1440, 900), "delivery:saved", world => Identity(world, "dark"), app =>
+        {
+            OpenDelivery(app);
+            app.WaitFor("delivery:identity-form");
+            app.Type("Your name", "Ana Souza");
+            app.Type("Your email", "ana@invoicer.app");
+            app.Press("Save");
+        }, before: "board:no-feature", check: world => Assert.Contains("ana@invoicer.app", world.GlobalGitConfig(), StringComparison.Ordinal));
+
+    private static Launch Identity(SceneWorld world, string theme)
+    {
+        world.Identity(set: false);
+        return Finish(world, theme, "invoicer-final-met", "invoicer-final-identity");
+    }
+
     /// <summary>gap2/FinalReport (M3-00b): the final report of the delivered feature.</summary>
     [Theory]
     [InlineData("dark")]

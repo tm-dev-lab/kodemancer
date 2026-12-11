@@ -128,7 +128,9 @@ internal sealed class AppEvalDriver(AppExitEval eval)
 
     private bool Done() => eval.Completed(eval.First) && eval.Completed(AppExitEval.Second)
         && Shell.Runs.Session?.Status.Phase is SessionPhase.Idle && Shell.Runs.View.Activity == RunActivity.None
-        && Shell.Project?.Snapshot is { Active: null };
+        // M3-38 CI (Windows): both state files can read Completed before the Board's feed reloads; the Board compared at the
+        // end must be the one drawn after the second delivery, not a read taken between the two features.
+        && Shell.Project?.Snapshot is { Active: null, LastDelivered.SpecId: AppExitEval.Second };
 
     private bool Faulted() => Shell.Runs.Session?.Status is { Phase: SessionPhase.Idle, Error.Code: SessionCodes.Faulted };
 

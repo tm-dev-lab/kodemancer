@@ -77,6 +77,19 @@ public static partial class FinishText
     public const string StepUpdatingFiles = "Updating your files";
     /// <summary>M3-35: under the Putting card's steps; no time is guessed.</summary>
     public const string InProgress = "In progress";
+
+    // M3-38 (gap3/GitName): the delivery waiting for the person's name and email, and once they are saved.
+    public static string PuttingIntoProject(string title) => $"Putting {title} into your project";
+
+    public const string CheckedNothingPushed = "Every task is finished and checked. Nothing is pushed to GitHub or any other server.";
+    public const string StepGoalsMet = "Every goal you asked for is met";
+    public const string StepSaving = "Saving the finished work on this computer";
+    public const string StepWaitingForIdentity = "Waiting for your name and email";
+    public const string StepSaved = "The finished work is saved on this computer";
+
+    public static string SignedAs(string name) => $"Signed as {name}";
+
+    public const string StepPutting = "Putting it into your project";
     public const string RunItIn = "Run it in";
 
     // Final report (gap2/FinalReport).

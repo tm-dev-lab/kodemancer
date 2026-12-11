@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M3-38 (gap3/GitName G1-G2): the name and email form as a dialog in the window's overlay (Esc is Cancel). -->
+<UserControl
+    x:Class="Kodemancer.App.Views.IdentityDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border x:Name="Card" Width="520" MaxWidth="520" CornerRadius="8" BorderThickness="1"
+            Background="{ThemeResource KmSurfaceBrush}" BorderBrush="{ThemeResource KmBorderBrush}" />
+</UserControl>

@@ -1,4 +1,5 @@
 using Kodemancer.Core.Models;
+using Kodemancer.Hosting.Processes;
 using Kodemancer.Presentation.Board;
 using Kodemancer.Presentation.Session;
 using Kodemancer.Presentation.Shell;
@@ -57,7 +58,23 @@ internal sealed class FakeConnections(int count = 0) : IModelConnections
 /// <summary>Records every program run and answers from a script (exit code and output per argument list).</summary>
 internal sealed class RecordingRunner : IProcessRunner
 {
-    public List<(string Program, string Args, string Folder)> Runs { get; } = [];
+    private readonly List<(string Program, string Args, string Folder)> _runs = [];
+
+    /// <summary>What ran so far, a snapshot: the background hand-off calls the runner too (M3-38).</summary>
+    public IReadOnlyList<(string Program, string Args, string Folder)> Runs
+    {
+        get
+        {
+            lock (_runs)
+                return [.. _runs];
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_runs)
+            _runs.Clear();
+    }
 
     public Func<IReadOnlyList<string>, ProcessOutcome?> Answer { get; set; } = args =>
         args[0] == "config" ? new ProcessOutcome(0, "someone\n") : new ProcessOutcome(0, string.Empty);
@@ -67,7 +84,8 @@ internal sealed class RecordingRunner : IProcessRunner
 
     public Task<ProcessOutcome?> RunAsync(string program, IReadOnlyList<string> args, string workingDirectory, CancellationToken ct)
     {
-        Runs.Add((program, string.Join(' ', args), workingDirectory));
+        lock (_runs)
+            _runs.Add((program, string.Join(' ', args), workingDirectory));
         var answer = Answer(args);
         if (Effective && answer is { ExitCode: 0 })
         {

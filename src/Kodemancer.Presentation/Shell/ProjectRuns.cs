@@ -91,7 +91,7 @@ public sealed partial class ProjectRuns : IAsyncDisposable
             Dispatcher = _services.Dispatcher,
             ConfigPath = _services.Settings.ConfigPath,
             Catalog = catalog.Prime, // M3-27: the app's live catalog (the local copy, else the snapshot, until a fetch lands)
-            Settings = _caps.Settings,
+            Settings = _services.AskForIdentity ? spec => _caps.Settings(spec) with { AskForIdentity = true, IdentityGit = _services.Processes } : _caps.Settings,
         };
         var session = await Task.Run(() =>
         {

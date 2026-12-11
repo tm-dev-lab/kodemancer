@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-38 (gap3/GitName, approved 2026-12-11): the name and email form. G1: the person icon and "Add your name and email", the
+  plain explanation, "Your name" and "Your email", the info line, and the footer band with "Saved on this computer only.",
+  Cancel and Save (primary). G2: the email's one-line error in red under its field, the field's border red. The card chrome is
+  the host's (IdentityDialog in the window's overlay; the Autonomous dialog embeds the form without its own Cancel).
+  Text only in TextBlocks; Narrator names only on the text boxes and buttons; the error is said once through LiveAnnouncer.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.IdentityForm"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:shell="using:Kodemancer.Presentation.Shell">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Padding="24,24,24,20" Spacing="14">
+            <StackPanel Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="18" Glyph="&#xE77B;" Foreground="{ThemeResource KmBrandBrush}"
+                              VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Style="{StaticResource KmPageTitleStyle}" FontSize="20" Text="{x:Bind shell:IdentityText.Title}"
+                               AutomationProperties.HeadingLevel="Level2" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind shell:IdentityText.Body}" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" Text="{x:Bind shell:IdentityText.NameLabel}" />
+                <Grid>
+                <TextBox x:Name="NameBox" FontSize="13.5" MinHeight="32" IsSpellCheckEnabled="False"
+                         Text="{x:Bind ViewModel.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="{x:Bind shell:IdentityText.NameLabel}"
+                         AutomationProperties.HelpText="{x:Bind ViewModel.NameError, Mode=OneWay}" />
+                <!-- G2: the field with a problem is outlined in the error colour (drawn over it, never hit-tested). -->
+                <Border CornerRadius="4" BorderThickness="1" BorderBrush="{ThemeResource KmErrorBrush}" IsHitTestVisible="False"
+                        Visibility="{x:Bind local:Ui.Show(ViewModel.HasNameError), Mode=OneWay}" />
+                </Grid>
+                <TextBlock x:Name="NameErrorText" Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap"
+                           Foreground="{ThemeResource KmErrorBrush}" AutomationProperties.LiveSetting="Assertive"
+                           Text="{x:Bind ViewModel.NameError, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasNameError), Mode=OneWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" Text="{x:Bind shell:IdentityText.EmailLabel}" />
+                <Grid>
+                <TextBox x:Name="EmailBox" FontSize="13.5" MinHeight="32" IsSpellCheckEnabled="False" InputScope="EmailSmtpAddress"
+                         Text="{x:Bind ViewModel.Email, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         KeyDown="OnEmailKeyDown"
+                         AutomationProperties.Name="{x:Bind shell:IdentityText.EmailLabel}"
+                         AutomationProperties.HelpText="{x:Bind ViewModel.EmailError, Mode=OneWay}" />
+                <Border CornerRadius="4" BorderThickness="1" BorderBrush="{ThemeResource KmErrorBrush}" IsHitTestVisible="False"
+                        Visibility="{x:Bind local:Ui.Show(ViewModel.HasEmailError), Mode=OneWay}" />
+                </Grid>
+                <TextBlock x:Name="EmailErrorText" Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap"
+                           Foreground="{ThemeResource KmErrorBrush}" AutomationProperties.LiveSetting="Assertive"
+                           Text="{x:Bind ViewModel.EmailError, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasEmailError), Mode=OneWay}" />
+            </StackPanel>
+
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE946;" Foreground="{ThemeResource KmInfoBrush}"
+                          VerticalAlignment="Top" Margin="0,2,0,0" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.CancelNote, Mode=OneWay}" />
+            </Grid>
+
+            <!-- The write failed (no frame): plain words; the code behind Show details (M3-35). -->
+            <StackPanel Spacing="4" Visibility="{x:Bind local:Ui.Show(ViewModel.HasProblem), Mode=OneWay}">
+                <TextBlock x:Name="ProblemText" Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource KmErrorBrush}"
+                           AutomationProperties.LiveSetting="Assertive" Text="{x:Bind ViewModel.Problem, Mode=OneWay}" />
+                <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
+                    <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ProblemCode, Mode=OneWay}" />
+                </Expander>
+            </StackPanel>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Padding="24,14,24,14" Background="{ThemeResource KmBackgroundBrush}"
+              BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" VerticalAlignment="Center" Text="{x:Bind shell:IdentityText.Footer}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                <Button x:Name="CancelButton" Style="{StaticResource KmButtonStyle}" MinWidth="70" Content="{x:Bind shell:IdentityText.Cancel}"
+                        Command="{x:Bind ViewModel.CancelCommand}" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowsCancel)}" />
+                <Button x:Name="SaveButton" Style="{StaticResource KmPrimaryButtonStyle}" MinWidth="96" Content="{x:Bind ViewModel.SaveText, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.SaveCommand}" AutomationProperties.Name="{x:Bind shell:IdentityText.Save}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

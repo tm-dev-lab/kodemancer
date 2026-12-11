@@ -2,7 +2,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Diagnostics;
 
-namespace Kodemancer.Presentation.Shell;
+namespace Kodemancer.Hosting.Processes;
 
 /// <summary>How a run ended: on its own, killed at the time limit, or killed because the caller cancelled.</summary>
 public enum ProcessEnd
@@ -13,7 +13,11 @@ public enum ProcessEnd
 }
 
 /// <summary>A finished process: exit code and its output (stdout and stderr together, for the error detail).</summary>
-public sealed record ProcessOutcome(int ExitCode, string Output, ProcessEnd End = ProcessEnd.Exited);
+public sealed record ProcessOutcome(int ExitCode, string Output, ProcessEnd End = ProcessEnd.Exited)
+{
+    /// <summary>Standard output alone, when the runner kept it apart (<see cref="Output"/> joins both streams); null otherwise.</summary>
+    public string? StandardOutput { get; init; }
+}
 
 /// <summary>Runs one program with an argument list (never a command string) in a folder. Tests use a recording fake.</summary>
 public interface IProcessRunner
@@ -29,6 +33,7 @@ public interface IProcessRunner
 /// The real runner: no shell, no window, output captured, killed (with its tree) after the timeout. The environment is
 /// the app's own (or <c>environment</c>, for tests) minus Git's repository redirects (<see cref="RepositoryRedirects"/>),
 /// plus the no-prompt pins.
+/// For git and tools like it: output is read as UTF-8 (M3-38), so a program writing in the console code page reads wrongly.
 /// </summary>
 public sealed class SystemProcessRunner(TimeSpan? timeout = null, IReadOnlyDictionary<string, string>? environment = null) : IProcessRunner
 {
@@ -48,6 +53,8 @@ public sealed class SystemProcessRunner(TimeSpan? timeout = null, IReadOnlyDicti
         ["GIT_PAGER"] = "cat",
     };
 
+    private static readonly System.Text.UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
+
     private readonly TimeSpan _timeout = timeout ?? TimeSpan.FromSeconds(30);
 
     public async Task<ProcessOutcome?> RunAsync(string program, IReadOnlyList<string> args, string workingDirectory, CancellationToken ct)
@@ -61,6 +68,9 @@ public sealed class SystemProcessRunner(TimeSpan? timeout = null, IReadOnlyDicti
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             RedirectStandardInput = true,
+            // Git writes UTF-8; Windows would otherwise decode it with the console's OEM code page (M3-38 CI: "Zoë" read as "Zo├½").
+            StandardOutputEncoding = Utf8,
+            StandardErrorEncoding = Utf8,
         };
         foreach (var a in args)
             info.ArgumentList.Add(a);
@@ -94,7 +104,8 @@ public sealed class SystemProcessRunner(TimeSpan? timeout = null, IReadOnlyDicti
                     ? new ProcessOutcome(-1, $"{program} was stopped", ProcessEnd.Canceled)
                     : new ProcessOutcome(-1, $"{program} did not finish within {_timeout.TotalSeconds:0} s", ProcessEnd.TimedOut);
             }
-            return new ProcessOutcome(process.ExitCode, (await stdout.ConfigureAwait(false)) + (await stderr.ConfigureAwait(false)));
+            var outText = await stdout.ConfigureAwait(false);
+            return new ProcessOutcome(process.ExitCode, outText + (await stderr.ConfigureAwait(false))) { StandardOutput = outText };
         }
     }
 

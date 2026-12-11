@@ -71,14 +71,35 @@ public sealed partial class StartViewModel(StartActions actions, ShellServices s
 
     /// <summary>The repository was created but has no first commit yet: the dialog says so and its action is Try again.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PrimaryActionText), nameof(OtherError), nameof(IdentityBodyText))]
+    [NotifyPropertyChangedFor(nameof(PrimaryActionText), nameof(OtherError))]
     public partial bool CommitPending { get; private set; }
 
     /// <summary>The dialog's one primary action.</summary>
     public string PrimaryActionText => CommitPending ? ShellText.TryAgain : ShellText.CreateRepository;
 
-    /// <summary>The identity panel's body: "Nothing was created" only holds before the init.</summary>
-    public string IdentityBodyText => CommitPending ? ShellText.IdentityBodyRepositoryCreated : ShellText.IdentityBody;
+    private IdentityFormViewModel? _identityForm;
+
+    /// <summary>
+    /// M3-38: Git has no name or email, so the dialog shows the form (gap3/GitName's fields and words) instead of a command.
+    /// Save writes them (only on the click) and the repository is created at once; Cancel closes the dialog, nothing created.
+    /// </summary>
+    public IdentityFormViewModel IdentityForm => _identityForm ??= CreateIdentityForm();
+
+    private IdentityFormViewModel CreateIdentityForm()
+    {
+        var form = new IdentityFormViewModel(IdentityFormViewModel.Hosted(services.Processes,
+            () => Failure?.Path is { } path && Directory.Exists(path) ? path : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))
+        {
+            CancelNote = IdentityText.CancelNoteRepository,
+        };
+        form.Canceled += CloseCreateGit;
+        form.Saved += _ =>
+        {
+            IdentityMissing = false;
+            CreateRepositoryCommand.Execute(null); // the blocked step goes on by itself
+        };
+        return form;
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CreateRepositoryCommand))]
@@ -227,13 +248,10 @@ public sealed partial class StartViewModel(StartActions actions, ShellServices s
         if (!retry && ProjectOpener.Check(failure.Path) == FolderCheck.Repository)
             _initialized = failure.Path;
         CommitPending = _initialized == failure.Path;
-        IdentityMissing = created.Error.Code == ShellCodes.GitIdentityMissing;
+        var missing = created.Error.Code == ShellCodes.GitIdentityMissing;
+        if (missing && !IdentityMissing)
+            IdentityForm.Reset();
+        IdentityMissing = missing;
         CreateError = IdentityMissing ? null : created.Error;
     }
-
-    [RelayCommand]
-    private void CopyNameLine() => services.Clipboard.SetText(ShellText.IdentityNameLine);
-
-    [RelayCommand]
-    private void CopyEmailLine() => services.Clipboard.SetText(ShellText.IdentityEmailLine);
 }

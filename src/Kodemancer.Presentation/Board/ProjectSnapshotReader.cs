@@ -247,6 +247,15 @@ public static class ProjectSnapshotReader
                     },
                 });
         }
+        // M3-38 (G1): a finished feature waiting for the person's name and email ("Your name and email · this computer").
+        foreach (var s in specs.Where(s => s.Folder is not null && s.State is { Status: SpecStatus.Completed, Handoff: { IsWaitingForIdentity: true } }))
+        {
+            var state = s.State!;
+            items.Add(new NeedsYouItem(s.SpecId, null, null, state.Handoff!.Code)
+            {
+                Facts = new WaitFacts(s.Folder!.Spec.Title, state.Handoff.Detail, state.Handoff.At, null) { BaseBranch = state.BaseBranch },
+            });
+        }
         return items;
     }
 

@@ -19,7 +19,8 @@ public sealed partial class ShellViewModel
         {
             Approved = _ =>
             {
-                _runs.Kick(); // the reopened feature is active: it resumes (or waits while the project is paused)
+                // The reopened feature is active: it resumes (or waits while the project is paused). M3-38: the name and email first.
+                StartWithIdentity(_runs.Kick);
                 ReloadSoon();
             },
             OpenReport = specId => OpenFinish(ShellPage.Report, specId),

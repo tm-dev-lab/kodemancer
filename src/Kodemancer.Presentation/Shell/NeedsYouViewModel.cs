@@ -95,6 +95,9 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
     /// </summary>
     public Action<string, string>? OpenHeld { get; set; }
 
+    /// <summary>M3-38: "Add your name and email": the feature's Delivery page with the form.</summary>
+    public Action<string>? OpenIdentity { get; set; }
+
     /// <summary>M3-11: "Set up your computer" on a host-setup panel: the item's own page; set by the shell.</summary>
     public Action<string>? OpenHostSetup { get; set; }
 
@@ -270,7 +273,13 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
         panel.AnswerStarted += p => Started(p.Key, p);
         panel.Answered += p => Settled(p.Key, p, answered: true);
         panel.AnswerFailed += p => Settled(p.Key, p, answered: false);
-        panel.OpenPage += (spec, option) => OpenHeld?.Invoke(spec, option);
+        panel.OpenPage += (spec, option) =>
+        {
+            if (option == DecisionPanelViewModel.AddIdentityOption)
+                OpenIdentity?.Invoke(spec);
+            else
+                OpenHeld?.Invoke(spec, option);
+        };
         return panel;
     }
 

@@ -28,13 +28,14 @@ public sealed partial class ShellRunsTests : IAsyncLifetime, IDisposable
     private ShellViewModel? _shell;
 
     private ShellViewModel Shell(IPlanner? planner = null, decimal? spendCap = null, Core.Catalog.ModelCatalog? catalogInForce = null,
-        Func<string, ProjectSessionOptions, ProjectSession>? sessions = null)
+        Func<string, ProjectSessionOptions, ProjectSession>? sessions = null, RecordingRunner? processes = null, bool askForIdentity = false)
     {
         var host = _box.Host();
         var catalog = new AppCatalog(new CatalogService(null, () => new SettingsServices.RefusingHandler(), snapshot: catalogInForce));
         var services = new ShellServices(_ui, new FakePicker(), new FakeClipboard(), new FakeLauncher(), new FakeConnections(1),
-            new RecordingRunner(), TimeProvider.System, _data, Feed)
+            processes ?? new RecordingRunner(), TimeProvider.System, _data, Feed)
         {
+            AskForIdentity = askForIdentity,
             SpendFeeds = (root, time) => new LiveSpendFeed(root, _watch, time) { Background = work => work() }, // M3-09: the manual watch, not the file system's; reads inline
             Runs = host,
             Sessions = sessions ?? ((root, options) => new ProjectSession(root, options)),

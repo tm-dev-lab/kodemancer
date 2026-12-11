@@ -28,6 +28,9 @@ public enum WaitKind
     /// <summary>M3-13 review round 2: a finished feature kept off its base branch (its final check did not prove it, or could not run).</summary>
     Held,
 
+    /// <summary>M3-38: a finished feature waits for the person's name and email (the form opens from here).</summary>
+    Identity,
+
     /// <summary>Any other wait (an external edit, a delivery waiting for an OK, a command parked by a run that ended, a final fix).</summary>
     Other,
 }
@@ -102,7 +105,7 @@ public static class NeedsYouList
     {
         var facts = item.Facts;
         // A held feature is completed, so it is on no lane, queue or parked list: its title travels in its facts.
-        var feature = IsHeld(item) && facts is not null ? facts.TaskTitle : NeedsYouSummary.FeatureTitle(snapshot, item.SpecId);
+        var feature = (IsHeld(item) || IsIdentity(item)) && facts is not null ? facts.TaskTitle : NeedsYouSummary.FeatureTitle(snapshot, item.SpecId);
         var lane = LaneOf(snapshot, item.SpecId);
         var (kind, title, nav) = item.Kind switch
         {
@@ -115,6 +118,7 @@ public static class NeedsYouList
             NeedsYouKind.ExternalEdit => (WaitKind.Other, NeedsYouText.FilesChangedOutside, "Files changed outside"),
             NeedsYouKind.Acceptance => (WaitKind.Other, NeedsYouText.OkToDeliver, "Accept and deliver"),
             null when item.Code == RunnerCodes.FinalFixProposed => (WaitKind.Other, NeedsYouText.FinalFix, "Final fix"),
+            null when IsIdentity(item) => (WaitKind.Identity, IdentityText.NeedsYouTitle, IdentityText.NeedsYouTitle),
             null when IsHeld(item) && facts?.Hold is { } hold => (WaitKind.Held, Finish.FinishText.HoldRow(hold), Finish.FinishText.HoldNav(hold)), // M3-33
             null when IsHeld(item) =>
                 (WaitKind.Held, NeedsYouText.Held(facts?.BaseBranch ?? "main"), NeedsYouText.NavHeld),
@@ -124,13 +128,17 @@ public static class NeedsYouList
         // M3-34 review F-01: a new scope request is a new panel (its files and count), never the cached one of an earlier request.
         if (kind == WaitKind.Scope && facts?.Since is { } asked)
             key += "@" + asked.UtcTicks.ToString(CultureInfo.InvariantCulture);
-        return new WaitItem(key, kind, item.SpecId, feature, item.TaskId ?? facts?.FixTaskId, title, Nav(nav, feature), facts?.Since, PausedHere: false)
+        // M3-38 (G1): the name and email belong to this computer, not to the feature.
+        var navLine = kind == WaitKind.Identity ? IdentityText.NeedsYouNav : Nav(nav, feature);
+        return new WaitItem(key, kind, item.SpecId, feature, item.TaskId ?? facts?.FixTaskId, title, navLine, facts?.Since, PausedHere: false)
         {
             Item = item,
             Lane = lane,
             OnLane = snapshot.Active?.SpecId == item.SpecId,
         };
     }
+
+    private static bool IsIdentity(NeedsYouItem item) => item.Kind is null && item.Code == HandoffCodes.IdentityMissing;
 
     private static bool IsHeld(NeedsYouItem item) => item.Kind is null && item.Code is HandoffCodes.HeldNotProven or HandoffCodes.HeldNotChecked;
 

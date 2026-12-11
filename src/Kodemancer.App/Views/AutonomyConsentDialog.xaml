@@ -231,23 +231,10 @@
                     </Grid>
                 </StackPanel>
 
-                <!-- Git has no name or email (M3-05's words): the answer cannot carry who gave it, so the primary stays off. -->
-                <Border Background="{ThemeResource KmInfoSubtleBrush}" CornerRadius="6" Padding="12,10,12,10"
+                <!-- M3-38: Git has no name or email: the name and email form (gap3/GitName), Save only; the dialog's Cancel closes. -->
+                <Border BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="1" CornerRadius="8"
                         Visibility="{x:Bind local:Ui.Show(ViewModel.IdentityMissing), Mode=OneWay}">
-                    <Grid ColumnSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Style="{StaticResource KmIconStyle}" Glyph="&#xE946;" Foreground="{ThemeResource KmInfoBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
-                        <StackPanel Grid.Column="1" Spacing="6" AutomationProperties.LiveSetting="Polite">
-                            <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" Text="{x:Bind shell:ShellText.IdentityTitle}" />
-                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind shell:AutonomyText.IdentityBody}" />
-                            <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind shell:ShellText.IdentityHint}" />
-                            <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True" Text="{x:Bind shell:ShellText.IdentityNameLine}" />
-                            <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True" Text="{x:Bind shell:ShellText.IdentityEmailLine}" />
-                        </StackPanel>
-                    </Grid>
+                    <ContentPresenter x:Name="IdentityHost" />
                 </Border>
 
                 <!-- Git could not be read, or the answer was not saved (no frame): plain words; M3-35: the code behind Show details. -->

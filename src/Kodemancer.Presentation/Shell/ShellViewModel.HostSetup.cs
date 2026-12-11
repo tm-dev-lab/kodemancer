@@ -38,7 +38,7 @@ public sealed partial class ShellViewModel
             };
             page.Resumed += _ =>
             {
-                _runs.Kick(); // the same attempt goes on (nothing starts while paused or while the command line holds the run)
+                StartWithIdentity(_runs.Kick); // M3-38; the same attempt goes on (nothing starts while paused or while the command line holds the run)
                 ReloadSoon();
             };
             page.Changed += _ => ReloadSoon();

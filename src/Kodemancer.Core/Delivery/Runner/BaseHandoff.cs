@@ -31,6 +31,12 @@ public static class HandoffCodes
 
     /// <summary>M3-13: the final check could not run, so the base branch was not moved either; the next run checks again.</summary>
     public const string HeldNotChecked = "held_not_checked";
+
+    /// <summary>
+    /// M3-38: the app asked for the person's name and email before saving the finished work (<see cref="RunnerOptions.IdentityMissing"/>),
+    /// and Git has none: nothing was moved; the hand-off is decided again once they are saved (Check again).
+    /// </summary>
+    public const string IdentityMissing = "identity_missing";
 }
 
 /// <summary>
@@ -63,6 +69,9 @@ public sealed record HandoffState(string Code, string Detail, string? Command, D
     /// <summary>M3-13: kept off the base branch because the final check did not prove the work (<see cref="HeldHandoff"/>).</summary>
     public bool IsHeld => Code is HandoffCodes.HeldNotProven or HandoffCodes.HeldNotChecked;
 
+    /// <summary>M3-38: waiting for the person's name and email; nothing moved, no command to give.</summary>
+    public bool IsWaitingForIdentity => Code == HandoffCodes.IdentityMissing;
+
     /// <summary>The detail plus, when there is one, where to run the command; the command alone sits in backticks.</summary>
     public string Advice => Command is null ? Detail : $"{Detail}; run in {RunIn}: `{Command}`";
 
@@ -89,6 +98,11 @@ public static class BaseHandoff
 {
     /// <summary>M3-13: how many paths in the way the state keeps (the app names them; the count says how many more).</summary>
     public const int InTheWayKept = 20;
+
+    /// <summary>M3-38: the wait for a name and email, for <paramref name="tip"/>; nothing is read or moved.</summary>
+    public static HandoffState WaitForIdentity(string specId, string? baseBranch, string? tip, DateTimeOffset now) =>
+        new(HandoffCodes.IdentityMissing, $"Git has no user name or email; {baseBranch ?? "the base branch"} left as is until they are saved "
+            + $"(the work is on {WorktreeLayout.IntegrationBranch(specId)})", null, now) { Tip = tip };
 
     public static HandoffState Run(GitRepository main, string specId, string? baseBranch, string? baseSha, GitIdentity identity,
         DateTimeOffset now)

@@ -58,7 +58,6 @@ public static class AutonomyText
     public const string LimitNotPositive = "The limit must be above $0.";
 
     // Git has no name or email: the answer is saved with the user's name, which Kodemancer never sets (M3-05's words).
-    public const string IdentityBody = "Your answer is saved with your name from Git, and Git has no name or email set on this computer. Kodemancer never sets them for you.";
 
     // Git itself could not be read (not installed, stopped): no frame, plain words and the code beside.
     public const string IdentityUnreadable = "Git could not be read, so your answer cannot be saved yet.";
