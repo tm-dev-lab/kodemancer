@@ -161,3 +161,7 @@ apply:
 | `gap3/SameFile-5-dark.png` | F5 · Joining both, then checking every goal again | Awaiting owner approval |
 | `gap3/SameFile-6-dark.png` | F6 · Delivered, with "Your version of README.md is saved in a backup — Restore" | Awaiting owner approval |
 | `gap3/SameFile-7-dark.png` | F7 · Autonomous: the feature waits in Needs you; the title bar says it is waiting for you | Awaiting owner approval |
+
+## Gap frames, batch 4 (M3-22d, owner approved 2026-12-11)
+
+Frames in `gap4/` (sources in `gap4/src/`, notes and new strings in `gap4/NOTES.md`): `BoardReadyCards` and `BoardReadyCardsLight`, `DecidedAlone`, `BoardStopped`, `StuckPanel`, `SetupInPlan`, `SidebarOverlay`.
