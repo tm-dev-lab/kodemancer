@@ -61,6 +61,7 @@ public sealed partial class AppXamlTests
         ["FinalCheckView.xaml"] = typeof(Kodemancer.Presentation.Finish.FinishViewModel),
         ["DeliveryView.xaml"] = typeof(Kodemancer.Presentation.Finish.FinishViewModel),
         ["ReportView.xaml"] = typeof(Kodemancer.Presentation.Finish.FinishViewModel),
+        ["FixView.xaml"] = typeof(Kodemancer.Presentation.Fix.FixViewModel), // M3-33
         ["HostSetupPage.xaml"] = typeof(HostSetupViewModel), // M3-11
         ["SetupCommandRowView.xaml"] = typeof(SetupCommandRow),
     };
@@ -87,6 +88,7 @@ public sealed partial class AppXamlTests
         ["HostSetupText"] = typeof(HostSetupText), // M3-11
         ["IntakeText"] = typeof(Kodemancer.Presentation.Intake.IntakeText), // M3-23
         ["ProfileText"] = typeof(Kodemancer.Presentation.Intake.ProfileText),
+        ["FixText"] = typeof(Kodemancer.Presentation.Fix.FixText), // M3-33
     };
 
     [Fact]
@@ -257,7 +259,8 @@ public sealed partial class AppXamlTests
                     : dataType?.StartsWith("settings:", StringComparison.Ordinal) == true ? "Settings"
                     : dataType?.StartsWith("review:", StringComparison.Ordinal) == true ? "Review" // M3-12
                     : dataType?.StartsWith("intake:", StringComparison.Ordinal) == true ? "Intake" // M3-23
-                    : dataType?.StartsWith("finish:", StringComparison.Ordinal) == true ? "Finish" : null; // M3-13
+                    : dataType?.StartsWith("finish:", StringComparison.Ordinal) == true ? "Finish" // M3-13
+                    : dataType?.StartsWith("fix:", StringComparison.Ordinal) == true ? "Fix" : null; // M3-33
                 if (dataType is null || space is null)
                     continue;
                 var type = typeof(ShellText).Assembly.GetType("Kodemancer.Presentation." + space + "." + dataType[(dataType.IndexOf(':', StringComparison.Ordinal) + 1)..]);
@@ -343,7 +346,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"(?:shell|settings|review|intake|finish):(IntakeText|ProfileText|ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|NeedsYouText|ReviewText|HostSetupText|FinishText)\.(\w+)")]
+    [GeneratedRegex(@"(?:shell|settings|review|intake|finish|fix):(FixText|IntakeText|ProfileText|ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|NeedsYouText|ReviewText|HostSetupText|FinishText)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]

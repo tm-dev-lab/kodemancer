@@ -13,6 +13,7 @@ public static class RoleToolMatrix
         "read_file", "list_dir", "search", "run_command",
         "write_plan", "ask_questions", // M2-16 (RPL-002, RPL-033): the planner's plan write and its one round of questions.
         "write_profile", // M3-23: the project analysis' one write, .kodemancer/project.md only.
+        "write_fix", // M3-33: the fix planner's proposal for a held feature; nothing is written until the person approves it.
     };
 
     private static readonly IReadOnlySet<string> Developer = new HashSet<string>(StringComparer.Ordinal)

@@ -41,12 +41,16 @@ public sealed partial class GitArchitectureTests
         Assert.Matches(Squashing(), "GitSquash.WithFile(_main, c)");
     }
 
-    /// <summary>M2-05 N-02: only plan approval builds commits through <c>GitFileCommit.Create</c>.</summary>
+    /// <summary>
+    /// M2-05 N-02: only plan approval builds commits through <c>GitFileCommit.Create</c>. M3-33: approving a held feature's fix
+    /// is the same act (its task files committed on the feature's branch), so <c>DeliveryRunner.Fix.cs</c> may too.
+    /// </summary>
     [Fact]
     public void Sources_CreateFileCommitsOnlyInPlanApproval()
     {
         var offenders = Sources("src")
             .Where(f => !f.EndsWith(Path.Combine("Plan", "PlanApproval.cs"), StringComparison.Ordinal))
+            .Where(f => !f.EndsWith(Path.Combine("Runner", "DeliveryRunner.Fix.cs"), StringComparison.Ordinal))
             .Where(f => FileCommit().IsMatch(File.ReadAllText(f)))
             .ToList();
         Assert.Empty(offenders);

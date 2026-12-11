@@ -109,7 +109,20 @@ public sealed record SpecState
     /// the project's slot (<see cref="Runner.ProjectGate.HoldsSlot"/>), so the queue goes on. Cleared when a run of it starts.
     /// </summary>
     public FeaturePark? Parked { get; init; }
+
+    /// <summary>
+    /// M3-33: the fixes the person planned and approved for this feature after its final check held it, oldest first. Durable:
+    /// once a planned fix exists, a final check that fails again holds the feature (no automatic fix task is proposed again),
+    /// and a feature with a planned fix is never handed off without a passing final check (<see cref="Runner.HeldHandoff"/>).
+    /// </summary>
+    public IReadOnlyList<FixRound> Fixes { get; init; } = [];
 }
+
+/// <summary>
+/// M3-33: one approved fix of a held feature: its number (1, 2...), the fix's title, the task ids it added to the feature (task
+/// files like the plan's, committed on the feature's branch) and who approved it when.
+/// </summary>
+public sealed record FixRound(int Round, string Title, IReadOnlyList<string> TaskIds, DateTimeOffset ApprovedAt, string ApprovedBy);
 
 public enum FinalVerificationStatus
 {
@@ -126,6 +139,12 @@ public enum FinalVerificationStatus
 
     /// <summary>The verification could not run; completion went ahead with a notice (DLV-095).</summary>
     Unavailable,
+
+    /// <summary>
+    /// M3-33: the person approved a planned fix for the held feature (<see cref="SpecState.Fixes"/>); the next run builds its
+    /// tasks, then the final check runs again on every goal. Never handed off as it is.
+    /// </summary>
+    FixPlanned,
 }
 
 /// <param name="Unmet">The unmet global criteria (or the failed proof), as text.</param>

@@ -73,23 +73,24 @@ public sealed class ShellFinishTests : IDisposable
 
     /// <summary>Review round 2: the held feature waits in Needs you; its panel's buttons open its report and its final check.</summary>
     [Fact]
-    public async Task Held_ListedInNeedsYou_ThePanelOpensTheReportAndTheFinalCheck()
+    public async Task Held_ListedInNeedsYou_PlanTheFixOpensTheFix_OpenTheReport_M3_33()
     {
         using var repo = AppFixtures.FinalFailed();
         using var shell = _h.Shell(LaunchOptions.Default with { Path = repo.Root });
         await shell.InitializeAsync();
 
         var held = Assert.Single(shell.Waits.Items, i => i.Kind == WaitKind.Held);
-        Assert.Equal(("Export invoices as CSV", "Not on your branch · Export invoices as CSV"), (held.Feature, held.Nav));
+        Assert.Equal(("Export invoices as CSV", "A goal was not met · Export invoices as CSV"), (held.Feature, held.Nav));
         shell.Waits.Select(held.Key);
         var panel = shell.Waits.Page.Decision!;
 
-        await panel.PrimaryActionCommand.ExecuteAsync(null);
+        await panel.PrimaryActionCommand.ExecuteAsync(null); // Plan the fix: Conversation on the fix (no AI service in the tests)
+        Assert.Equal(ShellPage.Conversation, shell.Page);
+        await WaitFor(() => shell.SceneState == "conversation:fix-problem");
+        Assert.Equal("012", shell.FixPlan.SpecId);
+        await panel.SecondaryActionCommand.ExecuteAsync(null);
         Assert.Equal(ShellPage.Report, shell.Page);
         await WaitFor(() => shell.SceneState == "report:content");
-        await panel.SecondaryActionCommand.ExecuteAsync(null);
-        Assert.Equal(ShellPage.FinalCheck, shell.Page);
-        await WaitFor(() => shell.SceneState == "final-check:still-not-met");
     }
 
     [Fact]

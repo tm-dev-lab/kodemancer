@@ -219,6 +219,7 @@ public static partial class Ui
         WaitKind.Question => "\uE8BD",
         WaitKind.WeakenedChecks => "\uEA18",
         WaitKind.HostSetup => "\uE7F4",
+        WaitKind.Held => "\uE769", // M3-33: on hold (gap3/HeldPlanFix)
         _ => "\uE946",
     };
 

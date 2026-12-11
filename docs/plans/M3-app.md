@@ -384,7 +384,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   `--screenshot`/`--data-dir` as today; packaging never enables it), a scene command runner that lets proofs pass, a
   scene planner that asks and plans, and `ShellWindow` routing CheckSetup, AnswerWait, ContinueWait, ReviewAnswer and
   CheckHandoff through the scene's host. Tier complex, Win CI. Deps M3-18.
-- [ ] **M3-33** Plan the fix for a held feature (owner, 2026-12-11; mockup first, Presentation + App + Hosting, Win
+- [x] **M3-33** Plan the fix for a held feature (owner, 2026-12-11; mockup first, Presentation + App + Hosting, Win
   CI): when the final check does not prove a feature, the base branch stays where it was (owner confirmed) and the
   app explains why in plain words and directs the person: a primary "Plan the fix" on the held Delivery panel, the
   Final check page and the Needs-you item opens Conversation seeded with the unmet goals and the reviewer's reason;
@@ -1925,7 +1925,30 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   estimate to drop. Presentation's `AppExitEvalTests` failed once or twice under a loaded full run and passed in isolation
   three times (timing, not wording).
 
+- 2026-12-11: M3-33 written (Core + Hosting + Presentation + App; box left unticked; Windows captures not run yet). Engine:
+  `FixPlannerSession` (the `write_fix` tool) proposes a small fix for the held feature into `state/<spec>.fixplan.json`
+  (draft, explanation, what it looked at, tasks, changes asked for, spend); the planner's spend goes to the feature's spend log
+  (`fix_planner`). `DeliveryRunner.ApproveFix` takes the project slot first (refused with `another_feature_active` /
+  `lock_held` while another feature is active, nothing changed), then the feature's run lock, and in idempotent steps:
+  commits the fix's task files on the feature's branch (`fix(<spec>): ...`, compare-and-swap of its tip), writes them into
+  its `tasks/`, and in one state save adds their task states with approval hashes, records the round (`SpecState.Fixes`),
+  re-arms the final check (`FixPlanned`), drops the held hand-off and reopens the feature. The next run builds and reviews
+  the fix tasks like any other, then the final check runs again on every goal; a passing one is delivered through the
+  existing hand-off (base-branch rule unchanged), a failing one is held again and says why. Kill points between the steps
+  resume to the same round. Hosting: `FixService.PlanAsync` / `Approve`. Presentation: `HoldFacts` (one source for the goal
+  box: unmet criteria, else the `G1:` lines), `HoldDisplay` panels for Delivery, Final check and Needs you; the manual Git
+  command, the "Run it in" row and the code line are gone from held pages; "On hold" badge, no success glyph, no Proven;
+  `held_not_checked` offers Check again (primary) and "Use another AI service" (Settings), never Plan the fix. Needs you:
+  "A goal was not met · <feature>" / "The final check did not run · <feature>". `FixViewModel` / `FixReader` / `FixDisplay`
+  for the fix conversation (context card, explanation, Done when = unmet goals + "Everything that worked before still
+  works", tasks that build on the finished work, spend tiles without an estimate, Guided | Autonomous with M3-24's consent);
+  approving kicks the run. Title-bar chip "Planning a fix $spent / $limit" (spent only without a limit). App: `HoldPanelView`,
+  `FixView` on the Conversation page while the fix is open, scenes `held-plan-fix-1..5` (all dark, 1 light too). The CLI
+  is unchanged: the engine's command surface did not change.
+
 ## Decision Log
+
+- 2026-12-11 — **M3-33 Done** (gate at 90231e9 after merging M3-35; review approved after 2 rounds plus a merge check; ci/M3-33c and ci/M3-33d green on both OSes, one known CheckEvaluator flake rerun). Follow-ups: no test for `fix_spend_unknown`; a hand-placed task file with no task state is now removed at the next fix approval without being named — name removed files in the round; `CodeOpen` not reset on a new message; `NeedsYouText.Held/HeldBody(branch)` still name the branch (unreachable today) — remove; frame-3 elapsed time and the "fix still failed" / Check again row have no mockup (TO CONFIRM WITH THE OWNER at the full test); CLI `HeldLine` still prints a Git command.
 
 - 2026-12-11 — **M3-35 Done** (gate at 88fccda, review approved after 2 rounds; ci/M3-35b and ci/M3-35c green on both OSes). Follow-ups: B6 engine reason text still only behind Show details (M3-36); CheckoutDirty "commit" words (M3-36); layout changes without a new mockup (two intake tiles, no cost column, folded commands, codes under their sentence) TO CONFIRM WITH THE OWNER at the full test; no test for the intake Large flag without an AI service.
 
@@ -2596,6 +2619,33 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   (M3-38); the same file changed by the person and the AI is resolved with Join both / Keep mine / Keep the AI's,
   nothing lost, final check again, asked in every mode including Autonomous (M3-39); the M3-33 mockups are approved without the Git command. This revokes
   the earlier allowance for planner estimates. The intake's $2.00 cap goes with the estimates (no limit by default).
+- 2026-12-11 (M3-33, executor): fix tasks join the held feature itself, never a new feature: committed on its branch,
+  added to its `tasks/` and state, the final check re-armed on all goals. The reopened feature holds the project slot like
+  any active one, so Approve fix is refused (nothing changed) while another feature is active; the fix stays proposed.
+- 2026-12-11 (M3-33, executor): the manual Git command is removed from held pages entirely, not moved behind details
+  (owner: abstract Git away). "Your main code" stays the wording whatever the base branch is called.
+- 2026-12-11 (M3-33, executor): deviations from the mockups: frame 3's "· 18 s" after "what it looked at" is dropped (no
+  clock is saved for the planner's turn); frame 2 quotes the reviewer's words verbatim where the mockup paraphrased; frame 5's
+  spend in the fixture differs from the mockup's figure. A planned fix that still did not meet the goal reads "The fix you
+  approved did not solve it" (no mockup for that case).
+- 2026-12-11 (M3-33, executor): the "Planning a fix" chip shows while the fix conversation is open on a held feature, not
+  yet approved, and no feature is active (an active lane's chip wins). The fix panel never shows an estimate: only "Spent on
+  this feature", the limit when one is set, and the extra know-how.
+- 2026-12-11 (M3-33, executor, FOR THE REVIEWER): the M2-05 N-02 guard (`GitArchitectureTests.Sources_CreateFileCommitsOnlyInPlanApproval`:
+  only plan approval builds commits through `GitFileCommit.Create`) now also allows `DeliveryRunner.Fix.cs`. Approving a
+  fix is the same act as approving a plan (approved task files committed on the feature's branch, compare-and-swap of its
+  tip, crash-safe), so it uses the same commit builder instead of a second way to write commits.
+- 2026-12-11 (M3-33 review, CHANGES_REQUESTED, fixed): F-01 an approved round is spent once the feature is held again
+  (the reader shows it as approved only while the feature is not held; `ApproveFix` returns the round only before the
+  plan is marked or while the feature is being built, else `fix_not_planned`), so Plan the fix starts round N + 1.
+  F-02 a task file with no task state is the leftover of an interrupted approval: `FixFeature` keeps it out of the ids,
+  the dependencies and the brief, and the next approval removes it from `tasks/` and from the branch (the same commit
+  builder, now able to remove paths, with the compare-and-swap of the tip; `GitFileCommit.Holds` makes the step
+  idempotent). Leftovers are removed at approval, not when planning, so the planner stays read-only. F-03 Check again on a
+  held page is announced in the held card (LiveAnnouncer). F-04 the fix conversation's code is behind Show details. Also:
+  Approve fix names the draft shown (`FixDraft.Fingerprint`; a changed one is refused with `fix_draft_changed`); planning
+  stopped by the limit says so; with a limit, an unreadable spend log refuses the planning (`fix_spend_unknown`) instead
+  of allowing the whole limit; frame 2's "on its own" only when the mode confirmed the automatic fix.
 - 2026-12-11 (M3-35): a large project is decided by file count alone (over 5,000 files); with no estimate, a token budget
   per part had no meaning. The intake runs with no spending limit unless the person set one; the agent loop's finite step
   bound per role is what ends a runaway analysis.

@@ -5,6 +5,9 @@
   tiles, each task with its spend, and M3-27's "No price found" line wherever spend shows. When main could not move: why in
   plain words, the files in the way, Check again and Open folder; the exact command and its folder with Copy behind details.
   Never a stash. Borders and panels carry no Narrator names (no automation peer): their texts are read in order.
+  M3-33 (gap3/HeldPlanFix 1 and 5): a feature on hold has the "On hold" badge, no success glyph, no Proven badge, no Open the
+  report on its card, and its own panel: the goal and what the reviewer saw, Plan the fix and Open the report; when the final
+  check could not run, Check again and "Use another AI service". No command, no folder, no code.
 -->
 <UserControl
     x:Class="Kodemancer.App.Views.DeliveryView"
@@ -32,11 +35,14 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" Visibility="{x:Bind local:Ui.Show(Delivered)}" />
                 <Ellipse Width="11" Height="11" StrokeThickness="1.2" Stroke="{ThemeResource KmTextMutedBrush}" Visibility="{x:Bind local:Ui.Hide(Delivered)}" />
                 <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" TextTrimming="CharacterEllipsis" Text="{x:Bind Title}" AutomationProperties.Name="{x:Bind AutomationName}" />
-                <TextBlock Grid.Column="2" Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind local:Ui.Text(Usd)}"
+                <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmWarningBrush}" Text="{x:Bind Note}"
+                           Visibility="{x:Bind local:Ui.Show(HasNote)}" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock Grid.Column="3" Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind local:Ui.Text(Usd)}"
                            AutomationProperties.AccessibilityView="Raw" />
             </Grid>
         </DataTemplate>
@@ -148,6 +154,8 @@
                         <Grid>
                             <Rectangle x:Name="DeliverySweep" Height="2" VerticalAlignment="Top" Margin="8,0,8,0" Fill="{ThemeResource KmSuccessBrush}" Opacity="0"
                                        AutomationProperties.AccessibilityView="Raw" />
+                            <Rectangle Height="2" VerticalAlignment="Top" Margin="8,0,8,0" Fill="{ThemeResource KmWarningBrush}"
+                                       Visibility="{x:Bind local:Ui.DeliveryHeld(ViewModel.Delivery), Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" />
                             <StackPanel Padding="18,16,18,16" Spacing="14">
                                 <Grid ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
@@ -155,7 +163,9 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <FontIcon Style="{StaticResource KmIconStyle}" FontSize="16" Glyph="&#xE8D7;" Foreground="{ThemeResource KmSuccessBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
-                                              AutomationProperties.AccessibilityView="Raw" />
+                                              Visibility="{x:Bind local:Ui.DeliveryNotHeld(ViewModel.Delivery), Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" />
+                                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="16" Glyph="&#xE769;" Foreground="{ThemeResource KmWarningBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                                              Visibility="{x:Bind local:Ui.DeliveryHeld(ViewModel.Delivery), Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" />
                                     <StackPanel Grid.Column="1" Spacing="4">
                                         <StackPanel Orientation="Horizontal" Spacing="10">
                                             <TextBlock x:Name="Headline" Style="{StaticResource KmSectionTitleStyle}" FontSize="16" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2"
@@ -163,6 +173,10 @@
                                             <Border x:Name="ProvenBadge" Padding="6,1,6,1" CornerRadius="4" VerticalAlignment="Center" Background="{ThemeResource KmSuccessSubtleBrush}"
                                                     Visibility="{x:Bind local:Ui.DeliveryProven(ViewModel.Delivery), Mode=OneWay}">
                                                 <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource KmSuccessBrush}" Text="{x:Bind finish:FinishText.Proven}" />
+                                            </Border>
+                                            <Border x:Name="OnHoldBadge" Padding="6,1,6,1" CornerRadius="4" VerticalAlignment="Center" Background="{ThemeResource KmWarningSubtleBrush}"
+                                                    Visibility="{x:Bind local:Ui.DeliveryHeld(ViewModel.Delivery), Mode=OneWay}">
+                                                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource KmWarningBrush}" Text="{x:Bind finish:FinishText.OnHold}" />
                                             </Border>
                                         </StackPanel>
                                         <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.Delivery.Lede, Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Delivery.Lede), Mode=OneWay}" />
@@ -188,7 +202,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Button x:Name="OpenReportButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.GoToReportCommand}"
-                                            AutomationProperties.Name="{x:Bind finish:FinishText.OpenTheReport}">
+                                            AutomationProperties.Name="{x:Bind finish:FinishText.OpenTheReport}" Visibility="{x:Bind local:Ui.DeliveryNotHeld(ViewModel.Delivery), Mode=OneWay}">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE8A5;" />
                                             <TextBlock Text="{x:Bind finish:FinishText.OpenTheReport}" />
@@ -301,6 +315,43 @@
                                 <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind ViewModel.Delivery.Code, Mode=OneWay}" />
                                 <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind ViewModel.CheckCode, Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.CheckCode), Mode=OneWay}" />
                                 <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind ViewModel.CopyCode, Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.CopyCode), Mode=OneWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <!-- M3-33: the feature is on hold (gap3/HeldPlanFix 1 and 5): why, the goal, Plan the fix; or Check again. -->
+                    <Border x:Name="HeldCard" Grid.Column="1" Padding="18,16,18,16" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmWarningBrush}" VerticalAlignment="Top"
+                            Visibility="{x:Bind local:Ui.DeliveryHeld(ViewModel.Delivery), Mode=OneWay}">
+                        <StackPanel Spacing="14">
+                            <local:HoldPanelView Hold="{x:Bind local:Ui.DeliveryHold(ViewModel.Delivery), Mode=OneWay}" />
+                            <TextBlock x:Name="HeldOutcomeText" Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                       Text="{x:Bind ViewModel.CheckOutcome, Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.CheckOutcome), Mode=OneWay}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Ui.HoldPlans(ViewModel.Delivery.Hold), Mode=OneWay}">
+                                <Button x:Name="PlanFixButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.GoToPlanFixCommand}"
+                                        AutomationProperties.Name="{x:Bind finish:FinishText.PlanTheFix}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE945;" />
+                                        <TextBlock Text="{x:Bind finish:FinishText.PlanTheFix}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.GoToReportCommand}" AutomationProperties.Name="{x:Bind finish:FinishText.OpenTheReport}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE8A5;" />
+                                        <TextBlock Text="{x:Bind finish:FinishText.OpenTheReport}" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="12" Visibility="{x:Bind local:Ui.HoldChecks(ViewModel.Delivery.Hold), Mode=OneWay}">
+                                <Button x:Name="HeldCheckAgainButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.CheckAgainCommand}"
+                                        AutomationProperties.Name="{x:Bind ViewModel.CheckAgainText, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE72C;" />
+                                        <TextBlock Text="{x:Bind ViewModel.CheckAgainText, Mode=OneWay}" />
+                                    </StackPanel>
+                                </Button>
+                                <HyperlinkButton Padding="0" VerticalAlignment="Center" Command="{x:Bind ViewModel.GoToSettingsCommand}"
+                                                 AutomationProperties.Name="{x:Bind finish:FinishText.UseAnotherService}">
+                                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind finish:FinishText.UseAnotherService}" />
+                                </HyperlinkButton>
                             </StackPanel>
                         </StackPanel>
                     </Border>

@@ -25,7 +25,13 @@ public sealed record ProjectView(string Name, string Root, ProjectPhase Phase, P
 
     /// <summary>M3-28: the app hosts runs (a command-line run is then named as such on the lane).</summary>
     public bool HostsRuns { get; init; }
+
+    /// <summary>M3-33: a fix is being planned for a held feature (the fix conversation is open on it, not approved yet).</summary>
+    public FixingChip? Fixing { get; init; }
 }
+
+/// <summary>M3-33: what the title bar shows while a fix is planned: everything spent on the feature, and its limit when set.</summary>
+public sealed record FixingChip(decimal? SpentUsd, decimal? CapUsd);
 
 public enum ChipKind
 {
@@ -99,6 +105,14 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
                 NoPriceTip = NoPriceTipOf(lane),
             };
         }
+        // M3-33: "Planning a fix $5.08 / $15.00" (no limit: the spent amount alone) while no feature is active.
+        if (project.Fixing is { } fixing)
+            return new(ChipKind.Live, Fix.FixText.PlanningAFix, fixing.SpentUsd is { } spent
+                ? fixing.CapUsd is { } limit ? ShellText.Usd(spent) + " / " + ShellText.Usd(limit) : ShellText.Usd(spent) : null,
+                fixing is { SpentUsd: { } s, CapUsd: { } c and > 0 } ? Math.Clamp((double)(s / c), 0, 1) : null)
+            {
+                Warn = fixing is { SpentUsd: { } w, CapUsd: { } l and > 0 } && BoardDisplay.Warns((double)(w / l)),
+            };
         return project.StateProblem is { } problem
             ? new(ChipKind.Error, ShellText.FeatureCantBeRead, null, null)
             : new(ChipKind.Plain, ShellText.NoActiveFeature, null, null);

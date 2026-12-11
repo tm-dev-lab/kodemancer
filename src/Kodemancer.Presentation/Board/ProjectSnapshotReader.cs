@@ -240,7 +240,11 @@ public static class ProjectSnapshotReader
             if (StillHeld(git, s.SpecId, state.BaseBranch))
                 items.Add(new NeedsYouItem(s.SpecId, null, null, state.Handoff!.Code)
                 {
-                    Facts = new WaitFacts(s.Folder!.Spec.Title, state.Handoff.Detail, state.Handoff.At, null) { BaseBranch = state.BaseBranch },
+                    Facts = new WaitFacts(s.Folder!.Spec.Title, state.Handoff.Detail, state.Handoff.At, null)
+                    {
+                        BaseBranch = state.BaseBranch,
+                        Hold = Finish.HoldFacts.Of(state.Handoff.Code, state.Final, s.Folder.Spec.GlobalCriteria, state.Tasks.Count, state.Fixes.Count),
+                    },
                 });
         }
         return items;

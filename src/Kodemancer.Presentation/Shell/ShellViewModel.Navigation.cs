@@ -31,6 +31,7 @@ public sealed partial class ShellViewModel
             _ when Board.ErrorCard is not null => "board:error",
             _ => Board.ShowNoFeature ? "board:no-feature" : "board:content",
         },
+        ShellPage.Conversation when FixPlan.IsOpen => "conversation:fix-" + FixPlan.Scene, // M3-33
         ShellPage.Conversation => "conversation:" + Conversation.Scene,
         ShellPage.Settings => SettingsScene,
         ShellPage.NeedsYou => "needs-you:" + Waits.Word,

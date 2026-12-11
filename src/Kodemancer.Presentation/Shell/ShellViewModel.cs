@@ -99,6 +99,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         SetUpRuns();
         SetUpNeedsYou();
         SetUpFinish();
+        SetUpFix(); // M3-33
         SetUpHostSetup(); // M3-11
         SyncPlanning();
         Chip = TitleChip.None;
@@ -153,7 +154,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public bool HasProject => Project is not null;
 
     /// <summary>A dialog covers the page (S3b, or M3-24's consent): only Esc acts, and focus stays inside it.</summary>
-    public bool IsModalOpen => Start.IsCreateGitOpen || Board.Consent.IsOpen || Conversation.Consent.IsOpen || SettingsConsentOpen
+    public bool IsModalOpen => Start.IsCreateGitOpen || Board.Consent.IsOpen || Conversation.Consent.IsOpen || FixPlan.Consent.IsOpen || SettingsConsentOpen
         || CloseRunning.IsOpen;
 
     /// <summary>The title bar's second word: the project name, or "No project open" (S1).</summary>
@@ -243,7 +244,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         project = WithLiveSpend(WithRun(project));
         Project = project;
         Pause = PauseControl.For(project);
-        Chip = TitleChip.For(project);
+        Chip = TitleChip.For(project is null ? null : project with { Fixing = Fixing() }); // M3-33: "Planning a fix"
         Waits.Apply(project, _runs.Approvals);
         NeedsYou = NeedsYouSummary.For(project, Waits.Items); // M3-10: one list for the badge, the card and the header
         FollowIntake(project); // M3-23: before the Board, whose header it may set
@@ -253,7 +254,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Finish.Follow(project?.Root, project?.Snapshot); // M3-13
         FollowHostSetup(); // M3-11
         if (project is null)
+        {
             NewFeature.Close();
+            FixPlan.Close();
+        }
         OnPropertyChanged(nameof(SceneState));
     }
 

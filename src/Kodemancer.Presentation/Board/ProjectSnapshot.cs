@@ -226,6 +226,9 @@ public sealed record WaitFacts(string TaskTitle, string? Detail, DateTimeOffset?
     /// <summary>M3-13 review round 2: a held feature's base branch (the one it was kept off); null when unknown.</summary>
     public string? BaseBranch { get; init; }
 
+    /// <summary>M3-33: why a held feature is on hold (the goals not met and what the reviewer saw); null for any other wait.</summary>
+    public Finish.HoldFacts? Hold { get; init; }
+
     /// <summary>M3-11: the host setup the task waits for, as stored (redacted, M2-15 F-03); null for any other wait.</summary>
     public HostSetupRequest? HostSetup { get; init; }
 

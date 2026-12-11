@@ -92,11 +92,8 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
                 Body = facts?.HostSetup is { } setup ? HostSetupText.NeedLine(setup.What) : string.Empty;
                 Primary = new WaitChoice(OpenSetupOption, HostSetupText.PageTitle, false);
                 break;
-            case WaitKind.Held: // M3-13 review round 2: nothing to answer; the way to the report and the final check
-                Title = item.Title;
-                Body = NeedsYouText.HeldBody(facts?.BaseBranch ?? "main", item.Item?.Code == HandoffCodes.HeldNotChecked);
-                Primary = new WaitChoice(OpenReportOption, NeedsYouText.HeldOpenReport, false);
-                Secondary = new WaitChoice(SeeCheckOption, NeedsYouText.HeldSeeCheck, false);
+            case WaitKind.Held: // M3-33 (gap3/HeldPlanFix 4): Plan the fix, or Check again when the check could not run
+                (Title, Body, Primary, Secondary) = HeldChoices(item);
                 break;
             default:
                 Title = item.Title;
@@ -260,7 +257,7 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
     {
         if (choice is null || !CanAct())
             return Task.CompletedTask;
-        if (choice.Option is OpenReportOption or SeeCheckOption)
+        if (choice.Option is OpenReportOption or SeeCheckOption or PlanFixOption or CheckFinalOption or SettingsOption)
         {
             OpenPage?.Invoke(Item.SpecId, choice.Option);
             return Task.CompletedTask;

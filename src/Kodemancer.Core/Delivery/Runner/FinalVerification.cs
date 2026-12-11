@@ -48,9 +48,13 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         if (final?.Status is FinalVerificationStatus.FixProposed)
             return NeedsFix(final, completed);
         // M3-13: a check that could not run holds the work off the base branch, so the next run checks again (no verdict to keep).
-        if (final?.Status is not (null or FinalVerificationStatus.FixConfirmed or FinalVerificationStatus.Unavailable))
+        // M3-33: an approved planned fix re-arms the check (FixPlanned) like a confirmed fix task does.
+        if (final?.Status is not (null or FinalVerificationStatus.FixConfirmed or FinalVerificationStatus.FixPlanned or FinalVerificationStatus.Unavailable))
             return Report(completed, final!);
-        var fixDelivered = final is { Status: FinalVerificationStatus.FixConfirmed } or { Status: FinalVerificationStatus.Unavailable, Fix: not null, ConfirmedBy: not null };
+        // M3-33: after a planned fix (durable in the state), a failure holds the feature: no automatic fix task is proposed again.
+        var fixDelivered = final is { Status: FinalVerificationStatus.FixConfirmed or FinalVerificationStatus.FixPlanned }
+            or { Status: FinalVerificationStatus.Unavailable, Fix: not null, ConfirmedBy: not null }
+            || state.State.Fixes.Count > 0;
         var (verdict, budget) = await VerifyAsync().ConfigureAwait(false);
         if (_cancelled || ct.IsCancellationRequested)
         {

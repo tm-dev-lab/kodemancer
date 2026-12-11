@@ -115,6 +115,7 @@ public static class NeedsYouList
             NeedsYouKind.ExternalEdit => (WaitKind.Other, NeedsYouText.FilesChangedOutside, "Files changed outside"),
             NeedsYouKind.Acceptance => (WaitKind.Other, NeedsYouText.OkToDeliver, "Accept and deliver"),
             null when item.Code == RunnerCodes.FinalFixProposed => (WaitKind.Other, NeedsYouText.FinalFix, "Final fix"),
+            null when IsHeld(item) && facts?.Hold is { } hold => (WaitKind.Held, Finish.FinishText.HoldRow(hold), Finish.FinishText.HoldNav(hold)), // M3-33
             null when IsHeld(item) =>
                 (WaitKind.Held, NeedsYouText.Held(facts?.BaseBranch ?? "main"), NeedsYouText.NavHeld),
             _ => (WaitKind.Stuck, NeedsYouText.Stuck(Rejected(facts)), NeedsYouText.NavStuck),

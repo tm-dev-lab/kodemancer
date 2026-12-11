@@ -33,7 +33,11 @@ public sealed record Tile(string Value, string Caption)
 }
 
 /// <summary>One delivered task: its title and spend ("$0.92"; none when unknown); its SHA behind details.</summary>
-public sealed record DeliveredRow(string Title, string? Usd, bool Delivered, string AutomationName);
+/// <param name="Note">M3-33: a fix task that finished while the feature stays on hold: "finished, but the goal is still not met".</param>
+public sealed record DeliveredRow(string Title, string? Usd, bool Delivered, string AutomationName, string Note = "")
+{
+    public bool HasNote => Note.Length > 0;
+}
 
 /// <summary>"T01 · 3f2a9c1 · Turn each invoice into a CSV row" behind "Show details · commits and branches".</summary>
 public sealed record CommitRow(string TaskId, string Sha, string Title);
@@ -61,8 +65,8 @@ public sealed record DeliveryPage(
     string Title,
     string Body)
 {
-    /// <summary>The fallback card shows: left as it was, or held.</summary>
-    public bool IsLeftAsIs => Stage is DeliveryStage.LeftAsIs or DeliveryStage.Held;
+    /// <summary>The fallback card shows: the branch was left as it was (M3-33: a held feature has its own panel, <see cref="Hold"/>).</summary>
+    public bool IsLeftAsIs => Stage == DeliveryStage.LeftAsIs;
 
     /// <summary>
     /// Check again helps when something stood in the way, and (review round 2) when the final check could not run: then it runs
@@ -90,6 +94,14 @@ public sealed record DeliveryPage(
 
     /// <summary>The Putting card's "Moving &lt;branch&gt; forward" step.</summary>
     public string MovingStep { get; init; } = string.Empty;
+
+    /// <summary>
+    /// M3-33 (gap3/HeldPlanFix 1 and 5): the feature is on hold: the "On hold" badge, no success icon, no Proven badge, no Open the
+    /// report on the feature's card (the held panel has it beside Plan the fix), and the held panel in place of the fallback card.
+    /// </summary>
+    public HoldPanel? Hold { get; init; }
+
+    public bool IsHeld => Hold is not null;
 }
 
 /// <summary>M3-13: the Delivery page from the facts. Pure; the hand-off's detail text (which may suggest a stash) never reaches it.</summary>
@@ -109,15 +121,21 @@ public static class DeliveryDisplay
         var headline = stage switch
         {
             DeliveryStage.Delivered => FinishText.InYourProject(facts.Title),
-            DeliveryStage.Held => FinishText.NotOnYourBranch(facts.Title, branch),
+            DeliveryStage.Held => FinishText.IsOnHold(facts.Title),
             _ => FinishText.IsFinished(facts.Title),
         };
-        // M3-35 (B19): the push sentence lives only in the report.
-        var lede = stage == DeliveryStage.Delivered && handoff!.Code == Core.Delivery.Runner.HandoffCodes.AdvancedCheckout
-            ? FinishText.FolderUpdated : string.Empty;
+        // M3-35 (B19): the push sentence lives only in the report. M3-33: a held feature's lede is its plain reason.
+        var lede = stage switch
+        {
+            DeliveryStage.Delivered when handoff!.Code == Core.Delivery.Runner.HandoffCodes.AdvancedCheckout => FinishText.FolderUpdated,
+            DeliveryStage.Held when facts.Hold is { } held => FinishText.HoldLede(held),
+            _ => string.Empty,
+        };
         if (facts.NoFinalCheck && stage is DeliveryStage.Delivered or DeliveryStage.LeftAsIs or DeliveryStage.Held)
             lede = (FinishText.NoCheckLede(facts.Goals.Count == 0) + " " + lede).TrimEnd();
-        var left = stage is DeliveryStage.LeftAsIs or DeliveryStage.Held;
+        // M3-33: a held feature shows no command, no folder and no code: Plan the fix replaces "do it yourself".
+        var left = stage == DeliveryStage.LeftAsIs;
+        var hold = stage == DeliveryStage.Held ? facts.Hold : null;
         var reason = left ? HandoffText.Reason(handoff!, branch) : null;
         var integration = WorktreeLayout.IntegrationBranch(facts.SpecId);
         var (title, body) = stage switch
@@ -131,13 +149,14 @@ public static class DeliveryDisplay
             FinishText.WorkOnBranch(integration),
             stage == DeliveryStage.Delivered && handoff!.Tip is { } tip ? FinishText.MainAdvanced(branch, tip, facts.BaseSha) : string.Empty,
             reason, stage == DeliveryStage.LeftAsIs ? handoff!.InTheWay : [], left ? handoff!.Command : null,
-            left ? handoff!.RunIn : null, handoff is { IsDelivered: false } h ? FinishText.Code(h.Code) : string.Empty,
+            left ? handoff!.RunIn : null, left ? FinishText.Code(handoff!.Code) : string.Empty,
             title, body) {
             MovingStep = FinishText.StepMoving,
             UnpricedDetails = UnpricedDetailsOf(facts),
             NoFinalCheck = facts.NoFinalCheck,
             HeldNotChecked = handoff?.Code == Core.Delivery.Runner.HandoffCodes.HeldNotChecked,
             Running = facts.Running,
+            Hold = hold is null ? null : HoldDisplay.Panel(hold, HoldPlace.Delivery, facts.Title),
         };
     }
 
@@ -163,6 +182,8 @@ public static class DeliveryDisplay
         var unjudged = facts.Final is null || FinalJudgement.Unjudged(facts);
         var met = unjudged ? 0 : goals - facts.Goals.Count(g => !Met(facts.Final!, g));
         var left = facts.Tasks.Count - facts.DeliveredCount + (goals - met);
+        var leftTile = facts.Hold is { } hold && facts.DeliveredCount == facts.Tasks.Count
+            ? new Tile(FinishText.HoldLeft(hold), FinishText.LeftToDo) : new Tile(LeftWord(left), FinishText.LeftToDo);
         var goalsTile = !unjudged ? new Tile(FinishText.OfTotal(met, goals), FinishText.GoalsMet)
             : new Tile(FinishText.NotCheckedWord, facts.Final?.Status == FinalVerificationStatus.Unavailable ? FinishText.GoalsNotCheckedNoRun : FinishText.GoalsNotChecked);
         return
@@ -170,7 +191,7 @@ public static class DeliveryDisplay
             new(FinishText.OfTotal(facts.DeliveredCount, facts.Tasks.Count), FinishText.TasksFinished),
             facts.Final is null ? new(FinishText.OfTotal(0, goals), FinishText.GoalsMet) : goalsTile,
             Spend(facts),
-            new(LeftWord(left), FinishText.LeftToDo),
+            leftTile,
         ];
     }
 
@@ -188,11 +209,18 @@ public static class DeliveryDisplay
             ? judged.Status == FinalCriterionStatus.Met
             : !final.Unmet.Concat(final.Pending).Any(u => u.StartsWith(goal.Ref + ":", StringComparison.Ordinal));
 
-    private static List<DeliveredRow> Rows(FinishFacts facts) => facts.Tasks.Select(t =>
+    private static List<DeliveredRow> Rows(FinishFacts facts)
     {
-        var usd = t.Usd is { } u ? FinishText.Usd(u) : null;
-        return new DeliveredRow(t.Title, usd, t.IsDelivered, string.Join(", ", new[] { t.Title, t.IsDelivered ? FinishText.DeliveredWord : FinishText.NotDeliveredWord, usd }.OfType<string>()));
-    }).ToList();
+        var hold = facts.Hold is { NotChecked: false } h ? h : null;
+        var fixes = facts.FixTaskIds;
+        return facts.Tasks.Select(t =>
+        {
+            var usd = t.Usd is { } u ? FinishText.Usd(u) : null;
+            var note = hold is not null && t.IsDelivered && (t.IsFix || fixes.Contains(t.TaskId)) ? FinishText.FixRowNote(hold) : string.Empty;
+            var name = string.Join(", ", new[] { t.Title, t.IsDelivered ? FinishText.DeliveredWord : FinishText.NotDeliveredWord, note.Length > 0 ? note : null, usd }.OfType<string>());
+            return new DeliveredRow(t.Title, usd, t.IsDelivered, name, note);
+        }).ToList();
+    }
 
     /// <summary>M3-27's line wherever spend shows; M3-35: one plain line on the page (the models are named by <see cref="UnpricedDetailsOf"/>).</summary>
     public static IReadOnlyList<string> Unpriced(FinishFacts facts)

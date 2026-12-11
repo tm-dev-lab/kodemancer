@@ -1,6 +1,7 @@
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Permissions;
 using Kodemancer.Presentation.Board;
+using Kodemancer.Presentation.Finish;
 using Kodemancer.Presentation.Shell;
 using Kodemancer.Presentation.Tests.Board;
 using Kodemancer.Testing.Fakes;
@@ -266,6 +267,50 @@ public sealed class NeedsYouPanelsTests
         Assert.Equal([("012", DecisionPanelViewModel.OpenReportOption), ("012", DecisionPanelViewModel.SeeCheckOption)], opened);
         Assert.Empty(_answers);
         Assert.False(panel.IsResolved);
+    }
+
+    /// <summary>M3-33 (gap3/HeldPlanFix 4): the goal verbatim, what the reviewer saw, Plan the fix (primary) and Open the report.</summary>
+    [Fact]
+    public async Task Held_Frame4_GoalAndReviewerWords_PlanTheFixThenOpenTheReport()
+    {
+        var panel = Decision(AppFixtures.FinalFailed);
+        var opened = new List<(string, string)>();
+        panel.OpenPage += (spec, option) => opened.Add((spec, option));
+
+        Assert.Equal("A feature is on hold: one goal was not met", panel.Item.Title);
+        Assert.Equal("A goal was not met · Export invoices as CSV", panel.Item.Nav);
+        Assert.Equal("Export invoices as CSV is on hold: one goal was not met", panel.Title);
+        Assert.Equal("All 6 tasks are finished, but the final check found that one thing you asked for does not work yet. Kodemancer did not add the feature "
+            + "to your main code. Plan the fix opens a conversation where the AI explains what went wrong and proposes a fix for you to approve.", panel.Body);
+        var hold = panel.Hold!;
+        Assert.Equal("Export invoices as CSV › Final check", hold.Crumb);
+        Assert.Equal("The goal that was not met", hold.GoalsHeading);
+        Assert.Equal("What the reviewer saw: the button opens the file in a new tab; it is never downloaded.", Assert.Single(hold.Goals).Saw);
+        Assert.Equal(("Plan the fix", "Open the report", false), (panel.PrimaryText, panel.SecondaryText, panel.SecondaryIsLink));
+        await panel.PrimaryActionCommand.ExecuteAsync(null);
+        await panel.SecondaryActionCommand.ExecuteAsync(null);
+
+        Assert.Equal([("012", DecisionPanelViewModel.PlanFixOption), ("012", DecisionPanelViewModel.OpenReportOption)], opened);
+        Assert.Empty(_answers);
+        Assert.DoesNotContain("git", panel.Body, StringComparison.Ordinal);
+    }
+
+    /// <summary>M3-33: the final check did not run: Check again (primary), the quiet "Use another AI service" link, no Plan the fix.</summary>
+    [Fact]
+    public async Task Held_NotChecked_CheckAgainAndAnotherService_NoPlanTheFix()
+    {
+        var panel = Decision(AppFixtures.FinalNotRun);
+        var opened = new List<(string, string)>();
+        panel.OpenPage += (spec, option) => opened.Add((spec, option));
+
+        Assert.Equal("The final check did not run · Export invoices as CSV", panel.Item.Nav);
+        Assert.Equal("Export invoices as CSV is on hold: the final check did not run", panel.Title);
+        Assert.Equal(FinishText.NothingToFixYet, panel.Hold!.Info);
+        Assert.Equal(("Check again", "Use another AI service", true), (panel.PrimaryText, panel.SecondaryText, panel.SecondaryIsLink));
+        await panel.PrimaryActionCommand.ExecuteAsync(null);
+        await panel.SecondaryActionCommand.ExecuteAsync(null);
+
+        Assert.Equal([("012", DecisionPanelViewModel.CheckFinalOption), ("012", DecisionPanelViewModel.SettingsOption)], opened);
     }
 
     [Fact]

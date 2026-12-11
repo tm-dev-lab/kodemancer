@@ -57,6 +57,15 @@ public sealed record FinishFacts(
     /// <summary>How many tasks needed another try.</summary>
     public int Retried { get; init; }
 
+    /// <summary>M3-33: the fixes the person approved for this feature after it was held, in order (their tasks are planned tasks).</summary>
+    public IReadOnlyList<FixRound> Fixes { get; init; } = [];
+
+    /// <summary>M3-33: why the feature is on hold; null unless its hand-off held it.</summary>
+    public HoldFacts? Hold => HoldFacts.Of(Handoff?.Code, Final, Goals, Tasks.Count, Fixes.Count);
+
+    /// <summary>M3-33: the tasks of the approved fixes.</summary>
+    public IReadOnlySet<string> FixTaskIds => Fixes.SelectMany(r => r.TaskIds).ToHashSet(StringComparer.Ordinal);
+
     /// <summary>The planned tasks (the final-fix task apart).</summary>
     public IReadOnlyList<FinishTask> Planned => Tasks.Where(t => !t.IsFix).ToList();
 
@@ -78,7 +87,7 @@ public sealed record FinishFacts(
 
     /// <summary>A plain identity of what is drawn: a reload whose signature is the same redraws nothing.</summary>
     public string Signature => string.Join('|', Status, Running, Final?.Status, Final?.At, Final?.ConfirmedBy, Handoff?.Code, Handoff?.At,
-        string.Join(',', Tasks.Select(t => t.TaskId + ":" + t.Status + ":" + t.Commit + ":" + t.Tries)), Usd, CapUsd,
+        string.Join(',', Tasks.Select(t => t.TaskId + ":" + t.Status + ":" + t.Commit + ":" + t.Tries)), Usd, CapUsd, Fixes.Count,
         string.Join(',', Unpriced.Select(u => u.Connection + "/" + u.Model + (u.Partly ? "~" : string.Empty))));
 }
 

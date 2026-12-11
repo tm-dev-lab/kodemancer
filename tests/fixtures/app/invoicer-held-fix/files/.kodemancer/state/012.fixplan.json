@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "spec_id": "012",
+  "round": 1,
+  "changes": [],
+  "turns": 3,
+  "draft": {
+    "title": "Make the Export button download the file",
+    "explanation": "The Export button is a plain link to the export. When you click it, the browser opens the file in a new tab and shows it, because nothing tells the browser that the file is meant to be saved.\n\nThe fix Kodemancer tried on its own after the final check changed the button's wording only, so the goal was still not met.\n\nWhat I propose is small. The server marks the file as a download called invoices.csv, and the button saves it instead of opening a tab. A new test clicks the button and checks that the file is saved.",
+    "looked_at": "Read the Export button, the export on the server and the first fix",
+    "tasks": [
+      {
+        "task_id": "T07",
+        "content": "---\nid: T07\ntitle: \"Save the file when the Export button is clicked\"\ndepends_on: [\"T01\", \"T02\", \"T03\", \"T04\", \"T05\"]\nscope: [\"src/routes/export.*\", \"web/src/InvoiceList.*\"]\ntier: normal\nskills: []\nproof: [\"npm test -- web/src/InvoiceList.test.tsx\"]\ncovers: [\"G3\"]\n---\n## Objective\nThe server marks the export as a download called invoices.csv, and the Export button saves it instead of opening a tab.\n## Acceptance Criteria\n1. Clicking the Export button saves invoices.csv; no new tab opens.\n2. A test clicks the button and checks that the file is saved.\n"
+      }
+    ]
+  },
+  "usd": 0.21,
+  "approved": false
+}

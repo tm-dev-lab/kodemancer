@@ -89,6 +89,11 @@ public sealed record FinalCheckPage(
 {
     public bool HasFix => Fix is not null;
 
+    /// <summary>M3-33 (gap3/HeldPlanFix 2): the feature is on hold: this panel, with Plan the fix, replaces the outcome card.</summary>
+    public HoldPanel? Hold { get; init; }
+
+    public bool IsHeld => Hold is not null;
+
     public bool AllMet => Stage == FinalCheckStage.Checked && Fix is null;
 }
 
@@ -134,7 +139,10 @@ public static class FinalCheckDisplay
             notMet > 0 || unjudged, unjudged ? (notRun ? FinishText.GoalsCaptionNotRun : FinishText.GoalsCaptionTestFailed) : FinishText.GoalsCaption(goals.Count - notMet, goals.Count), goals, testsLine, proofFailed,
             rerunTitle, rerun, FinishText.Progress(done, rerun.Count), Header(facts), ProofRows(facts),
             facts.ReviewerModel is { } m ? FinishText.ReviewedBy(m) : string.Empty, stage == FinalCheckStage.Checked ? Fix(facts) : null,
-            outcomeTitle, outcomeBody);
+            outcomeTitle, outcomeBody)
+        {
+            Hold = facts.Hold is { } hold && stage is not (FinalCheckStage.Rerunning or FinalCheckStage.NotYet) ? HoldDisplay.Panel(hold, HoldPlace.FinalCheck, facts.Title) : null,
+        };
     }
 
     public static FinalCheckStage StageOf(FinishFacts facts)
@@ -149,6 +157,10 @@ public static class FinalCheckDisplay
             FinalVerificationStatus.Unavailable when facts.Running => FinalCheckStage.Rerunning,
             FinalVerificationStatus.Unavailable => FinalCheckStage.NotRun,
             FinalVerificationStatus.Failed when final.Fix is not null && final.ConfirmedBy is not null => FinalCheckStage.StillNotMet,
+            // M3-33: after a fix the person approved, a failed check is a second failure too (no automatic fix is made again).
+            FinalVerificationStatus.Failed when facts.Fixes.Count > 0 => FinalCheckStage.StillNotMet,
+            // M3-33: an approved fix re-arms the check: it waits for the fix tasks, then runs again on every goal.
+            FinalVerificationStatus.FixPlanned => facts.AtFinalCheck ? FinalCheckStage.Rerunning : FinalCheckStage.NotYet,
             FinalVerificationStatus.Failed => FinalCheckStage.Declined,
             // A confirmed fix that is delivered is being checked once more (the same verdict stays saved until then).
             FinalVerificationStatus.FixConfirmed when facts.FixTask is { IsDelivered: true } => FinalCheckStage.Rerunning,

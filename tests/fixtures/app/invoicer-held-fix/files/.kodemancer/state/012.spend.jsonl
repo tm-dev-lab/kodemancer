@@ -1,0 +1,10 @@
+{"timestamp":"2026-12-10T09:05:00+00:00","spec":"012","task":null,"role":"planner","connection":"anthropic","model":"claude-opus-4-5","input_tokens":80000,"output_tokens":20000,"usd":0.6}
+{"timestamp":"2026-12-10T09:21:00+00:00","spec":"012","task":"T01","role":"executor","connection":"openai","model":"gpt-5","input_tokens":280000,"output_tokens":22000,"usd":0.7}
+{"timestamp":"2026-12-10T09:24:00+00:00","spec":"012","task":"T01","role":"executor","connection":"google","model":"gemini-2.5-flash","input_tokens":120000,"output_tokens":9000,"usd":0.02}
+{"timestamp":"2026-12-10T09:30:00+00:00","spec":"012","task":"T01","role":"reviewer","connection":"anthropic","model":"claude-opus-4-5","input_tokens":160000,"output_tokens":10000,"usd":0.62}
+{"timestamp":"2026-12-10T10:02:00+00:00","spec":"012","task":"T02","role":"executor","connection":"openai","model":"gpt-5","input_tokens":200000,"output_tokens":16000,"usd":0.55}
+{"timestamp":"2026-12-10T10:04:00+00:00","spec":"012","task":"T02","role":"executor","connection":"google","model":"gemini-2.5-flash","input_tokens":112000,"output_tokens":8000,"usd":0.02}
+{"timestamp":"2026-12-10T10:12:00+00:00","spec":"012","task":"T02","role":"reviewer","connection":"anthropic","model":"claude-opus-4-5","input_tokens":170000,"output_tokens":10000,"usd":0.65}
+{"timestamp":"2026-12-10T13:40:00+00:00","spec":"012","task":"T03","role":"executor","connection":"openai","model":"gpt-5","input_tokens":210000,"output_tokens":14000,"usd":1.52}
+{"timestamp":"2026-12-10T14:01:00+00:00","spec":"012","task":"T03","role":"reviewer","connection":"anthropic","model":"claude-opus-4-5","input_tokens":40000,"output_tokens":2000,"usd":0.19}
+{"timestamp":"2026-12-10T17:05:00+00:00","spec":"012","task":null,"role":"fix_planner","connection":"anthropic","model":"claude-opus-4-5","input_tokens":30000,"output_tokens":4000,"usd":0.21}

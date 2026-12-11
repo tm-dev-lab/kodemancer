@@ -21,6 +21,24 @@ public static class HeldHandoff
         _ => null,
     };
 
+    /// <summary>
+    /// M3-33: the held code for the feature as saved. A feature with a planned fix (<see cref="SpecState.Fixes"/>) is handed off
+    /// only after a final check that passed since: a failed one holds it as not proven, anything else (the fix not checked yet, a
+    /// run without the final check) as not checked. Without a planned fix this is <see cref="CodeFor(FinalVerificationState?)"/>.
+    /// </summary>
+    public static string? CodeForFeature(SpecState spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        if (spec.Fixes.Count == 0)
+            return CodeFor(spec.Final);
+        return spec.Final?.Status switch
+        {
+            FinalVerificationStatus.Passed => null,
+            FinalVerificationStatus.Failed => HandoffCodes.HeldNotProven,
+            _ => HandoffCodes.HeldNotChecked,
+        };
+    }
+
     public static HandoffState Run(GitRepository main, string specId, string? baseBranch, string? baseSha, string code, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(main);

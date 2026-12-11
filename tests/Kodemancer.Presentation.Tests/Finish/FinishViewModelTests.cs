@@ -291,17 +291,42 @@ public sealed class FinishViewModelTests
     }
 
     [Fact]
-    public async Task Held_NoCheckAgain_CommandBehindDetails()
+    public async Task Held_NoCheckAgain_NoCommand_PlanTheFixOpensTheFix()
     {
         using var repo = AppFixtures.FinalFailed();
         using var ui = new QueuedDispatcher();
         var h = new Harness();
         using var vm = await Shown(h, ui, repo, FinishPageKind.Delivery);
+        var planned = new List<string>();
+        vm.PlanFix = planned.Add;
 
         Assert.Equal("delivery:held", vm.DeliveryWord);
         Assert.False(vm.CheckAgainCommand.CanExecute(null));
-        vm.CopyCommandCommand.Execute(null);
-        Assert.Equal(["git switch main; if ($?) { git merge --ff-only kodemancer/012 }"], h.Clipboard.Texts);
+        Assert.Null(vm.Delivery!.Command); // M3-33: the manual command is gone
+        vm.GoToPlanFixCommand.Execute(null);
+        Assert.Equal(["012"], planned);
+    }
+
+    [Fact]
+    public async Task Held_NotChecked_NoPlanTheFix_UseAnotherServiceOpensSettings()
+    {
+        using var repo = AppFixtures.FinalFailed();
+        var state = repo.PathOf(".kodemancer/state/012.json");
+        repo.Write(".kodemancer/state/012.json", File.ReadAllText(state).Replace("\"held_not_proven\"", "\"held_not_checked\"", StringComparison.Ordinal));
+        using var ui = new QueuedDispatcher();
+        var h = new Harness();
+        using var vm = await Shown(h, ui, repo, FinishPageKind.Delivery);
+        var planned = new List<string>();
+        var settings = 0;
+        (vm.PlanFix, vm.OpenSettings) = (planned.Add, () => settings++);
+
+        vm.GoToPlanFixCommand.Execute(null);
+        vm.GoToSettingsCommand.Execute(null);
+
+        Assert.Empty(planned);
+        Assert.Equal(1, settings);
+        Assert.Equal((false, FinishText.NothingToFixYet), (vm.Delivery!.Hold!.CanPlanFix, vm.Delivery.Hold.Info));
+        Assert.True(vm.CheckAgainCommand.CanExecute(null));
     }
 
     /// <summary>Review round 2: held because the check could not run: Check again runs the final check once more (the shell's run).</summary>

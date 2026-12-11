@@ -282,7 +282,7 @@
                         </Border>
 
                         <!-- How the check ended: all met, or a goal still missing (StatesB's error, from the facts). -->
-                        <Border x:Name="OutcomeCard" Style="{StaticResource KmCardStyle}" Padding="18,16,18,14" Visibility="{x:Bind local:Ui.CheckOutcome(ViewModel.FinalCheck), Mode=OneWay}">
+                        <Border x:Name="OutcomeCard" Style="{StaticResource KmCardStyle}" Padding="18,16,18,14" Visibility="{x:Bind local:Ui.CheckOutcomeNotHeld(ViewModel.FinalCheck), Mode=OneWay}">
                             <StackPanel Spacing="10">
                                 <Grid ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
@@ -304,6 +304,46 @@
                                             Command="{x:Bind ViewModel.GoToDeliveryCommand}" Visibility="{x:Bind local:Ui.CheckAllMet(ViewModel.FinalCheck), Mode=OneWay}" />
                                     <Button x:Name="OpenReportButton" Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.GoToReportCommand}"
                                             AutomationProperties.Name="{x:Bind finish:FinishText.OpenTheReport}" Visibility="{x:Bind local:Ui.CheckProblem(ViewModel.FinalCheck), Mode=OneWay}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE8A5;" />
+                                            <TextBlock Text="{x:Bind finish:FinishText.OpenTheReport}" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- M3-33 (gap3/HeldPlanFix 2): still not met after the fixes; the goal, what the reviewer saw, Plan the fix. -->
+                        <Border x:Name="HeldCard" Style="{StaticResource KmCardStyle}" Padding="18,16,18,14" BorderBrush="{ThemeResource KmErrorBrush}"
+                                Visibility="{x:Bind local:Ui.CheckHeld(ViewModel.FinalCheck), Mode=OneWay}">
+                            <StackPanel Spacing="14">
+                                <local:HoldPanelView Hold="{x:Bind local:Ui.CheckHold(ViewModel.FinalCheck), Mode=OneWay}" />
+                                <TextBlock x:Name="HeldOutcomeText" Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                           Text="{x:Bind ViewModel.CheckOutcome, Mode=OneWay}"
+                                           Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.CheckOutcome), Mode=OneWay}" />
+                                <!-- The final check could not run (gap3/HeldPlanFix 5's actions): Check again and the quiet Settings link. -->
+                                <StackPanel Orientation="Horizontal" Spacing="12" Visibility="{x:Bind local:Ui.HoldChecks(ViewModel.FinalCheck.Hold), Mode=OneWay}">
+                                    <Button x:Name="HeldCheckAgainButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.CheckAgainCommand}"
+                                            AutomationProperties.Name="{x:Bind ViewModel.CheckAgainText, Mode=OneWay}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE72C;" />
+                                            <TextBlock Text="{x:Bind ViewModel.CheckAgainText, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <HyperlinkButton Padding="0" VerticalAlignment="Center" Command="{x:Bind ViewModel.GoToSettingsCommand}"
+                                                     AutomationProperties.Name="{x:Bind finish:FinishText.UseAnotherService}">
+                                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind finish:FinishText.UseAnotherService}" />
+                                    </HyperlinkButton>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Ui.HoldPlans(ViewModel.FinalCheck.Hold), Mode=OneWay}">
+                                    <Button x:Name="PlanFixButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.GoToPlanFixCommand}"
+                                            AutomationProperties.Name="{x:Bind finish:FinishText.PlanTheFix}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE945;" />
+                                            <TextBlock Text="{x:Bind finish:FinishText.PlanTheFix}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.GoToReportCommand}" AutomationProperties.Name="{x:Bind finish:FinishText.OpenTheReport}">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE8A5;" />
                                             <TextBlock Text="{x:Bind finish:FinishText.OpenTheReport}" />

@@ -19,7 +19,7 @@ public sealed partial class ShellViewModel
             (request, decision) => _runs.ResolveAsync(request, decision), _services.AnswerWait, _services.ContinueWait))
         {
             OpenQuestions = OpenFeature,
-            OpenHeld = (spec, report) => OpenFinish(report ? ShellPage.Report : ShellPage.FinalCheck, spec), // M3-13 review round 2
+            OpenHeld = OpenHeld, // M3-13 review round 2, M3-33
         };
         Waits.Answered += () =>
         {
@@ -55,5 +55,29 @@ public sealed partial class ShellViewModel
         Navigate(ShellPage.NeedsYou);
         if (Waits.Rows is [var first, ..])
             Waits.Select(first.Key);
+    }
+
+    /// <summary>
+    /// A held feature's choice in Needs you: its report or final check; M3-33's Plan the fix (Conversation on the fix), Check again
+    /// (the final check once more through the app's run, then its page) or "Use another AI service" (Settings).
+    /// </summary>
+    private void OpenHeld(string specId, string option)
+    {
+        switch (option)
+        {
+            case DecisionPanelViewModel.PlanFixOption:
+                OpenFixPlan(specId);
+                break;
+            case DecisionPanelViewModel.CheckFinalOption:
+                // Refused (a run is live, paused): the Delivery page says why with its own Check again.
+                OpenFinish(_runs.CheckFinalAgain(specId) is null ? ShellPage.FinalCheck : ShellPage.Delivery, specId);
+                break;
+            case DecisionPanelViewModel.SettingsOption:
+                Navigate(ShellPage.Settings);
+                break;
+            default:
+                OpenFinish(option == DecisionPanelViewModel.OpenReportOption ? ShellPage.Report : ShellPage.FinalCheck, specId);
+                break;
+        }
     }
 }

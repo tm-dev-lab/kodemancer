@@ -53,6 +53,9 @@ public sealed class DeliveryPaths
     /// <summary>M2-16 planner progress (RPL-036), resumed by the next planning session.</summary>
     public string PlannerFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".planner.json");
 
+    /// <summary>M3-33: the planning of a fix for a held feature (<c>state/&lt;spec&gt;.fixplan.json</c>); its dot keeps it out of every spec-id listing.</summary>
+    public string FixPlanFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".fixplan.json");
+
     /// <summary>
     /// M3-08: the persisted queue order (<c>state/project.queue.json</c>). Dotted like <c>project.runlock</c>: spec ids
     /// cannot contain a dot (<see cref="DeliveryIds"/>), so no spec's state file can be this file, and state listings

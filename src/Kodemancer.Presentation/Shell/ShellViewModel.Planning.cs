@@ -10,8 +10,9 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void SyncPlanning()
     {
-        NewFeature.PlannerBusy = Conversation.IsBusy;
-        Board.SetPlanning(_services.Connections.Count() == 0, Conversation.IsBusy);
+        var busy = Conversation.IsBusy || FixPlan.IsBusy; // M3-33: a fix being planned is a plan too
+        NewFeature.PlannerBusy = busy;
+        Board.SetPlanning(_services.Connections.Count() == 0, busy);
     }
 
     /// <summary>New feature (the Board's button, Ctrl+N, Conversation's empty state): the Board's flyout opens (gap2/NewFeature).</summary>
@@ -19,6 +20,7 @@ public sealed partial class ShellViewModel
     {
         if (Project is not { } project)
             return;
+        LeaveFix();
         Navigate(ShellPage.Board);
         NewFeature.Open(project.Root, project.Snapshot?.Active is not null);
         SyncPlanning();
@@ -29,6 +31,7 @@ public sealed partial class ShellViewModel
     {
         // Start planning is off while a plan is worked on; a request that slips in still lands on its feature, kept with
         // "Planning stopped" and Continue planning (never dropped: the flyout has already handed it on).
+        LeaveFix();
         Navigate(ShellPage.Conversation);
         return Conversation.StartNewAsync(root, specId, request);
     }
@@ -38,6 +41,7 @@ public sealed partial class ShellViewModel
     {
         if (Project is not { } project)
             return;
+        LeaveFix();
         Navigate(ShellPage.Conversation);
         _ = Conversation.OpenAsync(project.Root, specId);
     }
@@ -47,6 +51,7 @@ public sealed partial class ShellViewModel
     {
         if (Project is not { } project || Conversation.IsBusy)
             return; // busy: not reached, "Plan this" is off with the reason
+        LeaveFix();
         Navigate(ShellPage.Conversation);
         _ = Conversation.PlanIdeaAsync(project.Root, specId);
     }

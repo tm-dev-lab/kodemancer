@@ -26,6 +26,9 @@ public sealed record ShellServices(
     /// <summary>M3-14: the planner behind the Conversation; none by default (planning reports that no AI service is ready).</summary>
     public IPlanner Planner { get; init; } = NoPlanner.Instance;
 
+    /// <summary>M3-33: the fix planner of a held feature (Plan the fix); none wired: "no AI service is ready to plan".</summary>
+    public Fix.IFixPlanner FixPlanner { get; init; } = Fix.NoFixPlanner.Instance;
+
     /// <summary>M3-24 UI part B: answers a stopped feature's spending-limit wait after its limit is raised (tests: a fake).</summary>
     public ContinueWait ContinueWait { get; init; } = RaiseLimitViewModel.Continue;
 

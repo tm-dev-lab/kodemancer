@@ -1,0 +1,393 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-33 (gap3/HeldPlanFix 3): Plan the fix, on the Conversation page. Left: the context card (the feature, the goal not met,
+  what the reviewer saw, Open the report), what the AI looked at, its plain-words explanation, the changes asked for, the
+  reply box and the planning spend. Right: the proposed fix (Done when = the goals not met + everything that worked before
+  still works, the tasks that build on the finished work, after you approve, the spend tiles: never an estimate, how it runs)
+  with Approve fix and Ask for changes. Borders and panels carry no Narrator names: their texts are read in order.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.FixView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:fix="using:Kodemancer.Presentation.Fix"
+    xmlns:shell="using:Kodemancer.Presentation.Shell">
+
+    <UserControl.Resources>
+        <Style x:Key="SegmentButtonStyle" TargetType="Button" BasedOn="{StaticResource KmButtonStyle}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="10,1,10,1" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FocusVisualMargin" Value="-2" />
+        </Style>
+        <Style x:Key="TileStyle" TargetType="Border">
+            <Setter Property="Padding" Value="12,10,12,10" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Background" Value="{ThemeResource KmSurfaceBrush}" />
+        </Style>
+        <Style x:Key="RuleStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{ThemeResource KmBorderBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid Visibility="{x:Bind local:Ui.FixPlanShown(ViewModel.State), Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="420" />
+                <ColumnDefinition Width="540" />
+            </Grid.ColumnDefinitions>
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Padding="28,20,28,16" Spacing="2" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,0,0,1">
+                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind fix:FixText.Eyebrow}" />
+                    <TextBlock Style="{StaticResource KmPageTitleStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                               AutomationProperties.HeadingLevel="Level1" />
+                </StackPanel>
+
+                <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Padding="28,20,28,20" Spacing="16" MaxWidth="760" HorizontalAlignment="Left">
+                        <!-- The context card: the feature, the goal not met, what the reviewer saw, Open the report. -->
+                        <Border Padding="14,12,14,12" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmWarningBrush}"
+                                Background="{ThemeResource KmWarningSubtleBrush}">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE7BA;" Foreground="{ThemeResource KmWarningBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.Page.Context.Line, Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.Page.Context.Saw, Mode=OneWay}"
+                                               Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Page.Context.Saw), Mode=OneWay}" />
+                                </StackPanel>
+                                <Button Grid.Column="2" Style="{StaticResource KmButtonStyle}" VerticalAlignment="Top" Command="{x:Bind ViewModel.GoToReportCommand}"
+                                        AutomationProperties.Name="{x:Bind fix:FixText.OpenTheReport}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE8A5;" />
+                                        <TextBlock Text="{x:Bind fix:FixText.OpenTheReport}" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <!-- What the AI read, then its explanation in plain words. -->
+                        <StackPanel x:Name="ExplanationCard" Spacing="10">
+                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind ViewModel.Page.LookedAt, Mode=OneWay}"
+                                       Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Page.LookedAt), Mode=OneWay}" />
+                            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Page.Explanation, Mode=OneWay}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="10" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="14.5" LineHeight="22" TextWrapping="Wrap" Text="{x:Bind}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- The changes asked for, as the person's words. -->
+                        <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Page.Changes, Mode=OneWay}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Border HorizontalAlignment="Right" MaxWidth="560" Padding="14,10,14,10" CornerRadius="8" Background="{ThemeResource KmSurfaceRaisedBrush}">
+                                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind}" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- The AI is looking at what went wrong. -->
+                        <StackPanel x:Name="ThinkingCard" Orientation="Horizontal" Spacing="10" Visibility="{x:Bind local:Ui.Show(ViewModel.IsThinking), Mode=OneWay}">
+                            <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.IsThinking, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="ThinkingText" Style="{StaticResource KmMutedTextStyle}" FontSize="13.5" VerticalAlignment="Center" Text="{x:Bind fix:FixText.Thinking}" />
+                        </StackPanel>
+
+                        <!-- How it ended: approved, or why not, then the code; Plan the fix again; Settings when no AI service is ready. -->
+                        <StackPanel Spacing="8" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Message), Mode=OneWay}">
+                            <TextBlock x:Name="MessageText" Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                       Text="{x:Bind ViewModel.Message, Mode=OneWay}" />
+                            <!-- The code behind Show details, as on the other pages. -->
+                            <Button Style="{StaticResource KmSubtleButtonStyle}" Padding="4,2,8,2" MinHeight="0" Margin="-4,0,0,0" Command="{x:Bind ViewModel.ToggleCodeCommand}"
+                                    AutomationProperties.Name="{x:Bind local:Ui.FixPlanCodeLabel(ViewModel.CodeOpen), Mode=OneWay}"
+                                    Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.MessageCode), Mode=OneWay}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="11" Glyph="{x:Bind local:Ui.Chevron(ViewModel.CodeOpen), Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" Text="{x:Bind local:Ui.FixPlanCodeLabel(ViewModel.CodeOpen), Mode=OneWay}" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.MessageCode, Mode=OneWay}"
+                                       Visibility="{x:Bind local:Ui.Show(ViewModel.CodeOpen), Mode=OneWay}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Ui.FixRetry(ViewModel.State), Mode=OneWay}">
+                                <Button x:Name="TryAgainButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.TryAgainCommand}"
+                                        Content="{x:Bind fix:FixText.TryAgain}" AutomationProperties.Name="{x:Bind fix:FixText.TryAgain}"
+                                        Visibility="{x:Bind local:Ui.Hide(ViewModel.NeedsService), Mode=OneWay}" />
+                                <Button x:Name="SettingsButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.GoToSettingsCommand}"
+                                        Content="{x:Bind shell:ShellText.Settings}" AutomationProperties.Name="{x:Bind shell:ShellText.Settings}"
+                                        Visibility="{x:Bind local:Ui.Show(ViewModel.NeedsService), Mode=OneWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- The reply box: a change to the fix goes to the AI; Stop while it thinks. -->
+                <StackPanel Grid.Row="2" Padding="28,12,28,14" Spacing="6" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0">
+                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind fix:FixText.ReplyLabel}" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="ReplyBox" FontSize="13.5" MinHeight="34" Text="{x:Bind ViewModel.ReplyText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 PlaceholderText="{x:Bind fix:FixText.ReplyPlaceholder}" IsEnabled="{x:Bind ViewModel.IsProposed, Mode=OneWay}"
+                                 KeyDown="OnReplyKeyDown" AutomationProperties.Name="{x:Bind fix:FixText.ReplyLabel}" />
+                        <Button Grid.Column="1" Style="{StaticResource KmButtonStyle}" VerticalAlignment="Stretch" Command="{x:Bind ViewModel.SendCommand}"
+                                AutomationProperties.Name="{x:Bind fix:FixText.Send}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE724;" />
+                                <TextBlock Text="{x:Bind fix:FixText.Send}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="StopButton" Grid.Column="2" Style="{StaticResource KmButtonStyle}" VerticalAlignment="Stretch" Command="{x:Bind ViewModel.StopCommand}"
+                                AutomationProperties.Name="{x:Bind fix:FixText.Stop}" Visibility="{x:Bind local:Ui.Show(ViewModel.IsThinking), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE71A;" />
+                                <TextBlock Text="{x:Bind fix:FixText.Stop}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind ViewModel.Page.Cost, Mode=OneWay}"
+                               Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Page.Cost), Mode=OneWay}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- The proposed fix. -->
+            <Grid Grid.Column="1" Background="{ThemeResource KmBackgroundBrush}" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="1,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Padding="24,20,24,20">
+                        <Grid Visibility="{x:Bind local:Ui.FixNoPane(ViewModel.Page), Mode=OneWay}">
+                            <Rectangle RadiusX="6" RadiusY="6" StrokeThickness="1" StrokeDashArray="4,3" Stroke="{ThemeResource KmBorderBrush}" />
+                            <TextBlock Margin="16,14,16,14" Style="{StaticResource KmMutedTextStyle}" Text="{x:Bind fix:FixText.PaneWillAppear}" />
+                        </Grid>
+
+                        <StackPanel x:Name="PaneContent" Spacing="14" Visibility="{x:Bind local:Ui.FixPane(ViewModel.Page), Mode=OneWay}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind fix:FixText.PaneEyebrow}" />
+                                <TextBlock x:Name="PaneTitle" Style="{StaticResource KmPageTitleStyle}" TextWrapping="Wrap" Text="{x:Bind ViewModel.Page.Pane.Title, Mode=OneWay}"
+                                           AutomationProperties.HeadingLevel="Level2" AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind fix:FixText.DoneWhen}" AutomationProperties.HeadingLevel="Level3" />
+                                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Page.Pane.DoneWhen, Mode=OneWay}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="4" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="fix:FixDoneRow">
+                                            <Grid ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="14" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Margin="0,1,0,0" Text="{x:Bind Number}" />
+                                                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind Text}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <StackPanel>
+                                <Border Style="{StaticResource RuleStyle}" Padding="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind ViewModel.Page.Pane.TasksHeading, Mode=OneWay}" AutomationProperties.HeadingLevel="Level3" />
+                                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind ViewModel.Page.Pane.TasksCaption, Mode=OneWay}" />
+                                    </StackPanel>
+                                </Border>
+                                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Page.Pane.Tasks, Mode=OneWay}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="fix:FixTaskRow">
+                                            <Border Style="{StaticResource RuleStyle}" Padding="0,12,0,12">
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="24" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Margin="0,1,0,0" Text="{x:Bind Number}" />
+                                                    <StackPanel Grid.Column="1" Spacing="2">
+                                                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" Text="{x:Bind Title}" />
+                                                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind Note}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind fix:FixText.AfterYouApprove}" AutomationProperties.HeadingLevel="Level3" />
+                                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Page.Pane.After, Mode=OneWay}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="4" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Show details: the test and the files each task changes. -->
+                            <Button Style="{StaticResource KmSubtleButtonStyle}" Padding="4,2,8,2" MinHeight="0" Margin="-4,0,0,0" Command="{x:Bind ViewModel.ToggleDetailsCommand}"
+                                    AutomationProperties.Name="{x:Bind local:Ui.FixPlanDetailsLabel(ViewModel.DetailsOpen), Mode=OneWay}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="11" Glyph="{x:Bind local:Ui.Chevron(ViewModel.DetailsOpen), Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" Text="{x:Bind local:Ui.FixPlanDetailsLabel(ViewModel.DetailsOpen), Mode=OneWay}" />
+                                </StackPanel>
+                            </Button>
+                            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Page.Pane.Tasks, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.DetailsOpen), Mode=OneWay}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="fix:FixTaskRow">
+                                        <Border Style="{StaticResource TileStyle}">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Text="{x:Bind Title}" />
+                                                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind Proof}" />
+                                                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind Scope}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- What was spent and the limit when one is set. Never an estimate. -->
+                            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Page.Pane.Tiles, Mode=OneWay}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="fix:FixTile">
+                                        <Border Style="{StaticResource TileStyle}" MinWidth="150">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind Caption}" />
+                                                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="13.5" Text="{x:Bind Value}" Visibility="{x:Bind local:Ui.Show(Mono)}" />
+                                                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind Value}" Visibility="{x:Bind local:Ui.Hide(Mono)}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- How it runs: Guided | Autonomous for this feature (M3-24's consent). -->
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource KmMutedTextStyle}" VerticalAlignment="Center" Text="{x:Bind fix:FixText.HowItRuns}" />
+                                <Border Grid.Column="1" Padding="2" CornerRadius="5" BorderThickness="1" VerticalAlignment="Center"
+                                        BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmBackgroundBrush}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Grid>
+                                            <Border CornerRadius="3" Background="{ThemeResource KmBrandSubtleBrush}" Visibility="{x:Bind local:Ui.Hide(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                            <Button Style="{StaticResource SegmentButtonStyle}" Command="{x:Bind ViewModel.ChooseGuidedCommand}"
+                                                    AutomationProperties.Name="{x:Bind fix:FixText.Guided}"
+                                                    AutomationProperties.ItemStatus="{x:Bind local:Ui.SelectedUnless(ViewModel.IsAutonomous), Mode=OneWay}">
+                                                <Grid>
+                                                    <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" FontWeight="SemiBold" LineHeight="17"
+                                                               Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind fix:FixText.Guided}"
+                                                               Visibility="{x:Bind local:Ui.Hide(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                                    <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" LineHeight="17"
+                                                               Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind fix:FixText.Guided}"
+                                                               Visibility="{x:Bind local:Ui.Show(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                                </Grid>
+                                            </Button>
+                                        </Grid>
+                                        <Grid>
+                                            <Border CornerRadius="3" Background="{ThemeResource KmBrandSubtleBrush}" Visibility="{x:Bind local:Ui.Show(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                            <Button x:Name="AutonomousButton" Style="{StaticResource SegmentButtonStyle}" Command="{x:Bind ViewModel.ChooseAutonomousCommand}"
+                                                    AutomationProperties.Name="{x:Bind fix:FixText.Autonomous}"
+                                                    AutomationProperties.ItemStatus="{x:Bind local:Ui.Selected(ViewModel.IsAutonomous), Mode=OneWay}">
+                                                <Grid>
+                                                    <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" FontWeight="SemiBold" LineHeight="17"
+                                                               Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind fix:FixText.Autonomous}"
+                                                               Visibility="{x:Bind local:Ui.Show(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                                    <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" LineHeight="17"
+                                                               Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind fix:FixText.Autonomous}"
+                                                               Visibility="{x:Bind local:Ui.Hide(ViewModel.IsAutonomous), Mode=OneWay}" />
+                                                </Grid>
+                                            </Button>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap"
+                                           Text="{x:Bind local:Ui.FixModeNote(ViewModel.IsAutonomous), Mode=OneWay}" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Approve fix (the one primary) and Ask for changes. -->
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Padding="24,12,24,14" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0"
+                            Visibility="{x:Bind local:Ui.FixApproveArea(ViewModel.Page, ViewModel.State), Mode=OneWay}">
+                    <Button x:Name="ApproveButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.ApproveCommand}"
+                            AutomationProperties.Name="{x:Bind ViewModel.ApproveText, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE73E;" />
+                            <TextBlock Text="{x:Bind ViewModel.ApproveText, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.AskForChangesCommand}"
+                            Content="{x:Bind fix:FixText.AskForChanges}" AutomationProperties.Name="{x:Bind fix:FixText.AskForChanges}" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- M3-24: the Autonomous consent dialog's modal layer for this feature. -->
+        <Grid x:Name="ConsentLayer" Visibility="Collapsed" TabFocusNavigation="Cycle">
+            <Border Background="{ThemeResource KmScrimBrush}" />
+            <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                <ContentPresenter x:Name="DialogHost" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="24,64,24,24" />
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

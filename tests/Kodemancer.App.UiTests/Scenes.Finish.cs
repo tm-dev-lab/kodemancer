@@ -56,18 +56,6 @@ public sealed partial class Scenes
                 app.Press("See the final check");
             }, before: "board:no-feature");
 
-    /// <summary>M3-13 held: the second failure's delivery page; main not changed, the command to do it by hand behind details.</summary>
-    [Theory]
-    [InlineData("dark")]
-    [InlineData("light")]
-    public void Finish_HeldSecondFailure(string theme) =>
-        Run("delivery", "held", new Launch(theme, 1440, 900), "delivery:held", world => Finish(world, theme, "invoicer-final-failed"), app =>
-        {
-            OpenDelivery(app);
-            app.WaitFor("delivery:held");
-            app.Press("Show details · a command to do it yourself");
-        }, before: "board:no-feature");
-
     /// <summary>Review F-01, held: a test failed on the finished work before and after the fix; the goals read not checked.</summary>
     [Theory]
     [InlineData("dark")]

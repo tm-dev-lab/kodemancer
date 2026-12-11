@@ -67,14 +67,17 @@ public static partial class FinishText
         ? $"If you want it on {branch} anyway, the command to do it yourself is in the details."
         : $"If you want it on {branch} anyway, bring it in yourself; the branch name is in the details.";
 
-    public static string HeldEvent(string branch) => $"Kept off your {branch} branch";
+    /// <summary>M3-33: the report's event, in the held frames' words ("On hold: not added to your main code").</summary>
+    public const string HeldEvent = "On hold: not added to your main code";
 
     public static string HeldEventSub(bool notChecked) => notChecked ? "the final check could not run" : "the final check did not prove it";
 
-    public static string HeldWorth(string branch) =>
-        $"The work is not on your {branch} branch: the final check did not prove it. The Delivery page has the command to put it there yourself.";
+    /// <summary>M3-33: no command any more; Plan the fix (or Check again) is on the Delivery page.</summary>
+    public static string HeldWorth(bool notChecked) => notChecked
+        ? "The feature is on hold and not in your main code: the final check could not run. Check again on the Delivery page runs it once more."
+        : "The feature is on hold and not in your main code: the final check did not prove it. Plan the fix on the Delivery page to fix what is missing.";
 
-    public static string HeldShort(string branch) => $"kept off {branch}: not proven";
+    public const string HeldShort = "on hold: not proven";
 
     public const string CopyFailed = "The command could not be copied. Select it and copy it by hand.";
     public const string FolderGone = "That folder is not there any more. Nothing was changed.";

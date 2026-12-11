@@ -35,7 +35,8 @@ public sealed partial class DeliveryView : UserControl
             FinishState.Empty => EmptyBoardButton,
             FinishState.Failed => RetryButton,
             FinishState.Content when ViewModel.Delivery?.Stage == DeliveryStage.LeftAsIs => CheckAgainButton,
-            FinishState.Content when ViewModel.Delivery?.Stage == DeliveryStage.Held => CommandDetailsButton,
+            FinishState.Content when ViewModel.Delivery?.Hold is { NotChecked: true } => HeldCheckAgainButton,
+            FinishState.Content when ViewModel.Delivery?.IsHeld == true => PlanFixButton,
             FinishState.Content when ViewModel.Delivery?.Stage == DeliveryStage.Delivered => OpenReportButton,
             _ => null,
         };
@@ -65,6 +66,9 @@ public sealed partial class DeliveryView : UserControl
             case nameof(FinishViewModel.Delivery) when ViewModel.Delivery?.IsLeftAsIs == true:
                 Play(FallbackCard, MotionMoment.FinishAppear);
                 break;
+            case nameof(FinishViewModel.Delivery) when ViewModel.Delivery?.IsHeld == true:
+                Play(HeldCard, MotionMoment.FinishAppear);
+                break;
             case nameof(FinishViewModel.CommitsOpen) when ViewModel.CommitsOpen:
                 Play(CommitDetails, MotionMoment.FinishAppear);
                 break;
@@ -73,8 +77,9 @@ public sealed partial class DeliveryView : UserControl
                 break;
             case nameof(FinishViewModel.CheckOutcome):
                 if (ViewModel.CheckOutcome.Length > 0)
-                    Play(CheckOutcomeText, MotionMoment.FinishAppear);
-                _live.Announce(CheckOutcomeText, ViewModel.CheckOutcome);
+                    Play(ViewModel.Delivery?.IsHeld == true ? HeldOutcomeText : CheckOutcomeText, MotionMoment.FinishAppear);
+                // M3-33: a held feature's Check again answers in its held card (the fallback card is collapsed then).
+                _live.Announce(ViewModel.Delivery?.IsHeld == true ? HeldOutcomeText : CheckOutcomeText, ViewModel.CheckOutcome);
                 break;
             case nameof(FinishViewModel.Copied) when ViewModel.Copied:
                 Play(CopyButton, MotionMoment.SettingSaved);

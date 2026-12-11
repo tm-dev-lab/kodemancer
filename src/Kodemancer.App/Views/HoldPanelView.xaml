@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-33 (gap3/HeldPlanFix 1, 2, 4 and 5): the words of a feature on hold, shared by the Delivery page, the Final check page and
+  the Needs-you panel. The heading with its warning glyph (left out where the host has its own), why, the goal box with what
+  the reviewer saw, the kept-safe line, frame 5's "nothing to fix yet" note, and "Plan the fix opens a conversation …" with its
+  three steps. The host puts its own buttons under it (one primary). Containers carry no Narrator names: their texts are read in order.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.HoldPanelView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:finish="using:Kodemancer.Presentation.Finish">
+    <UserControl.Resources>
+        <DataTemplate x:Key="GoalTemplate" x:DataType="finish:HoldGoalRow">
+            <Grid ColumnSpacing="10" Margin="0,2,0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE711;" Foreground="{ThemeResource KmErrorBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <StackPanel Grid.Column="1" Spacing="3">
+                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind Goal}" />
+                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind Saw}" Visibility="{x:Bind local:Ui.Show(HasSaw)}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="StepTemplate" x:DataType="local:HoldStep">
+            <Grid ColumnSpacing="10" Margin="0,2,0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Width="18" Height="18" CornerRadius="9" Background="{ThemeResource KmSurfaceRaisedBrush}" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw">
+                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Text="{x:Bind Number}" />
+                </Border>
+                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind Text}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="12">
+        <Grid ColumnSpacing="12" Visibility="{x:Bind ShowsHeader}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="16" Glyph="&#xE7BA;" Foreground="{ThemeResource KmWarningBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                      Visibility="{x:Bind local:Ui.HoldWarns(Hold), Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" />
+            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="16" Glyph="&#xE7BA;" Foreground="{ThemeResource KmErrorBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                      Visibility="{x:Bind local:Ui.HoldErrs(Hold), Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" />
+            <StackPanel Grid.Column="1" Spacing="4">
+                <TextBlock x:Name="HoldTitle" Style="{StaticResource KmSectionTitleStyle}" FontSize="16" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2"
+                           Text="{x:Bind local:Ui.HoldTitle(Hold), Mode=OneWay}" />
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind local:Ui.HoldBody(Hold), Mode=OneWay}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- The goal that was not met, verbatim, and what the reviewer saw. -->
+        <Border Padding="12,10,12,12" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmSurfaceBrush}"
+                Visibility="{x:Bind local:Ui.HoldHasGoals(Hold), Mode=OneWay}">
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.HoldGoalsHeading(Hold), Mode=OneWay}" />
+                <ItemsRepeater ItemsSource="{x:Bind local:Ui.HoldGoals(Hold), Mode=OneWay}" ItemTemplate="{StaticResource GoalTemplate}" />
+            </StackPanel>
+        </Border>
+
+        <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xEA18;" Foreground="{ThemeResource KmSuccessBrush}" VerticalAlignment="Top" Margin="0,2,0,0"
+                      AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind finish:FinishText.KeptSafe}" />
+        </Grid>
+
+        <!-- Frame 5: the check could not run, so there is nothing to fix yet. -->
+        <Grid ColumnSpacing="10" Padding="12,10,12,10" CornerRadius="6" Background="{ThemeResource KmInfoSubtleBrush}" Visibility="{x:Bind local:Ui.HoldHasInfo(Hold), Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE946;" Foreground="{ThemeResource KmInfoBrush}" VerticalAlignment="Top" Margin="0,2,0,0"
+                      AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind local:Ui.HoldInfo(Hold), Mode=OneWay}" />
+        </Grid>
+
+        <!-- Plan the fix opens a conversation …, and the three steps. -->
+        <StackPanel Spacing="8" Visibility="{x:Bind local:Ui.HoldHasSteps(Hold), Mode=OneWay}">
+            <Rectangle Height="1" Fill="{ThemeResource KmBorderBrush}" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind finish:FinishText.PlanFixLead}" />
+            <ItemsRepeater ItemsSource="{x:Bind local:Ui.HoldSteps(Hold), Mode=OneWay}" ItemTemplate="{StaticResource StepTemplate}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

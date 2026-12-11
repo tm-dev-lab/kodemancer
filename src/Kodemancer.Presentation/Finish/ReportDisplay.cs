@@ -95,7 +95,7 @@ public static class ReportDisplay
             events.Add((gapAt, new(FinishText.Time(gapAt.ToLocalTime()), FinishText.FinalCheckFoundGap, sub, EventTone.Bump)));
         }
         if (facts.Handoff is { IsHeld: true } kept) // M3-13: not delivered: kept off the user's branch, and why
-            events.Add((kept.At, new(FinishText.Time(kept.At.ToLocalTime()), FinishText.HeldEvent(branch),
+            events.Add((kept.At, new(FinishText.Time(kept.At.ToLocalTime()), FinishText.HeldEvent,
                 FinishText.HeldEventSub(kept.Code == Core.Delivery.Runner.HandoffCodes.HeldNotChecked), EventTone.Bump)));
         else if (facts.Handoff is { } handoff)
             events.Add((handoff.At, new(FinishText.Time(handoff.At.ToLocalTime()), FinishText.DeliveredEvent, onMain ? FinishText.AddedToYourProject : FinishText.NotAddedYet,
@@ -108,7 +108,7 @@ public static class ReportDisplay
         var lines = new List<WorthLine>();
         // F-03: what is waiting is said, never "nothing is waiting" while the work is not on the user's branch.
         if (facts.Handoff is { IsHeld: true })
-            lines.Add(new WorthLine(FinishText.HeldWorth(branch), true));
+            lines.Add(new WorthLine(FinishText.HeldWorth(facts.Hold?.NotChecked == true), true));
         else if (facts.Handoff is { IsDelivered: false })
             lines.Add(new WorthLine(FinishText.LeftAsItWasWorth, true));
         lines.AddRange(goals.Where(g => g.Tone != GoalTone.Met).Select(g => new WorthLine(FinishText.NotProvenNote(g.Text), true)));

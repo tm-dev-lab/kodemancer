@@ -50,8 +50,10 @@ public static class FinishReader
         var fix = state.Final?.Fix;
         // A proposed fix task is not in the feature yet: it joins once confirmed (its state entry is added then, M2-18).
         var fixInFeature = fix is not null && state.Tasks.Any(t => t.TaskId == fix.Id) && docs.All(d => d.Id != fix.Id);
+        // M3-33: the automatic fix came before any fix the person approved, so it is listed before their tasks.
+        var planned = state.Fixes.SelectMany(r => r.TaskIds).ToHashSet(StringComparer.Ordinal);
         if (fixInFeature)
-            docs.Add(fix!.ToDocument());
+            docs.Insert(docs.FindIndex(d => planned.Contains(d.Id)) is var at and >= 0 ? at : docs.Count, fix!.ToDocument());
         var problems = new List<SpecProblem>();
         var commits = LaneProjection.Commits(git, specId, docs.Select(d => d.Id).ToList(), problems);
         if (problems.Count > 0)
@@ -77,6 +79,7 @@ public static class FinishReader
             Retried = retried.Count,
             BaseSha = state.BaseSha,
             RetriedAt = retried.Select(t => (DateTimeOffset?)t.AttemptLog[1].StartedAt).Min(),
+            Fixes = state.Fixes,
         };
     }
 }

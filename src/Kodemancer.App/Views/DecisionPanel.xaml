@@ -7,6 +7,8 @@
   answer box and "Send answer". Weakened checks (D): what it should do instead, "Send back with this note" and "Accept anyway".
   Every button is one of the runner's options; one primary; ids, tiers and models behind Show details. The frame is
   WaitPanelView's.
+  M3-33 (gap3/HeldPlanFix 4): a feature on hold. The crumb, the goal and what the reviewer saw (HoldPanelView without its
+  heading), the kept-safe line; "Plan the fix" and "Open the report", or "Check again" and the quiet "Use another AI service" link.
 -->
 <UserControl
     x:Class="Kodemancer.App.Views.DecisionPanel"
@@ -27,12 +29,16 @@
                       Glyph="{x:Bind local:Ui.WaitGlyph(ViewModel.Kind)}" Visibility="{x:Bind local:Ui.WaitError(ViewModel.Kind)}" />
         </Grid>
         <StackPanel Grid.Column="1" Spacing="8">
+            <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12" Text="{x:Bind ViewModel.Hold.Crumb}" Visibility="{x:Bind local:Ui.Show(ViewModel.IsHeld)}" />
             <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="15" TextWrapping="Wrap" Text="{x:Bind ViewModel.Title}"
                        AutomationProperties.HeadingLevel="Level2" />
             <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.Quote}"
                        FontStyle="Italic" Visibility="{x:Bind local:Ui.Show(ViewModel.HasQuote)}" />
             <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.Body}"
                        Visibility="{x:Bind local:Ui.Show(ViewModel.HasBody)}" />
+
+            <!-- M3-33: the held feature's goal box, kept-safe line and note. -->
+            <local:HoldPanelView Hold="{x:Bind ViewModel.Hold}" ShowsHeader="Collapsed" Visibility="{x:Bind local:Ui.Show(ViewModel.IsHeld)}" />
 
             <!-- The files a change outside the plan names. -->
             <ItemsControl ItemsSource="{x:Bind ViewModel.Files}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasFiles)}">
@@ -76,12 +82,16 @@
                         </SplitButton.Flyout>
                     </SplitButton>
                     <Button Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.SecondaryActionCommand}" AutomationProperties.Name="{x:Bind ViewModel.SecondaryText}"
-                            Visibility="{x:Bind local:Ui.Offered(ViewModel.Secondary)}">
+                            Visibility="{x:Bind local:Ui.OfferedButton(ViewModel.Secondary, ViewModel.SecondaryIsLink)}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE70F;" Visibility="{x:Bind local:Ui.Show(ViewModel.SecondaryEdits)}" />
                             <TextBlock Text="{x:Bind ViewModel.SecondaryText}" />
                         </StackPanel>
                     </Button>
+                    <HyperlinkButton Padding="4,0,4,0" VerticalAlignment="Center" Command="{x:Bind ViewModel.SecondaryActionCommand}"
+                                     AutomationProperties.Name="{x:Bind ViewModel.SecondaryText}" Visibility="{x:Bind local:Ui.OfferedLink(ViewModel.Secondary, ViewModel.SecondaryIsLink)}">
+                        <TextBlock FontSize="13" Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind ViewModel.SecondaryText}" />
+                    </HyperlinkButton>
                     <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind ViewModel.ThirdText}" Command="{x:Bind ViewModel.ThirdActionCommand}"
                             AutomationProperties.Name="{x:Bind ViewModel.ThirdText}" Visibility="{x:Bind local:Ui.OfferedThird(ViewModel.Third, ViewModel.Kind)}" />
                     <Button x:Name="MoreButton" Style="{StaticResource KmButtonStyle}" AutomationProperties.Name="{x:Bind shell:NeedsYouText.MoreChoices}"
@@ -99,7 +109,7 @@
                 </StackPanel>
                 <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Text="{x:Bind ViewModel.Aside}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Aside)}" />
-                <Button Grid.Column="2" Style="{StaticResource KmSubtleButtonStyle}" Command="{x:Bind ViewModel.ToggleDetailsCommand}"
+                <Button Grid.Column="2" Style="{StaticResource KmSubtleButtonStyle}" Command="{x:Bind ViewModel.ToggleDetailsCommand}" Visibility="{x:Bind local:Ui.Hide(ViewModel.IsHeld)}"
                         AutomationProperties.Name="{x:Bind local:Ui.WaitDetails(ViewModel.DetailsOpen), Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="{x:Bind local:Ui.Chevron(ViewModel.DetailsOpen), Mode=OneWay}" />

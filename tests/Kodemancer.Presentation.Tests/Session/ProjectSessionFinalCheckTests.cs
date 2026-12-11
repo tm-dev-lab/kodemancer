@@ -57,8 +57,8 @@ public sealed class ProjectSessionFinalCheckTests : IDisposable
         Assert.Equal(HandoffCodes.HeldNotChecked, _box.State("022").Handoff!.Code);
         var held = NeedsYouList.Build(Read(), []);
         Assert.Equal(["021", "022"], held.Select(i => i.SpecId));
-        Assert.All(held, i => Assert.Equal((WaitKind.Held, "Your main branch was not changed"), (i.Kind, i.Title)));
-        Assert.Equal("Not on your branch · " + held[0].Feature, held[0].Nav);
+        Assert.All(held, i => Assert.Equal((WaitKind.Held, "A feature is on hold: the final check did not run"), (i.Kind, i.Title))); // M3-33
+        Assert.Equal("The final check did not run · " + held[0].Feature, held[0].Nav);
         Assert.NotEqual("021", held[0].Feature); // the title, never the number
 
         Git("merge", "--ff-only", "kodemancer/021"); // brought in by hand: the state stays held, the item clears

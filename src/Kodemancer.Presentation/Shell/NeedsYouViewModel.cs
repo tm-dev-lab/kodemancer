@@ -89,8 +89,11 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
     /// <summary>"Answer" on a planner's questions: the feature's plan in Conversation; set by the shell.</summary>
     public Action<string>? OpenQuestions { get; set; }
 
-    /// <summary>M3-13 review round 2: a held feature's links (the spec, and the report or the final check); set by the shell.</summary>
-    public Action<string, bool>? OpenHeld { get; set; }
+    /// <summary>
+    /// A held feature's choices (the spec and the option: the report, the final check, M3-33's Plan the fix, Check again or
+    /// Settings, <see cref="DecisionPanelViewModel"/>'s page options); set by the shell.
+    /// </summary>
+    public Action<string, string>? OpenHeld { get; set; }
 
     /// <summary>M3-11: "Set up your computer" on a host-setup panel: the item's own page; set by the shell.</summary>
     public Action<string>? OpenHostSetup { get; set; }
@@ -267,7 +270,7 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
         panel.AnswerStarted += p => Started(p.Key, p);
         panel.Answered += p => Settled(p.Key, p, answered: true);
         panel.AnswerFailed += p => Settled(p.Key, p, answered: false);
-        panel.OpenPage += (spec, option) => OpenHeld?.Invoke(spec, option == DecisionPanelViewModel.OpenReportOption);
+        panel.OpenPage += (spec, option) => OpenHeld?.Invoke(spec, option);
         return panel;
     }
 

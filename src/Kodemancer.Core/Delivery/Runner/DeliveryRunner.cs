@@ -14,7 +14,7 @@ namespace Kodemancer.Core.Delivery.Runner;
 /// <see cref="RunLock"/> throughout (M2-10 leaves it to the caller). Every transition is persisted before the action it
 /// enables (DLV-004), so a killed run resumes from the state file alone. Results, never exceptions.
 /// </summary>
-public sealed class DeliveryRunner
+public sealed partial class DeliveryRunner
 {
     private readonly RunnerParts _parts;
 
@@ -117,7 +117,7 @@ public sealed class DeliveryRunner
         var s = state.State;
         var tip = GitRefs.Tip(_parts.Main, "refs/heads/" + WorktreeLayout.IntegrationBranch(s.SpecId)).TryGetValue(out var t) ? t : null;
         // M3-13: a failed or unavailable final check never moves the base branch (HeldHandoff); the saved verdict decides, not the report.
-        var held = HeldHandoff.CodeFor(s.Final);
+        var held = HeldHandoff.CodeForFeature(s);
         var reuse = s.Handoff is { Tip: { } saved } && saved == tip && (s.Handoff.IsHeld ? s.Handoff.Code == held : held is null || s.Handoff.IsDelivered);
         var warnings = report.Warnings.ToList();
         if (!reuse && held is null && _parts.Paths.EnsureGitIgnore() is { IsSuccess: false } ignore)
@@ -239,7 +239,7 @@ public sealed class DeliveryRunner
             if (s.Handoff is { IsDelivered: true } done)
                 return done;
             // M3-13: Check again never lands work the final check did not prove; it only says where the held work is.
-            if (HeldHandoff.CodeFor(s.Final) is { } held)
+            if (HeldHandoff.CodeForFeature(s) is { } held)
             {
                 var kept = HeldHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, held, _parts.Options.Clock());
                 return state.SaveHandoff(kept) is { } keptNotSaved ? keptNotSaved : kept;
@@ -334,6 +334,9 @@ internal sealed class RunState(StateStore store, string specId, IDeliveryEvents?
         State.Final?.Status == final?.Status ? null : Write(State with { Final = final });
 
     public DeliveryError? SaveHandoff(HandoffState handoff) => Write(State with { Handoff = handoff });
+
+    /// <summary>M3-33: one whole-state change in a single compare-before-write save (a fix approved: tasks, round, verdict and status together).</summary>
+    public DeliveryError? Replace(SpecState next) => Write(next);
 
     /// <param name="parked">M3-24 (7): the park of an Autonomous run that ended waiting for the human; null otherwise.</param>
     public DeliveryError? SaveSpec(SpecStatus status, FeaturePark? parked = null) =>

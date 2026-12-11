@@ -199,7 +199,7 @@ public static class BoardDisplay
         if (feature.Handoff is { IsDelivered: true })
             parts.Add(Finish.FinishText.AddedToYourProject);
         else if (feature.Handoff is { IsHeld: true })
-            parts.Add(Finish.FinishText.HeldShort(branch));
+            parts.Add(Finish.FinishText.HeldShort);
         else if (feature.Handoff is { IsDelivered: false })
             parts.Add(Finish.FinishText.NotAddedYet);
         return ShellText.Join(parts);

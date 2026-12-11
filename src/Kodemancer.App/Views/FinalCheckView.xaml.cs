@@ -38,6 +38,8 @@ public sealed partial class FinalCheckView : UserControl
             FinishState.Failed => RetryButton,
             FinishState.Content when ViewModel.FinalCheck?.Fix is { Waiting: false } => WatchButton,
             FinishState.Content when ViewModel.FinalCheck?.AllMet == true => OpenDeliveryButton,
+            FinishState.Content when ViewModel.FinalCheck?.Hold is { CanPlanFix: true } => PlanFixButton,
+            FinishState.Content when ViewModel.FinalCheck?.Hold is { NotChecked: true } => HeldCheckAgainButton,
             FinishState.Content when ViewModel.FinalCheck?.Stage is FinalCheckStage.StillNotMet or FinalCheckStage.Declined or FinalCheckStage.NotRun => OpenReportButton,
             FinishState.Content when ViewModel.FinalCheck?.Goals.Count > 0 => CheckDetailsButton,
             _ => null,
@@ -66,6 +68,10 @@ public sealed partial class FinalCheckView : UserControl
                 break;
             case nameof(FinishViewModel.FixDetailsOpen) when ViewModel.FixDetailsOpen:
                 Play(FixDetails, MotionMoment.FinishAppear);
+                break;
+            case nameof(FinishViewModel.CheckOutcome) when ViewModel.Shown == FinishPageKind.FinalCheck:
+                // M3-33: Check again on a held feature answers in its held card.
+                _live.Announce(HeldOutcomeText, ViewModel.CheckOutcome);
                 break;
             case nameof(FinishViewModel.RerunAnnouncement) when ViewModel.Shown == FinishPageKind.FinalCheck:
                 // F-02: a step resolved; the live region's own text is what Narrator says, once, politely.

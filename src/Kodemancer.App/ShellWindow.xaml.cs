@@ -62,6 +62,10 @@ public sealed partial class ShellWindow : Window
             Planner = options.PlannerScript is { } script
                 ? new ScriptedPlanner(script, Simulated(options) ? runs : null)
                 : new HostedPlanner(HostContext.System(), catalog: settings.Catalog.Prime),
+            // M3-33: Plan the fix, the same way; a screenshot run scripts it too (a scene's proposal is a fixture file).
+            FixPlanner = (options.PlannerScript ?? (options.Screenshot ? ScriptedPlanner.Hold : null)) is { } fixScript
+                ? new Presentation.Fix.ScriptedFixPlanner(fixScript, Simulated(options) ? runs : null)
+                : new Presentation.Fix.HostedFixPlanner(HostContext.System(), catalog: settings.Catalog.Prime),
             Settings = settings,
             // M3-28: the project's run in the app; --runs off (every screenshot run by default) hosts none, --runs hold the held model.
             Runs = runs,
@@ -100,6 +104,7 @@ public sealed partial class ShellWindow : Window
             [ShellPage.Profile] = _profile, // M3-23
         };
         AddFinishPages();
+        AddFixPage(); // M3-33
 
         SetUpChrome();
         SetUpKeys();
@@ -206,7 +211,7 @@ public sealed partial class ShellWindow : Window
     /// <summary>Puts the page in the host, selects its navigation item and plays the page motion (premium bar 6).</summary>
     private void ShowPage(ShellPage page, bool animate)
     {
-        var view = _pages[page];
+        var view = ViewFor(page);
         if (PageSlot.Children.Count != 1 || PageSlot.Children[0] != view)
         {
             PageSlot.Children.Clear();
@@ -302,7 +307,7 @@ public sealed partial class ShellWindow : Window
         else if (ViewModel.Page == ShellPage.Board)
             _board.FocusPrimary();
         else if (ViewModel.Page == ShellPage.Conversation)
-            _conversation.FocusPrimary();
+            FocusConversation();
         else if (ViewModel.Page == ShellPage.Settings)
             _settings.FocusPrimary();
         else if (ViewModel.Page == ShellPage.NeedsYou)

@@ -95,6 +95,12 @@ internal static class AppFixtures
     /// <summary>Review F-01: a test failed on the finished work before and after the fix; no goal was judged; held.</summary>
     public static FixtureRepo FinalRerunFailed() => Final("invoicer-final-rerun-failed");
 
+    /// <summary>M3-33 (gap3/HeldPlanFix 3): held as in <see cref="FinalFailed"/>, with a fix proposed (T07) and $0.21 spent planning it.</summary>
+    public static FixtureRepo HeldFix() => Final("invoicer-final-failed", "invoicer-held-fix");
+
+    /// <summary>M3-33 (gap3/HeldPlanFix 5): the final check could not run on the five finished tasks; held, nothing to fix.</summary>
+    public static FixtureRepo FinalNotRun() => Final("invoicer-final-not-run");
+
     public static FixtureRepo Base() => FixtureRepo.Build(Layer("invoicer"));
 
     /// <summary>M3-14 (Main): 015 planned after two answered questions (one with a note), its plan checked, $0.93 spent planning.</summary>

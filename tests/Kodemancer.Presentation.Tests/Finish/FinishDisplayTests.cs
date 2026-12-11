@@ -196,12 +196,17 @@ public sealed class FinishDisplayTests
 
         Assert.Equal(DeliveryStage.Held, page.Stage);
         Assert.Equal((FinishText.NotCheckedWord, FinishText.GoalsNotChecked), (page.Tiles[1].Value, page.Tiles[1].Caption));
-        Assert.Equal("Export invoices as CSV was not put on your main branch", page.Headline);
+        Assert.Equal("Export invoices as CSV is on hold", page.Headline);
+        Assert.Equal("It was not added to your main code, because a test failed on the finished work. Nothing was pushed to GitHub or any other server.", page.Lede);
         Assert.False(page.Proven);
         Assert.False(page.CanCheckAgain);
-        Assert.Equal("git switch main; if ($?) { git merge --ff-only kodemancer/012 }", page.Command);
-        Assert.Equal(FinishText.HeldTitle("main"), page.Reason!.Title);
-        Assert.Equal("Code: held_not_proven", page.Code);
+        // M3-33: no command, no folder, no code on a held feature; Plan the fix replaces them.
+        Assert.Null(page.Command);
+        Assert.Null(page.RunIn);
+        Assert.Null(page.Reason);
+        Assert.Equal(string.Empty, page.Code);
+        Assert.Equal((FinishText.FixWaitsTestFailed, true), (page.Hold!.Title, page.Hold.CanPlanFix));
+        Assert.Equal("1 test", page.Tiles[3].Value);
     }
 
     [Fact]
@@ -215,9 +220,9 @@ public sealed class FinishDisplayTests
 
         Assert.DoesNotContain("[x]", md, StringComparison.Ordinal);
         Assert.False(page.AllMet);
-        Assert.Equal(FinishText.HeldWorth("main"), page.Worth[0].Text);
+        Assert.Equal(FinishText.HeldWorth(notChecked: false), page.Worth[0].Text);
         Assert.DoesNotContain(page.Worth, w => w.Text == FinishText.NothingWaiting);
-        Assert.Contains(page.Events, e => e.Title == FinishText.HeldEvent("main"));
+        Assert.Contains(page.Events, e => e.Title == FinishText.HeldEvent);
         Assert.Equal("Export invoices as CSV is finished but not proven; your main branch was not changed", page.Headline);
     }
 
@@ -447,6 +452,6 @@ public sealed class FinishDisplayTests
         Assert.EndsWith(" · added to your project", BoardDisplay.LastDelivered(snapshot.LastDelivered!), StringComparison.Ordinal); // M3-35: no branch or SHA
         Assert.DoesNotContain("trunk", BoardDisplay.LastDelivered(snapshot.LastDelivered! with { BaseBranch = "trunk" }), StringComparison.Ordinal);
         using var held = AppFixtures.FinalFailed();
-        Assert.EndsWith(" · " + FinishText.HeldShort("main"), BoardDisplay.LastDelivered(AppFixtures.Read(held).LastDelivered!), StringComparison.Ordinal);
+        Assert.EndsWith(" · " + FinishText.HeldShort, BoardDisplay.LastDelivered(AppFixtures.Read(held).LastDelivered!), StringComparison.Ordinal);
     }
 }
