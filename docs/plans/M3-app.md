@@ -424,8 +424,8 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   while I was working, and I changed it too." Join both (recommended; the AI combines them) / Keep mine / Keep
   the AI's; "See the differences" behind details; one choice for all files, per file behind Show details. Nothing
   is ever lost: the version not kept goes to a backup with Restore. Join or Keep mine changes what was proven, so
-  the final check runs again before delivery; a goal no longer met goes to Plan the fix. In Autonomous the app
-  joins by itself and says so afterwards. Replaces the "files in the way" and "uncommitted changes" stops. Tier
+  the final check runs again before delivery; a goal no longer met goes to Plan the fix. Asked in every mode,
+  Autonomous included: the app never resolves this collision by itself (owner, 2026-12-11). Replaces the "files in the way" and "uncommitted changes" stops. Tier
   complex. Deps M3-36.
 - [ ] **M3-34** Allow extra files for one task (owner, 2026-12-11; Core + Presentation, Linux + Win CI): when the
   AI asks to change files outside a task's scope, the primary answer is the approved mockup's "Allow these N files"
@@ -2487,7 +2487,7 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   abstract Git and the terminal away, with as few exceptions and human actions as possible. Decisions: Supervised
   leaves v1 and "Accept anyway" goes (M3-37); Git name and email through a form, written only after the click
   (M3-38); the same file changed by the person and the AI is resolved with Join both / Keep mine / Keep the AI's,
-  nothing lost, final check again (M3-39); the M3-33 mockups are approved without the Git command. This revokes
+  nothing lost, final check again, asked in every mode including Autonomous (M3-39); the M3-33 mockups are approved without the Git command. This revokes
   the earlier allowance for planner estimates. The intake's $2.00 cap goes with the estimates (no limit by default).
 
 ## Surprises
