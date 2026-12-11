@@ -55,17 +55,3 @@ SHA differs from the branch HEAD. Never bypass it.
   case. Market practice: follow it. Nants-only behavior: port it only if it clearly earns its
   place; when in doubt, ask the user (AskUserQuestion) before delegating. Record the check in the
   plan's Decision Log.
-
-## Reference implementations (read-only)
-
-When a task meets a problem other coding agents already solved (context window, compaction and what
-survives it, tool loops, sandboxing, provider quirks), read how they do it before deciding. They are
-shallow clones outside this repo, never copied into it:
-
-    mkdir -p ~/reference && cd ~/reference
-    git clone --depth 1 https://github.com/sst/opencode.git      # MIT
-    git clone --depth 1 https://github.com/QwenLM/qwen-code.git  # Apache-2.0
-    git clone --depth 1 https://github.com/openai/codex.git      # Apache-2.0 (Windows sandbox: codex-rs)
-
-Learn the approach, write our own code; no verbatim copying (licences, and this repo carries no licence
-text yet). Cite what was checked in the plan's Decision Log, as the market-practice rule above asks.
