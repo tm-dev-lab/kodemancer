@@ -7,7 +7,7 @@ public interface IApprovalBroker
 {
     /// <summary>
     /// Waits for the human until a decision, a Stop or a cancellation (both deny). There is no timeout by
-    /// default (market audit Q3, Kodemancer override of LTP-076): an unanswered request is "Needs you".
+    /// default (practice Q3, Kodemancer override of LTP-076): an unanswered request is "Needs you".
     /// </summary>
     Task<ApprovalOutcome> RequestAsync(ApprovalRequest request, CancellationToken ct);
 
@@ -31,7 +31,7 @@ public interface IApprovalBroker
 /// Kodemancer is an in-process app, so the web server's status codes and its 64-pending flood cap
 /// (LTP-075, LTP-077) are gone; results stay typed. No I/O and no event publication happen while the
 /// registry lock is held (LTP-076, LTP-079). A request marked <see cref="ApprovalRequest.OnceOnly"/>
-/// (market audit Q7) gets no run grant and is never saved: any decision but Deny applies as once.
+/// (practice Q7) gets no run grant and is never saved: any decision but Deny applies as once.
 /// </summary>
 public sealed class ApprovalBroker : IApprovalBroker
 {
@@ -54,8 +54,8 @@ public sealed class ApprovalBroker : IApprovalBroker
     }
 
     /// <summary>
-    /// Optional wait limit, off by default: null waits until a decision, Stop or cancellation (market
-    /// audit Q3). When set, an expired request is denied as LTP-076 describes.
+    /// Optional wait limit, off by default: null waits until a decision, Stop or cancellation (practice
+    /// Q3). When set, an expired request is denied as LTP-076 describes.
     /// </summary>
     public TimeSpan? Timeout { get; init; }
 
@@ -138,7 +138,7 @@ public sealed class ApprovalBroker : IApprovalBroker
         }
         var ctx = entry.Request.Context;
         var persisted = false;
-        // Market audit Q7: a once-only request never becomes a run grant or a saved pattern.
+        // practice Q7: a once-only request never becomes a run grant or a saved pattern.
         var applied = entry.Request.OnceOnly && decision != ApprovalDecision.Deny ? ApprovalDecision.Once : decision;
         var siblings = new List<Entry>();
         ApprovalOutcome? outcome = null;

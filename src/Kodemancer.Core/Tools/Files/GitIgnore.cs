@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Kodemancer.Core.Tools.Files;
 
 /// <summary>
-/// One gitignore rule (gitignore(5) semantics, M1-17 / market audit Q8): <c>!</c> negates, a trailing
+/// One gitignore rule (gitignore(5) semantics, M1-17 / practice Q8): <c>!</c> negates, a trailing
 /// <c>/</c> matches directories only, a <c>/</c> at the start or middle anchors the pattern to the
 /// directory of its file, <c>*</c> and <c>?</c> never cross <c>/</c>, <c>[...]</c> is a class, and
 /// <c>**</c> as a whole segment is zero or more directories.
@@ -147,7 +147,7 @@ public sealed class GitIgnoreRule
 }
 
 /// <summary>
-/// The ignore rules of one workspace (M1-17, market audit Q8; replaces the fixed skip list of LTP-034's era):
+/// The ignore rules of one workspace (M1-17, practice Q8; replaces the fixed skip list of LTP-034's era):
 /// <c>.git/info/exclude</c>, then the root <c>.gitignore</c>, then each nested <c>.gitignore</c> on the way
 /// down; the last matching rule wins, so deeper files override their parents. A path inside an ignored
 /// directory is ignored (git cannot re-include it either). <c>.git</c> and Kodemancer's spill folder are

@@ -48,7 +48,7 @@ public interface ICommandGate
 
 /// <summary>
 /// Allows everything a gate may allow without a human. For tests. A command that must ask the human
-/// (an out-of-root argument, market audit Q7) is refused here, since there is no human to ask. Shell lines
+/// (an out-of-root argument, practice Q7) is refused here, since there is no human to ask. Shell lines
 /// are parsed with <paramref name="parser"/> (the hash of the plan rides on the Allow); without one they are refused.
 /// </summary>
 public sealed class AllowAllCommandGate(IShellParser? parser = null) : ICommandGate

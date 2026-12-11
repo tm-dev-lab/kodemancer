@@ -13,7 +13,7 @@ public sealed record PreparedCommand(
     IReadOnlyList<string> Tokens, string Program, IReadOnlyList<string> Arguments, bool IsShellWrapper)
 {
     /// <summary>
-    /// LTP-054, market audit Q7: an argument leaves the workspace. The gate then asks the human once with
+    /// LTP-054, practice Q7: an argument leaves the workspace. The gate then asks the human once with
     /// this reason; it never auto-runs (no allowlist, run grant, always or Full auto).
     /// </summary>
     public string? OutsideRoot { get; init; }

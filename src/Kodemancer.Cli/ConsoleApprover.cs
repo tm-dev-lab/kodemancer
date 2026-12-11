@@ -5,8 +5,8 @@ namespace Kodemancer.Cli;
 /// <summary>
 /// Answers the broker's approval requests on the console (BLUEPRINT 4.1, LTP-074..LTP-078): allow once, allow for
 /// this run, always (saved to the project's command settings when LTP-079 allows it), or deny. A prompt waits for its
-/// answer (market audit Q3); it ends when the request is resolved elsewhere (Ctrl+C, Stop), and only an optional
-/// host timeout denies. A once-only request (market audit Q7) shows its reason and offers only once or deny. With
+/// answer (practice Q3); it ends when the request is resolved elsewhere (Ctrl+C, Stop), and only an optional
+/// host timeout denies. A once-only request (practice Q7) shows its reason and offers only once or deny. With
 /// non-interactive stdin every request is denied at once with a message saying why. Prompts are shown one at a time, and only a line typed after a prompt is shown can
 /// answer it (lines typed earlier are discarded, never read as an allow).
 /// </summary>

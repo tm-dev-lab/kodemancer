@@ -21,7 +21,7 @@ public sealed class PolicyCommandGateTests
 
     /// <summary>
     /// The human here denies every prompt at once, as the non-interactive CLI does; approvals no longer time out
-    /// (market audit Q3), so tests answer instead of waiting for a timeout.
+    /// (practice Q3), so tests answer instead of waiting for a timeout.
     /// </summary>
     private sealed class DenyingHuman(RecordingEventSink inner) : IPermissionEventSink
     {
@@ -76,11 +76,11 @@ public sealed class PolicyCommandGateTests
     // Full auto: anything not denied and not dangerous runs without a prompt.
     [InlineData(PermissionMode.FullAuto, "npm run build", true, 0)]
     [InlineData(PermissionMode.FullAuto, "curl x", false, 0)]
-    [InlineData(PermissionMode.FullAuto, "git push", false, 1)] // LTP-056 miss: asks the human, never auto (market audit Q7).
+    [InlineData(PermissionMode.FullAuto, "git push", false, 1)] // LTP-056 miss: asks the human, never auto (practice Q7).
     [InlineData(PermissionMode.FullAuto, "npm publish", false, 1)] // LTP-081 exclusion: human.
     [InlineData(PermissionMode.FullAuto, "sh -c make", false, 1)] // LTP-083 doubt, no judge: human.
     [InlineData(PermissionMode.FullAuto, "sudo make", false, 0)] // LTP-058: refused before approval.
-    [InlineData(PermissionMode.Allowlist, "git push", false, 1)] // market audit Q7: whitelist miss asks.
+    [InlineData(PermissionMode.Allowlist, "git push", false, 1)] // practice Q7: whitelist miss asks.
     public async Task CheckAsync_Modes_Table_BLUEPRINT41(PermissionMode mode, string command, bool allowed, int prompts)
     {
         var (gate, _, _) = Build(Policy(mode));
@@ -270,12 +270,12 @@ public sealed class PolicyCommandGateTests
     }
 
     [Theory]
-    // Market audit Q7: a whitelist miss (LTP-056/LTP-057) or an out-of-root argument (LTP-054) asks the human once,
+    // practice Q7: a whitelist miss (LTP-056/LTP-057) or an out-of-root argument (LTP-054) asks the human once,
     // with the reason, even when an allowlist pattern, a proof command, a run grant or Full auto would run it.
     [InlineData("git push", null)]
     [InlineData("grep -r foo .", null)]
     [InlineData("cat ../x", "argument `../x` resolves outside the workspace")]
-    public async Task CheckAsync_HumanOnly_NeverAutoRuns_MarketAuditQ7(string command, string? outside)
+    public async Task CheckAsync_HumanOnly_NeverAutoRuns_PracticeQ7(string command, string? outside)
     {
         var policy = new CommandPolicy(allowed: [command, "git *", "grep *", "cat *"]) { Mode = PermissionMode.FullAuto };
         var judge = new FakeJudge(null);
@@ -321,7 +321,7 @@ public sealed class PolicyCommandGateTests
     }
 
     [Fact]
-    public async Task CheckAsync_BenignWhitelistMiss_SafeJudgeApprovesWithReason_MarketAuditQ7_LTP084()
+    public async Task CheckAsync_BenignWhitelistMiss_SafeJudgeApprovesWithReason_PracticeQ7_LTP084()
     {
         // A whitelist miss with no LTP-081 exclusion and no out-of-root fact may still be cleared by the judge.
         var judge = new FakeJudge(new JudgeVerdict(true, "a local search"));
@@ -334,7 +334,7 @@ public sealed class PolicyCommandGateTests
     }
 
     [Fact]
-    public async Task CheckAsync_HumanOnlyWithDenylistHit_StillDenies_MarketAuditQ7()
+    public async Task CheckAsync_HumanOnlyWithDenylistHit_StillDenies_PracticeQ7()
     {
         // A whitelist miss never hides a denied pattern in a later subcommand.
         var (gate, _, _) = Build(new CommandPolicy(denied: ["curl *"]));

@@ -16,7 +16,7 @@ public static class CommandEvaluator
     /// <summary>
     /// LTP-067 order: size, emptiness, structural checks (LTP-069), privilege (LTP-058), program
     /// role rules (LTP-055), denied patterns in every form (LTP-068), whitelist misses as a human-only
-    /// ask (LTP-056/LTP-057, market audit Q7), then Allow only when
+    /// ask (LTP-056/LTP-057, practice Q7), then Allow only when
     /// every subcommand is allowlisted and none is a wrapper (LTP-070); otherwise NeedsApproval.
     /// </summary>
     /// <param name="tokens">Tokens from <c>CommandTokenizer</c>.</param>
@@ -66,7 +66,7 @@ public static class CommandEvaluator
             {
                 return Evaluation.Denied($"the command matches the denied pattern `{pattern}` (LTP-068)");
             }
-            // Market audit Q7: a whitelist miss asks, but every later subcommand is still checked for denials.
+            // practice Q7: a whitelist miss asks, but every later subcommand is still checked for denials.
             // M2-22: so does a git alias that runs shell code; never Allow, whatever the allowlist says.
             ask ??= CommandShape.GitShellAlias(cmd) ?? ProgramRules.CheckWhitelist(cmd, role);
         }

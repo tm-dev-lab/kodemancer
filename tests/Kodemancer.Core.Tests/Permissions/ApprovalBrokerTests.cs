@@ -107,7 +107,7 @@ public sealed class ApprovalBrokerTests
     }
 
     [Fact]
-    public async Task RequestAsync_NoTimeoutByDefault_WaitsForTheHuman_MarketAuditQ3()
+    public async Task RequestAsync_NoTimeoutByDefault_WaitsForTheHuman_PracticeQ3()
     {
         var broker = NewBroker();
         var task = broker.RequestAsync(Req("make"), CancellationToken.None);
@@ -138,7 +138,7 @@ public sealed class ApprovalBrokerTests
     }
 
     [Fact]
-    public async Task RequestAsync_ManyPending_NoFloodCap_MarketAudit()
+    public async Task RequestAsync_ManyPending_NoFloodCap_Practice()
     {
         // The 64-pending cap of LTP-077 guarded the web server; the in-process broker keeps every request.
         var broker = NewBroker();
@@ -151,7 +151,7 @@ public sealed class ApprovalBrokerTests
     [Theory]
     [InlineData(ApprovalDecision.Run)]
     [InlineData(ApprovalDecision.Always)]
-    public async Task Resolve_OnceOnly_AppliesAsOnceWithoutGrantOrSave_MarketAuditQ7(ApprovalDecision decision)
+    public async Task Resolve_OnceOnly_AppliesAsOnceWithoutGrantOrSave_PracticeQ7(ApprovalDecision decision)
     {
         var broker = NewBroker();
         var request = Req("npm run lint") with { Reason = "argument `../x` resolves outside the workspace", OnceOnly = true };
@@ -170,7 +170,7 @@ public sealed class ApprovalBrokerTests
     }
 
     [Fact]
-    public async Task Resolve_Run_DoesNotApproveOnceOnlySibling_MarketAuditQ7()
+    public async Task Resolve_Run_DoesNotApproveOnceOnlySibling_PracticeQ7()
     {
         // Same grant key, but the once-only twin (e.g. out-of-root from another cwd) still waits for its own answer.
         var broker = NewBroker();
@@ -186,7 +186,7 @@ public sealed class ApprovalBrokerTests
     }
 
     [Fact]
-    public async Task RequestAsync_OnceOnly_IgnoresExistingRunGrant_MarketAuditQ7()
+    public async Task RequestAsync_OnceOnly_IgnoresExistingRunGrant_PracticeQ7()
     {
         var broker = NewBroker();
         var first = broker.RequestAsync(Req("make"), CancellationToken.None);

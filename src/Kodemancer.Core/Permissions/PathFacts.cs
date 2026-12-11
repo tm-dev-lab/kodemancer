@@ -34,7 +34,7 @@ public enum PathFact
 public static class PathFacts
 {
     /// <summary>
-    /// Protected names (LTP-082, LTP-041, market audit): repository metadata, the app's settings, and files that
+    /// Protected names (LTP-082, LTP-041, practice): repository metadata, the app's settings, and files that
     /// run code on the user's machine outside the agent (editor tasks, git hooks, submodule URLs). Writes there go
     /// to the human. Multi-segment entries (<c>.github/workflows</c>) are in <see cref="ProtectedPaths"/>.
     /// </summary>

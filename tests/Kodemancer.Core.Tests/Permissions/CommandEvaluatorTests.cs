@@ -177,7 +177,7 @@ public sealed class CommandEvaluatorTests
     [InlineData("GIT.EXE -c alias.x=!sh status")]
     [InlineData("env git -c core.pager=x log")]
     [InlineData("sh -c \"git -c alias.st=!rm status\"")]
-    public void Evaluate_GitOutsideWhitelist_AsksHumanOnly_LTP056_MarketAuditQ7(string command)
+    public void Evaluate_GitOutsideWhitelist_AsksHumanOnly_LTP056_PracticeQ7(string command)
     {
         var r = CommandEvaluator.Evaluate(CommandTokenizer.Tokenize(command).Value, CommandPolicy.Empty, AgentRole.Developer, windows: true);
         Assert.Equal(Verdict.NeedsApproval, r.Verdict);
@@ -194,7 +194,7 @@ public sealed class CommandEvaluatorTests
         Assert.NotEqual(Verdict.Deny, Eval(command, role));
 
     [Fact]
-    public void Evaluate_GitCommitAsArchitect_AsksHumanOnly_LTP056_MarketAuditQ7() =>
+    public void Evaluate_GitCommitAsArchitect_AsksHumanOnly_LTP056_PracticeQ7() =>
         Assert.True(CommandEvaluator.Evaluate(["git", "commit", "-m", "x"], CommandPolicy.Empty, AgentRole.Architect, windows: false).OnceOnly);
 
     [Theory]
@@ -208,7 +208,7 @@ public sealed class CommandEvaluatorTests
     [InlineData("find . -exec rm {} ;")]
     [InlineData("find . -fprint x")]
     [InlineData("findstr /s foo *")]
-    public void Evaluate_SearchFlagOutsideWhitelist_AsksHumanOnly_LTP057_MarketAuditQ7(string command)
+    public void Evaluate_SearchFlagOutsideWhitelist_AsksHumanOnly_LTP057_PracticeQ7(string command)
     {
         var r = CommandEvaluator.Evaluate(CommandTokenizer.Tokenize(command).Value, new CommandPolicy([command]), AgentRole.Developer, windows: false);
         Assert.Equal(Verdict.NeedsApproval, r.Verdict); // even with its own allow pattern

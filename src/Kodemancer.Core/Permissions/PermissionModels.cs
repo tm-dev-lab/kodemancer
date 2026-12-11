@@ -42,7 +42,7 @@ public sealed record Evaluation(Verdict Verdict, string? Reason = null)
     public static Evaluation Denied(string reason) => new(Verdict.Deny, reason);
 
     /// <summary>
-    /// Market audit Q7: NeedsApproval that only the human (or the LTP-084 judge seam) may grant, once,
+    /// practice Q7: NeedsApproval that only the human (or the LTP-084 judge seam) may grant, once,
     /// with <paramref name="reason"/> shown in the prompt. Never Allow by allowlist, "run", "always" or Full auto.
     /// </summary>
     public static Evaluation HumanOnly(string reason) => new(Verdict.NeedsApproval, reason) { OnceOnly = true };

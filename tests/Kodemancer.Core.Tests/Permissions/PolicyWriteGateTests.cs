@@ -3,7 +3,7 @@ using Kodemancer.Core.Tools.Files;
 
 namespace Kodemancer.Core.Tests.Permissions;
 
-/// <summary>M1-20: protected file writes go through the approval broker as once-only asks (market audit Q7, LTP-084).</summary>
+/// <summary>M1-20: protected file writes go through the approval broker as once-only asks (practice Q7, LTP-084).</summary>
 public sealed class PolicyWriteGateTests
 {
     private readonly RecordingEventSink _events = new();

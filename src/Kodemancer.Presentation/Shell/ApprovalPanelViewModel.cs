@@ -17,7 +17,7 @@ public sealed record ApprovalPartRow(string Number, string Command, string Note,
 /// with Copy, one primary "Allow" (this time only), "Don't allow", and "More choices" holding the run grant ("for the rest of this
 /// try": the broker's run grant lives as long as the executor session that asked, LTP-078) and Always (disabled with the broker's
 /// reason as an inline note when not offered, LTP-072). A protected-file change offers only "Allow once" and "Don't allow"
-/// (M1-20, market audit Q7). The parts of a composite line, the reason the gate gave and who asked are behind Show details. The
+/// (M1-20, practice Q7). The parts of a composite line, the reason the gate gave and who asked are behind Show details. The
 /// wait shows as "waiting 0:42" and never counts down (owner Q1). What the broker applied is said after the answer, never the
 /// button that was pressed (an Always that cannot be saved is a run grant, LTP-079).
 /// </summary>
@@ -38,7 +38,7 @@ public sealed partial class ApprovalPanelViewModel : ObservableObject
             p.Command, NeedsYouText.PartNote(p.Reason, p.AlwaysAllowed, p.AlwaysDeniedReason), p.IsFragment)).ToList();
         Body = IsFile ? NeedsYouText.ProtectedAsksEveryTime : Parts.Count > 1 ? NeedsYouText.Composite(Parts.Count) : NeedsYouText.PausedUntilYouChoose;
         Command = request.Command;
-        // Market audit Q7: a once-only request gets neither a run grant nor Always; the broker would apply them as once anyway.
+        // practice Q7: a once-only request gets neither a run grant nor Always; the broker would apply them as once anyway.
         OffersMore = !IsFile && !request.OnceOnly;
         AlwaysEnabled = OffersMore && request.AlwaysAllowed;
         // M1-18b: Always on a composite line saves only its eligible parts; the note says so before the answer (review F-02).

@@ -11,7 +11,7 @@ public enum WaitKind
     /// <summary>A command waits in the hosted run's broker (live; answering resumes it at once).</summary>
     Command,
 
-    /// <summary>A change to a protected file waits in the broker: once or not at all (M1-20, market audit Q7).</summary>
+    /// <summary>A change to a protected file waits in the broker: once or not at all (M1-20, practice Q7).</summary>
     ProtectedFile,
 
     /// <summary>A BLOCKED task: the stuck panel with the runner's options (Q12).</summary>

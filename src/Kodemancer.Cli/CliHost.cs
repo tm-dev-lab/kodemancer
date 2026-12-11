@@ -35,7 +35,7 @@ public sealed class CliHost
 
     /// <summary>
     /// Optional limit on an approval prompt, then Deny (LTP-076). Null, the default, waits for the answer
-    /// (market audit Q3); Ctrl+C still denies.
+    /// (practice Q3); Ctrl+C still denies.
     /// </summary>
     public TimeSpan? ApprovalTimeout { get; init; }
 

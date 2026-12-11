@@ -151,7 +151,7 @@ public class ApprovalInputTests
     }
 
     [Fact]
-    public async Task Run_PromptWaitsWithoutTimeout_AndCtrlCDeniesIt_MarketAuditQ3()
+    public async Task Run_PromptWaitsWithoutTimeout_AndCtrlCDeniesIt_PracticeQ3()
     {
         using var box = Box();
         var fake = new FakeModelBackend([
@@ -170,7 +170,7 @@ public class ApprovalInputTests
     }
 
     [Fact]
-    public async Task Run_OutOfRootArgument_ShowsReasonAndOffersOnlyOnce_MarketAuditQ7()
+    public async Task Run_OutOfRootArgument_ShowsReasonAndOffersOnlyOnce_PracticeQ7()
     {
         using var box = Box();
         var fake = new FakeModelBackend([

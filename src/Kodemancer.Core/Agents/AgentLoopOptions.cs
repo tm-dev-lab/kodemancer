@@ -72,14 +72,14 @@ public sealed record AgentLoopOptions
     public Action<LoopEvent>? OnEvent { get; init; }
 
     /// <summary>
-    /// M1-17 (market audit Q6, BLUEPRINT principle 2): the Nants-only loop extras, each switchable so the
+    /// M1-17 (practice Q6, BLUEPRINT principle 2): the Nants-only loop extras, each switchable so the
     /// M1 exit eval can measure them. All on by default. The same-call repeat detector (LTP-014/015) and
     /// the count-based trim (LTP-028) are not extras and always run.
     /// </summary>
     public LoopExtras Extras { get; init; } = LoopExtras.AllOn;
 
     /// <summary>
-    /// LTP-001 default ceilings per role. M1-17 (market audit Q5): runaway guards, not a work limit; the
+    /// LTP-001 default ceilings per role. M1-17 (practice Q5): runaway guards, not a work limit; the
     /// per-task cost cap is the real brake. Developer 300, Reviewer 80, every other role 50.
     /// </summary>
     public static int DefaultSteps(AgentRole role) => role switch

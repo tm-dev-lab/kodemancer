@@ -2,7 +2,7 @@ using Kodemancer.Core.Tools.Files;
 
 namespace Kodemancer.Core.Tests.Tools.Files;
 
-/// <summary>M1-20: file tools ask the human once before changing a protected path (LTP-041, LTP-082, market audit).</summary>
+/// <summary>M1-20: file tools ask the human once before changing a protected path (LTP-041, LTP-082, practice).</summary>
 public sealed class ProtectedWriteTests
 {
     private sealed class FakeWriteGate(bool approve) : IWriteGate

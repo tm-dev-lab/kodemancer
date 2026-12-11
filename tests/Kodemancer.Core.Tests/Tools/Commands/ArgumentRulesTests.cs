@@ -36,7 +36,7 @@ public sealed class ArgumentRulesTests
     }
 
     [Fact]
-    public void Inspect_OutsideRootAsksButMalformedOptionRefuses_LTP054_MarketAuditQ7()
+    public void Inspect_OutsideRootAsksButMalformedOptionRefuses_LTP054_PracticeQ7()
     {
         using var ws = new TempWorkspace();
         var root = ws.Context.Sandbox.Root;

@@ -1,6 +1,6 @@
 namespace Kodemancer.Core.Tests.Tools.Files;
 
-/// <summary>M1-17 (market audit Q8, LTP-049): search and list_dir respect .gitignore; regex errors and timeouts are clear.</summary>
+/// <summary>M1-17 (practice Q8, LTP-049): search and list_dir respect .gitignore; regex errors and timeouts are clear.</summary>
 public sealed class SearchGitIgnoreTests
 {
     [Fact]

@@ -227,7 +227,7 @@ Answered by the owner on 2026-12-10 (see Decision Log):
   reviewer entries (DLV-045 area, RPL-014) already agree. Repo `CLAUDE.md` left unchanged: its tier
   line is the orchestrator's process rule, not the product's runner behaviour.
 - 2026-12-10: plan written (drafted by a planning agent from the BLUEPRINT, the rulebook, the
-  market audit and the M1 Decision Log; reviewed by the orchestrator).
+  the M1 Decision Log; reviewed by the orchestrator).
 - 2026-12-10: M2-00 done (`scripts/loc.sh`; src 24,659 raw / 19,265 code lines). Approved first
   review.
 - 2026-12-10: M2-04 done after one review round, fixed one tier up (complex). Size stop at ~890
@@ -567,8 +567,7 @@ Answered by the owner on 2026-12-10 (see Decision Log):
 - 2026-12-10 (owner answers O1-O5): O1 no line budget at all ("limiting the product by lines of
   code makes no sense"); O2 (b); O3 (a); O4 auto-advance a checked-out base too, when safe; O5
   automatic fix task in Autonomous mode. Follow-ups M2-24, M2-25, M2-26; M2-20 rewords the docs.
-- 2026-12-10 (market check, `docs/research/nants-market-audit.md`): the items below follow the
-  audit's recommendation without asking; each simplifies Nants-only machinery or matches the
+- 2026-12-10 (convention check): the items below follow common practice without asking; each simplifies Nants-only machinery or matches the
   BLUEPRINT and the ch03 Dropped list. The owner may veto.
 - Q9: no live `ask_architect`; the executor ends with typed `needs_scope` or `question`, which parks
   the task for the human in every mode (BLUEPRINT §4.1 already escalates scope changes).
@@ -589,9 +588,9 @@ Answered by the owner on 2026-12-10 (see Decision Log):
   line, no code check (principle 2).
 - LTP-039: the reviewer keeps no `run_command`; the app runs the proof (O3 for the §4.1 wording).
 - ch03 q1: INTEGRATING without its commit stays INTEGRATING and rechecks every guard.
-- ch03 q4: worktrees outside the repo in local app data (like Cursor's `~/.cursor/worktrees`):
+- ch03 q4: worktrees outside the repo in local app data:
   away from the user's tree, search and indexers; short Windows paths.
-- ch03 q6: at most 3 test cycles per attempt (Aider `max_reflections = 3`) plus same-failure-twice.
+- ch03 q6: at most 3 test cycles per attempt (DLV-033's earlier default was 5) plus same-failure-twice.
 - ch03 q11: worktrees pin `core.autocrlf=false` and honour `.gitattributes` (DLV-089).
 - DLV-012/RPL-035: no renumbering; ids stable, the CLI shows execution order.
 - DLV-005: compare-before-write kept; an agent-written task file edited after approval parks that

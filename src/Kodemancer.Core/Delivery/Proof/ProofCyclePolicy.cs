@@ -22,7 +22,7 @@ public sealed record ProofCycleDecision(ProofNextStep Step, BlockInfo? Block = n
 /// </summary>
 public static class ProofCyclePolicy
 {
-    /// <summary>ch03 q6 (Aider <c>max_reflections = 3</c>) over DLV-033's Nants default of 5.</summary>
+    /// <summary>ch03 q6 (3 cycles; DLV-033's earlier default was 5).</summary>
     public const int DefaultMaxCycles = 3;
 
     /// <param name="evidence">The run just finished.</param>

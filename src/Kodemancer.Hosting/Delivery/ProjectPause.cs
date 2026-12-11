@@ -6,7 +6,7 @@ using Kodemancer.Core.Models;
 namespace Kodemancer.Hosting.Delivery;
 
 /// <summary>
-/// M3-24 (9): the one Pause for everything (market check, 2026-12-10). While <c>.kodemancer/state/project.pause.json</c> exists no
+/// M3-24 (9): the one Pause for everything (convention check, 2026-12-10). While <c>.kodemancer/state/project.pause.json</c> exists no
 /// delivery of the project starts or resumes, in any mode and from the app or the CLI (<see cref="DeliveryService.Prepare(HostContext, string, DeliverySettings, string?, Func{Core.Catalog.ModelCatalog}, DeliveryListeners?)"/>
 /// refuses with <see cref="AutonomyCodes.Paused"/>); the app also stops its live run at the next safe point. Resume removes it.
 /// </summary>

@@ -4,7 +4,7 @@ namespace Kodemancer.Core.Permissions;
 /// Hard program rules applied before any allowlist or approval (LTP-074 steps 1-2): privilege
 /// escalation (LTP-058), the Architect's read-only set (LTP-055), and the git (LTP-056) and search
 /// flag (LTP-057) whitelists. Privilege gets guidance (not a denial, LTP-018), role rules deny, and
-/// whitelist misses ask the human with the reason (market audit Q7) via <see cref="CheckWhitelist"/>.
+/// whitelist misses ask the human with the reason (practice Q7) via <see cref="CheckWhitelist"/>.
 /// </summary>
 public static class ProgramRules
 {
@@ -101,7 +101,7 @@ public static class ProgramRules
 
     /// <summary>
     /// LTP-056/LTP-057 whitelists for one expanded command. A non-null result is not a denial: the
-    /// command asks the human, once, with this reason (market audit Q7).
+    /// command asks the human, once, with this reason (practice Q7).
     /// </summary>
     public static string? CheckWhitelist(IReadOnlyList<string> cmd, AgentRole role)
     {

@@ -22,10 +22,10 @@ public sealed record ApprovalContext(string ProjectId, string RunId, AgentRole R
 /// <summary>A command waiting for the human. <see cref="CommandText"/> is the text the model wrote.</summary>
 public sealed record ApprovalRequest(ApprovalContext Context, string CommandText, bool Windows)
 {
-    /// <summary>Why the human is asked, shown in the prompt (market audit Q7: out-of-root paths, whitelist misses).</summary>
+    /// <summary>Why the human is asked, shown in the prompt (practice Q7: out-of-root paths, whitelist misses).</summary>
     public string? Reason { get; init; }
 
-    /// <summary>Market audit Q7: only "once" or "deny" apply; no run grant, no "always", never auto-run.</summary>
+    /// <summary>practice Q7: only "once" or "deny" apply; no run grant, no "always", never auto-run.</summary>
     public bool OnceOnly { get; init; }
 
     /// <summary>M1-20: a file change under a protected path; <see cref="CommandText"/> is the tool and the relative path.</summary>
@@ -43,7 +43,7 @@ public sealed record ApprovalRequest(ApprovalContext Context, string CommandText
 /// <param name="Reason">Why it asks.</param>
 public sealed record ApprovalPart(string Command, string Reason)
 {
-    /// <summary>Only the human, this time: no "always" for this part and no run grant for the line (market audit Q7).</summary>
+    /// <summary>Only the human, this time: no "always" for this part and no run grant for the line (practice Q7).</summary>
     public bool OnceOnly { get; init; }
 
     /// <summary>The gate offers "always" for this part; the broker still re-checks LTP-072 on <see cref="Command"/>.</summary>
@@ -81,10 +81,10 @@ public sealed record ResolveResult(ResolveStatus Status, ApprovalDecision? Appli
 /// <summary>A pending request as shown to the UI; the command is redacted and truncated (LTP-077).</summary>
 public sealed record PendingApproval(string RequestId, string ProjectId, AgentRole Role, string? TaskId, string Command, bool AlwaysAllowed, string? AlwaysDeniedReason)
 {
-    /// <summary>Why the human is asked (redacted), when the gate gave one (market audit Q7).</summary>
+    /// <summary>Why the human is asked (redacted), when the gate gave one (practice Q7).</summary>
     public string? Reason { get; init; }
 
-    /// <summary>Only "once" and "deny" are offered (market audit Q7).</summary>
+    /// <summary>Only "once" and "deny" are offered (practice Q7).</summary>
     public bool OnceOnly { get; init; }
 
     /// <summary>M1-20: a file change, not a command.</summary>

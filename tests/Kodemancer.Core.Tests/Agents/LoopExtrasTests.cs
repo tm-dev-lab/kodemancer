@@ -8,7 +8,7 @@ using Kodemancer.Testing.Fakes;
 
 namespace Kodemancer.Core.Tests.Agents;
 
-/// <summary>M1-17 (market audit Q6, BLUEPRINT principle 2): each Nants-only extra switched off removes exactly its behavior.</summary>
+/// <summary>M1-17 (practice Q6, BLUEPRINT principle 2): each Nants-only extra switched off removes exactly its behavior.</summary>
 public sealed class LoopExtrasTests : IDisposable
 {
     private readonly LoopHarness _h = new();

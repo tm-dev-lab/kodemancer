@@ -88,7 +88,7 @@ public static class ProofCodes
     /// <summary>The entry cannot be tokenized or its program or arguments break LTP-053/LTP-054.</summary>
     public const string InvalidEntry = "invalid_entry";
 
-    /// <summary>An argument leaves the worktree; only a human may allow that (market audit Q7) and the runner has none.</summary>
+    /// <summary>An argument leaves the worktree; only a human may allow that (practice Q7) and the runner has none.</summary>
     public const string OutsideWorkspace = "outside_workspace";
 
     public const string MissingProgram = "missing_program";

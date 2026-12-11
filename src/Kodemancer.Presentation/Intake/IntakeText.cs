@@ -190,7 +190,7 @@ public static class IntakeText
     public const string RebuiltProblem = "Part of it could not be read from Git. It is listed under Show details.";
     public const string OpenTheBoard = "Open the board";
 
-    // Other tools' notes (gap2/IntakeEdges D).
+    // Agent-instruction notes (gap2/IntakeEdges D).
     public const string NotesTitle = "Notes for other AI tools are already here";
     public const string NotesBody = "Kodemancer reads them as they are and never changes, moves or copies them.";
 

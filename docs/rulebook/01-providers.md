@@ -85,7 +85,7 @@ The response carries:
 No effort means the reasoning field is omitted entirely. There MUST be no per-model version table: capabilities are discovered through the 400 relax ladder (PRV-024).
 **Why:**
 - The user decided on fixed low/medium/high in specs 006 and 132.
-- The Qwen Code study rejected regex version tables and five levels.
+- Regex version tables and five effort levels were considered and rejected.
 - Some models reject `none` with 400 (spec 007).
 
 **Source:** `LC:1773-1795`, `LC:1969-2007`; `LC/anthropic.rs:486-552`; `LC/gemini.rs:301-363`; `src/config/schema.rs:419-424`.

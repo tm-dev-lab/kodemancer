@@ -51,7 +51,6 @@ SHA differs from the branch HEAD. Never bypass it.
   one marked "(Recommended)".
 - Keep the plan honest: update Progress, Decision Log and Surprises as you go.
 - The rulebook is Nants' experience, not a spec to copy. Before a task ports a rule or feature,
-  check how comparable tools (Claude Code, Codex CLI, Cursor, Cline, Aider...) handle the same
-  case. Market practice: follow it. Nants-only behavior: port it only if it clearly earns its
-  place; when in doubt, ask the user (AskUserQuestion) before delegating. Record the check in the
-  plan's Decision Log.
+  check the case against common practice and the BLUEPRINT principles. Common practice: follow it.
+  Nants-only behavior: port it only if it clearly earns its place; when in doubt, ask the user
+  (AskUserQuestion) before delegating. Record the decision in the plan's Decision Log.

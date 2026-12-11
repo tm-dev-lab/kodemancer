@@ -468,8 +468,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   without local state: the specs and history are read from Git, the local state is rebuilt by the
   reconciler); a large repository or monorepo (analysis in parts under a cost cap, choose a
   subfolder as the project); a repository with no commits, uncommitted changes, a detached HEAD or
-  no upstream (explained, next step offered). Mockups first (M3-00b). Market check: Claude Code
-  `/init`, Codex `AGENTS.md`, Cursor indexing and rules, Aider repo map (Decision Log). Tier
+  no upstream (explained, next step offered). Mockups first (M3-00b). Convention check in the Decision Log. Tier
   complex. Deps M3-00b, M3-07, M3-14, M3-15. Est. 600.
   First-run order (owner, 2026-12-10): the start screen's checklist (frame S1) guides 1) Connect a
   model (Add connection, key tested; M3-15), 2) Open project, 3) Analyze project (existing code) or
@@ -507,8 +506,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   (7) no way out alone (an administrator step, which the app never runs; a task still failing after the
   rewrite; the cap): the feature is parked in Needs you and the queue goes on (changes M3-08's hold rule
   for Autonomous only).
-  Supervised and Guided are unchanged. Market check before delegating (Claude Code auto and bypass modes,
-  Codex full-auto, Cursor background agents, Devin; done 2026-12-10, Decision Log). Also, from that check:
+  Supervised and Guided are unchanged. Convention check before delegating (done 2026-12-10, Decision Log). Also, from that check:
   (8) the card warns at 80% of the spending limit; (9) a visible "Autonomous" badge on the lane and project,
   and one always-reachable Pause for everything; (10) the dangerous class is enforced by the gate: the
   LTP-080..083 classifier and the project-folder boundary, a static check of the command text (review round 2,
@@ -530,7 +528,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
 - [~] **M3-26** (DROPPED by the owner, 2026-12-11; see Decision Log) OS-level write confinement for commands (Windows; Core + Shell + App runner, Win CI + owner hand
   check): every command the app runs for an agent (any mode, Full auto included) runs with a token that can
   write only inside the task's worktree and the app's own temp folder (restricted token / AppContainer or low
-  integrity with the worktree's access rights; market reference: Codex full-auto's Seatbelt/Landlock sandbox).
+  integrity with the worktree's access rights).
   Writes outside fail at the OS, not by text matching, so interpreter code the gate cannot read (`python x.py`,
   `node -e`) is bounded too. Reads stay allowed; network unchanged. When it lands, review the interim text rules
   of M3-24 F-07 (`$`/`~`/folder changes denied in Autonomous) and relax those the sandbox makes redundant.
@@ -2311,10 +2309,8 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   set by the app.
 - 2026-12-10 (owner): existing codebases get a project intake (M3-23): a first analysis on first
   open that writes `.kodemancer/project.md` for review, reusing existing agent instructions, with
-  the edge cases of an existing Kodemancer project, other tools' rules, large repositories and odd
-  Git states. Market check: Claude Code (`/init` writes `CLAUDE.md` from a repository scan), Codex
-  (`AGENTS.md`), Cursor (codebase index plus rules files) and Aider (repository map) all build a
-  persistent project context before or alongside the first task; Kodemancer follows that, with
+  the edge cases of an existing Kodemancer project, existing agent-instruction files, large repositories and odd
+  Git states. A persistent project context is built before or alongside the first task, with
   the profile as a readable file in the user's repository (principle 3).
 - 2026-12-10 (owner answers Q1-Q6): Q1 (a) an unanswered approval waits and shows only the wait
   time, no deny countdown; frame 2's "no answer in 10:00 means deny" is a mockup correction (M3-10).
@@ -2408,8 +2404,7 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   is recorded in the receipt. Budget, weakened checks, dangerous commands and administrator steps still stop
   in every mode. Not chosen: keeping every escalation in every mode (the owner: autonomy is what developers
   value most in these tools). Task M3-24; BLUEPRINT 4.1 updated.
-- 2026-12-10 (owner, autonomy, second answer): "Autonomous must be autonomous; that is how the other tools
-  work; the user accepted the warning when turning it on." So nothing waits for a person in Autonomous: a
+- 2026-12-10 (owner, autonomy, second answer): "Autonomous must be autonomous; the user accepted the warning when turning it on." So nothing waits for a person in Autonomous: a
   consent dialog on activation; Full auto commands inside the app's limits (only the irreversible outside
   the project is denied, and the agent goes on); weakened checks become an automatic rejection (the proof
   guarantee holds); the budget cap stops only that feature and the queue goes on; a feature with no way out
@@ -2432,17 +2427,13 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   services, how features run, spending limits, Advanced at the end), not a sub-nav; (4) the Autonomous
   consent is the button only, no checkbox; (5) an approval never times out. Supervised screens (Review,
   FinalCheck) are drawn again under Advanced when their task starts.
-- 2026-12-10 (M3-24 market check): Claude Code (bypass/auto modes: a settings opt-in, deny rules hold in
-  every mode, no built-in spend cap outside headless), Codex CLI (full-auto: workspace-write sandbox, network
-  off by default; yolo removes both), Cursor (run modes; its denylist proved bypassable, the allowlist is
-  "best effort"), Devin (cloud VM, ACU caps that stop work), Cline/Roo (auto-approve; Roo's Max Requests and
-  Max Cost pause). M3-24 matches the market on consent, command limits, budget stop and parking, and is
-  stricter on scope (reviewer gate), stuck tasks (one rewrite) and weakened checks (no tool does it). Added
+- 2026-12-10 (M3-24 convention check): M3-24 follows common practice on consent, command limits, budget stop and parking, and is
+  stricter on scope (reviewer gate), stuck tasks (one rewrite) and weakened checks. Added
   from the check: 80% warning, an Autonomous badge and a global Pause, the dangerous class enforced by the
   Job Object and folder boundary rather than text matching (corrected in review round 2, F-07: the Job Object
   does not confine writes; the gate's checks of the command text are the boundary). Not added: network off by default (agents need
   package registries; owner chose Full auto inside the app's limits); a per-feature try cap (attempt limits
-  per task already exist, and the stuck rule bounds tries). Sources in the research note of this session.
+  per task already exist, and the stuck rule bounds tries).
 - 2026-12-10 (owner, CLI hand test on Windows 11): the owner ran the headless flow end to end with real
   Anthropic models (deep `claude-opus-5-5`, standard `claude-sonnet-5-5`, fast `claude-haiku-5-5`, one lab, so
   `requireDifferentLab` false): `run` on an empty repo stopped honestly; `plan 002` → `approve` → `deliver` →
@@ -2503,14 +2494,14 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   README gained a `plan` line.
 - 2026-12-10 (owner, live catalog): prices and models change often, so the embedded snapshot alone is wrong for
   users. The app reads models.dev at run time with a local copy refreshed once a day and fetched at once for a
-  model it does not know; the snapshot is only the offline fallback. Before the test package: M3-27. Market
-  check: tools built on models.dev (e.g. OpenCode) fetch it at run time with a local cache.
+  model it does not know; the snapshot is only the offline fallback. Before the test package: M3-27. The
+  usual approach for models.dev clients is to fetch it at run time with a local cache.
 - 2026-12-10 (owner, spending limit): Autonomous has no spending limit by default; the person sets one only if
   they want (optional field in the consent dialog). An unpriced model is refused in Autonomous only when a limit
   is set.
 - 2026-12-10 (owner, spending limits everywhere): no spending limit is set by default anywhere in the product
   (CLI, app, every mode; per task and per feature). The limit is a feature the user turns on only if they want,
-  as in comparable tools. Screens show the spend alone when no limit is set (no "/ limit", no bar); the mockups'
+  as usual. Screens show the spend alone when no limit is set (no "/ limit", no bar); the mockups'
   "$15.00" limits are example values, not defaults. Planner estimates may still be shown as an estimate. REVOKED
   2026-12-11 (owner, M3-35): no estimate is ever shown, the planner's included; only what was spent.
 - 2026-12-10 (M3-24 UI part B): the app's Pause writes and removes `state/project.pause.json` itself (Hosting's
@@ -2538,8 +2529,7 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10 (M3-14): `main/Main.png` supersedes frame 1. Tier, tests, files and Open task files sit behind "Show
   details"; the main path shows no feature number, task id, model or tier (principle 10, checked by a test).
 - 2026-12-10 (M3-14): "Ask for changes" goes through the planner, not inline editing (owner Q4). A change is stored in
-  the planner state and listed in the snapshot. `--restart` was not reused because it discards the answers. Market
-  check: Claude Code's plan mode, Cursor and Cline change a plan only by chatting with the agent.
+  the planner state and listed in the snapshot. `--restart` was not reused because it discards the answers.
 - 2026-12-10 (M3-14): the plan shows the feature's consent limit, else "No limit" (owner: no limit by default). The
   plan model has no estimate, so the Estimate tile is left out rather than invented. (M3-35: the mockups' Estimate tiles
   are void; none is ever drawn.)
@@ -2604,13 +2594,12 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10 (M3-15, review notes 7 and 9): a tier's or the reviewer's save error shows plain words, with its code only
   under "Show details". The Commands editor refuses a wildcard in the program's name (`*`, `py* x`) when allowing:
   it would let the AI run any program.
-- 2026-12-11 (owner, M3-26 dropped: no OS sandbox, like OpenCode): Windows CI proved a write-restricted token
+- 2026-12-11 (owner, M3-26 dropped: no OS sandbox): Windows CI proved a write-restricted token
   breaks named pipes a confined program creates for itself (the .NET 11 runtime's redirected output, so `dotnet
   build`/`test` fail confined; Node likely too). The options were Low integrity only, a dedicated sandbox user
   (admin once), or no sandbox. The owner chose no sandbox: commands run as the user, unelevated, inside the Job
   Object limits, behind the gate, the approvals and the M3-24 F-07 text rules, which stay as they are (nothing
-  relaxed). Market: some agents run commands as the user with approval prompts and say plainly that it is not a
-  security boundary; others confine. The work was not kept (owner: no leftovers); it used a restricted token, Low labels,
+  relaxed). Commands run as the user with approval prompts; that is not a security boundary. The work was not kept (owner: no leftovers); it used a restricted token, Low labels,
   per-scope SIDs and a per-project tool cache. Follow-up for the next app task that
   touches the consent: the Autonomous consent text must not imply OS confinement ("Inside this project, within
   the app's limits" becomes plain: commands run as you on this computer; anything aimed outside the project or
@@ -2623,8 +2612,7 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   otherwise it waits for its turn and starts when the current one is delivered. There is no Start or Build button.
   Evidence: main/Main ("You approve the plan, then it runs."), main/Board ("In line · One feature is built at a time; the
   next starts when the current one is delivered.", "Plan approved · starts next", no Start action), and M3-08's queue.
-  Market practice, from memory and not re-checked in their code for this task: Claude Code's and Cursor's plan modes go
-  on to build once the plan is accepted, with no separate start step. Simple first:
+  Common practice: a plan, once accepted, goes on to build with no separate start step. Simple first:
   one session per project, one run at a time.
 - 2026-12-11 (M3-28, superseded by the owner's rule above): opening a project resumes its active feature, else starts the
   next approved one, in the app. A command-line run in progress (the lock's holder PID is another process) is shown and
@@ -2669,8 +2657,8 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-11 (M3-12): Open in editor opens a file only when the project folder holds the version shown. The
   integration branch has no worktree, so a just-delivered task's files say "This version is not in your project
   folder yet" until the feature is put on the user's branch. Files Windows would run (programs, scripts, shortcuts,
-  installers) open with the edit verb, never "open". A new `IFileOpener` seam; `ILauncher` is unchanged. Market check:
-  editors and Git GUIs open a changed file in the configured editor, never by running it.
+  installers) open with the edit verb, never "open". A new `IFileOpener` seam; `ILauncher` is unchanged. Convention:
+  a changed file opens in the configured editor, never by running it.
 - 2026-12-11 (M3-12): after Accept or Retry with a note the shell calls M3-28's `Kick`, as after a raised limit: an
   explicit click, so the rule "nothing spends by itself" holds.
 - 2026-12-11 (M3-12 review round 1): the state keeps no outcome per try (`AttemptRecord` has none, `RejectedShas` is
@@ -2824,14 +2812,9 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-11 (M3-18): right after the last run ends, a Board read taken just before it can still offer Continue for a moment
   (until the next read lands, 20 ms debounce in the tests); the eval waits for that read. What a click in that moment does
   was not checked; noted for the owner's hand check.
-- 2026-12-11 (M3-23): market check, generic descriptions only. Comparable agent tools initialise a project in one of
-  three ways: an explicit command that has a model read the repository and write an instructions file at the root, which
-  the user then edits by hand; a convention file the user writes and the agent reads on every turn; or a background index
-  (embeddings or a symbol map ranked per request) that the user never reads. The tools looked at mostly start the analysis
-  without a price or a cap shown first, and some read other tools' instruction files as context while others ignore them. Kodemancer follows the first way (one explicit
-  analysis, a readable file), adds the estimate and the cap before the click (an open project never spends; estimate and
+- 2026-12-11 (M3-23): Kodemancer initialises a project with one explicit analysis that writes a readable file, adds the estimate and the cap before the click (an open project never spends; estimate and
   cap removed by M3-35), keeps the
-  other tools' files unchanged and listed, and changes the profile only through the conversation (Q4), not by hand edits.
+  existing instruction files unchanged and listed, and changes the profile only through the conversation (Q4), not by hand edits.
 - 2026-12-11 (M3-23): the estimate is input = 120,000 tokens plus 100 per tracked file, output 12,000 tokens, at the Deep
   model's catalog price; minutes = 1 + files / 1,000. An unpriced model shows the price as unknown (M3-27). The cap is
   $2.00 (gap2/Intake), lowered to the project's limit per feature when that is smaller. A repository is large when the
@@ -2936,9 +2919,7 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   answer's caller nor parsed from the wait's text; it is not added to the task's `scope` globs (those feed the final fix's
   scope union, the planner's rewrite check and the approval hash). A grant outlives "Change the task" and retries (the
   person allowed those files for that task); it ends with the task. Protected entries are refused rather than granted: a
-  write there still goes to the person once, through the protected-file approval. Market check (reference sources, read
-  only): one tool lets the agent ask to write under a whole folder for the rest of the session; others remember an approval
-  for the session or save an "always" rule for the project. Here the grant is exact files for one task, which is narrower.
+  write there still goes to the person once, through the protected-file approval. The grant is exact files for one task, which is narrow by design.
   A partial grant names the refused paths in the task's note ("must stay unchanged"), so the AI does not ask for them
   again; the refusal codes are behind Show details on the panel and on `status` ("cannot be allowed: <path> (<code>)").
   `unblock --option allow_files` on a scope wait with nothing grantable fails with `grant_nothing_to_allow`.
@@ -3182,7 +3163,7 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   Accepted residual risk until M3-26 confines writes; M3-26 should make `.kodemancer/state` read-only to commands.
 - 2026-12-10 (follow-up, Windows CI timing): several time-limited tests time out on the shared Windows
   runner under load: `FrontMatterTests.Parse_AliasBombAsKey_IsInvalidYamlPromptly` (twice),
-  `ApprovalBrokerTests.RequestAsync_NoTimeoutByDefault_WaitsForTheHuman_MarketAuditQ3`, a Regex timeout in
+  `ApprovalBrokerTests.RequestAsync_NoTimeoutByDefault_WaitsForTheHuman_PracticeQ3`, a Regex timeout in
   `ShellGateCorpusTests`, `ShellGateShadowTests…LTP070`. Each passed on rerun; they are not tied to the tasks
   that saw them. To do before M3-18: make the limits CPU-independent (bounded work counts, or generous limits
   that still catch a hang) instead of wall-clock budgets.

@@ -83,7 +83,7 @@ public sealed class CommandSupportTests
     }
 
     [Fact]
-    public void Build_InheritsUserEnvMinusSecretNames_M116MarketDecision_LTP062()
+    public void Build_InheritsUserEnvMinusSecretNames_M116Decision_LTP062()
     {
         // M1-16 (overrides LTP-062's allowlist): inherit, drop names that look secret, no toolchain names in Core.
         var host = new Dictionary<string, string>

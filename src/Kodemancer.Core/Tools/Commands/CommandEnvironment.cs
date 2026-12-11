@@ -3,9 +3,8 @@ using System.Collections;
 namespace Kodemancer.Core.Tools.Commands;
 
 /// <summary>
-/// The child environment. M1-16 market decision, overriding LTP-062's "built explicitly instead of
-/// inherited" (the allowlist of rulebook chapter 02 open question 1): like Codex's default
-/// <c>shell_environment_policy</c> and Claude Code, commands inherit the user's environment, minus every
+/// The child environment. M1-16 practice decision, overriding LTP-062's "built explicitly instead of
+/// inherited" (the allowlist of rulebook chapter 02 open question 1): commands inherit the user's environment, minus every
 /// variable whose NAME looks secret (<see cref="LooksSecret"/>), matched generically. No language or
 /// toolchain is named anywhere (BLUEPRINT principle 8). Git's config-injection, program and repository
 /// variables are dropped (git is the app's own integration tool, LTP-056), callers add the exact names of their own key

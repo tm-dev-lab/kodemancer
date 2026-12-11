@@ -83,7 +83,7 @@ public sealed partial class PolicyCommandGate : ICommandGate, IWriteGate
                 : CommandGateDecision.Refuse(evaluation.Reason ?? "refused");
         }
         var where = new CommandLocation(request.Root, request.WorkingDirectory, Windows);
-        // Market audit Q7: out-of-root arguments (LTP-054) and whitelist misses (LTP-056/LTP-057) ask the human
+        // practice Q7: out-of-root arguments (LTP-054) and whitelist misses (LTP-056/LTP-057) ask the human
         // once, with the reason. No allowlist, proof match, run grant or Full auto may run them; only the judge may
         // clear a benign miss (LTP-084), never an exclusion or an out-of-root fact.
         var humanOnly = cmd.OutsideRoot ?? (evaluation.OnceOnly ? evaluation.Reason : null);
@@ -143,7 +143,7 @@ public sealed partial class PolicyCommandGate : ICommandGate, IWriteGate
     }
 
     /// <summary>
-    /// Market audit Q7: in Full auto the LTP-084 judge seam may clear a benign whitelist miss (as for LTP-083 doubts);
+    /// practice Q7: in Full auto the LTP-084 judge seam may clear a benign whitelist miss (as for LTP-083 doubts);
     /// otherwise the human decides, once. The judge never sees an LTP-081/LTP-082 exclusion nor an out-of-root
     /// argument (LTP-082/LTP-083: facts for the human). The reason rides on the request and on a denial.
     /// </summary>

@@ -3,7 +3,7 @@ using Kodemancer.Core.Tools.Files;
 
 namespace Kodemancer.Core.Tests.Tools.Files;
 
-/// <summary>M1-17 (market audit Q8): gitignore(5) semantics of <see cref="GitIgnoreRule"/> and <see cref="WorkspaceIgnore"/>.</summary>
+/// <summary>M1-17 (practice Q8): gitignore(5) semantics of <see cref="GitIgnoreRule"/> and <see cref="WorkspaceIgnore"/>.</summary>
 public sealed class GitIgnoreTests
 {
     [Theory]

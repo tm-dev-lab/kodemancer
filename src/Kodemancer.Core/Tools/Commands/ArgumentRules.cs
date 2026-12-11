@@ -10,7 +10,7 @@ namespace Kodemancer.Core.Tools.Commands;
 /// path. On Windows, <c>/flag</c> and <c>/flag:value</c> are option syntax (the value is checked as
 /// a path), and <c>%VAR%</c> and <c>$env:</c> references cannot be placed. Malformed options are
 /// structural refusals; a path that leaves the workspace (or cannot be placed) is not refused but
-/// asks the human once with the reason (market audit Q7, <see cref="Inspect"/>). Neither is a denial.
+/// asks the human once with the reason (practice Q7, <see cref="Inspect"/>). Neither is a denial.
 /// </summary>
 public static partial class ArgumentRules
 {
@@ -28,7 +28,7 @@ public static partial class ArgumentRules
     /// <summary>
     /// Every argument is checked (a later malformed token still refuses after an out-of-root one).
     /// <see cref="ArgumentCheck.Error"/> is a structural refusal; <see cref="ArgumentCheck.OutsideRoot"/>
-    /// names the first path that leaves the workspace, for a human-only ask (market audit Q7).
+    /// names the first path that leaves the workspace, for a human-only ask (practice Q7).
     /// </summary>
     public static ArgumentCheck Inspect(IReadOnlyList<string> arguments, string root, string workingDirectory, bool windows)
     {
@@ -140,5 +140,5 @@ public static partial class ArgumentRules
 
 /// <summary>Result of <see cref="ArgumentRules.Inspect"/>.</summary>
 /// <param name="Error">A structural refusal (LTP-054): malformed option or unusable path.</param>
-/// <param name="OutsideRoot">The first argument that leaves the workspace: asks the human once (market audit Q7).</param>
+/// <param name="OutsideRoot">The first argument that leaves the workspace: asks the human once (practice Q7).</param>
 public sealed record ArgumentCheck(string? Error, string? OutsideRoot);

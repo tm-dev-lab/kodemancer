@@ -84,7 +84,7 @@ public sealed class DangerClassifierTests
     [InlineData("cat GI4F2A~1\\config", "C:\\ws\\root", ".", true)] // hashed 8.3 form.
     [InlineData("tar -f.git x", "/abs/root", ".", false)] // a short option's attached value.
     [InlineData("cat ../.git/config", "/abs/root", "src", false)]
-    // Market audit: editor tasks, git hooks, submodule URLs and CI workflows run code outside the agent.
+    // practice: editor tasks, git hooks, submodule URLs and CI workflows run code outside the agent.
     [InlineData("cp x .vscode/tasks.json", "/abs/root", ".", false)]
     [InlineData("cp x .HUSKY/pre-commit", "/abs/root", ".", false)]
     [InlineData("cp x .gitmodules", "/abs/root", ".", false)]

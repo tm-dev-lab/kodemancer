@@ -8,7 +8,7 @@ namespace Kodemancer.Core.Tools.Files;
 /// <summary>
 /// search (LTP-049, named search_code there): literal by default, regex on request, glob filter,
 /// bounded results. Links are never followed; big and non-UTF-8 files are skipped (LTP-043).
-/// M1-17 (market audit Q8, like Claude Code's Grep over ripgrep): the workspace's .gitignore files decide
+/// M1-17 (practice Q8, like ripgrep): the workspace's .gitignore files decide
 /// what is skipped (<see cref="WorkspaceIgnore"/>); there is no fixed list of toolchain folders.
 /// </summary>
 public sealed class SearchTool : ITool
