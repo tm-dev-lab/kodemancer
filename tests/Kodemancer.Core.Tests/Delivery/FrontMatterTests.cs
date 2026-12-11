@@ -14,9 +14,15 @@ public sealed class FrontMatterTests
 
     private static string Code(string frontMatter) => TaskDocument.Parse(File(frontMatter)).Error.Code;
 
-    /// <summary>Parses on a worker thread with a deadline, so a hang fails the test instead of stalling the run.</summary>
-    private static async Task<DeliveryError> ErrorWithin(string frontMatter, TimeSpan limit) =>
-        (await System.Threading.Tasks.Task.Run(() => TaskDocument.Parse(File(frontMatter))).WaitAsync(limit)).Error;
+    /// <summary>
+    /// Parses on its own thread with a deadline, so a hang fails the test instead of stalling the run. M3-40: on a loaded
+    /// 2-core runner a parse that takes milliseconds missed a 5 s deadline (a starved pool or a slow cold start, not told
+    /// apart): a dedicated thread, not the pool, and a generous bound; an expanded bomb would take far longer, and the
+    /// detail asserts where the parse stopped.
+    /// </summary>
+    private static async Task<DeliveryError> ErrorWithin(string frontMatter) =>
+        (await System.Threading.Tasks.Task.Factory.StartNew(() => TaskDocument.Parse(File(frontMatter)), CancellationToken.None,
+            TaskCreationOptions.LongRunning, TaskScheduler.Default).WaitAsync(TimeSpan.FromSeconds(30))).Error;
 
     [Fact]
     public void Parse_SelfRecursiveAliasKey_IsInvalidYaml_NoStackOverflow() =>
@@ -32,7 +38,7 @@ public sealed class FrontMatterTests
             yaml.Append(c).Append(": &").Append(c).Append(" [").AppendJoin(',', Enumerable.Repeat("*" + prev, 9)).Append("]\n");
         }
         yaml.Append("? *k\n: v\n");
-        var error = await ErrorWithin(yaml.ToString(), TimeSpan.FromSeconds(5));
+        var error = await ErrorWithin(yaml.ToString());
         Assert.Equal(DeliveryCodes.InvalidYaml, error.Code);
         Assert.Contains("anchors", error.Detail, StringComparison.Ordinal); // Stopped at the first anchor, not by a parser limit.
     }
@@ -41,7 +47,7 @@ public sealed class FrontMatterTests
     public async Task Parse_DeepNesting_IsInvalidYaml()
     {
         var deep = "z: " + new string('[', 2000) + new string(']', 2000) + "\n";
-        var error = await ErrorWithin(Head + deep, TimeSpan.FromSeconds(5));
+        var error = await ErrorWithin(Head + deep);
         Assert.Equal(DeliveryCodes.InvalidYaml, error.Code);
         Assert.Contains("deeper than 2", error.Detail, StringComparison.Ordinal); // Our limit fires before YamlDotNet's.
     }

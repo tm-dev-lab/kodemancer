@@ -62,6 +62,9 @@ public sealed class ApprovalBroker : IApprovalBroker
     /// <summary>LTP-076: how long an abandoned waiter honors a resolution already in progress before denying.</summary>
     public TimeSpan ResolveGrace { get; init; } = TimeSpan.FromSeconds(10);
 
+    /// <summary>Measures <see cref="Timeout"/> and <see cref="ResolveGrace"/> (M3-40: tests move a manual clock).</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>Ended runs remembered so late "run" decisions apply as once (LTP-078); oldest forgotten first.</summary>
     public const int MaxEndedRuns = 4096;
 
@@ -100,7 +103,7 @@ public sealed class ApprovalBroker : IApprovalBroker
         try
         {
             return Timeout is { } limit
-                ? await entry.Done.Task.WaitAsync(limit, ct).ConfigureAwait(false)
+                ? await entry.Done.Task.WaitAsync(limit, Clock, ct).ConfigureAwait(false)
                 : await entry.Done.Task.WaitAsync(ct).ConfigureAwait(false);
         }
         catch (TimeoutException)
@@ -274,7 +277,7 @@ public sealed class ApprovalBroker : IApprovalBroker
         // never wait unbounded (LTP-076): past the grace period the request is denied.
         try
         {
-            return await entry.Done.Task.WaitAsync(ResolveGrace).ConfigureAwait(false);
+            return await entry.Done.Task.WaitAsync(ResolveGrace, Clock).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {

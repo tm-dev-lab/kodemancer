@@ -1,4 +1,5 @@
 using Kodemancer.Core.Permissions;
+using Kodemancer.Testing.Fakes;
 
 namespace Kodemancer.Core.Tests.Permissions;
 
@@ -300,12 +301,15 @@ public sealed class ApprovalBrokerTests
 
     private sealed class BlockingStore : IPolicyStore
     {
+        public ManualResetEventSlim Entered { get; } = new();
+
         public ManualResetEventSlim Release { get; } = new();
 
         public PolicyLoad Load() => new(CommandPolicy.Empty);
 
         public bool TryAddAllowed(string pattern)
         {
+            Entered.Set();
             Release.Wait(TimeSpan.FromSeconds(30));
             return true;
         }
@@ -328,18 +332,46 @@ public sealed class ApprovalBrokerTests
         Assert.Single(_events.Events.OfType<PermissionSettingsWarning>());
     }
 
+    /// <summary>
+    /// M3-40: ordered by signals, timed by a manual clock. The resolution must already hold the entry (stuck in the store)
+    /// when the wait limit passes; on a loaded runner a real 200 ms limit could pass before the resolution even started.
+    /// </summary>
     [Fact]
     public async Task RequestAsync_TimeoutWhileResolveIsStuck_DeniesWithinGrace_LTP076()
     {
         var store = new BlockingStore();
-        var broker = new ApprovalBroker(_ => store, _events) { Timeout = TimeSpan.FromMilliseconds(200), ResolveGrace = TimeSpan.FromMilliseconds(100) };
+        var clock = new ManualTimeProvider();
+        var broker = new ApprovalBroker(_ => store, _events)
+        {
+            Timeout = TimeSpan.FromMilliseconds(200), ResolveGrace = TimeSpan.FromMilliseconds(100), Clock = clock,
+        };
         var task = broker.RequestAsync(Req("npm run lint"), CancellationToken.None);
         var id = await WaitPendingAsync(broker);
-        var resolving = Task.Run(() => broker.Resolve("p1", id, ApprovalDecision.Always));
-        var outcome = await task.WaitAsync(TimeSpan.FromSeconds(10));
+        var resolving = Task.Factory.StartNew(() => broker.Resolve("p1", id, ApprovalDecision.Always),
+            CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        Assert.True(store.Entered.Wait(TimeSpan.FromSeconds(30)), "the resolution never reached the store");
+
+        clock.Advance(TimeSpan.FromMilliseconds(200)); // the wait limit passes while the resolution is stuck
+        await WaitForTimersAsync(clock, task, "the grace period was never armed");
+        Assert.False(task.IsCompleted, "denied before the grace period");
+        clock.Advance(TimeSpan.FromMilliseconds(100)); // the grace period passes too
+
+        var outcome = await task.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.False(outcome.Approved);
         store.Release.Set();
-        Assert.Equal(ResolveStatus.Resolved, (await resolving.WaitAsync(TimeSpan.FromSeconds(10))).Status);
+        Assert.Equal(ResolveStatus.Resolved, (await resolving.WaitAsync(TimeSpan.FromSeconds(30))).Status);
+    }
+
+    /// <summary>Waits (bounded) until a timer is armed on <paramref name="clock"/>, failing if <paramref name="task"/> ends first.</summary>
+    private static async Task WaitForTimersAsync(ManualTimeProvider clock, Task task, string message)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (clock.ActiveTimers == 0)
+        {
+            Assert.False(task.IsCompleted, message + $" (the request ended: {task.Status})");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), message);
+            await Task.Delay(10);
+        }
     }
 
     [Theory]

@@ -614,6 +614,13 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   AnyCPU mapping, the Cli property and the absence of the flag in workflows. Windows CI confirms the real WinUI build,
   the helper copy, `dotnet test --no-build` on the larger solution and a cold-cache ReadyToRun restore. Tier mechanical.
   Est. 40.
+- [x] **M3-40** Steady tests on Windows CI (orchestrator, 2026-12-11; tests, two clock seams and one runner fix, Win CI): tests that failed on the
+  loaded 2-core `windows-latest` runner almost every run (Linux green) made deterministic without weakening what they
+  prove. CheckEvaluator command limit on an injected `TimeProvider` (`EvalRunner`/`EvaluateAsync`), moved by hand once the
+  command recorded its pids; ApprovalBroker `Clock` for `Timeout`/`ResolveGrace`, the stuck-resolve test ordered by
+  signals; FrontMatter hostile-YAML parse on its own thread; `SystemProcessRunner` waits (bounded) for a killed tree
+  (product fix); a blank UI capture is taken again until drawn (bounded); the memory test prints stage markers. No test
+  skipped, quarantined or made Linux-only. Tier normal.
 
 ## Open decisions (owner)
 
@@ -1957,7 +1964,23 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   The CLI printed no Git command and is unchanged (DLV-084's fallback). Linux tests: Core, Hosting, Presentation; Windows
   scenes added (form dark/light, email error, saved), not run here.
 
+- 2026-12-11 (M3-40, not ticked): steady tests on Windows CI. Root causes read from the CI logs (jobs 149936506062,
+  149949995418, 149962039869, 149967673028, 149986531294 and earlier saved runs): (1) CheckEvaluator: every failure was
+  "command did not record its pids": Windows PowerShell's start-up (cmdlet module autoload) took up to 36 s on the loaded
+  runner, past the 4 s limit and the 30 s pid wait; (2) ApprovalBroker LTP-076: the real 200 ms limit passed before the
+  `Task.Run` resolution got a pool thread, so the waiter abandoned as owner and Resolve answered NotPending (correct
+  product behaviour); (3) FrontMatter alias bomb: the 5 s deadline ran out on a `Task.Run` parse that passes in ms otherwise;
+  a starved pool and a slow cold start (JIT, YamlDotNet load) were not told apart (the broker test ran normally in those
+  runs), so the parse runs on its own thread with a 30 s bound, which covers both; (4) SystemProcessRunner: returned right after the kill, the dying process still held the
+  folder; (5) the memory test (once, in m314: 2 min time-out with no output; in the same window sort.exe took 26 s against its
+  30 s bound, normally under 1 s, and CheckEvaluator's PowerShell never recorded pids, so the runner stalled on process
+  starts; its passing runs take up to 76 s against a 100 s bound) and the flat-colour capture (once) have no further
+  evidence: the memory test only gains stage markers. Tests now wait on signals and move manual clocks; bounds are
+  generous and fail loudly.
+
 ## Decision Log
+
+- 2026-12-11 — **M3-40 Done** (gate at eac2ffe, review approved first round; ci/M3-40 and ci/M3-40b both green on both OSes). Follow-ups: WindowsCommandRunner memory test only instrumented (stage markers) — read them on the next failure; CheckEvaluator's Process.Kill(entireProcessTree) can miss a child started during the kill (the app's runner uses a Job Object); the Scenes re-capture would hide a first frame blank for up to 15 s.
 
 - 2026-12-11 — **M3-38 Done** (gate at 07d0f77 after merging M3-35 and M3-33; review approved after 4 rounds plus a merge check; ci/M3-38h green on both OSes). Follow-ups: hosted test runs still sign via LibGit2Sharp GitIdentity.Resolve, which reads the machine's global config (point its global search path at a temp folder for test assemblies); FinishDeps.HostedCheck still reads identity through the system git (give it the shell's runner before a shell-level Check again test is added); git-program vs LibGit2Sharp read mismatch in unusual setups (consider a warning when UsesFallback); one shared overlay slot for all dialogs; codes on the Delivery LeftAsIs card shown without Show details (M3-13/M3-35).
 
@@ -2710,6 +2733,16 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   Follow-up: hosted test runs still sign via LibGit2Sharp `GitIdentity.Resolve`, which reads the machine's global config
   (read-only, pre-existing DLV-084); point LibGit2Sharp's global search path at a temp folder for the test assemblies in a
   separate task.
+
+- 2026-12-11 (M3-40): flaky Windows tests are fixed at their cause, never skipped. Time limits that race a process
+  start or pool scheduling run on an injected `TimeProvider` (`EvalRunner`/`CheckEvaluator` command limit, ApprovalBroker
+  `Clock`, default system time, so the product behaves as before); the wait after a kill stays on real time. The
+  CheckEvaluator Windows script uses .NET calls only (no cmdlet, so no module autoload). `SystemProcessRunner` now waits
+  up to 5 s for a killed tree before it returns (a real gap: callers could reuse or delete a folder still held). Not
+  changed without evidence: the memory test's limits (stage markers added, so the next failure says whether PowerShell
+  started) and CheckEvaluator's kill (`Process.Kill(entireProcessTree)` can miss a child spawned during the kill; the
+  app's own runner uses a Job Object; the eval harness does not, noted as a follow-up). The AppExitEval board mismatch
+  seen in ci/M3-38d was already fixed by M3-38's `Done()` (waits for the Board drawn after the second delivery).
 
 ## Surprises
 

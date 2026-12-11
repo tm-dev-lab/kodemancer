@@ -168,6 +168,8 @@ public sealed class WindowsCommandRunnerTests(ITestOutputHelper output)
     /// <summary>
     /// Allocates 64 MiB arrays under a 512 MiB job cap. Only language constructs and .NET calls, no
     /// cmdlets, so PowerShell never autoloads a module (that scan dominated the first CI timings).
+    /// M3-40: the script prints where it got to, so a failure says whether PowerShell never reached the script (a stalled
+    /// start) or allocated past the cap (a real bug). One CI time-out printed nothing, so it could not tell them apart.
     /// </summary>
     [Fact]
     public async Task Run_TooMuchMemory_TripsTheMemoryLimitAndSaysSo_LTP063_LTP064()
@@ -177,8 +179,10 @@ public sealed class WindowsCommandRunnerTests(ITestOutputHelper output)
             return;
         }
         using var f = new CommandFixture();
-        const string script = "$c = [System.Collections.ArrayList]::new(); "
+        const string script = "[Console]::Out.WriteLine('stage: script started'); [Console]::Out.Flush(); "
+            + "$c = [System.Collections.ArrayList]::new(); "
             + "for ($i = 0; $i -lt 64; $i++) { [void]$c.Add([byte[]]::new(64MB)) }; "
+            + "[Console]::Out.WriteLine('stage: allocated ' + $c.Count + ' x 64 MiB'); [Console]::Out.Flush(); "
             + "[System.Threading.Thread]::Sleep(120000)";
         var spec = PowerShell(f, script) with { Timeout = TimeSpan.FromSeconds(120), Limits = new ResourceLimits(512 * ResourceLimits.MiB, 64) };
         var r = await Run(spec);

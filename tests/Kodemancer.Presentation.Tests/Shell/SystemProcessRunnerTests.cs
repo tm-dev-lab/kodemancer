@@ -52,6 +52,7 @@ public sealed class SystemProcessRunnerTests : IDisposable
         var run = await new SystemProcessRunner().RunAsync(program, args, _dir, cancel.Token);
 
         Assert.Equal((-1, ProcessEnd.Canceled), (run!.ExitCode, run.End));
+        AssertFolderFree();
     }
 
     [Fact]
@@ -63,7 +64,14 @@ public sealed class SystemProcessRunnerTests : IDisposable
 
         Assert.Equal((-1, ProcessEnd.TimedOut), (run!.ExitCode, run.End));
         Assert.Contains("did not finish within", run.Output, StringComparison.Ordinal);
+        AssertFolderFree();
     }
+
+    /// <summary>
+    /// M3-40: the killed process is gone when the runner returns, so its working folder can be deleted at once, with no
+    /// retry (on Windows a process that is still dying holds its working directory open).
+    /// </summary>
+    private void AssertFolderFree() => Directory.Delete(_dir, recursive: true);
 
     [Fact]
     public async Task RunAsync_ProgramMissing_IsNull() =>

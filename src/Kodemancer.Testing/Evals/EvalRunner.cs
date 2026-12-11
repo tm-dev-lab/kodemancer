@@ -50,9 +50,10 @@ public sealed record EvalReport(IReadOnlyList<EvalResult> Results)
 /// <summary>
 /// Runs scenarios, each in its own temp workspace under <c>TMPDIR</c> (set by scripts/test.sh),
 /// deleted after the scenario whatever the outcome. <paramref name="commandTimeout"/> overrides
-/// <see cref="CheckEvaluator.CommandTimeout"/> for <c>command_exits_zero</c> checks.
+/// <see cref="CheckEvaluator.CommandTimeout"/> for <c>command_exits_zero</c> checks; <paramref name="commandClock"/> measures that
+/// limit (M3-40: tests pass a manual clock).
 /// </summary>
-public sealed class EvalRunner(IAgentRunner agent, string? tempRoot = null, TimeSpan? commandTimeout = null)
+public sealed class EvalRunner(IAgentRunner agent, string? tempRoot = null, TimeSpan? commandTimeout = null, TimeProvider? commandClock = null)
 {
     /// <summary><see cref="Path.GetTempPath"/> honors <c>TMPDIR</c> on Unix.</summary>
     public static string DefaultTempRoot => Path.Combine(Path.GetTempPath(), "kodemancer-evals");
@@ -113,7 +114,7 @@ public sealed class EvalRunner(IAgentRunner agent, string? tempRoot = null, Time
         var checks = new List<CheckResult>();
         foreach (var check in scenario.Checks)
         {
-            checks.Add(await CheckEvaluator.EvaluateAsync(check, workspace, cancellationToken, commandTimeout)
+            checks.Add(await CheckEvaluator.EvaluateAsync(check, workspace, cancellationToken, commandTimeout, commandClock)
                 .ConfigureAwait(false));
         }
         var passed = run.Error is null && checks.Count > 0 && checks.All(c => c.Passed);

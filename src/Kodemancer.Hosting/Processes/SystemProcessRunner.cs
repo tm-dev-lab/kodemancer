@@ -55,6 +55,9 @@ public sealed class SystemProcessRunner(TimeSpan? timeout = null, IReadOnlyDicti
 
     private static readonly System.Text.UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
+    /// <summary>How long to wait for a killed tree to exit before returning anyway.</summary>
+    public static readonly TimeSpan KillWait = TimeSpan.FromSeconds(5);
+
     private readonly TimeSpan _timeout = timeout ?? TimeSpan.FromSeconds(30);
 
     public async Task<ProcessOutcome?> RunAsync(string program, IReadOnlyList<string> args, string workingDirectory, CancellationToken ct)
@@ -100,12 +103,29 @@ public sealed class SystemProcessRunner(TimeSpan? timeout = null, IReadOnlyDicti
             catch (OperationCanceledException)
             {
                 process.Kill(entireProcessTree: true);
+                await WaitForKilledAsync(process).ConfigureAwait(false);
                 return ct.IsCancellationRequested
                     ? new ProcessOutcome(-1, $"{program} was stopped", ProcessEnd.Canceled)
                     : new ProcessOutcome(-1, $"{program} did not finish within {_timeout.TotalSeconds:0} s", ProcessEnd.TimedOut);
             }
             var outText = await stdout.ConfigureAwait(false);
             return new ProcessOutcome(process.ExitCode, outText + (await stderr.ConfigureAwait(false))) { StandardOutput = outText };
+        }
+    }
+
+    /// <summary>
+    /// M3-40: after a kill, waits (bounded by <see cref="KillWait"/>) until the process is gone, so the caller never
+    /// deletes or reuses the folder while the dying process still holds it (Windows keeps the working directory open).
+    /// </summary>
+    private static async Task WaitForKilledAsync(Process process)
+    {
+        try
+        {
+            await process.WaitForExitAsync(CancellationToken.None).WaitAsync(KillWait).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            Trace.TraceWarning($"{process.StartInfo.FileName} did not exit within {KillWait} after kill");
         }
     }
 

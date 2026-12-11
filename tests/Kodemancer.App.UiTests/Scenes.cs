@@ -352,9 +352,20 @@ public sealed partial class Scenes
         }
         var file = Path.Combine(ScreensDir, name + ".png");
         (int Width, int Height, bool Printed) captured;
+        bool blank;
         try
         {
-            captured = WindowImages.CaptureClient(app.Handle, file);
+            // M3-40: the scene word can be reported before the first frame is composed (seen once on a loaded runner:
+            // one flat colour). Capture again until the frame is drawn, bounded; a blank capture still fails below.
+            var drawing = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+            {
+                captured = WindowImages.CaptureClient(app.Handle, file);
+                blank = WindowImages.IsBlank(file);
+                if (!blank || drawing.Elapsed > TimeSpan.FromSeconds(15))
+                    break;
+                Thread.Sleep(250);
+            }
         }
         catch (System.Runtime.InteropServices.COMException ex)
         {
@@ -366,7 +377,7 @@ public sealed partial class Scenes
 
         Assert.True(captured.Printed, $"{name}: PrintWindow failed");
         Assert.Equal((launch.Width, launch.Height), Expected(report, captured));
-        Assert.False(WindowImages.IsBlank(file), $"{name}: the capture is one flat colour");
+        Assert.False(blank, $"{name}: the capture is one flat colour");
         Assert.Equal(launch.Theme == "light" ? "Light" : "Dark", report.GetProperty("actualTheme").GetString());
         Assert.Equal("solid-screenshot", report.GetProperty("backdrop").GetString());
         Assert.True(unnamed.Count == 0, $"{name}: focusable elements without a name: {string.Join("; ", unnamed)}");

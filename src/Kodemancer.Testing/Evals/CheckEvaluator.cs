@@ -20,9 +20,12 @@ public static class CheckEvaluator
     /// Evaluates one check. Expected failures (missing files, I/O errors, regex timeouts, a command
     /// that times out) become a failed <see cref="CheckResult"/>; only cancellation of
     /// <paramref name="cancellationToken"/> escapes, as <see cref="OperationCanceledException"/>.
+    /// <paramref name="clock"/> measures the command limit (M3-40: tests move it by hand, so the limit never races the
+    /// command's start-up); the wait after a kill stays on real time.
     /// </summary>
     public static async Task<CheckResult> EvaluateAsync(
-        EvalCheck check, string workspace, CancellationToken cancellationToken, TimeSpan? commandTimeout = null)
+        EvalCheck check, string workspace, CancellationToken cancellationToken, TimeSpan? commandTimeout = null,
+        TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(check);
         try
@@ -36,7 +39,7 @@ public static class CheckEvaluator
                     ReadFile(workspace, c.Path) is { } text && !text.Contains(c.Text, StringComparison.Ordinal),
                     $"file missing or text present: {c.Text}"),
                 EvalCheck.TestCount c => CountTests(c, workspace),
-                EvalCheck.CommandExitsZero c => await RunCommandAsync(c, workspace, commandTimeout ?? CommandTimeout, cancellationToken)
+                EvalCheck.CommandExitsZero c => await RunCommandAsync(c, workspace, commandTimeout ?? CommandTimeout, clock ?? TimeProvider.System, cancellationToken)
                     .ConfigureAwait(false),
                 _ => new CheckResult(check.Kind, "", false, "unknown check"),
             };
@@ -87,7 +90,7 @@ public static class CheckEvaluator
     }
 
     private static async Task<CheckResult> RunCommandAsync(
-        EvalCheck.CommandExitsZero check, string workspace, TimeSpan limit, CancellationToken cancellationToken)
+        EvalCheck.CommandExitsZero check, string workspace, TimeSpan limit, TimeProvider clock, CancellationToken cancellationToken)
     {
         var target = string.Join(' ', check.Args.Prepend(check.Command));
         var info = new ProcessStartInfo(check.Command)
@@ -102,8 +105,6 @@ public static class CheckEvaluator
         {
             info.ArgumentList.Add(arg);
         }
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(limit);
         Process process;
         try
         {
@@ -113,6 +114,9 @@ public static class CheckEvaluator
         {
             return new(check.Kind, target, false, $"could not start: {e.Message}");
         }
+        // The limit starts once the process exists, so a slow start (or a failed one) is never charged twice.
+        using var limitSource = new CancellationTokenSource(limit, clock);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limitSource.Token);
         using (process)
         {
             process.StandardInput.Close();
