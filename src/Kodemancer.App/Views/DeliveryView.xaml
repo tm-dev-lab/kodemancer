@@ -46,6 +46,15 @@
                            AutomationProperties.AccessibilityView="Raw" />
             </Grid>
         </DataTemplate>
+        <DataTemplate x:Key="RestoreTemplate" x:DataType="finish:BackupLine">
+            <StackPanel Orientation="Horizontal" Spacing="0">
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Text="{x:Bind Text}" />
+                <HyperlinkButton Padding="0" VerticalAlignment="Center" Click="OnRestoreClick" AutomationProperties.Name="{x:Bind RestoreName}"
+                                 Visibility="{x:Bind local:Ui.Hide(Restored)}">
+                    <TextBlock FontSize="13" Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind finish:SameFileText.Restore}" />
+                </HyperlinkButton>
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate x:Key="CommitTemplate" x:DataType="finish:CommitRow">
             <Grid ColumnSpacing="12" Padding="0,2,0,2">
                 <Grid.ColumnDefinitions>
@@ -281,8 +290,22 @@
                                                     Visibility="{x:Bind local:Ui.DeliveryHeld(ViewModel.Delivery), Mode=OneWay}">
                                                 <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource KmWarningBrush}" Text="{x:Bind finish:FinishText.OnHold}" />
                                             </Border>
+                                            <!-- M3-39 (gap3/SameFile 1 and 5): waiting for the person's answer, then delivering it. -->
+                                            <Border Padding="6,1,6,1" CornerRadius="4" VerticalAlignment="Center" Background="{ThemeResource KmWarningSubtleBrush}"
+                                                    Visibility="{x:Bind local:Ui.SameFileWaitBadge(ViewModel.Delivery), Mode=OneWay}">
+                                                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource KmWarningBrush}" Text="{x:Bind finish:SameFileText.WaitingForYou}" />
+                                            </Border>
+                                            <Border Padding="6,1,6,1" CornerRadius="4" VerticalAlignment="Center" Background="{ThemeResource KmBrandSubtleBrush}"
+                                                    Visibility="{x:Bind local:Ui.SameFileDeliveringBadge(ViewModel.Delivery), Mode=OneWay}">
+                                                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind finish:SameFileText.Delivering}" />
+                                            </Border>
                                         </StackPanel>
                                         <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.Delivery.Lede, Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Delivery.Lede), Mode=OneWay}" />
+                                        <!-- M3-39 (frame 6): the version not kept is in a backup; Restore puts its exact bytes back. -->
+                                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Delivery.Restores, Mode=OneWay}" ItemTemplate="{StaticResource RestoreTemplate}"
+                                                       Visibility="{x:Bind local:Ui.DeliveryRestores(ViewModel.Delivery), Mode=OneWay}" />
+                                        <TextBlock x:Name="RestoreOutcomeText" Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                                   Text="{x:Bind ViewModel.SameFileOutcome, Mode=OneWay}" Visibility="{x:Bind local:Ui.RestoreOutcome(ViewModel.Delivery, ViewModel.SameFileOutcome), Mode=OneWay}" />
                                         <HyperlinkButton x:Name="SeeFinalCheckButton" Padding="0" Command="{x:Bind ViewModel.GoToFinalCheckCommand}"
                                                          Visibility="{x:Bind local:Ui.DeliveryUnproven(ViewModel.Delivery), Mode=OneWay}"
                                                          AutomationProperties.Name="{x:Bind shell:BoardText.SeeFinalCheck}">
@@ -290,7 +313,7 @@
                                         </HyperlinkButton>
                                     </StackPanel>
                                 </Grid>
-                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Delivery.Tiles, Mode=OneWay}" ItemTemplate="{StaticResource TileTemplate}">
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Delivery.CardTiles, Mode=OneWay}" ItemTemplate="{StaticResource TileTemplate}">
                                     <ItemsRepeater.Layout>
                                         <UniformGridLayout MaximumRowsOrColumns="4" ItemsStretch="Fill" MinColumnSpacing="8" MinItemWidth="110" />
                                     </ItemsRepeater.Layout>
@@ -305,7 +328,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Button x:Name="OpenReportButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.GoToReportCommand}"
-                                            AutomationProperties.Name="{x:Bind finish:FinishText.OpenTheReport}" Visibility="{x:Bind local:Ui.DeliveryNotHeld(ViewModel.Delivery), Mode=OneWay}">
+                                            AutomationProperties.Name="{x:Bind finish:FinishText.OpenTheReport}" Visibility="{x:Bind local:Ui.DeliveryCanReport(ViewModel.Delivery), Mode=OneWay}">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE8A5;" />
                                             <TextBlock Text="{x:Bind finish:FinishText.OpenTheReport}" />
@@ -328,6 +351,9 @@
                                 <!-- Frame 8 as approved: each task's commit, the integration branch, "main advanced to". -->
                                 <StackPanel x:Name="CommitDetails" Spacing="6" Visibility="{x:Bind local:Ui.Show(ViewModel.CommitsOpen), Mode=OneWay}">
                                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Delivery.Commits, Mode=OneWay}" ItemTemplate="{StaticResource CommitTemplate}" />
+                                    <!-- M3-39: a Restore that did not go through: its code, behind Show details. -->
+                                    <TextBlock Style="{StaticResource KmCodeTextStyle}" TextWrapping="Wrap" Text="{x:Bind ViewModel.SameFileCode, Mode=OneWay}"
+                                               Visibility="{x:Bind local:Ui.RestoreOutcome(ViewModel.Delivery, ViewModel.SameFileCode), Mode=OneWay}" />
                                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Delivery.UnpricedDetails, Mode=OneWay}" ItemTemplate="{StaticResource UnpricedTemplate}" />
                                     <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind ViewModel.Delivery.BranchLine, Mode=OneWay}" />
                                     <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmSuccessBrush}" Text="{x:Bind ViewModel.Delivery.AdvancedLine, Mode=OneWay}"
@@ -421,6 +447,8 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+                    <!-- M3-39 (gap3/SameFile 1-5): you and the AI changed the same file; its answer being applied. -->
+                    <local:SameFileView x:Name="SameFileCard" Grid.Column="1" Visibility="{x:Bind local:Ui.SameFileShown(ViewModel.Delivery), Mode=OneWay}" />
                     <!-- M3-33: the feature is on hold (gap3/HeldPlanFix 1 and 5): why, the goal, Plan the fix; or Check again. -->
                     <Border x:Name="HeldCard" Grid.Column="1" Padding="18,16,18,16" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmWarningBrush}" VerticalAlignment="Top"
                             Visibility="{x:Bind local:Ui.DeliveryHeld(ViewModel.Delivery), Mode=OneWay}">

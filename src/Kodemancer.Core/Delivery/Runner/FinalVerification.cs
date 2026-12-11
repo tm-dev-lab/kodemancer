@@ -54,7 +54,9 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         // M3-33: after a planned fix (durable in the state), a failure holds the feature: no automatic fix task is proposed again.
         var fixDelivered = final is { Status: FinalVerificationStatus.FixConfirmed or FinalVerificationStatus.FixPlanned }
             or { Status: FinalVerificationStatus.Unavailable, Fix: not null, ConfirmedBy: not null }
-            || state.State.Fixes.Count > 0;
+            || state.State.Fixes.Count > 0
+            // M3-39: the person's answer changed what was proven; a goal it breaks goes to Plan the fix, never to a fix task made alone.
+            || state.State.SameFile is { Stage: SameFileStage.Applied, ChecksAgain: true };
         var (verdict, budget) = await VerifyAsync().ConfigureAwait(false);
         if (RetryAlone(verdict, budget))
             (verdict, budget) = await VerifyAsync().ConfigureAwait(false);

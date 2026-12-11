@@ -418,7 +418,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
 - [x] **M3-38** Git name and email form (owner, 2026-12-11; mockups gap3 GitName, approved 2026-12-11; Hosting + App): when Git has no name or
   email, the app asks once per computer with two fields and Save, and writes the global Git setting only after the
   click (never silently); replaces the `git config` command shown today. Tier normal. Deps M3-35.
-- [ ] **M3-39** You and the AI changed the same file (owner, 2026-12-11; mockups gap3 SameFile, approved 2026-12-11; Core + Hosting +
+- [x] **M3-39** You and the AI changed the same file (owner, 2026-12-11; mockups gap3 SameFile, approved 2026-12-11; Core + Hosting +
   Presentation + App, Linux + Win CI): at delivery, asked only when the person changed a file the AI also changed
   (a file only the person changed is left alone; ignored files never count). One card: "You changed README.md
   while I was working, and I changed it too." Join both (recommended; the AI combines them) / Keep mine / Keep
@@ -2004,6 +2004,76 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   evidence: the memory test only gains stage markers. Tests now wait on signals and move manual clocks; bounds are
   generous and fail loudly.
 
+- 2026-12-11 (M3-39, not ticked): you and the AI changed the same file. Core: at hand-off, `SameFileFacts.Plan` compares
+  the files the feature changed with the person's changes; a file only the person changed is left alone, ignored and
+  app-owned files never count. (a) Uncommitted changes in the working folder: "mine" is the working file, "the AI's" the
+  feature tip, the common ancestor the base tip. (b) Commits the person made on the base branch: "mine" is the base tip
+  blob, the ancestor the merge base; asked only when the feature has a final check (else `base_moved` as before); the
+  answer becomes a merge commit on `kodemancer/<spec>`. Both replace the files-in-the-way / uncommitted-changes stops and
+  M3-36's `base_same_file`; structural clashes (a folder in the way) keep FilesInTheWay. The question is saved in
+  `SpecState.SameFile` (hand-off code `same_file`) and asked in Guided and Autonomous alike, never resolved by the app.
+  One choice for all files or one per file: Join both (a plain three-way merge first; the Normal-tier model only on a
+  conflict, with the spending limit checked before the call (a reached limit waits on Budget), the
+  `settings_limits_lost` refusal of the run respected, spend recorded, no estimate shown; a secret in either side means no join; a
+  refused or unusable model answer asks again with `AskedAgain`), Keep mine, Keep the AI's. Join and Keep mine change
+  what was proven, so the final check runs again before delivery and a goal no longer met goes to Plan the fix (M3-33);
+  Keep the AI's in (a) delivers without a new check. Nothing is lost: before any working file changes, the version not
+  kept (and in (a) the person's file) is copied to `.kodemancer/state/<spec>.backups/` (`<sha>.bin` exact bytes and
+  `manifest.json`, app state, never tracked) and read back and verified first. Restore (Hosting `SameFileService`,
+  under the run lock) first backs up the current file (`BeforeRestore`), then writes the exact bytes compare-before-write.
+  Every step is saved before the next (stages Asked, Answered, Committing, Applied, Delivered, with per-file joined and backed-up marks); a kill at
+  any step resumes, and a held or unproven feature never moves the base. Presentation: the Delivery page card (question,
+  Recommended, See the differences with a line diff, per-file choices behind Show details, applying steps, Go on,
+  delivered lede with Restore lines), the Needs-you row and panel (Join / Keep mine / Keep the AI's / See the
+  differences open the Delivery page and answer there). App: `SameFileView`, Restore lines on `DeliveryView`, the
+  Decision panel case; Windows scenes for frames 1 (dark/light) to 7, not run here. Linux tests: Core, Hosting,
+  Presentation.
+
+- 2026-12-11 (M3-39 review round 1 and ci/M3-39, not ticked): F-01 the answered, ignored and pattern-like paths (`a[b].txt`) are
+  written literally, path by path (`GitCheckoutAdvance.Replace`: compare-before-write against the planned SHA-256, smudge filters,
+  then the index entry set from the tip's blob or removed by path; DLV-087), never by a pathspec checkout; only `IsLiteral` names
+  go through the safe checkout. F-02 ignored is decided by Git's ignore rules (`GitStatus.IsIgnored`); any other untracked file
+  (inside a nested repository too) is the person's change and asked about; ignored files and staged copies replaced without asking
+  are backed up shown, under the answer's id or `FileBackups.DeliveryKey(tip)`, and offered on the delivered page with Restore
+  (app-owned `.kodemancer/` files stay hidden). F-03 a backup saved again follows the latest answer's Shown. F-04 the question
+  keeps `RunIn` (the folder where the person's branch is checked out, a linked worktree too); drift checks, versions, the Delivery
+  page's differences and each backup's `Folder` (Restore) use it. F-05 in (b) the answered paths are settled on both sides before
+  Git merges the rest (modify/delete and binary clashes); only a conflict outside them stops. F-06 Join never sends a version over
+  256 KB or not UTF-8 (`same_file_join_too_large`, `same_file_join_not_text`), checked before the secret check and the spending
+  limit, and Join is no longer offered for that file (`JoinRefused`). An applied answer is used by the hand-off only while every
+  answered file is the same blob at the feature's tip as where the answer put it (a later fix elsewhere keeps it; a newer AI version
+  asks again) and the person's branch is where it was asked; a file changed just before the write is never written over and is
+  asked about at once. A staged copy is backed up as `Staged` ("Your staged version of ..."). A backup names its folder only for a
+  linked worktree, so Restore follows a moved project. Without a final check the words never say every goal is checked again.
+  ci/M3-39, Windows: the fixture's seed checkout is written before `core.autocrlf` is turned off, so README.md is CRLF on a
+  Windows runner and status lists it as changed; Plan asked about it. Reproduced on Linux (a CRLF README the person never edited)
+  and fixed in the product: a working file equal to the person's own branch once CRLF is read as LF is not their change (backed
+  up, then replaced). Diff and status paths are also compared `/`-separated now (LibGit2Sharp gives native separators); not shown
+  to be the cause. ci/M3-39, Ubuntu, AppExitEval "Continue was offered in a run that was never killed" (lane `cmd:...`, waits
+  empty, run Idle/NeedsYou, the first feature InProgress): the first feature had not finished, so no hand-off or same-file code
+  ran; not reproduced in 10 local runs, not seen in earlier CI logs in this exact form. Hypothesis (unverified): the live command
+  approval lapsed under load (the ApprovalBroker window M3-40 measured) and the run parked on the command after the driver had
+  answered it. Nothing changed for it.
+- 2026-12-11 (M3-39 after re-review and ci/M3-39b, not ticked): the line-endings-only rule skips binary files (a CR byte there
+  is content, so it is asked about). AppExitEval "Continue … never killed": the Presentation project ran 5 times on main (ed6a009)
+  and 5 times on this branch, one at a time, all green both ways. Root cause: a race in `ProjectSnapshotReader` that main has too.
+  It read every state file first and the run locks after. A run that writes its last wait (T3's host setup) and then lets its
+  lock go (`using (runLock)` in `RunLockedAsync`) between those two reads gave a lane Stopped with nothing waiting: Continue for
+  one read, Needs you empty. Proven with a scratch 300 ms pause, never committed. In the old order the CI message came back word
+  for word in 3 of 3 eval runs: board lane with no running line, Needs you empty, T3 NeedsYou(HostSetup) on disk. With the locks
+  read first and the same pause, 3 of 3 runs were green. The reader now reads the locks before the states. A reader test with a
+  probe that ends the run at the first lock read fails without the change and passes with it. The earlier hypothesis (a lapsed
+  approval) is withdrawn. On failure the eval driver now also prints the board's active lane, its Needs-you items, each task's
+  state and the run's last report. ci/M3-39b, Windows:
+  - F04 compared the project folder with the seed text, but the fixture's checkout wrote CRLF. The test now compares the folder's
+    own bytes before and after, and checks that Restore gives back the person's exact bytes. The product never writes there.
+  - `ShellRunsTests.KeepWorking_AfterTheRunEndedByItself_…` timed out waiting for a fresh session, after the run had reached
+    Closed. The reopen path is identical to main: `ProjectRuns`, `Session/`, the close dialog and the test. It failed in none
+    of the 43 other failed CI runs checked and passed 10 of 10 local runs of `ShellRunsTests`. Cause unknown.
+  - App `Scenes.Autonomous_Consent(light)`: the app's crash.txt shows `SceneReport.Write` was denied its `File.Move` while the
+    harness read the report. The dark run of the same scene passed in 3 s in the same job, and `SceneReport`, the consent view
+    model and the UI harness are identical to main. Harness file contention, not this branch.
+
 - 2026-12-11 (M3-37, not ticked): Guided and Autonomous only. Core: `AutonomyMode.Supervised` and the acceptance park before
   integration are gone (also the `awaiting_acceptance` code, the "Supervised keeps its M2 behaviour" skip of the automatic
   retry, and the Supervised break before the mode confirms a final fix). `NeedsYouKind.Acceptance` and `AcceptedSha` stay so
@@ -2030,6 +2100,25 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 
 ## Decision Log
 
+- 2026-12-11 — **Done: M3-39** (same file changed by the person and the AI). Asked in every mode with Join both / Keep mine / Keep the AI's; every version not kept is backed up and shown with Restore (ignored and staged versions included); literal per-path writes (no pathspec checkout); linked worktrees honoured (RunIn); case (b) clashes settled by the answer; Join refused above 256 KB or for non-UTF-8 text; answer re-validated against the AI tip; CRLF-only differences on text files backed up and replaced. Also fixed the board reader race (locks before states) behind the AppExitEval flake. Gate at af1b07d; CI ci/M3-39c green. TO CONFIRM WITH THE OWNER: ignored files replaced without asking when backed up, shown and restorable. Follow-ups: CLI command to answer the question; SceneReport.Write retry on a locked file; ShellRunsTests.KeepWorking Windows timeout (unexplained, once).
+
+- 2026-12-11 — **Board reads run locks before states (M3-39, ci/M3-39 eval race)**: a run saves its last state and only then
+  releases its lock, so `ProjectSnapshotReader` checks the locks first. A lock seen released means the state read next is final.
+  A lock seen held while the state is already final shows Running for one read, and the next reload corrects it, which is
+  harmless. The other order showed Continue with nothing waiting.
+
+- 2026-12-11 — **M3-39 review round 1 (orchestrator's TO CONFIRM)**: ignored files are replaced without asking, provided they are
+  backed up, shown and restorable (F-02). Items 2-6 stay as logged. Follow-up: a CLI command to answer the same-file question
+  (today the CLI only prints `same_file`). A base checked out nowhere: the person's backups have no folder and Restore writes in
+  the project folder, as before.
+
+- 2026-12-11 — **M3-39 decisions (executor, to confirm in review)**: (1) an ignored or app-owned file that differs is
+  backed up and replaced without asking; (2) a base branch checked out nowhere has its ref moved without touching any
+  folder; (3) a kill between the model's join answer and its save pays for the join twice; (4) the CLI only prints
+  `same_file` (no CLI answer command yet); (5) cases (a) and (b) can be asked one after the other for the same feature;
+  (6) structural clashes keep FilesInTheWay; (7) mockup deviations: per-file descriptions omitted (no source), frame 2's
+  summary uses counts, words with no mockup added for Keep mine / Keep the AI's applying and delivered, asked-again,
+  Go on and Restore failed; per-file choices use RadioButtons; Needs-you choices open the Delivery page and answer there.
 - 2026-12-11 — **M3-37 Done** (gate at 7aeb10e, review approved after 2 rounds; ci/M3-37 and ci/M3-37b green on both OSes). Old states: an acceptance wait and a proposed-but-unconfirmed final fix read as stopped and Continue resolves them (TO CONFIRM WITH THE OWNER). Follow-ups: an external-edit park that resumes at APPROVED shows "Accept and deliver" (pre-existing; wording off for an edited file); BLUEPRINT §4.1 and the rulebook still mention Supervised (M3-19).
 
 - 2026-12-11 (M3-37, review F-02, orchestrator, TO CONFIRM WITH THE OWNER; owner direction "the app resolves it itself"):

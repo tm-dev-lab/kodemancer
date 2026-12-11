@@ -157,6 +157,12 @@ public sealed record RunnerOptions
     /// safe points as <see cref="Paused"/>, in Autonomous mode only. Null: never withdrawn. Must not throw.
     /// </summary>
     public Func<bool>? AutonomyWithdrawn { get; init; }
+
+    /// <summary>
+    /// M3-39: the AI step of "Join both" where a plain merge conflicts; null: such a join is refused (<see cref="SameFileCodes.JoinUnavailable"/>)
+    /// and the question is asked again. Its spend counts against the feature's limit, checked before the call.
+    /// </summary>
+    public ISameFileJoiner? Joiner { get; init; }
 }
 
 /// <summary>One approved task: the parsed file, the SHA-256 of its bytes now (DLV-005) and its skills, read by the caller.</summary>
@@ -269,6 +275,21 @@ public static class RunnerCrashPoints
 
     /// <summary>M3-36: after the feature's branch moved onto the merge with the person's branch, before the check (not in <see cref="All"/>).</summary>
     public const string AfterBaseBroughtIn = "after_base_brought_in";
+
+    /// <summary>M3-39: the answer's backups are saved and verified, before any join or commit (not in <see cref="All"/>).</summary>
+    public const string AfterSameFileBackedUp = "after_same_file_backed_up";
+
+    /// <summary>M3-39: a joined version is stored, before the next file or the commit (not in <see cref="All"/>).</summary>
+    public const string AfterSameFileJoined = "after_same_file_joined";
+
+    /// <summary>M3-39: the feature-side commit is named in the state and the check re-armed, before the feature's branch moves (not in <see cref="All"/>).</summary>
+    public const string BeforeSameFileCommitted = "before_same_file_committed";
+
+    /// <summary>M3-39: the feature's branch moved onto the answer's commit, before the state says so (not in <see cref="All"/>).</summary>
+    public const string AfterSameFileCommitted = "after_same_file_committed";
+
+    /// <summary>M3-39: the working files the answer replaces are backed up and checked, before the delivery writes them (not in <see cref="All"/>).</summary>
+    public const string BeforeSameFileWritten = "before_same_file_written";
 
     public static readonly IReadOnlyList<string> All = [AfterAttemptStarted, AfterExecutorPersisted, AfterProofPersisted, AfterReviewPersisted];
 }

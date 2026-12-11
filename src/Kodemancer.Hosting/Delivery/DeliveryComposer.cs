@@ -132,6 +132,8 @@ public static class DeliveryComposer
                 IdentityMissing = () => GitIdentityWriter.IsMissingAsync(git, folder).GetAwaiter().GetResult(),
             };
         }
+        if (binder is not null) // M3-39: Join both asks the model of the feature's normal tasks only where a plain merge conflicts
+            options = options with { Joiner = new ModelSameFileJoiner(() => resolve(TierPolicy.ModelTier(TaskTier.Normal)), host.Time.GetUtcNow) };
         if (autonomous && binder is not null) // M3-24 (3): the planner's model rewrites a stuck task once
             options = options with { Rewriter = new ModelTaskRewriter(() => resolve(ModelConfig.DefaultTier(AgentFunction.Plan))) };
         return new DeliveryRunner(main, wt, who, executor, proof, reviewer, integration, options);

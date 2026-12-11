@@ -246,6 +246,17 @@ public sealed record WaitFacts(string TaskTitle, string? Detail, DateTimeOffset?
 
     /// <summary>M3-34: which of them the engine can allow (exact paths) and which it refuses (<see cref="ScopeGrants.Offer"/>).</summary>
     public GrantCheck? ScopeOffer { get; init; }
+
+    /// <summary>M3-39: the files of a same-file question (both the person and the AI changed them), and whether Join both is offered.</summary>
+    public IReadOnlyList<string> SameFiles { get; init; } = [];
+
+    public bool SameFileCanJoin { get; init; }
+
+    /// <summary>M3-39: the feature has a final check, so the words may say every goal is checked again.</summary>
+    public bool SameFileChecks { get; init; } = true;
+
+    /// <summary>M3-39 (frame 7): a consent covers the feature, so the question says Autonomous never answers it.</summary>
+    public bool Autonomous { get; init; }
 }
 
 /// <summary>A file or source that could not be read, with its stable code (DLV-008).</summary>

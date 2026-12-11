@@ -220,6 +220,7 @@ public static partial class Ui
         WaitKind.WeakenedChecks => "\uEA18",
         WaitKind.HostSetup => "\uE7F4",
         WaitKind.Held => "\uE769", // M3-33: on hold (gap3/HeldPlanFix)
+        WaitKind.SameFile => "\uE8F1", // M3-39: two versions of one file (gap3/SameFile 7)
         _ => "\uE946",
     };
 

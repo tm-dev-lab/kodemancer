@@ -124,6 +124,12 @@ public sealed record SpecState
     /// and a feature with a planned fix is never handed off without a passing final check (<see cref="Runner.HeldHandoff"/>).
     /// </summary>
     public IReadOnlyList<FixRound> Fixes { get; init; } = [];
+
+    /// <summary>
+    /// M3-39: the person and the AI changed the same file: the question, its answer and how far applying it got; null when never
+    /// asked. Its backups are listed apart (<see cref="FileBackups"/>), so a state rebuilt from Git keeps them.
+    /// </summary>
+    public Runner.SameFileState? SameFile { get; init; }
 }
 
 /// <summary>

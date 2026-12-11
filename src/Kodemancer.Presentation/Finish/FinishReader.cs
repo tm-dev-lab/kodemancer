@@ -80,6 +80,9 @@ public static class FinishReader
             BaseSha = state.BaseSha,
             RetriedAt = retried.Select(t => (DateTimeOffset?)t.AttemptLog[1].StartedAt).Min(),
             Fixes = state.Fixes,
+            SameFile = state.SameFile is { } q ? SameFileQuestion.Read(git, q.RunIn ?? git.WorkingDirectory ?? Path.GetDirectoryName(paths.Root)!, q) : null,
+            // Every delivery's backups (an ignored file replaced without a question is offered too: review F-02).
+            Backups = new FileBackups(paths, specId).List() is { IsSuccess: true } listed ? listed.Value : [],
         };
     }
 }

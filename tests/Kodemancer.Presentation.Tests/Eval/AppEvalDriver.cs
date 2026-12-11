@@ -219,5 +219,17 @@ internal sealed class AppEvalDriver(AppExitEval eval)
         $"page {Shell.Page}, scene {Shell.SceneState}, run {Shell.Runs.Session?.Status.Phase}/{Shell.Runs.Session?.Status.SpecId}/"
         + $"{Shell.Runs.Session?.Status.Error?.Code}/{Shell.Runs.Session?.Status.LastReport?.End}, view {Shell.Runs.View.Activity}, "
         + $"continue {Shell.Board.ShowContinue}, waits [{string.Join(", ", Shell.Waits.Items.Select(i => i.Key))}], "
-        + $"lane {Shell.Waits.Lane.Key}, {eval.First} {eval.State(eval.First)?.Status}, {AppExitEval.Second} {eval.State(AppExitEval.Second)?.Status}";
+        + $"lane {Shell.Waits.Lane.Key}, {eval.First} {eval.State(eval.First)?.Status}, {AppExitEval.Second} {eval.State(AppExitEval.Second)?.Status}"
+        + $"; report {Shell.Runs.Session?.Status.LastReport}; board {Board()}; tasks {Tasks(eval.First)} / {Tasks(AppExitEval.Second)}";
+
+    /// <summary>The Board the pump read: the active lane, its running line and the Needs-you items (what Continue was decided on).</summary>
+    private string Board() => Shell.Project?.Snapshot is not { } s ? "none"
+        : $"active {s.Active?.SpecId}:{s.Active?.Status}:{s.Active?.Running?.Kind}:{s.Active?.Running?.TaskId}:elsewhere={s.Active?.RunElsewhere}, "
+        + $"needs-you [{string.Join(", ", s.NeedsYou.Select(n => $"{n.SpecId}/{n.TaskId}/{n.Kind}/{n.Code}"))}], "
+        + $"queue [{string.Join(", ", s.Queue.Select(q => q.SpecId + ":" + q.Status))}]";
+
+    /// <summary>Each task as its state file holds it, with what it waits for: "T3:NeedsYou(HostSetup)".</summary>
+    private string Tasks(string specId) => eval.State(specId) is not { } state ? "none"
+        : string.Join(" ", state.Tasks.Select(t => $"{t.TaskId}:{t.Status}" + (t.NeedsYou.Count == 0 ? string.Empty
+            : "(" + string.Join(",", t.NeedsYou.Select(n => n.Kind.ToString())) + ")")));
 }

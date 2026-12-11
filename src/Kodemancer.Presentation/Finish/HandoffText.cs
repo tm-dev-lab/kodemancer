@@ -28,14 +28,19 @@ public static class HandoffText
             : "Bring the finished work in yourself (the details say where it is), or check again.";
         // M3-36: Check again brings the project's new work into the feature and checks it again (never pushed, never forced).
         var moved = catchUp ? "Check again: Kodemancer brings your latest work into the feature, checks it again and adds it if the check passes. "
-            + "If you and the AI changed the same file, it waits for you." : bringIn;
+            + "If you and the AI changed the same file, you choose which version goes in." : bringIn;
         var inTheWay = Math.Max(handoff.InTheWayCount, handoff.InTheWay.Count);
         return handoff.Code switch
         {
             HandoffCodes.HeldNotProven or HandoffCodes.HeldNotChecked => new(FinishText.HeldTitle,
                 FinishText.HeldBody(handoff.Code == HandoffCodes.HeldNotChecked), FinishText.HeldAction(handoff.Code == HandoffCodes.HeldNotChecked), true),
             HandoffCodes.FilesInTheWay => new(LeftAsItWas, InTheWayBody(inTheWay), MoveThem(inTheWay, handoff.InTheWay.Count), safe),
-            // M3-36 (M3-35 follow-up): plain words, no Git ("committed", "stash"); M3-39 turns this stop into one question.
+            // M3-39: the person's change to a file the AI changed too is one question (SameFileCard); this card shows only when
+            // the question itself could not be read, and Check again asks it again.
+            HandoffCodes.SameFile => new(SameFileText.NeedsYouTitle,
+                "You changed a file while the AI was working, and the AI changed it too. Nothing was overwritten, and the finished work is kept safe.",
+                "Check again to choose which version goes into your project.", safe),
+            // M3-36 (M3-35 follow-up): plain words, no Git ("committed", "stash"). Only a hand-off saved before M3-39 has this code.
             HandoffCodes.CheckoutDirty => new(LeftAsItWas,
                 "Files in your project folder were changed while the AI was working. Kodemancer does not overwrite your changes.",
                 "Finish or undo your own changes in the project folder, then check again.", safe),

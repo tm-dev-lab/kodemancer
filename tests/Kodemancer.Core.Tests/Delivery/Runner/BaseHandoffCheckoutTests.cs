@@ -130,28 +130,40 @@ public sealed class BaseHandoffCheckoutTests : IDisposable
     }
 
     [Fact]
-    public void Run_DirtyTrackedFile_LeftAsIsWithCommand()
+    public void Run_DirtyTrackedFileTheTipDoesNotChange_AdvancesAndLeavesIt_M3_39()
     {
         File.WriteAllText(Path.Combine(Root, "keep.txt"), "mine\n");
         var h = Run();
-        Assert.Equal(HandoffCodes.CheckoutDirty, h.Code);
-        Assert.Equal(BaseHandoff.Command("main", "kodemancer/s1", fastForward: true), h.Command);
-        Assert.Equal(Root, h.RunIn);
-        Assert.Equal(_start.Sha, MainTip());
+        Assert.Equal(HandoffCodes.AdvancedCheckout, h.Code);
+        Assert.Equal(_tip.Sha, MainTip());
         Assert.Equal("mine\n", Read("keep.txt"));
-        Assert.Equal("a\n", Read("a.txt"));
+        Assert.Equal("done\n", Read("a.txt"));
     }
 
     [Fact]
-    public void Run_StagedChange_LeftAsIs()
+    public void Run_StagedChangeTheTipDoesNotChange_AdvancesAndKeepsItStaged_M3_39()
     {
         File.WriteAllText(Path.Combine(Root, "keep.txt"), "staged\n");
         Commands.Stage(_repo, "keep.txt");
         var h = Run();
-        Assert.Equal(HandoffCodes.CheckoutDirty, h.Code);
-        Assert.Equal(_start.Sha, MainTip());
-        Assert.Equal("a\n", Read("a.txt"));
+        Assert.Equal(HandoffCodes.AdvancedCheckout, h.Code);
+        Assert.Equal("done\n", Read("a.txt"));
         Assert.Equal("staged\n", Read("keep.txt"));
+        using var fresh = new Repository(Root);
+        Assert.Equal(FileStatus.ModifiedInIndex, fresh.RetrieveStatus("keep.txt"));
+    }
+
+    [Fact]
+    public void Run_DirtyFileTheTipChanges_Asked_NothingWritten_M3_39()
+    {
+        File.WriteAllText(Path.Combine(Root, "a.txt"), "mine\n");
+        var h = Run();
+        Assert.Equal(HandoffCodes.SameFile, h.Code);
+        var f = Assert.Single(h.SameFiles);
+        Assert.Equal(("a.txt", SameFileSource.Uncommitted), (f.Path, h.SameFileSource));
+        Assert.Null(h.Command);
+        Assert.Equal(_start.Sha, MainTip());
+        Assert.Equal("mine\n", Read("a.txt"));
     }
 
     [Fact]
@@ -164,14 +176,16 @@ public sealed class BaseHandoffCheckoutTests : IDisposable
     }
 
     [Fact]
-    public void Run_UntrackedFileInTheWay_LeftAsIs()
+    public void Run_UntrackedFileWhereTheTipAddsOne_Asked_LeftAsIs_M3_39()
     {
+        // The person and the AI both created dir/new.txt: the same file, asked about (no base version to join from).
         Directory.CreateDirectory(Path.Combine(Root, "dir"));
         File.WriteAllText(Path.Combine(Root, "dir", "new.txt"), "mine\n");
         var h = Run();
-        Assert.Equal(HandoffCodes.FilesInTheWay, h.Code);
-        Assert.Contains("dir/new.txt", h.Detail, StringComparison.Ordinal);
-        Assert.Equal(["dir/new.txt"], h.InTheWay); // M3-13
+        Assert.Equal(HandoffCodes.SameFile, h.Code);
+        var f = Assert.Single(h.SameFiles);
+        Assert.Equal("dir/new.txt", f.Path);
+        Assert.Null(f.Base);
         Assert.Equal(_start.Sha, MainTip());
         Assert.Equal("mine\n", Read(Path.Combine("dir", "new.txt")));
         Assert.Equal("a\n", Read("a.txt"));
@@ -294,7 +308,7 @@ public sealed class BaseHandoffCheckoutTests : IDisposable
     }
 
     [Fact]
-    public void Run_RerunWithOwnStagedChangeBesideStoppedAdvance_LeftAsIs()
+    public void Run_RerunWithOwnStagedChangeBesideStoppedAdvance_FinishesTheRefMove_M3_39()
     {
         var refLock = Path.Combine(_repo.Info.Path, "refs", "heads", "main.lock");
         File.WriteAllText(refLock, "");
@@ -303,8 +317,9 @@ public sealed class BaseHandoffCheckoutTests : IDisposable
         File.WriteAllText(Path.Combine(Root, "keep.txt"), "mine\n");
         using (var fresh = new Repository(Root)) // the fixture's handle still holds the index from before the advance
             Commands.Stage(fresh, "keep.txt");
-        Assert.Equal(HandoffCodes.CheckoutDirty, Run().Code);
-        Assert.Equal(_start.Sha, MainTip());
+        // M3-39: path by path, the stopped advance's files read as already at the tip beside the person's own staged change.
+        Assert.Equal(HandoffCodes.AdvancedCheckout, Run().Code);
+        Assert.Equal(_tip.Sha, MainTip());
         Assert.Equal("mine\n", Read("keep.txt"));
     }
 

@@ -22,6 +22,9 @@ public sealed partial class DeliveryView : UserControl
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
         InitializeComponent();
+        // M3-39: set before the card's bindings start (they bind commands once).
+        SameFileCard.ViewModel = viewModel;
+        SameFileCard.Gate = motion;
         ViewModel.PropertyChanged += OnViewModelChanged;
         ViewModel.ProofMoment += PlayProofMoment;
     }
@@ -36,6 +39,7 @@ public sealed partial class DeliveryView : UserControl
             FinishState.Failed => RetryButton,
             FinishState.Content when ViewModel.Delivery?.WaitingForIdentity == true => AddIdentityButton,
             FinishState.Content when ViewModel.Delivery?.Stage == DeliveryStage.LeftAsIs => CheckAgainButton,
+            FinishState.Content when ViewModel.Delivery?.IsSameFile == true => SameFileCard.Primary, // M3-39
             FinishState.Content when ViewModel.Delivery?.Hold is { NotChecked: true } => HeldCheckAgainButton,
             FinishState.Content when ViewModel.Delivery?.IsHeld == true => PlanFixButton,
             FinishState.Content when ViewModel.Delivery?.Stage == DeliveryStage.Delivered => OpenReportButton,
@@ -70,6 +74,13 @@ public sealed partial class DeliveryView : UserControl
             case nameof(FinishViewModel.Delivery) when ViewModel.Delivery?.IsHeld == true:
                 Play(HeldCard, MotionMoment.FinishAppear);
                 break;
+            case nameof(FinishViewModel.Delivery) when ViewModel.Delivery is { SameFileAsked: true }:
+                Play(SameFileCard, MotionMoment.FinishAppear); // M3-39
+                break;
+            case nameof(FinishViewModel.SameFileOutcome) when ViewModel.Delivery?.Stage == DeliveryStage.Delivered:
+                // M3-39 (frame 6): what Restore did, said once on the delivered card.
+                _live.Announce(RestoreOutcomeText, ViewModel.SameFileOutcome);
+                break;
             case nameof(FinishViewModel.CommitsOpen) when ViewModel.CommitsOpen:
                 Play(CommitDetails, MotionMoment.FinishAppear);
                 break;
@@ -97,6 +108,13 @@ public sealed partial class DeliveryView : UserControl
                 _live.Announce(SavedText, ViewModel.SavedBarOpen ? IdentityText.SavedLead + ViewModel.SavedRest : string.Empty);
                 break;
         }
+    }
+
+    /// <summary>M3-39 (frame 6): Restore on a backup line (the row's item is its data context).</summary>
+    private void OnRestoreClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is BackupLine line && ViewModel.RestoreCommand.CanExecute(line))
+            ViewModel.RestoreCommand.Execute(line); // the command reports its own outcome (never thrown at the page)
     }
 
     private void OnRowPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)

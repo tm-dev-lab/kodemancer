@@ -218,4 +218,45 @@ public sealed class ProjectSnapshotReaderTests
         Assert.Equal(2, lane.Delivered);
         Assert.Equal([PresentationCodes.DoneWithoutCommit], lane.Problems.Select(p => p.Code));
     }
+
+    /// <summary>
+    /// ci/M3-39 (the exit eval's "Continue was offered in a run that was never killed"): the run writes T03's host-setup wait and
+    /// then lets its lock go between the reader's two looks. The lock is read first, so the lane waits for you; never a feature
+    /// stopped with nothing waiting (Continue) for one read.
+    /// </summary>
+    [Fact]
+    public void Read_RunEndsWaitingForYouDuringTheRead_LaneWaits_NoContinue()
+    {
+        using var repo = AppFixtures.Live();
+        var ended = File.ReadAllText(FixtureRepo.SourcePath("tests/fixtures/app/invoicer-host-setup/files/.kodemancer/state/012.json"));
+        var probe = new RunEndsProbe(() =>
+        {
+            repo.Write(".kodemancer/state/012.json", ended);
+            File.Delete(repo.PathOf(".kodemancer/state/012.lock"));
+        });
+
+        var snap = AppFixtures.Read(repo, new SnapshotOptions { CapUsd = 15.00m, Probe = probe });
+
+        Assert.Equal((RunningKind.WaitingForYou, "T03"), (snap.Active?.Running?.Kind, snap.Active?.Running?.TaskId));
+        Assert.Contains(snap.NeedsYou, n => n is { SpecId: "012", TaskId: "T03", Kind: NeedsYouKind.HostSetup });
+        Assert.False(Kodemancer.Presentation.Shell.RunView.ReadyToContinue(snap));
+    }
+
+    /// <summary>The first look at the lock is the moment the run ends: it writes its last state, lets the lock go, and is gone.</summary>
+    private sealed class RunEndsProbe(Action end) : IProcessProbe
+    {
+        private bool _ended;
+
+        public int CurrentPid => 1;
+
+        public DateTimeOffset? StartTimeOf(int pid)
+        {
+            if (!_ended)
+            {
+                _ended = true;
+                end();
+            }
+            return null;
+        }
+    }
 }

@@ -68,11 +68,16 @@ public static class ProjectSnapshotReader
             return new ProjectSnapshot(name, branch, false, null, [], [], [], []);
 
         var problems = new List<SpecProblem>();
-        var specs = SpecIds(paths).Select(id => Load(paths, id, problems)).OfType<SpecRead>().ToList();
+        // The locks are read before the states: a run writes its last state (a task waiting for you) and only then lets its lock
+        // go, so a lock seen gone means the state read next is the run's last. Read the other way round, a state taken just
+        // before that write met a lock already gone: a feature stopped with nothing waiting, offering Continue for one read.
+        var ids = SpecIds(paths).ToList();
+        var live = ids.Where(id => RunLock.IsLive(paths.LockFile(id), options.Probe)).ToHashSet(StringComparer.Ordinal);
+        var specs = ids.Select(id => Load(paths, id, problems)).OfType<SpecRead>().ToList();
         var ideas = specs.Where(s => s.Header is { IsIdea: true }).Select(s => new IdeaItem(s.SpecId, s.Header!.Title, s.Header.Date)).ToList();
         // M3-24 (7): a parked feature holds no slot: it is drawn in its own section, never as the active lane.
         var actives = specs.Where(s => s.Folder is not null && s.State is { } st && ProjectGate.HoldsSlot(st))
-            .Select(s => (Spec: s, Running: RunLock.IsLive(paths.LockFile(s.SpecId), options.Probe)))
+            .Select(s => (Spec: s, Running: live.Contains(s.SpecId)))
             .OrderByDescending(a => a.Running).ThenBy(a => a.Spec.SpecId, StringComparer.Ordinal).ToList();
         LaneView? lane = null;
         if (actives.Count > 0)
@@ -238,6 +243,23 @@ public static class ProjectSnapshotReader
                         Hold = Finish.HoldFacts.Of(state.Handoff.Code, state.Final, s.Folder.Spec.GlobalCriteria, state.Tasks.Count, state.Fixes.Count),
                     },
                 });
+        }
+        // M3-39 (gap3/SameFile 7): a finished feature waiting for the person's answer about a file both changed, in every mode.
+        foreach (var s in specs.Where(s => s.Folder is not null && s.State is { Status: SpecStatus.Completed, Handoff.IsSameFile: true, SameFile.Stage: SameFileStage.Asked }))
+        {
+            var state = s.State!;
+            var q = state.SameFile!;
+            items.Add(new NeedsYouItem(s.SpecId, null, null, state.Handoff!.Code)
+            {
+                Facts = new WaitFacts(s.Folder!.Spec.Title, state.Handoff.Detail, q.At, null)
+                {
+                    BaseBranch = state.BaseBranch,
+                    SameFiles = q.Files.Select(f => f.Path).ToList(),
+                    SameFileCanJoin = q.Files.All(f => f.CanJoin),
+                    SameFileChecks = state.Final is not null,
+                    Autonomous = AutonomyConsents.Covering(paths, s.SpecId) is not null,
+                },
+            });
         }
         // M3-38 (G1): a finished feature waiting for the person's name and email ("Your name and email · this computer").
         foreach (var s in specs.Where(s => s.Folder is not null && s.State is { Status: SpecStatus.Completed, Handoff: { IsWaitingForIdentity: true } }))

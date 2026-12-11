@@ -60,6 +60,12 @@ public sealed record FinishFacts(
     /// <summary>M3-33: the fixes the person approved for this feature after it was held, in order (their tasks are planned tasks).</summary>
     public IReadOnlyList<FixRound> Fixes { get; init; } = [];
 
+    /// <summary>M3-39: the same-file question (asked, being applied, or delivered with it); null when none was asked.</summary>
+    public SameFileQuestion? SameFile { get; init; }
+
+    /// <summary>M3-39: the feature's file backups (the versions the person did not keep, for Restore).</summary>
+    public IReadOnlyList<FileBackup> Backups { get; init; } = [];
+
     /// <summary>M3-33: why the feature is on hold; null unless its hand-off held it.</summary>
     public HoldFacts? Hold => HoldFacts.Of(Handoff?.Code, Final, Goals, Tasks.Count, Fixes.Count);
 
@@ -88,7 +94,10 @@ public sealed record FinishFacts(
     /// <summary>A plain identity of what is drawn: a reload whose signature is the same redraws nothing.</summary>
     public string Signature => string.Join('|', Status, Running, Final?.Status, Final?.At, Final?.ConfirmedBy, Handoff?.Code, Handoff?.At,
         string.Join(',', Tasks.Select(t => t.TaskId + ":" + t.Status + ":" + t.Commit + ":" + t.Tries)), Usd, CapUsd, Fixes.Count,
-        string.Join(',', Unpriced.Select(u => u.Connection + "/" + u.Model + (u.Partly ? "~" : string.Empty))));
+        string.Join(',', Unpriced.Select(u => u.Connection + "/" + u.Model + (u.Partly ? "~" : string.Empty))),
+        SameFile?.State.Id, SameFile?.State.Stage, SameFile?.State.AskedAgain, SameFile?.Diffs.Count,
+        string.Join(',', SameFile?.State.Files.Select(f => f.Choice + ":" + f.Joined) ?? []),
+        string.Join(',', Backups.Select(b => b.Id + (b.RestoredAt is null ? string.Empty : "+"))));
 }
 
 /// <summary>Stable codes of the final check's and the delivery's coded errors (shown behind "Show details", never in the sentence).</summary>

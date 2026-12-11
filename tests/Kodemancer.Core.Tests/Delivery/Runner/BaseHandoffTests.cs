@@ -129,35 +129,36 @@ public sealed class BaseHandoffTests : IDisposable
     }
 
     [Fact]
-    public void Run_ModifiedFile_CheckoutDirtyAndUntouched()
+    public void Run_BaseCheckedOutNowhere_ModifiedFile_DeliveredByTheRefAlone_FileUntouched_M3_39()
     {
+        // M3-39: the folder is on another branch, so moving main writes none of its files: the person's change stays theirs.
         LeaveMain();
         File.WriteAllText(Path.Combine(Path0, "a.txt"), "mine\n");
         var h = Run();
-        Assert.Equal(HandoffCodes.CheckoutDirty, h.Code);
-        // F-02: prose stays outside the command.
-        Assert.Equal(Cmd(fastForward: true), h.Command);
-        Assert.EndsWith("commit or stash them first", h.Detail, StringComparison.Ordinal);
-        Assert.Equal(_start.Sha, MainTip());
+        Assert.Equal(HandoffCodes.Delivered, h.Code);
+        Assert.Null(h.Command);
+        Assert.Equal(_tip.Sha, MainTip());
         Assert.Equal("mine\n", File.ReadAllText(Path.Combine(Path0, "a.txt")));
     }
 
     [Fact]
-    public void Run_StagedChange_CheckoutDirty()
+    public void Run_BaseCheckedOutNowhere_StagedChange_Delivered_StillStaged_M3_39()
     {
         LeaveMain();
         File.WriteAllText(Path.Combine(Path0, "a.txt"), "staged\n");
         Commands.Stage(_repo, "a.txt");
-        Assert.Equal(HandoffCodes.CheckoutDirty, Run().Code);
+        Assert.Equal(HandoffCodes.Delivered, Run().Code);
+        using var fresh = new Repository(Path0);
+        Assert.Equal(FileStatus.ModifiedInIndex, fresh.RetrieveStatus("a.txt"));
     }
 
     [Fact]
-    public void Run_UntrackedFile_CheckoutDirty()
+    public void Run_BaseCheckedOutNowhere_UntrackedFile_Delivered_M3_39()
     {
         LeaveMain();
         File.WriteAllText(Path.Combine(Path0, "new.txt"), "x\n");
-        Assert.Equal(HandoffCodes.CheckoutDirty, Run().Code);
-        Assert.Equal(_start.Sha, MainTip());
+        Assert.Equal(HandoffCodes.Delivered, Run().Code);
+        Assert.Equal("x\n", File.ReadAllText(Path.Combine(Path0, "new.txt")));
     }
 
     [Fact]
@@ -257,19 +258,14 @@ public sealed class BaseHandoffTests : IDisposable
     }
 
     [Fact]
-    public void Run_IgnoredCopyDiffersFromCommitted_FilesInTheWayAndBaseLeft_F01()
+    public void Run_BaseCheckedOutNowhere_IgnoredCopyDiffers_DeliveredWithoutTouchingIt_M3_39()
     {
-        // The merge would silently replace an ignored untracked file: an edited copy of a file the tip adds must not be lost.
+        // M3-39: no file of the folder is written when main is checked out nowhere, so an ignored copy is not in the way.
         LeaveMain();
         Exclude("p.md");
         File.WriteAllText(Path.Combine(Path0, "p.md"), "my edit\n");
         var h = Run();
-        Assert.Equal(HandoffCodes.FilesInTheWay, h.Code);
-        Assert.Contains("p.md", h.Detail, StringComparison.Ordinal);
-        Assert.Equal(["p.md"], h.InTheWay); // M3-13: the app names the files, it never parses the detail
-        Assert.Equal(1, h.InTheWayCount);
-        Assert.Equal(Cmd(fastForward: true), h.Command);
-        Assert.Equal(_start.Sha, MainTip());
+        Assert.Equal(HandoffCodes.Delivered, h.Code);
         Assert.Equal("my edit\n", File.ReadAllText(Path.Combine(Path0, "p.md")));
     }
 

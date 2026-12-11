@@ -80,13 +80,13 @@ public sealed class BaseCatchUpTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_TrunkChangedAFileTheFeatureChanged_NeverResolvedAlone_LeftAsToday()
+    public async Task Run_TrunkChangedAFileTheFeatureChanged_NeverResolvedAlone_Asked()
     {
         var mine = PersonCommits("T1.txt", "the person's version\n");
 
         var report = await Run(Guided);
 
-        Assert.Equal(HandoffCodes.BaseMoved, report.Handoff?.Code);
+        Assert.Equal(HandoffCodes.SameFile, report.Handoff?.Code); // M3-39: the question, never a merge made alone
         var same = Assert.Single(report.Warnings, w => w.Code == RunnerCodes.BaseSameFile);
         Assert.Contains("T1.txt", same.Detail, StringComparison.Ordinal);
         Assert.Equal(mine, TrunkTip);

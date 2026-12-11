@@ -31,6 +31,9 @@ public enum WaitKind
     /// <summary>M3-38: a finished feature waits for the person's name and email (the form opens from here).</summary>
     Identity,
 
+    /// <summary>M3-39: a finished feature waits for the person's answer about a file both they and the AI changed (every mode).</summary>
+    SameFile,
+
     /// <summary>Any other wait (an external edit, a delivery waiting for an OK, a command parked by a run that ended, a final fix).</summary>
     Other,
 }
@@ -105,7 +108,7 @@ public static class NeedsYouList
     {
         var facts = item.Facts;
         // A held feature is completed, so it is on no lane, queue or parked list: its title travels in its facts.
-        var feature = (IsHeld(item) || IsIdentity(item)) && facts is not null ? facts.TaskTitle : NeedsYouSummary.FeatureTitle(snapshot, item.SpecId);
+        var feature = (IsHeld(item) || IsIdentity(item) || IsSameFile(item)) && facts is not null ? facts.TaskTitle : NeedsYouSummary.FeatureTitle(snapshot, item.SpecId);
         var lane = LaneOf(snapshot, item.SpecId);
         var (kind, title, nav) = item.Kind switch
         {
@@ -117,6 +120,7 @@ public static class NeedsYouList
             NeedsYouKind.PendingApproval => (WaitKind.Other, NeedsYouText.RunCommand, NeedsYouText.NavCommand),
             NeedsYouKind.ExternalEdit => (WaitKind.Other, NeedsYouText.FilesChangedOutside, "Files changed outside"),
             null when IsIdentity(item) => (WaitKind.Identity, IdentityText.NeedsYouTitle, IdentityText.NeedsYouTitle),
+            null when IsSameFile(item) => (WaitKind.SameFile, Finish.SameFileText.NeedsYouTitle, Finish.SameFileText.NeedsYouNav(facts?.SameFiles ?? [])), // M3-39
             null when IsHeld(item) && facts?.Hold is { } hold => (WaitKind.Held, Finish.FinishText.HoldRow(hold), Finish.FinishText.HoldNav(hold)), // M3-33
             null when IsHeld(item) =>
                 (WaitKind.Held, NeedsYouText.Held(facts?.BaseBranch ?? "main"), NeedsYouText.NavHeld),
@@ -127,7 +131,8 @@ public static class NeedsYouList
         if (kind == WaitKind.Scope && facts?.Since is { } asked)
             key += "@" + asked.UtcTicks.ToString(CultureInfo.InvariantCulture);
         // M3-38 (G1): the name and email belong to this computer, not to the feature.
-        var navLine = kind == WaitKind.Identity ? IdentityText.NeedsYouNav : Nav(nav, feature);
+        // M3-39 (gap3/SameFile 1): "Same file changed · README.md" names the file, not the feature.
+        var navLine = kind == WaitKind.Identity ? IdentityText.NeedsYouNav : kind == WaitKind.SameFile ? nav : Nav(nav, feature);
         return new WaitItem(key, kind, item.SpecId, feature, item.TaskId ?? facts?.FixTaskId, title, navLine, facts?.Since, PausedHere: false)
         {
             Item = item,
@@ -137,6 +142,8 @@ public static class NeedsYouList
     }
 
     private static bool IsIdentity(NeedsYouItem item) => item.Kind is null && item.Code == HandoffCodes.IdentityMissing;
+
+    private static bool IsSameFile(NeedsYouItem item) => item.Kind is null && item.Code == HandoffCodes.SameFile;
 
     private static bool IsHeld(NeedsYouItem item) => item.Kind is null && item.Code is HandoffCodes.HeldNotProven or HandoffCodes.HeldNotChecked;
 

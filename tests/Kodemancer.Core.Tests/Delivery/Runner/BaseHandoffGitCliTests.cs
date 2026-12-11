@@ -76,18 +76,13 @@ public sealed class BaseHandoffGitCliTests : IDisposable
     private string Tip(string branch) => _repo.Refs["refs/heads/" + branch].ResolveToDirectReference().TargetIdentifier;
 
     [Fact]
-    public void PrintedCommand_BaseCheckedOutWithSpecFolderUntracked_FastForwardsBase_F01()
+    public void Handoff_BaseCheckedOutWithAnUnrelatedChange_AdvancesAndLeavesIt_M3_39()
     {
-        // A tracked change the fast-forward does not touch: M2-25 leaves the checkout alone, git's own ff-only still works.
+        // M3-39: a tracked change the fast-forward does not touch is the person's alone: left as it is, like git's ff-only.
         Build("main", DeliveryPaths.GitIgnoreContent);
         File.WriteAllText(Path.Combine(Root, "b.txt"), "mine\n");
         var h = Handoff("main");
-        Assert.Equal(HandoffCodes.CheckoutDirty, h.Code);
-        Assert.Equal(Root, h.RunIn);
-
-        if (Shell(h.RunIn!, Printed(h)) is not { } run)
-            return; // git or the shell absent: nothing to check
-        Assert.True(run.Exit == 0, run.Output);
+        Assert.Equal(HandoffCodes.AdvancedCheckout, h.Code);
         Assert.Equal(_tip, Tip("main"));
         Assert.Equal("done\n", File.ReadAllText(Path.Combine(Root, "a.txt")));
         Assert.Equal("mine\n", File.ReadAllText(Path.Combine(Root, "b.txt")));

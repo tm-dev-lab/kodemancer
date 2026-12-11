@@ -93,6 +93,7 @@ public sealed partial class FinishViewModel
         (CopyOutcome, CopyCode, RerunAnnouncement) = (string.Empty, string.Empty, string.Empty);
         Announcement = string.Empty;
         ResetIdentity();
+        ResetSameFile();
     }
 
     [RelayCommand]
@@ -199,6 +200,11 @@ public sealed partial class FinishViewModel
     /// <summary>The name and email form was cancelled: the final check did not start.</summary>
     public void ReportFinalNotStarted()
     {
+        if (_sameFileRun)
+        {
+            ReportFinalAgain(new PresentationError(NoRunCode, "the Git name and email form was cancelled")); // M3-39: the answer waits
+            return;
+        }
         (CheckOutcome, CheckCode) = (FinishText.FinalAgainNotStarted, string.Empty);
         Announcement = CheckOutcome;
     }
@@ -206,6 +212,15 @@ public sealed partial class FinishViewModel
     /// <summary>What starting the final check again did: started (null), or why not (M3-38: reported once the name and email are in).</summary>
     public void ReportFinalAgain(PresentationError? refused)
     {
+        if (_sameFileRun)
+        {
+            // M3-39: the answer is saved either way; started, the page shows its steps, refused, it says the answer waits.
+            _sameFileRun = false;
+            (SameFileOutcome, SameFileCode) = refused is { } r ? (SameFileText.NotStartedYet, FinishText.Code(r.Code)) : (string.Empty, string.Empty);
+            if (SameFileOutcome.Length > 0)
+                Announcement = SameFileOutcome;
+            return;
+        }
         (CheckOutcome, CheckCode) = refused is { } e
             ? (_catchingUp ? FinishText.CatchUpRefused : FinishText.FinalAgainRefused, FinishText.Code(e.Code))
             : (_catchingUp ? FinishText.CatchUpStarted : FinishText.FinalAgainStarted, string.Empty);

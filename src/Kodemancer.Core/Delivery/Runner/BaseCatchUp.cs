@@ -35,14 +35,14 @@ internal static class BaseCatchUp
             return null; // already in (a fast-forward), or unreadable: the hand-off decides as before
         if (current != baseSha && GitBranches.IsAncestor(parts.Main, baseSha, current) is not { IsSuccess: true, Value: true })
             return null; // rewritten since approval: never guessed at
-        var sides = GitMerge.ChangedOnBothSides(parts.Main, tip, current);
-        if (!sides.TryGetValue(out var changed) || changed is not { } both)
+        if (GitMerge.ChangedOnBothSides(parts.Main, tip, current) is not { IsSuccess: true, Value: not null })
+            return null; // no shared history, or unreadable: the hand-off decides as before
+        // M3-39: a file both sides changed differently is never merged alone, in any mode: the hand-off asks which version goes in.
+        if (!SameFileFacts.Committed(parts.Main, baseSha, current, tip).TryGetValue(out var both))
             return null;
-        var mine = both.Theirs.Where(p => !p.StartsWith(DeliveryPaths.FolderName + "/", StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
-        var same = both.Ours.Where(mine.Contains).Order(StringComparer.Ordinal).ToList();
-        if (same.Count > 0)
+        if (both.Count > 0)
             return new DeliveryWarning(RunnerCodes.BaseSameFile,
-                $"{baseBranch} moved since approval and changed {same.Count} file(s) the feature changed too ({string.Join(", ", same.Take(3))}{(same.Count > 3 ? ", ..." : "")}); left for you");
+                $"{baseBranch} moved since approval and changed {both.Count} file(s) the feature changed too ({string.Join(", ", both.Take(3).Select(f => f.Path))}{(both.Count > 3 ? ", ..." : "")}); left for you");
         var merged = GitMerge.Merge(parts.Main, tip, current, $"kodemancer: bring {baseBranch} into {s.SpecId}\n", parts.Identity, parts.Options.Clock());
         if (!merged.TryGetValue(out var commit))
             return new DeliveryWarning(merged.Error.Code, $"{baseBranch} could not be brought into the feature: {merged.Error.Detail}");

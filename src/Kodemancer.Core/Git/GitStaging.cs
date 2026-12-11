@@ -192,4 +192,22 @@ public static class GitStaging
         return info.LinkTarget is not null
                || ((info.Exists || Directory.Exists(path)) && info.Attributes.HasFlag(FileAttributes.ReparsePoint));
     }
+
+    /// <summary>
+    /// M3-39 review F-01: one index entry, literally (no pathspec, DLV-087): set to <paramref name="blob"/> with <paramref name="mode"/>,
+    /// or removed when <paramref name="blob"/> is null, then the index written. Never broad: one named path, for a file the caller has
+    /// just written (or removed) in the working folder from the same blob. Lives here so every index write by path stays in this file
+    /// (DLV-086's lock test).
+    /// </summary>
+    internal static void SetEntry(Repository repo, string path, Blob? blob, Mode mode)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        if (blob is not null)
+            repo.Index.Add(blob, path, mode);
+        else if (repo.Index[path] is not null)
+            repo.Index.Remove(path);
+        else
+            return;
+        repo.Index.Write();
+    }
 }

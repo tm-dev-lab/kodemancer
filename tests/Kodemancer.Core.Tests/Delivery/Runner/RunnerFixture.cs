@@ -24,10 +24,12 @@ public sealed class RunnerFixture : IDisposable
     public const string BaseRef = "refs/heads/kodemancer/S1";
     public static readonly IReadOnlyList<string> Proof = ["dotnet test"];
 
-    private readonly WorktreeFixture _wt = new();
+    private readonly WorktreeFixture _wt;
 
-    public RunnerFixture()
+    /// <param name="files">M3-39: the seed's files (the worktree fixture's two by default).</param>
+    public RunnerFixture(IReadOnlyDictionary<string, string>? files = null)
     {
+        _wt = new WorktreeFixture(files);
         Assert.True(GitRefs.AdvanceFromExpected(Main, BaseRef, GitRefs.Absent, _wt.BaseSha, "test", WorktreeFixture.Identity).IsSuccess);
         Store = new StateStore(new DeliveryPaths(_wt.RepoPath));
     }

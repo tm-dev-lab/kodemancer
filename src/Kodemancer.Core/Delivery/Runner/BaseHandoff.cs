@@ -37,6 +37,13 @@ public static class HandoffCodes
     /// and Git has none: nothing was moved; the hand-off is decided again once they are saved (Check again).
     /// </summary>
     public const string IdentityMissing = "identity_missing";
+
+    /// <summary>
+    /// M3-39: the person changed a file the feature changed too (their uncommitted change where their branch is checked out, or
+    /// their own commits on it): nothing was moved, and the app asks which version goes in (<see cref="HandoffState.SameFiles"/>,
+    /// <see cref="SpecState.SameFile"/>). Asked in every mode; decided again on every run, never reused.
+    /// </summary>
+    public const string SameFile = "same_file";
 }
 
 /// <summary>
@@ -58,6 +65,18 @@ public sealed record HandoffState(string Code, string Detail, string? Command, D
 
     public int InTheWayCount { get; init; }
 
+    /// <summary>M3-39: for <see cref="HandoffCodes.SameFile"/>, the files both sides changed, with their versions.</summary>
+    public IReadOnlyList<SameFileEntry> SameFiles { get; init; } = [];
+
+    /// <summary>M3-39: for <see cref="HandoffCodes.SameFile"/>, where the person's versions come from.</summary>
+    public SameFileSource? SameFileSource { get; init; }
+
+    /// <summary>M3-39: for <see cref="HandoffCodes.SameFile"/>, the person's branch tip the question was decided on.</summary>
+    public string? BaseTip { get; init; }
+
+    /// <summary>M3-39 review F-04: for <see cref="HandoffCodes.SameFile"/>, the folder where the person's branch is checked out (null: nowhere).</summary>
+    public string? SameFileFolder { get; init; }
+
     /// <summary>
     /// M3-13 review F-03: some files in <see cref="RunIn"/> were already updated when the hand-off stopped (a safe checkout that
     /// stopped part-way, or one done before the branch could move), so "nothing in your folder changed" would be untrue.
@@ -72,6 +91,9 @@ public sealed record HandoffState(string Code, string Detail, string? Command, D
     /// <summary>M3-38: waiting for the person's name and email; nothing moved, no command to give.</summary>
     public bool IsWaitingForIdentity => Code == HandoffCodes.IdentityMissing;
 
+    /// <summary>M3-39: waiting for the person's answer about a file both sides changed; nothing moved.</summary>
+    public bool IsSameFile => Code == HandoffCodes.SameFile;
+
     /// <summary>The detail plus, when there is one, where to run the command; the command alone sits in backticks.</summary>
     public string Advice => Command is null ? Detail : $"{Detail}; run in {RunIn}: `{Command}`";
 
@@ -79,7 +101,8 @@ public sealed record HandoffState(string Code, string Detail, string? Command, D
     public bool Equals(HandoffState? other) =>
         other is not null && Code == other.Code && Detail == other.Detail && Command == other.Command && At == other.At && Tip == other.Tip
         && RunIn == other.RunIn && InTheWayCount == other.InTheWayCount && FilesApplied == other.FilesApplied
-        && InTheWay.SequenceEqual(other.InTheWay, StringComparer.Ordinal);
+        && InTheWay.SequenceEqual(other.InTheWay, StringComparer.Ordinal) && SameFiles.SequenceEqual(other.SameFiles)
+        && SameFileSource == other.SameFileSource && BaseTip == other.BaseTip && SameFileFolder == other.SameFileFolder;
 
     public override int GetHashCode() => HashCode.Combine(Code, Detail, Command, At, Tip, RunIn, InTheWayCount);
 }
@@ -94,7 +117,7 @@ public sealed record HandoffState(string Code, string Detail, string? Command, D
 /// forces, never rewrites. Crash-safe: a base already at the tip is delivered. M2-25 (O4): a base simply checked out
 /// (not rebased or bisected) is advanced too, files and ref, when that checkout is safe to update (see <c>Advance</c>).
 /// </summary>
-public static class BaseHandoff
+public static partial class BaseHandoff
 {
     /// <summary>M3-13: how many paths in the way the state keeps (the app names them; the count says how many more).</summary>
     public const int InTheWayKept = 20;
@@ -104,8 +127,10 @@ public static class BaseHandoff
         new(HandoffCodes.IdentityMissing, $"Git has no user name or email; {baseBranch ?? "the base branch"} left as is until they are saved "
             + $"(the work is on {WorktreeLayout.IntegrationBranch(specId)})", null, now) { Tip = tip };
 
+    /// <param name="sameFile">M3-39: what the run knows about files both sides changed (null: never asked about the person's commits,
+    /// nothing answered, an ignored file that differs stops the hand-off as before).</param>
     public static HandoffState Run(GitRepository main, string specId, string? baseBranch, string? baseSha, GitIdentity identity,
-        DateTimeOffset now)
+        DateTimeOffset now, SameFileHandoff? sameFile = null)
     {
         ArgumentNullException.ThrowIfNull(main);
         var integration = WorktreeLayout.IntegrationBranch(specId);
@@ -115,6 +140,10 @@ public static class BaseHandoff
             return new(HandoffCodes.GitFailed, $"{integration} cannot be read", null, now);
         HandoffState Out(string code, string detail, string? command, string? runIn = null) =>
             new(code, detail, command, now) { Tip = tip, RunIn = command is null ? null : runIn ?? root };
+        HandoffState Asked(SameFileSource source, IReadOnlyList<SameFileEntry> files, string baseTip, string? folder, string why) =>
+            new HandoffState(HandoffCodes.SameFile, $"{why} ({string.Join(", ", files.Take(3).Select(f => f.Path))}{(files.Count > 3 ? ", ..." : "")}); "
+                + $"{baseBranch} left as is until you choose which version goes in", null, now)
+            { Tip = tip, SameFiles = files, SameFileSource = source, BaseTip = baseTip, SameFileFolder = folder };
         var baseRef = "refs/heads/" + baseBranch;
         if (baseBranch is null || baseSha is null || GitNames.CheckRef(baseRef) is not null || GitNames.CheckSha(baseSha, "base") is not null)
             return Out(HandoffCodes.BaseUnknown, $"the base branch was not recorded at approval; the work is on {integration}, merge it into the branch you want", null);
@@ -133,6 +162,8 @@ public static class BaseHandoff
         if (used is { WorktreePath: null })
             return Out(HandoffCodes.BaseCheckedOut, $"{baseBranch} is checked out in a linked worktree whose folder is unknown (its gitdir file is missing); left as is: bring in {integration} there", null);
         var runIn = used?.WorktreePath ?? root;
+        // M3-39: a linked worktree is named; the project's own folder is not (so its backups follow the project if it is moved).
+        var elsewhere = used?.WorktreePath is { } wt && !string.Equals(Path.TrimEndingDirectorySeparator(wt), root, GitNames.PathComparison) ? wt : null;
         var unmoved = Facts(main, baseSha, current, tip);
         if (!unmoved.TryGetValue(out var facts))
             return Out(HandoffCodes.GitFailed, unmoved.Error.Detail, null);
@@ -140,25 +171,23 @@ public static class BaseHandoff
         var command = Command(baseBranch, integration, ff);
         // G-01: a name that would need quoting gets no command, only what to do.
         string Then(string detail) => command is null ? detail + NoCommand(baseBranch, integration, ff) : detail;
-        var inTheWay = FilesInTheWay(main, runIn, tip);
-        if (!inTheWay.TryGetValue(out var blocking))
-            return Out(HandoffCodes.GitFailed, inTheWay.Error.Detail, null);
-        if (blocking.Count > 0)
-            return Out(HandoffCodes.FilesInTheWay,
-                Then($"{blocking.Count} untracked file(s) in {runIn} sit where {integration} adds committed ones and differ or are not ignored "
-                + $"({string.Join(", ", blocking.Take(3))}{(blocking.Count > 3 ? ", ..." : "")}); {baseBranch} left as is: move them out of the checkout first"),
-                command, runIn) with { InTheWay = [.. blocking.Take(InTheWayKept)], InTheWayCount = blocking.Count };
+        // M3-39: the person's own commits changed a file the feature changed too: asked (only where a final check proves the result).
+        if ((!facts.Unmoved || !facts.FastForward) && sameFile is { AskCommitted: true })
+        {
+            var committed = SameFileFacts.Committed(main, baseSha, current, tip);
+            if (!committed.TryGetValue(out var both))
+                return Out(HandoffCodes.GitFailed, committed.Error.Detail, null);
+            if (both.Count > 0)
+                return Asked(SameFileSource.Committed, both, current, elsewhere, $"{baseBranch} changed {both.Count} file(s) the feature changed too");
+        }
         if (!facts.Unmoved)
             return Out(HandoffCodes.BaseMoved, Then($"{baseBranch} moved since approval ({Short(baseSha)} -> {current[..8]}); left as is"), command, runIn);
         if (!facts.FastForward)
             return Out(HandoffCodes.NotFastForward, Then($"{integration} does not descend from {baseBranch} at {current[..8]}; left as is"), command, runIn);
         if (used is not null)
-            return Advance(new(main, specId, baseBranch, current, tip, runIn, identity, command), Out, Then);
-        var status = GitStatus.Read(main);
-        if (!status.TryGetValue(out var changes))
-            return Out(HandoffCodes.GitFailed, status.Error.Detail, null);
-        if (!GitStatus.IsCleanExcept(changes, DeliveryPaths.FolderName))
-            return Out(HandoffCodes.CheckoutDirty, Then($"the checkout has {changes.Count} uncommitted change(s); {baseBranch} left as is: commit or stash them first"), command);
+            return Advance(new(main, specId, baseBranch, current, tip, runIn, identity, command) { SameFile = sameFile, Now = now, Elsewhere = elsewhere }, Out, Then);
+        // M3-39: the branch is checked out nowhere, so moving it writes no file of anyone's: the project folder (on another branch,
+        // with whatever changes it holds) is not touched, and nothing there can be in the way.
         var moved = GitRefs.AdvanceFromExpected(main, baseRef, current, tip, $"kodemancer: deliver {specId} (fast-forward)", identity);
         if (moved.IsSuccess)
             return Out(HandoffCodes.Delivered, $"{baseBranch} fast-forwarded {current[..8]} -> {tip[..8]}", null);
@@ -170,7 +199,15 @@ public static class BaseHandoff
     }
 
     private sealed record AdvanceContext(GitRepository Main, string SpecId, string BaseBranch, string Current, string Tip, string RunIn,
-        GitIdentity Identity, string? Command);
+        GitIdentity Identity, string? Command)
+    {
+        public SameFileHandoff? SameFile { get; init; }
+
+        public DateTimeOffset Now { get; init; }
+
+        /// <summary>The linked worktree the base is checked out in; null when it is the project's own folder.</summary>
+        public string? Elsewhere { get; init; }
+    }
 
     /// <summary>
     /// M2-25 (O4): the base is checked out in <see cref="AdvanceContext.RunIn"/>, unmoved, and the tip descends from it. Order,
@@ -207,17 +244,42 @@ public static class BaseHandoff
             if (check.Operation is { } op)
                 return Out(HandoffCodes.BaseCheckedOut,
                     Then($"a {op} is in progress in {c.RunIn}; {c.BaseBranch} left as is: once that is over, bring in {integration} there"), c.Command, c.RunIn);
-            if (check.TrackedChanges > 0)
-                return Out(HandoffCodes.CheckoutDirty,
-                    Then($"{c.BaseBranch} is checked out in {c.RunIn} with {check.TrackedChanges} uncommitted change(s) to tracked files; left as is: commit or stash them first"),
-                    c.Command, c.RunIn);
             if (check.InTheWay.Count > 0)
                 return Out(HandoffCodes.FilesInTheWay,
                     Then($"{check.InTheWay.Count} untracked or ignored item(s) in {c.RunIn} sit where {integration} writes "
                     + $"({string.Join(", ", check.InTheWay.Take(3))}{(check.InTheWay.Count > 3 ? ", ..." : "")}); {c.BaseBranch} left as is: move them out of the checkout first"),
                     c.Command, c.RunIn) with { InTheWay = [.. check.InTheWay.Take(InTheWayKept)], InTheWayCount = check.InTheWay.Count };
-            // Applied: a rerun after a stop between the checkout and the ref move; the files are already there.
-            var applied = check.Applied ? Result.Ok<int, GitError>(0) : GitCheckoutAdvance.Apply(checkout, c.Tip, check.Paths);
+            // M3-39: path by path: the person's changes elsewhere are left alone; a file they changed that the feature changes too is
+            // asked about (never overwritten), unless they answered for exactly these bytes and their version is backed up.
+            var plan = SameFileFacts.Plan(checkout, c.Main, c.Current, c.Tip, check, c.SameFile);
+            if (!plan.TryGetValue(out var p))
+                return Out(HandoffCodes.GitFailed, Then($"the files of {c.BaseBranch} in {c.RunIn} cannot be read ({plan.Error.Detail}); left as is"), c.Command, c.RunIn);
+            HandoffState Ask(List<SameFileEntry> asked) =>
+                new(HandoffCodes.SameFile,
+                    $"{asked.Count} file(s) changed in {c.RunIn} that {integration} changes too ({string.Join(", ", asked.Take(3).Select(f => f.Path))}"
+                    + $"{(asked.Count > 3 ? ", ..." : "")}); {c.BaseBranch} left as is until you choose which version goes in", null, c.Now)
+                { Tip = c.Tip, SameFiles = asked, SameFileSource = SameFileSource.Uncommitted, BaseTip = c.Current, SameFileFolder = c.Elsewhere };
+            if (p.Asked.Count > 0)
+                return Ask(p.Asked);
+            if (p.NotBackedUp.Count > 0)
+                return Out(HandoffCodes.FilesInTheWay,
+                    Then($"{p.NotBackedUp.Count} ignored file(s) in {c.RunIn} sit where {integration} writes and differ, and could not be backed up "
+                    + $"({string.Join(", ", p.NotBackedUp.Take(3))}{(p.NotBackedUp.Count > 3 ? ", ..." : "")}); {c.BaseBranch} left as is"),
+                    c.Command, c.RunIn) with { InTheWay = [.. p.NotBackedUp.Take(InTheWayKept)], InTheWayCount = p.NotBackedUp.Count };
+            if (p.Replace.Count > 0)
+                c.SameFile?.CrashPoint?.Invoke(RunnerCrashPoints.BeforeSameFileWritten);
+            // A rerun after a stop between the checkout and the ref move finds those paths already at the tip (AtTip): skipped.
+            // Every path written over (answered, backed up, or named like a pattern) is checked first, then written literally (F-01).
+            // A file the person changed meanwhile is never written over: nothing was written yet, so its new version is asked about.
+            if (SameFileFacts.StillAnswered(c.RunIn, p.Replace) is { } drift)
+            {
+                var again = SameFileFacts.Plan(checkout, c.Main, c.Current, c.Tip, check, c.SameFile is null ? null : c.SameFile with { Resolved = new Dictionary<string, string>() });
+                return again is { IsSuccess: true, Value.Asked.Count: > 0 } ? Ask(again.Value.Asked)
+                    : Out(HandoffCodes.GitFailed, Then($"{drift} in {c.RunIn} changed while it was being delivered; nothing was written and {c.BaseBranch} left as is"), c.Command, c.RunIn);
+            }
+            var applied = GitCheckoutAdvance.Apply(checkout, c.Tip, p.Apply);
+            if (applied.IsSuccess && p.Replace.Count > 0)
+                applied = GitCheckoutAdvance.Replace(checkout, c.Tip, p.Replace);
             if (!applied.IsSuccess)
                 return Out(HandoffCodes.CheckoutFailed,
                     Then($"updating the files of {c.BaseBranch} in {c.RunIn} stopped ({applied.Error.Detail}); {c.BaseBranch} not moved. The safe checkout "
@@ -281,65 +343,8 @@ public static class BaseHandoff
         return new BaseFacts(isAlong, isFf);
     }
 
-    /// <summary>
-    /// F-01: files <paramref name="tip"/> has that sit untracked in <paramref name="runIn"/> (not in its index). Git
-    /// refuses to merge or switch over one that is not ignored, and silently replaces one that is (the app's own spec
-    /// copies are ignored by <c>.kodemancer/.gitignore</c>), so one that differs from the committed copy would be lost.
-    /// Identical ignored copies are fine: the merge writes the same bytes (line endings aside). Tracked files are left to
-    /// Git's own checks, which refuse to overwrite local changes.
-    /// </summary>
-    private static Result<IReadOnlyList<string>, GitError> FilesInTheWay(GitRepository main, string runIn, string tip)
-    {
-        var tipFiles = GitTreeReader.Files(main, tip);
-        if (!tipFiles.TryGetValue(out var files))
-            return tipFiles.Error;
-        if (!Directory.Exists(runIn))
-            return Array.Empty<string>(); // a linked worktree whose folder is gone (prunable): no file there to lose
-        // A fresh open of the checkout: its index as it is on disk now, whichever worktree it is.
-        var opened = GitRepository.Open(runIn);
-        if (!opened.TryGetValue(out var repo))
-            return opened.Error;
-        using (repo)
-        {
-            var blocking = new List<string>();
-            foreach (var path in files)
-            {
-                var full = Path.Combine(runIn, path);
-                try
-                {
-                    var isDir = Directory.Exists(full);
-                    if (!isDir && !File.Exists(full))
-                        continue;
-                    var tracked = GitStatus.IsTracked(repo, path);
-                    if (!tracked.TryGetValue(out var isTracked))
-                        return tracked.Error;
-                    if (isTracked)
-                        continue;
-                    if (isDir)
-                    {
-                        blocking.Add(path);
-                        continue;
-                    }
-                    var ignored = GitStatus.IsIgnored(repo, path);
-                    if (!ignored.TryGetValue(out var isIgnored))
-                        return ignored.Error;
-                    var committed = GitTreeReader.ReadFile(main, tip, path);
-                    if (!committed.TryGetValue(out var bytes))
-                        return committed.Error;
-                    if (!isIgnored || bytes is null || !SameText(File.ReadAllBytes(full), bytes))
-                        blocking.Add(path);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    return new GitError(GitCodes.GitFailed, $"{path}: {ex.Message}");
-                }
-            }
-            return blocking;
-        }
-    }
-
     /// <summary>Equal bytes, or equal once CRLF is read as LF (a Windows checkout's line endings).</summary>
-    private static bool SameText(byte[] onDisk, byte[] committed) =>
+    internal static bool SameText(byte[] onDisk, byte[] committed) =>
         onDisk.AsSpan().SequenceEqual(committed) || Lf(onDisk).AsSpan().SequenceEqual(Lf(committed));
 
     private static byte[] Lf(byte[] bytes)

@@ -83,8 +83,38 @@ public sealed partial class ShellViewModel
             case DecisionPanelViewModel.SettingsOption:
                 Navigate(ShellPage.Settings);
                 break;
+            case DecisionPanelViewModel.SameFileJoinOption or DecisionPanelViewModel.SameFileKeepMineOption
+                or DecisionPanelViewModel.SameFileKeepAiOption or DecisionPanelViewModel.SameFileDifferencesOption:
+                _ = OpenSameFileAsync(specId, option); // M3-39: answered on the feature's Delivery page (one place saves answers)
+                break;
             default:
                 OpenFinish(option == DecisionPanelViewModel.OpenReportOption ? ShellPage.Report : ShellPage.FinalCheck, specId);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// M3-39 (frame 7): Needs you's choice opens the feature's Delivery page and answers there (every file the same choice), or opens
+    /// it on the differences. Never answered without the person's click.
+    /// </summary>
+    private async Task OpenSameFileAsync(string specId, string option)
+    {
+        if (Project is not { } project)
+            return;
+        Navigate(ShellPage.Delivery);
+        await Finish.OpenAsync(project.Root, specId).ConfigureAwait(true);
+        switch (option)
+        {
+            case DecisionPanelViewModel.SameFileDifferencesOption:
+                Finish.OpenDifferences();
+                break;
+            default:
+                await Finish.AnswerFromNeedsYou(option switch
+                {
+                    DecisionPanelViewModel.SameFileJoinOption => Core.Delivery.Runner.SameFileChoice.Join,
+                    DecisionPanelViewModel.SameFileKeepMineOption => Core.Delivery.Runner.SameFileChoice.KeepMine,
+                    _ => Core.Delivery.Runner.SameFileChoice.KeepAi,
+                }).ConfigureAwait(true);
                 break;
         }
     }

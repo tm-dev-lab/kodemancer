@@ -43,6 +43,20 @@ public sealed record FinishDeps(IUiDispatcher Dispatcher, TimeProvider Time, ICl
     /// <summary>M3-38: the name and email form's write for a project (Hosting, through the process runner; tests: a fake).</summary>
     public Func<string, IdentitySave> SaveIdentity { get; init; } =
         root => IdentityFormViewModel.Hosted(new Hosting.Processes.SystemProcessRunner(), () => root);
+
+    /// <summary>M3-39: the same-file answer (Hosting, under the run lock; no model is called).</summary>
+    public AnswerSameFile AnswerSameFile { get; init; } = (root, specId, choices, shown) =>
+    {
+        var done = Hosting.Delivery.SameFileService.Answer(Hosting.HostContext.System(), root, specId, choices, shown);
+        return done.IsSuccess ? done.Value : new PresentationError(done.Error.Code, done.Error.Message);
+    };
+
+    /// <summary>M3-39: Restore (Hosting, under the run lock).</summary>
+    public RestoreBackup RestoreBackup { get; init; } = (root, specId, backupId) =>
+    {
+        var done = Hosting.Delivery.SameFileService.Restore(Hosting.HostContext.System(), root, specId, backupId);
+        return done.IsSuccess ? done.Value : new PresentationError(done.Error.Code, done.Error.Message);
+    };
 }
 
 /// <summary>
@@ -127,7 +141,8 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
     });
 
     /// <summary><c>delivery:not-yet</c>, <c>:putting</c>, <c>:identity-waiting</c>, <c>:identity-form</c>, <c>:identity-error</c>,
-    /// <c>:identity-saved</c>, <c>:saved</c> (G3's bar, over any stage), <c>:delivered</c>, <c>:held</c>, <c>:left-as-is</c>, <c>:loading</c>, <c>:failed</c>, <c>:empty</c>.</summary>
+    /// <c>:identity-saved</c>, <c>:saved</c> (G3's bar, over any stage), <c>:delivered</c>, <c>:held</c>,
+    /// <c>:same-file</c>, <c>:same-file-differences</c>, <c>:same-file-per-file</c>, <c>:same-file-applying</c> (M3-39), <c>:left-as-is</c>, <c>:loading</c>, <c>:failed</c>, <c>:empty</c>.</summary>
     public string DeliveryWord => "delivery:" + (Common() ?? (SavedBarOpen ? "saved" : null) ?? Delivery?.Stage switch
     {
         DeliveryStage.NotYet => "not-yet",
@@ -135,6 +150,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         DeliveryStage.Putting => "putting",
         DeliveryStage.Delivered => "delivered",
         DeliveryStage.Held => "held",
+        DeliveryStage.SameFile => SameFileWord, // M3-39
         _ => "left-as-is",
     });
 
@@ -207,6 +223,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         ArgumentNullException.ThrowIfNull(e);
         if (e.SpecId != SpecId || _facts is not { } facts)
             return;
+        FollowSameFile(); // M3-39: frame 5's steps
         var next = _rerun.Apply(e);
         if (ReferenceEquals(next, _rerun))
             return;

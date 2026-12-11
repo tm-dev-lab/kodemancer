@@ -62,6 +62,7 @@ public sealed partial class AppXamlTests
         ["FinalCheckView.xaml"] = typeof(Kodemancer.Presentation.Finish.FinishViewModel),
         ["DeliveryView.xaml"] = typeof(Kodemancer.Presentation.Finish.FinishViewModel),
         ["ReportView.xaml"] = typeof(Kodemancer.Presentation.Finish.FinishViewModel),
+        ["SameFileView.xaml"] = typeof(Kodemancer.Presentation.Finish.FinishViewModel), // M3-39
         ["FixView.xaml"] = typeof(Kodemancer.Presentation.Fix.FixViewModel), // M3-33
         ["HostSetupPage.xaml"] = typeof(HostSetupViewModel), // M3-11
         ["SetupCommandRowView.xaml"] = typeof(SetupCommandRow),
@@ -85,6 +86,7 @@ public sealed partial class AppXamlTests
         ["NeedsYouText"] = typeof(NeedsYouText),
         ["ReviewText"] = typeof(ReviewText),
         ["FinishText"] = typeof(Kodemancer.Presentation.Finish.FinishText),
+        ["SameFileText"] = typeof(Kodemancer.Presentation.Finish.SameFileText), // M3-39
         ["SpendText"] = typeof(SpendText),
         ["HostSetupText"] = typeof(HostSetupText), // M3-11
         ["IntakeText"] = typeof(Kodemancer.Presentation.Intake.IntakeText), // M3-23

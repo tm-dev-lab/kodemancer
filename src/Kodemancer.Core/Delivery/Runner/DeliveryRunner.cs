@@ -73,6 +73,12 @@ public sealed partial class DeliveryRunner
                 report = ReconcileStep.Run(_parts, state, tasks, order, warnings)
                     ?? await RunTasksAsync(state, order, tasks.ToDictionary(t => t.Task.Id, StringComparer.Ordinal), warnings, ct).ConfigureAwait(false);
                 report = report with { Warnings = warnings };
+                // M3-39: the person's answer about a file both sides changed goes onto the feature first, then is checked again.
+                if (report.End == RunEnd.Completed && !autoConfirmed)
+                {
+                    report = await ApplySameFileAsync(state, report, ct).ConfigureAwait(false);
+                    warnings = [.. report.Warnings];
+                }
                 if (report.End == RunEnd.Completed && _parts.Options.FinalVerification && spec is { GlobalCriteria.Count: > 0 })
                 {
                     // M3-36: the person's branch moved on: brought into the feature first, so the check runs on what will land.
@@ -124,15 +130,16 @@ public sealed partial class DeliveryRunner
         // M3-13: a failed or unavailable final check never moves the base branch (HeldHandoff); the saved verdict decides, not the report.
         var held = HeldHandoff.CodeForFeature(s);
         // M3-38: a wait for the name and email is decided again on every run (they may have been saved since).
-        var reuse = s.Handoff is { Tip: { } saved, IsWaitingForIdentity: false } && saved == tip && (s.Handoff.IsHeld ? s.Handoff.Code == held : held is null || s.Handoff.IsDelivered);
+        // M3-39: a same-file question is decided again on every run too (the person may have changed, undone or answered it since).
+        var reuse = s.Handoff is { Tip: { } saved, IsWaitingForIdentity: false, IsSameFile: false } && saved == tip && (s.Handoff.IsHeld ? s.Handoff.Code == held : held is null || s.Handoff.IsDelivered);
         var warnings = report.Warnings.ToList();
         if (!reuse && held is null && _parts.Paths.EnsureGitIgnore() is { IsSuccess: false } ignore)
             warnings.Add(new DeliveryWarning(ignore.Error.Code, ignore.Error.Detail)); // the hand-off then sees the spec copies as in the way
         var handoff = reuse ? s.Handoff!
             : held is { } code ? HeldHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, code, _parts.Options.Clock())
             : MustAskForIdentity ? BaseHandoff.WaitForIdentity(s.SpecId, s.BaseBranch, tip, _parts.Options.Clock())
-            : BaseHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, _parts.Identity, _parts.Options.Clock());
-        if (!reuse && state.SaveHandoff(handoff) is { } notSaved)
+            : BaseHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, _parts.Identity, _parts.Options.Clock(), SameFileContext(state));
+        if (!reuse && state.SaveHandoff(handoff, QuestionAfter(s.SameFile, handoff)) is { } notSaved)
             warnings.Add(new DeliveryWarning(notSaved.Code, notSaved.Detail));
         if (!handoff.IsDelivered)
             warnings.Add(new DeliveryWarning(handoff.Code, handoff.Advice));
@@ -262,8 +269,8 @@ public sealed partial class DeliveryRunner
             }
             if (_parts.Paths.EnsureGitIgnore() is { IsSuccess: false } ignore)
                 return ignore.Error; // the hand-off would see the spec copies as in the way
-            var handoff = BaseHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, _parts.Identity, _parts.Options.Clock());
-            return state.SaveHandoff(handoff) is { } notSaved ? notSaved : handoff;
+            var handoff = BaseHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, _parts.Identity, _parts.Options.Clock(), SameFileContext(state));
+            return state.SaveHandoff(handoff, QuestionAfter(s.SameFile, handoff)) is { } notSaved ? notSaved : handoff;
         }
     }
 
@@ -350,6 +357,9 @@ internal sealed class RunState(StateStore store, string specId, IDeliveryEvents?
         State.Final?.Status == final?.Status ? null : Write(State with { Final = final });
 
     public DeliveryError? SaveHandoff(HandoffState handoff) => Write(State with { Handoff = handoff });
+
+    /// <summary>M3-39: the hand-off and the same-file question it leaves, in one write.</summary>
+    public DeliveryError? SaveHandoff(HandoffState handoff, SameFileState? sameFile) => Write(State with { Handoff = handoff, SameFile = sameFile });
 
     /// <summary>M3-33: one whole-state change in a single compare-before-write save (a fix approved: tasks, round, verdict and status together).</summary>
     public DeliveryError? Replace(SpecState next) => Write(next);

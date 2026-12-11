@@ -69,7 +69,8 @@ public static partial class Ui
     public static Visibility IdentityWaiting(bool resuming) => Hide(resuming);
 
     /// <summary>The feature's card (main/Handoff, left): delivered, or finished with main left as it was.</summary>
-    public static Visibility DeliveryCard(DeliveryPage? page) => Show(page?.Stage is DeliveryStage.Delivered or DeliveryStage.LeftAsIs or DeliveryStage.Held);
+    public static Visibility DeliveryCard(DeliveryPage? page) =>
+        Show(page?.Stage is DeliveryStage.Delivered or DeliveryStage.LeftAsIs or DeliveryStage.Held or DeliveryStage.SameFile);
 
     /// <summary>The fallback card: left as it was, or (M3-13) held because the final check did not prove the feature.</summary>
     public static Visibility DeliveryLeft(DeliveryPage? page) => Show(page is { IsLeftAsIs: true });

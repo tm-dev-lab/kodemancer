@@ -53,7 +53,9 @@ public sealed class ProjectSessionQueueTests : IDisposable
     {
         _box.Approve("021");
         _box.Approve("022");
-        _box.Repo.Write("README.md", "# notes\nthe user's own edit, not committed\n"); // a dirty checkout: the hand-off leaves the base as is
+        // M3-39: the person's own t1.txt, not committed, while the feature writes t1.txt too: the hand-off asks which version
+        // goes in and leaves the base as is (a file only the person changed, such as README.md, no longer holds it).
+        _box.Repo.Write("t1.txt", "the user's own t1, not committed\n");
         var waiting = File.ReadAllBytes(_box.Paths.StateFile("022"));
         await using var session = _box.Session(_ui);
         var seen = new SessionRecorder(session, _ui);
@@ -64,6 +66,7 @@ public sealed class ProjectSessionQueueTests : IDisposable
 
         Assert.Equal(SpecStatus.Completed, _box.State("021").Status);
         Assert.False(_box.State("021").Handoff!.IsDelivered);
+        Assert.True(_box.State("021").Handoff!.IsSameFile);
         Assert.Equal(waiting, File.ReadAllBytes(_box.Paths.StateFile("022"))); // 022 never started
         Assert.Equal([SessionPhase.Opening, SessionPhase.Running, SessionPhase.Idle], seen.Phases);
         Assert.Equal("021", seen.Last!.SpecId);

@@ -96,6 +96,10 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
             case WaitKind.Held: // M3-33 (gap3/HeldPlanFix 4): Plan the fix, or Check again when the check could not run
                 (Title, Body, Primary, Secondary) = HeldChoices(item);
                 break;
+            case WaitKind.SameFile: // M3-39 (gap3/SameFile 7): the same question and choices as the Delivery page
+                (Title, Body, Primary, Secondary, Third) = SameFileChoices(facts);
+                Aside = facts?.SameFileCanJoin == true ? Finish.SameFileText.JoinHint(facts.SameFiles.Count, facts.SameFileChecks) : string.Empty;
+                break;
             case WaitKind.Identity: // M3-38: the form, on the feature's Delivery page
                 Title = item.Title;
                 Body = IdentityText.NeedsYouBody;
@@ -266,7 +270,8 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
     {
         if (choice is null || !CanAct())
             return Task.CompletedTask;
-        if (choice.Option is OpenReportOption or SeeCheckOption or PlanFixOption or CheckFinalOption or SettingsOption or AddIdentityOption)
+        if (choice.Option is OpenReportOption or SeeCheckOption or PlanFixOption or CheckFinalOption or SettingsOption or AddIdentityOption
+            or SameFileJoinOption or SameFileKeepMineOption or SameFileKeepAiOption or SameFileDifferencesOption)
         {
             OpenPage?.Invoke(Item.SpecId, choice.Option);
             return Task.CompletedTask;

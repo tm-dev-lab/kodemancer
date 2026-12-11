@@ -24,6 +24,12 @@ public enum DeliveryStage
     /// the reason, Open folder and the command behind details; no Check again (nothing stands in the way to clear).
     /// </summary>
     Held,
+
+    /// <summary>
+    /// M3-39 (gap3/SameFile): finished and proven, but the person changed a file the AI changed too: the question waits for their
+    /// answer (every mode), or the answer is being applied. Nothing was moved.
+    /// </summary>
+    SameFile,
 }
 
 /// <summary>One of the four tiles: "6 of 6" over "tasks finished".</summary>
@@ -118,6 +124,31 @@ public sealed record DeliveryPage(
     public HoldPanel? Hold { get; init; }
 
     public bool IsHeld => Hold is not null;
+
+    /// <summary>M3-39: the same-file question (asked, or its answer being applied); null on any other page.</summary>
+    public SameFileCard? SameFile { get; init; }
+
+    public bool IsSameFile => SameFile is not null;
+
+    /// <summary>The question waits for the person: "Waiting for you" on the feature's card.</summary>
+    public bool SameFileAsked => SameFile is { Asked: true };
+
+    /// <summary>The answer is being applied: "Delivering" on the feature's card, and the steps.</summary>
+    public bool SameFileApplying => SameFile is { Asked: false };
+
+    /// <summary>The answer is saved but no run applies it now (refused, or stopped): "Go on" starts it.</summary>
+    public bool CanGoOn => SameFileApplying && !Running;
+
+    /// <summary>The feature card's badge while the question is open.</summary>
+    public string SameFileBadge => SameFile is null ? string.Empty : SameFile.Asked ? SameFileText.WaitingForYou : SameFileText.Delivering;
+
+    /// <summary>The tiles on the feature's card: no "left to do" while it waits for the person's name or answer (G1, SameFile 1).</summary>
+    public IReadOnlyList<Tile> CardTiles => WaitingForIdentity || IsSameFile ? IdentityTiles : Tiles;
+
+    /// <summary>M3-39 (frame 6): the versions the person did not keep, each with Restore.</summary>
+    public IReadOnlyList<BackupLine> Restores { get; init; } = [];
+
+    public bool HasRestores => Restores.Count > 0;
 }
 
 /// <summary>M3-13: the Delivery page from the facts. Pure; the hand-off's detail text (which may suggest a stash) never reaches it.</summary>
@@ -132,6 +163,7 @@ public static class DeliveryDisplay
             : handoff is null ? DeliveryStage.Putting
             : handoff.IsDelivered ? DeliveryStage.Delivered
             : handoff.IsHeld ? DeliveryStage.Held
+            : handoff.IsSameFile && facts.SameFile is not null ? DeliveryStage.SameFile // M3-39: the person's answer first, in every mode
             : handoff.IsWaitingForIdentity ? DeliveryStage.Putting // M3-38: waiting for the name and email, nothing in the way
             : DeliveryStage.LeftAsIs;
         var at = handoff?.At ?? facts.Final?.At;
@@ -140,13 +172,17 @@ public static class DeliveryDisplay
         {
             DeliveryStage.Delivered => FinishText.InYourProject(facts.Title),
             DeliveryStage.Held => FinishText.IsOnHold(facts.Title),
+            DeliveryStage.SameFile => SameFileText.IsReady(facts.Title),
             _ => FinishText.IsFinished(facts.Title),
         };
         // M3-35 (B19): the push sentence lives only in the report. M3-33: a held feature's lede is its plain reason.
         var lede = stage switch
         {
+            // M3-39 (frame 6): what was done with the answer comes first.
+            DeliveryStage.Delivered when facts.SameFile?.State is { Stage: Core.Delivery.Runner.SameFileStage.Delivered } q => SameFileText.DeliveredLede(q, !facts.NoFinalCheck),
             DeliveryStage.Delivered when handoff!.Code == Core.Delivery.Runner.HandoffCodes.AdvancedCheckout => FinishText.FolderUpdated,
             DeliveryStage.Held when facts.Hold is { } held => FinishText.HoldLede(held),
+            DeliveryStage.SameFile => facts.SameFile?.State is { Stage: not Core.Delivery.Runner.SameFileStage.Asked } q ? SameFileText.DeliveringBody(q, facts.Final is not null) : SameFileText.Waiting(facts.Final is not null),
             _ => string.Empty,
         };
         if (facts.NoFinalCheck && stage is DeliveryStage.Delivered or DeliveryStage.LeftAsIs or DeliveryStage.Held)
@@ -178,6 +214,8 @@ public static class DeliveryDisplay
             Running = facts.Running,
             WaitingForIdentity = handoff is { IsWaitingForIdentity: true },
             Hold = hold is null ? null : HoldDisplay.Panel(hold, HoldPlace.Delivery, facts.Title),
+            SameFile = stage == DeliveryStage.SameFile ? SameFileDisplay.Card(facts.SameFile, facts.Backups, facts.Final, facts.Autonomous) : null,
+            Restores = stage == DeliveryStage.Delivered ? SameFileDisplay.Restores(facts.SameFile?.State, facts.Backups, handoff?.Tip) : [],
         };
     }
 

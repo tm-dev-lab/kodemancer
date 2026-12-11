@@ -33,7 +33,8 @@ public sealed partial class WaitRowViewModel(WaitItem item) : ObservableObject
     internal void Update(WaitItem item, DateTimeOffset now)
     {
         Item = item;
-        Meta = ShellText.Join(new[] { item.Feature.Length > 0 ? item.Feature : null, item.Since is { } since ? NeedsYouText.WaitedShort(now - since) : null }.OfType<string>());
+        // M3-39 (frame 7): "ready, waits for you · Export invoices as CSV · waiting 6 min" (finished work, nothing paused).
+        Meta = ShellText.Join(new[] { item.Kind == WaitKind.SameFile ? Finish.SameFileText.ReadyWaits : null, item.Feature.Length > 0 ? item.Feature : null, item.Since is { } since ? NeedsYouText.WaitedShort(now - since) : null }.OfType<string>());
     }
 }
 
@@ -70,6 +71,7 @@ public sealed partial class WaitPanelViewModel : ObservableObject
 
     /// <summary>"Export invoices as CSV › Stream large exports in pages of 1,000" (the page's panel).</summary>
     public string Breadcrumb => Item is not { } item ? string.Empty
+        : item.Kind == WaitKind.SameFile ? item.Feature + " › " + Finish.SameFileText.DeliveryCrumb // M3-39 (frame 7)
         : item.Item?.Facts is { FixTaskId: null, TaskTitle: { } task } ? item.Feature + " › " + task : item.Feature; // a final fix has no title of its own
 
     /// <summary>The harness's word: the panel's kind (<c>command</c>, <c>stuck</c>, <c>budget</c>…) or empty.</summary>
