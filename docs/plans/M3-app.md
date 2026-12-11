@@ -453,6 +453,35 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   Est. 150.
 - [ ] **M3-22** Edge-state hardening from M3-20 (owner findings), each with its mockup first if it
   changes visuals. Tier per finding. Deps M3-20. Est. per finding.
+  Owner run 2026-12-11 (empty repo, Node/TypeScript shop, Autonomous, one model on every tier with different
+  effort) stopped at 0 of 6. Owner decisions: one batch for everything (2026-12-11); the project's setup
+  commands come approved with the plan (below); the same model on several tiers is intended, never warned
+  about. Broken into:
+  - [ ] **M3-22a** Setup and commands in Autonomous (blocker). Root cause: with Node from winget, `npm`
+    resolves to `npm.ps1` beside `npm.cmd`, a never-auto part (LTP-070), so in Autonomous every npm line was
+    denied, and the proofs ran on a checkout with no dependencies ("'tsc' is not recognized"). (1) The plan
+    carries the project's setup commands (e.g. `npm ci` / `npm install`, `dotnet restore`) next to the proofs;
+    approving the plan approves them, like proof lines (LTP-074). (2) The app runs them itself in each task
+    workspace before the agent's session and before the proofs, again when the manifest or lockfile changes;
+    the agent is told plainly which commands it may run. (3) The careful answer never picks an option the
+    app cannot carry out; a command the policy blocks routes to a plain Needs-you or host setup, never a
+    question loop. (4) The task rewrite sees the command denials and the setup result. (5) Proof and command
+    output decoded with the console's code page (no "não" mojibake). (6) Pure-read PowerShell idioms
+    (`Select-Object a, b`, `if (Test-Path x) { Get-Content x }`) judged as reads; a denied part names only
+    itself. Tier complex.
+  - [ ] **M3-22b** Session logs that explain a stop: tool calls, command and proof lines with exit code and
+    output tail, the agent's question and the answer taken, setup runs (all redacted). Tier normal.
+  - [ ] **M3-22c** Plan honesty: no "Planning stopped before the plan was ready" beside an approvable plan;
+    scope warnings name the file, merge duplicates, never count generated or ignored folders (`dist/`,
+    `node_modules/`), and the planner fixes them itself before showing the plan. Tier normal.
+  - [ ] **M3-22d** Screens (mockups first, owner approval): Ready cards with number, wrapped title and
+    order; "Decided alone" opens what was decided; the stopped feature keeps its lane on the Board; title bar
+    names a stopped feature; the stuck panel shows the agent's last summary and question, the answer the app
+    took, the real failure line, and Open the log / Copy details; tries show model and effort ("Haiku 5.5 ·
+    high effort"); the expanded sidebar overlay has its own background; the plan shows "Prepare the project";
+    the "what Done when means" copy bug. Tier per part.
+  - [ ] **M3-22e** Package layout: the app is the obvious thing to open in the zip (the CLI sits in its own
+    folder). Tier mechanical.
 
 - [x] **M3-23** Project intake for existing codebases (owner, 2026-12-10): on the first open of a
   repository with code and no `.kodemancer`, the app offers "Analyze project" with a cost estimate
