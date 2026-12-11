@@ -366,13 +366,36 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   closed with exit code 0; the zip is 344.7 MB (268.3 MB before the helper was added). Follow-ups: `smoke-app.ps1`
   deletes the data folder it is given, so refuse a path outside `TEMP`/`RUNNER_TEMP` before someone runs it by hand;
   the "Platform is removed too" comment in `ShellHelper.targets` belongs next to the ProjectReference.
-- [ ] **M3-18** Scripted app exit eval (CI, Linux and Win): with the keyed fake backend (M2-14), drive
+- [x] **M3-18** Scripted app exit eval (CI, Linux and Win): with the keyed fake backend (M2-14), drive
   the Presentation layer end to end: plan (questions answered), approve, deliver a 5-task feature
   with one command approval answered Allow once, one rejection, one host-setup resume; a second
   approved feature in the queue starts by itself; live spend equals `spend.jsonl`; a killed
   session reopened resumes and the board equals an uninterrupted run. On Win CI the same scenario
   runs through the real app with FlaUI and captures every screen. Tier complex, Win CI. Deps
   M3-08..M3-15. Est. 350 (Testing).
+  Done 2026-12-11 for the view-model eval (`tests/Kodemancer.Presentation.Tests/Eval/`, Linux and Win CI); the
+  owner agreed (2026-12-11) that the real-app run with FlaUI is its own task, M3-32. Found and fixed: an answered
+  Needs-you panel could stay under the lane for good (the linger timer was not re-armed). Follow-ups: `BoardSnapshot`
+  hides duplicate waits (`Distinct`); the lane is compared by spec id only; the stale Continue offered for a moment
+  after the last run ends is unchecked (pin what a click does); `CloseShellAsync` discards the close task.
+- [ ] **M3-32** Real-app exit eval (owner, 2026-12-11; App + Testing, Win CI): the M3-18 scenario through the real
+  app with FlaUI, capturing every screen, with a `Process.Kill` and relaunch on the same `--data-dir`. Needs: the
+  keyed fake reachable from the app only in test mode (next to `SimulatedRuns` behind `--runs`, refused without
+  `--screenshot`/`--data-dir` as today; packaging never enables it), a scene command runner that lets proofs pass, a
+  scene planner that asks and plans, and `ShellWindow` routing CheckSetup, AnswerWait, ContinueWait, ReviewAnswer and
+  CheckHandoff through the scene's host. Tier complex, Win CI. Deps M3-18.
+- [ ] **M3-33** Plan the fix for a held feature (owner, 2026-12-11; mockup first, Presentation + App + Hosting, Win
+  CI): when the final check does not prove a feature, the base branch stays where it was (owner confirmed) and the
+  app explains why in plain words and directs the person: a primary "Plan the fix" on the held Delivery panel, the
+  Final check page and the Needs-you item opens Conversation seeded with the unmet goals and the reviewer's reason;
+  the AI explains and proposes a fix task the person approves; it builds, the final check runs again, and a proven
+  feature is delivered. For `held_not_checked` the primary is Check again. The manual Git command moves behind Show
+  details. Also fixes the held page's empty "Run it in" folder and its green success icon. Mockups: gap3
+  HeldPlanFix frames (awaiting owner approval). Tier complex. Deps M3-13, M3-14.
+- [ ] **M3-34** Allow extra files for one task (owner, 2026-12-11; Core + Presentation, Linux + Win CI): when the
+  AI asks to change files outside a task's scope, the primary answer is the approved mockup's "Allow these N files"
+  (replacing M3-10's "Go on without them"): the engine grants those exact paths to that task only, recorded with the
+  answer and shown in the review; "Change the task" stays. Tier complex. Deps M3-10.
 - [ ] **M3-19** Plan and docs sync: AGENTS.md map (new projects, `Kodemancer.Windows.slnx`, app job),
   BLUEPRINT wording if owner answers change it, rulebook notes. Tier mechanical. Deps M3-18.
   Est. docs only.
@@ -1799,6 +1822,18 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   runs the shell on a manual clock, so the answered panel's 1.5 s linger cannot pass before the assertions read it.
 - 2026-12-11: M3-17 written on its branch (not yet run on Windows; box left unticked). `package.yml` publishes `Kodemancer.App` (win-x64, unpackaged, self-contained, untrimmed) into `out\kodemancer\app\`, smoke-launches it with `tests/Kodemancer.App.UiTests/smoke-app.ps1` (Windows PowerShell UIA: window "Kodemancer", element "Board", close, exit 0; empty `--data-dir` under RUNNER_TEMP) and writes the zip size to the job summary; retention stays 14 days. `docs/TESTING-WINDOWS.md` gains the app, the user-PATH steps (with undo, for the `kodemancer deliver` commands, M3-14 follow-up a) and the owner's hand-check list (section 7 linked, not copied). To confirm on the first Windows run: the smoke passes on the runner, the zip size.
 - 2026-12-11: M3-17 first Windows run green (`package` on `pkg/M3-17`): the smoke found the window and "Board", clean exit 0; zip 268.3 MB. Review round 1 (F-01): the package lacked `app\shell\` (only the Cli imported `ShellHelper.targets`), so the app could not run commands; `Kodemancer.App.csproj` now imports it (Platform removed from the helper's global properties) and `package.yml` checks `app\shell\Kodemancer.Shell.exe`, `Modules`, `hostfxr.dll` and `coreclr.dll`. Zip size to re-measure.
+- 2026-12-11: M3-18 written (Presentation tests; box left unticked). `tests/Kodemancer.Presentation.Tests/Eval/`: the shell
+  driven as the window drives it, with the keyed fake (`DeliveryScript`, T4 rejected once) plus a keyed planner, the real
+  `HostedPlanner`, `ProjectSession`, `setup-done` and `unblock` on the sandbox's host (`SessionSandbox`). Covered: New feature,
+  two questions answered (one with a note that reaches the planner), Approve plan starts the build at once; a 5-task feature
+  (the CLI exit eval's plan, `evals/delivery/exit-5`) with one command answered in its panel under the lane ("Allow", which
+  the broker applies once: "Allowed this time"), one rejection, one host-setup stop resumed with Setup done on its page; a
+  second feature approved from Conversation while the first waits on the command starts by itself; the lane and the chip
+  draw what `spend.jsonl` holds, to the cent, at the command and at the host-setup stop, and the Board's "Last delivered"
+  spend equals the second feature's log; a run killed at a crash point (the 4th integration, or the first attempt of the
+  second feature) and opened in a new window resumes on Continue, and the Board (lane, queue, Needs you, last delivered,
+  task states, integration-branch files) equals the uninterrupted run's. About 10 s on Linux; the whole Presentation
+  project passed 12 times in a row. The Windows leg (ci.yml runs the same tests on windows-latest) has not run yet.
 
 ## Decision Log
 
@@ -2308,6 +2343,26 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-11 (M3-11): Setup done uses `HostContext.System()` and Hosting's `SetupDoneService`, as the CLI does, under the
   feature's run lock; while the app's own run holds that lock the check does not run and the page says "The check did not
   run. Press Setup done again in a moment." (the code behind Show details). The UI scenes never press it.
+- 2026-12-11 (M3-18): the exit eval drives the view models, not the real app, on both CI legs. Every screen of the scenario
+  already has a FlaUI capture from fixture states (conversation questions and plan, approved-building, the command under the
+  lane, the host-setup page states, live cost, Continue, final check, delivery). What is left for the real app to run the
+  same scenario in one process, with a process kill and relaunch on the same data folder:
+  (1) the keyed fake is out of the app's reach: it lives in `Kodemancer.Testing`, which the app does not reference. Owner
+  decision: an app reference to Testing behind a build switch the package never sets, or the script moved next to
+  `SimulatedRuns` (shipped, behind `--runs`, refused without `--screenshot`/`--data-dir` as today);
+  (2) proofs cannot pass: `SimulatedRuns.NoCommands` fails every command, so a scene world needs a passing runner;
+  (3) no planning: `ScriptedPlanner` only holds or fails, so a scene has no questions to answer and no plan to write;
+  (4) answers would leave the scene: `ShellWindow` routes neither `CheckSetup` nor `AnswerWait`, `ContinueWait`,
+  `ReviewAnswer`, `CheckHandoff` through the scene's host, so they run on `HostContext.System()`;
+  (5) the FlaUI script itself (about 15 presses and waits on scene words) and the kill: `Process.Kill` with the approval
+  pending, then a relaunch on the same `--data-dir` and Continue. None of it can be built or run off Windows.
+- 2026-12-11 (M3-18): the kill is the M2-14 crash point (an exception inside the hosted run), then the window closed and a new
+  one opened on the same data folder; the takeover of a dead process's lock stays covered by M2-14's process kills.
+- 2026-12-11 (M3-18): the eval presses Setup done once the run has stopped, as the chip then says; while the app's run still
+  holds the lock the check does not run (M3-11), which the eval does not exercise.
+- 2026-12-11 (M3-18): right after the last run ends, a Board read taken just before it can still offer Continue for a moment
+  (until the next read lands, 20 ms debounce in the tests); the eval waits for that read. What a click in that moment does
+  was not checked; noted for the owner's hand check.
 - 2026-12-11 (M3-23): market check, generic descriptions only. Comparable agent tools initialise a project in one of
   three ways: an explicit command that has a model read the repository and write an instructions file at the root, which
   the user then edits by hand; a convention file the user writes and the agent reads on every turn; or a background index
@@ -2386,6 +2441,12 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   pre-existing: `dotnet publish src/Kodemancer.Cli -r win-x64 -c Release --self-contained true -p:PublishReadyToRun=true`
   builds PowerShell and Core with and without `PublishReadyToRun=true` (the reference removes it) into one `obj/`; the
   same binlog shape with the targets before M3-17. Not fixed here (Shell needs PublishReadyToRun off at build time).
+
+- 2026-12-11 (owner answers, morning): (1) a final check that fails or cannot run never moves the base branch:
+  confirmed, with the condition that the app explains why and directs the person (M3-33, "Plan the fix"); (2) M3-18
+  closes on the view-model eval, the real-app run is M3-32; (3) the scope panel gets a real grant, "Allow these N
+  files" (M3-34). Still to confirm: the final-fix words, the Supervised bar on Review and on the final check, the
+  no-price "partly" rule, the report path, dismissing a held item, and what "Proven" means with no goals.
 
 ## Surprises
 
@@ -2537,6 +2598,13 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   for a task completed through a posted action could miss it: the task finishes just after the drain, and nothing more is
   posted. `QueuedDispatcher.DrainUntil(Task)` waits for the task or the next post. The new test classes dispose
   asynchronously instead of blocking a thread on the run's end.
+
+- 2026-12-11 (M3-18): an answered Needs-you panel could stay under the lane for good. Its outcome lingers 1.5 s, then one timer
+  rebuilds the list; if that rebuild still found the outcome lingering by the clock, nothing re-armed it, and with nothing
+  else posted (the run stopped at a host setup) the next item never showed. Seen once in the eval (the answered command panel
+  stayed while the host setup waited); the likely cause is a system timer counting whole milliseconds and firing a hair early,
+  not measured. Fixed narrowly: each rebuild re-arms the timer for what is left of any linger
+  (`NeedsYouViewModel.LingerAgain`); `Answer_LingerTimerFiresEarly_TheLaneStillMovesOnToTheNextItem` fires the timer 1 ms early.
 
 ## Outcomes
 

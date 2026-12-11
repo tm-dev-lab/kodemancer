@@ -159,6 +159,7 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
             : _items.Count > 0 ? _items[0].Key : null);
         ShowLane(now);
         SyncTicker();
+        LingerAgain(now);
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(Word));
     }
@@ -298,6 +299,20 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
         _linger = _services.Time.CreateTimer(_ => _services.Dispatcher.Post(Rebuild), null, ResolvedLinger, Timeout.InfiniteTimeSpan);
         if (answered)
             Answered?.Invoke();
+    }
+
+    /// <summary>
+    /// M3-18 (surprise): a system timer counts whole milliseconds and can fire a hair before the clock says the linger is over;
+    /// the rebuild then still holds the answered panel, and with nothing else posted it stayed under the lane for good (the next
+    /// item, a host setup, never showed). While an outcome still lingers by the clock, the rebuild is armed again for the rest.
+    /// </summary>
+    private void LingerAgain(DateTimeOffset now)
+    {
+        var left = _resolvedAt.Values.Select(at => at + ResolvedLinger - now).Where(d => d > TimeSpan.Zero).ToList();
+        if (left.Count == 0)
+            return;
+        _linger?.Dispose();
+        _linger = _services.Time.CreateTimer(_ => _services.Dispatcher.Post(Rebuild), null, left.Min(), Timeout.InfiniteTimeSpan);
     }
 
     private bool Current(string key, object panel) => !_disposed && _panels.TryGetValue(key, out var shown) && ReferenceEquals(shown, panel);

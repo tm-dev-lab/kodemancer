@@ -98,6 +98,40 @@ public sealed class NeedsYouViewModelTests : IDisposable
         Assert.Equal("wait:012/T04/rejections", _vm.Lane.Key);
     }
 
+    /// <summary>
+    /// M3-18 (found by the app exit eval): the linger's timer fires a millisecond before the clock says the outcome has lingered
+    /// long enough, as a system timer counting whole milliseconds can. Nothing else is posted after it, yet the lane must still
+    /// move on to the next item.
+    /// </summary>
+    [Fact]
+    public async Task Answer_LingerTimerFiresEarly_TheLaneStillMovesOnToTheNextItem()
+    {
+        var early = new EarlyTimers(_time);
+        var vm = new NeedsYouViewModel(new NeedsYouServices(early, new InlineDispatcher(), new FakeClipboard(), new FakeLauncher(),
+            (r, d) => _resolve(r, d), (_, _, _, _, _) => null, (_, _, _, _) => null));
+        var project = Project;
+        vm.Apply(project, [Approval("r1", At)]);
+        var panel = vm.Lane.Approval!;
+        await panel.AllowCommand.ExecuteAsync(null);
+        vm.Apply(project, []); // the command left the broker; the stuck task is next on the lane
+
+        _time.Advance(NeedsYouViewModel.ResolvedLinger); // the first timer fired 1 ms early: still lingering by the clock
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.Null(vm.Lane.Approval);
+        Assert.Equal("wait:012/T04/rejections", vm.Lane.Key);
+        vm.Dispose();
+    }
+
+    /// <summary>The manual clock, with every timer due one millisecond before it was asked to be.</summary>
+    private sealed class EarlyTimers(ManualTimeProvider inner) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => inner.GetUtcNow();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            inner.CreateTimer(callback, state, dueTime > TimeSpan.FromMilliseconds(1) ? dueTime - TimeSpan.FromMilliseconds(1) : dueTime, period);
+    }
+
     /// <summary>The other order: the answer returns first, the item leaves on the next read.</summary>
     [Fact]
     public async Task Answer_ItemLeavesAfterTheAnswer_TheOutcomeLingers_ThenTheListMovesOn()
