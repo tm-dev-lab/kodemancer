@@ -1,6 +1,6 @@
 name: prune-ci-branches
 
-# Deletes temporary branches (ci/<task id>, ci/<task id>b, ..., wip/<task id>) once
+# Deletes temporary branches (ci/<task id>, ci/<task id>b, ..., wip/<task id>, pkg/<task id>) once
 # the task is integrated, i.e. main has a commit "feat(<milestone>): <task id> - ...".
 # Branches of tasks still under verification are left alone.
 
@@ -29,17 +29,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git ls-remote --heads origin 'refs/heads/ci/*' 'refs/heads/wip/*' | awk '{print $2}' | sed 's|^refs/heads/||' |
+          # Subjects in a file: `git log | grep -q` under pipefail fails with SIGPIPE on a match.
+          git log origin/main --format=%s > "$RUNNER_TEMP/subjects.txt"
+          integrated() { grep -qE "^feat\([^)]+\): $1 - " "$RUNNER_TEMP/subjects.txt"; }
+          git ls-remote --heads origin 'refs/heads/ci/*' 'refs/heads/wip/*' 'refs/heads/pkg/*' |
+            awk '{print $2}' | sed 's|^refs/heads/||' > "$RUNNER_TEMP/branches.txt"
           while read -r branch; do
-            id=$(sed -nE 's#^(ci|wip)/([A-Za-z0-9]+-[0-9]+)[a-z]?$#\2#p' <<<"$branch")
-            if [ -z "$id" ]; then
+            name="${branch#*/}"
+            if ! [[ "$name" =~ ^[A-Za-z0-9]+-[0-9]+[a-z]*$ ]]; then
               echo "skip $branch (no task id)"
               continue
             fi
-            if git log origin/main --format=%s | grep -qE "^feat\([^)]+\): ${id} - "; then
-              echo "delete $branch ($id integrated)"
+            # The id may carry its own letter (M3-01b) and the branch run suffixes (b, c, bb):
+            # try the full name, then strip one trailing letter at a time.
+            id="$name"; hit=""
+            while :; do
+              if integrated "$id"; then hit="$id"; break; fi
+              [[ "$id" =~ [a-z]$ ]] || break
+              id="${id%?}"
+            done
+            if [ -n "$hit" ]; then
+              echo "delete $branch ($hit integrated)"
               git push origin --delete "$branch"
             else
-              echo "keep $branch ($id not integrated yet)"
+              echo "keep $branch (not integrated yet)"
             fi
-          done
+          done < "$RUNNER_TEMP/branches.txt"
