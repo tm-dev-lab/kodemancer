@@ -7,10 +7,9 @@ using Kodemancer.Core.Tools.Commands;
 
 namespace Kodemancer.Core.Delivery.Plan;
 
-/// <summary>Who approves the plan (BLUEPRINT §4.1); Guided is the default.</summary>
+/// <summary>Who approves the plan (BLUEPRINT §4.1); Guided is the default. M3-37: Supervised left v1 (an old value reads as Guided).</summary>
 public enum AutonomyMode
 {
-    Supervised,
     Guided,
     Autonomous,
 }
@@ -49,7 +48,7 @@ public static class ApprovalCodes
 public static class PlanApproval
 {
     /// <summary>
-    /// Pure. Errors refuse in every mode. Supervised and Guided wait for <c>approve</c>. Autonomous self-approves unless
+    /// Pure. Errors refuse in every mode. Guided waits for <c>approve</c>. Autonomous self-approves unless
     /// the planner left an open question, the caller's size or cost threshold is exceeded, or a proof entry would not be
     /// Allow under the project's command <paramref name="policy"/> (keyed by the main repository): a proof the executor
     /// would have to ask for needs a human first. Every reason is reported, not only the first.

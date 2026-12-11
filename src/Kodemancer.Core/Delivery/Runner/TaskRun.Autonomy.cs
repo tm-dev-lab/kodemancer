@@ -12,8 +12,8 @@ namespace Kodemancer.Core.Delivery.Runner;
 /// M3-24: what Autonomous mode decides alone inside one task (BLUEPRINT §4.1, the Autonomous paragraph). A decision the runner
 /// takes (rewrite, answer, scope accepted, weakened checks) is written in the same save as the transition it causes (DLV-004).
 /// A command denied inside the executor session is saved as soon as it is denied (<see cref="DecidedNow"/>, review F-02), so
-/// a kill, a crash or a Pause never loses it; the session's end writes the same list again (idempotent). Supervised and
-/// Guided never reach this file.
+/// a kill, a crash or a Pause never loses it; the session's end writes the same list again (idempotent).
+/// Guided never reaches this file.
 /// </summary>
 internal sealed partial class TaskRun
 {

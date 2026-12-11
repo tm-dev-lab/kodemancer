@@ -11,7 +11,7 @@ namespace Kodemancer.Presentation.Settings;
 
 /// <summary>
 /// M3-15: the project's part of Settings. How features run records or withdraws the project's Autonomous consent
-/// (<see cref="AutonomyConsents"/>); Spending limits and Supervised save to <see cref="ProjectSettingsStore"/>, beside the
+/// (<see cref="AutonomyConsents"/>); Spending limits save to <see cref="ProjectSettingsStore"/>, beside the
 /// command list, never in the repository. Owner, 2026-12-10: both limits are empty ("No limit") until the person types one.
 /// A limit is checked on every keystroke and saved when the field is left (or Enter); an invalid one is never saved.
 /// </summary>
@@ -21,11 +21,10 @@ public sealed partial class SettingsViewModel
     private string? _hash;
     private ThemeChoice _theme;
     private bool _reducedMotion;
-    private bool _showing;
 
     /// <summary>The project has a recorded project-scope consent (every feature runs Autonomous unless its lane chose Guided).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGuided), nameof(CanEditSupervised), nameof(SupervisedNote))]
+    [NotifyPropertyChangedFor(nameof(IsGuided))]
     public partial bool IsAutonomous { get; private set; }
 
     public bool IsGuided => !IsAutonomous;
@@ -52,9 +51,6 @@ public sealed partial class SettingsViewModel
     [ObservableProperty]
     public partial int FeatureSaveCount { get; private set; }
 
-    [ObservableProperty]
-    public partial int SupervisedSaveCount { get; private set; }
-
     /// <summary>"The most a task has cost so far: $1.71"; empty without spend.</summary>
     [ObservableProperty]
     public partial string TaskHint { get; private set; } = string.Empty;
@@ -63,7 +59,7 @@ public sealed partial class SettingsViewModel
     [ObservableProperty]
     public partial string FeatureHint { get; private set; } = string.Empty;
 
-    /// <summary>The project's settings file is damaged: limits and Supervised are shown off and nothing is saved over it.</summary>
+    /// <summary>The project's settings file is damaged: limits are shown off and nothing is saved over it.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsLimitsNotice), nameof(LimitsNoticeTitle), nameof(LimitsNoticeBody))]
     public partial bool LimitsDamaged { get; private set; }
@@ -79,22 +75,7 @@ public sealed partial class SettingsViewModel
 
     public string LimitsNoticeBody => SettingsText.LimitsNoticeBody(!LimitsDamaged && LimitsWasReset);
 
-    [ObservableProperty]
-    public partial bool Supervised { get; set; }
-
-    [ObservableProperty]
-    public partial string? SupervisedError { get; private set; }
-
     public bool CanEditProject => HasProject && !LimitsDamaged;
-
-    /// <summary>
-    /// Review F-04: a covering consent comes first (the run follows it), so while the whole project runs Autonomous Supervised
-    /// would change nothing; the toggle is off with the reason (<see cref="SupervisedNote"/>).
-    /// </summary>
-    public bool CanEditSupervised => CanEditProject && !IsAutonomous;
-
-    /// <summary>Why Supervised cannot be changed now; null when it can.</summary>
-    public string? SupervisedNote => CanEditProject && IsAutonomous ? SettingsText.SupervisedWhileAutonomous : null;
 
     public static IReadOnlyList<ThemeChoice> Themes { get; } = [ThemeChoice.Dark, ThemeChoice.Light, ThemeChoice.System];
 
@@ -139,7 +120,6 @@ public sealed partial class SettingsViewModel
 
     private void ShowProject(Result<LoadedProjectSettings, BindingError>? settings, AutonomyConsent? consent)
     {
-        _showing = true;
         LimitsWasReset = settings is { } read && read.TryGetValue(out var lost) && lost.Settings.LimitsLost; // M3-36 review F-01
         IsAutonomous = consent is not null;
         ModeError = null;
@@ -147,12 +127,8 @@ public sealed partial class SettingsViewModel
         (_saved, _hash) = settings is { } s && s.TryGetValue(out var loaded) ? (loaded.Settings, loaded.Hash) : (ProjectSettings.Default, null);
         TaskLimitText = Amount(_saved.TaskLimitUsd);
         FeatureLimitText = Amount(_saved.FeatureLimitUsd);
-        (TaskLimitError, FeatureLimitError, SupervisedError) = (null, null, null);
-        Supervised = _saved.Supervised;
+        (TaskLimitError, FeatureLimitError) = (null, null);
         OnPropertyChanged(nameof(CanEditProject));
-        OnPropertyChanged(nameof(CanEditSupervised));
-        OnPropertyChanged(nameof(SupervisedNote));
-        _showing = false;
     }
 
     private static string Amount(decimal? usd) => usd is { } v ? ShellText.Usd(v) : string.Empty;
@@ -160,22 +136,6 @@ public sealed partial class SettingsViewModel
     partial void OnTaskLimitTextChanged(string value) => TaskLimitError = AutonomyConsentViewModel.ParseLimit(value, 0m).Error;
 
     partial void OnFeatureLimitTextChanged(string value) => FeatureLimitError = AutonomyConsentViewModel.ParseLimit(value, 0m).Error;
-
-    partial void OnSupervisedChanged(bool value)
-    {
-        if (_showing || value == _saved.Supervised)
-            return;
-        if (Save(_saved with { Supervised = value }) is { } error)
-        {
-            SupervisedError = error;
-            _showing = true;
-            Supervised = _saved.Supervised;
-            _showing = false;
-            return;
-        }
-        SupervisedError = null;
-        SupervisedSaveCount++;
-    }
 
     /// <summary>The task limit field was left (or Enter): saves it when valid and changed. Empty is "No limit".</summary>
     [RelayCommand]

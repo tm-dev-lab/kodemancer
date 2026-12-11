@@ -27,16 +27,16 @@ public sealed class ShellReviewTests : IDisposable
     [Fact]
     public async Task OpenCard_ShowsItsTaskOnReview()
     {
-        using var repo = AppFixtures.ReviewSupervised();
+        using var repo = AppFixtures.ReviewApproved();
         using var shell = _h.Shell(LaunchOptions.Default with { Path = repo.Root });
         await shell.InitializeAsync();
 
-        Assert.True(shell.Board.OpenCard("T03"));
+        Assert.True(shell.Board.OpenCard("T04"));
 
         Assert.Equal(ShellPage.Review, shell.Page);
         Assert.StartsWith("review:", shell.SceneState, StringComparison.Ordinal);
         await WaitFor(() => shell.SceneState == "review:content");
-        Assert.Equal(new ReviewTarget("012", "T03"), shell.Review.Target); // pinned: not the acceptance wait the page would pick
+        Assert.Equal(new ReviewTarget("012", "T04"), shell.Review.Target); // pinned: not the last delivered task the page would pick
         Assert.Null(shell.OpenedCard);
     }
 

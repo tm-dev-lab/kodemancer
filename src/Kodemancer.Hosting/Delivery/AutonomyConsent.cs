@@ -130,8 +130,8 @@ public static class AutonomyConsents
     /// <summary>
     /// M3-24: the app's run follows its switch. A run left Guided (or unset) for a spec with a covering consent runs
     /// Autonomous, capped by <see cref="EffectiveCap"/>. M3-15 (review F-04 closed): the covering consent is the feature's own
-    /// or the project's (Settings), unless the lane chose Guided; the lane's switch reads the same one. Supervised
-    /// and an explicit choice of Autonomous are kept as given (<see cref="DeliveryService.Allowed(DeliveryPaths, DeliverySettings)"/>
+    /// or the project's (Settings), unless the lane chose Guided; the lane's switch reads the same one. An explicit
+    /// choice of Autonomous are kept as given (<see cref="DeliveryService.Allowed(DeliveryPaths, DeliverySettings)"/>
     /// still checks the latter). No consent, or a file that cannot be read, leaves the run Guided (fail closed). Read at every
     /// run start: turning Autonomous on during a Guided run applies from the next run.
     /// </summary>

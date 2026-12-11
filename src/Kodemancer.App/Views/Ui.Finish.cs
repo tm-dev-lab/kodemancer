@@ -42,12 +42,6 @@ public static partial class Ui
 
     public static Visibility FixShown(FinalCheckPage? page) => Show(page?.Fix is not null);
 
-    /// <summary>The fix card while it runs (Guided, Autonomous, or after the person's yes).</summary>
-    public static Visibility FixRunning(FinalCheckPage? page) => Show(page?.Fix is { Waiting: false });
-
-    /// <summary>Frame 7's Supervised inset: the fix waits for the person (M3-10's own panel inside).</summary>
-    public static Visibility FixWaiting(FinalCheckPage? page) => Show(page?.Fix is { Waiting: true });
-
     public static Visibility RowPassed(RowState state) => Show(state == RowState.Passed);
 
     public static Visibility RowFailed(RowState state) => Show(state == RowState.Failed);

@@ -52,7 +52,7 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
             {
                 DTS.Todo or DTS.ChangesRequested or DTS.InProgress => await ExecuteAsync().ConfigureAwait(false),
                 DTS.InReview => await ReviewAsync().ConfigureAwait(false),
-                DTS.Approved or DTS.Integrating => await IntegrateAsync(skipAcceptance: false).ConfigureAwait(false),
+                DTS.Approved or DTS.Integrating => await IntegrateAsync().ConfigureAwait(false),
                 DTS.Blocked => await BlockedAsync().ConfigureAwait(false),
                 DTS.NeedsYou => Waiting(),
                 _ => Finished,
@@ -277,11 +277,9 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         return null;
     }
 
-    public async Task<RunReport?> IntegrateAsync(bool skipAcceptance)
+    public async Task<RunReport?> IntegrateAsync()
     {
         var t = Task;
-        if (!skipAcceptance && _o.Mode == AutonomyMode.Supervised && t.Status == DTS.Approved && t.AcceptedSha != t.ReviewedSha)
-            return Park(NeedsYouKind.Acceptance, RunnerCodes.Acceptance, "Supervised: the delivery waits for the human", DTS.Approved);
         var request = new IntegrationRequest
         {
             SpecId = state.SpecId,

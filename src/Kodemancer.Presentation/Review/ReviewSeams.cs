@@ -59,24 +59,10 @@ public static class EditorRule
     }
 }
 
-/// <summary>
-/// M3-12: answers a Supervised acceptance wait with one of its code-generated options (<c>accept</c>, <c>retry</c>), as the
-/// CLI's <c>unblock</c> does; null when saved, else the coded failure. A seam so the Linux tests need no runner.
-/// </summary>
-public delegate DeliveryError? ReviewAnswer(string root, string specId, string taskId, string option, string? note);
-
 /// <summary>What the Review page uses from outside.</summary>
 /// <param name="OpenBoard">The empty state's "Open the board".</param>
-public sealed record ReviewDeps(IUiDispatcher Dispatcher, IClipboard Clipboard, IFileOpener Opener, ReviewAnswer Answer, TimeProvider Time,
-    LabOf Labs, Action OpenBoard)
-{
-    /// <summary>The app's <see cref="ReviewAnswer"/>: Hosting's <c>unblock</c> under the feature's run lock; no model is called.</summary>
-    public static DeliveryError? HostedAnswer(string root, string specId, string taskId, string option, string? note)
-    {
-        var done = DeliveryService.Unblock(Hosting.HostContext.System(), root, new DeliverySettings(specId), taskId, option, note);
-        return done.IsSuccess ? null : new DeliveryError(done.Error.Code, done.Error.Message);
-    }
-}
+public sealed record ReviewDeps(IUiDispatcher Dispatcher, IClipboard Clipboard, IFileOpener Opener, TimeProvider Time,
+    LabOf Labs, Action OpenBoard);
 
 /// <summary>An opener that opens nothing (the default until the app sets its own).</summary>
 public sealed class NoFileOpener : IFileOpener

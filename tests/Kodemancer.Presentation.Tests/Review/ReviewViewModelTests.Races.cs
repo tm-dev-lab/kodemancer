@@ -4,81 +4,10 @@ using Kodemancer.Presentation.Tests.Session;
 
 namespace Kodemancer.Presentation.Tests.Review;
 
-/// <summary>M3-12 review F-04: what comes back after the page moved on, with a UI thread that queues work (not inline).</summary>
+/// <summary>M3-12 review F-04: what comes back after the page moved on, with a UI thread that queues work (not inline). M3-37: the
+/// Supervised bar's answers left v1 with it.</summary>
 public sealed partial class ReviewViewModelTests
 {
-    /// <summary>
-    /// Review F-04, with a UI thread that queues work: an answer that comes back after the page moved to another task is
-    /// dropped from the page (no "Accepted" on the other task, no reread of the old one), Show resets the bar at once, and
-    /// nothing on the page changes off the UI thread, even while the new task is still being read. The answer is saved in
-    /// this project, so the feature still goes on (AnswerSaved, the shell's Kick).
-    /// </summary>
-    [Fact]
-    public async Task Answer_ComingBackAfterAnotherTaskOpened_IsDropped_AndNothingChangesOffTheUiThread()
-    {
-        using var repo = AppFixtures.ReviewSupervised();
-        using var ui = new QueuedDispatcher();
-        using var answerGate = new ManualResetEventSlim();
-        using var loadGate = new ManualResetEventSlim(true);
-        var h = new Harness { Answer = () => { answerGate.Wait(); return null; }, LoadGate = loadGate };
-        using var vm = h.Create(ui);
-        var saved = 0;
-        vm.AnswerSaved += () => saved++;
-        await ui.DrainUntil(vm.OpenAsync(repo.Root, T04), "T04 shown");
-
-        var accept = vm.AcceptCommand.ExecuteAsync(null);
-        Assert.True(vm.Answering);
-        loadGate.Reset(); // T03's read waits: the page has no facts while the answer comes back
-        var other = vm.OpenAsync(repo.Root, T03);
-        Assert.False(vm.Answering); // Show resets the bar at once
-        var offUi = new List<string?>();
-        vm.PropertyChanged += (_, e) =>
-        {
-            if (!ui.OnUiThread)
-                offUi.Add(e.PropertyName);
-        };
-
-        answerGate.Set();
-        await ui.DrainUntil(accept, "the answer");
-        loadGate.Set();
-        await ui.DrainUntil(other, "T03 shown");
-
-        Assert.Equal([("T04", "accept", (string?)null)], h.Answers);
-        Assert.Empty(offUi);
-        Assert.Equal((T03, ReviewState.Content), (vm.Target, vm.State));
-        Assert.Equal(string.Empty, vm.AnswerText);
-        Assert.False(vm.Answering);
-        Assert.Equal(1, saved);
-    }
-
-    [Fact]
-    public async Task Answer_Saved_SaysSo_AndChangesNothingOffTheUiThread()
-    {
-        using var repo = AppFixtures.ReviewSupervised();
-        using var ui = new QueuedDispatcher();
-        var h = new Harness();
-        using var vm = h.Create(ui);
-        var saved = 0;
-        vm.AnswerSaved += () => saved++;
-        await ui.DrainUntil(vm.OpenAsync(repo.Root, T04), "T04 shown");
-
-        var accept = vm.AcceptCommand.ExecuteAsync(null);
-        var offUi = new List<string?>();
-        var changed = new List<string?>();
-        vm.PropertyChanged += (_, e) =>
-        {
-            changed.Add(e.PropertyName);
-            if (!ui.OnUiThread)
-                offUi.Add(e.PropertyName);
-        };
-        await ui.DrainUntil(accept, "the answer and its reread");
-
-        Assert.Empty(offUi);
-        Assert.Equal((ReviewText.Accepted, false, 1), (vm.AnswerText, vm.Answering, saved));
-        Assert.Contains(nameof(ReviewViewModel.Answering), changed);
-        Assert.Equal(ReviewState.Content, vm.State);
-    }
-
     [Fact]
     public async Task OpenInEditor_FolderCannotBeChecked_SaysSo_WithItsCodeBehindDetails_AndOpensNothing()
     {
@@ -99,7 +28,7 @@ public sealed partial class ReviewViewModelTests
     [Fact]
     public async Task OpenInEditor_ComingBackAfterAnotherTaskOpened_IsDropped()
     {
-        using var repo = AppFixtures.ReviewSupervised();
+        using var repo = AppFixtures.ReviewApproved();
         using var ui = new QueuedDispatcher();
         var h = new Harness();
         using var vm = h.Create(ui);

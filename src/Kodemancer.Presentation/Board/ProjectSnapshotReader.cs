@@ -202,7 +202,7 @@ public static class ProjectSnapshotReader
     }
 
     /// <summary>
-    /// NEEDS_YOU and BLOCKED tasks and proposed final fixes of every feature not completed, in spec then task order; then
+    /// NEEDS_YOU (but an old acceptance wait, M3-37) and BLOCKED tasks of every feature not completed, in spec then task order; then
     /// (M3-13 review round 2) the completed features held off their base branch.
     /// </summary>
     private static List<NeedsYouItem> NeedsYou(GitRepository git, DeliveryPaths paths, IReadOnlyList<SpecRead> specs)
@@ -212,7 +212,7 @@ public static class ProjectSnapshotReader
         {
             foreach (var t in s.State!.Tasks)
             {
-                if (t.Status == DeliveryTaskStatus.NeedsYou && t.NeedsYou.Count > 0)
+                if (t.Status == DeliveryTaskStatus.NeedsYou && t.NeedsYou.Count > 0 && !LegacyWaits.IsOldAcceptance(t))
                     items.Add(new NeedsYouItem(s.SpecId, t.TaskId, t.NeedsYou[^1].Kind, JsonNamingPolicy.SnakeCaseLower.ConvertName(t.NeedsYou[^1].Kind.ToString()))
                     {
                         Facts = Facts(paths, s, t),
@@ -223,14 +223,6 @@ public static class ProjectSnapshotReader
                         Facts = Facts(paths, s, t),
                     });
             }
-            if (s.State.Final is { Status: FinalVerificationStatus.FixProposed } final)
-                items.Add(new NeedsYouItem(s.SpecId, null, null, RunnerCodes.FinalFixProposed)
-                {
-                    // M3-10 review round 1: the proposed fix's own options (DLV-095), answered with the fix task's id as the CLI does.
-                    Facts = final.Fix is { } fix
-                        ? new WaitFacts(fix.Id, final.Detail, final.At, fix.Tier) { Options = DeliveryRunner.FinalFixOptions, FixTaskId = fix.Id }
-                        : null,
-                });
         }
         // M3-13 review round 2 (orchestrator, to confirm with the owner): held work never stalls silently. The queue goes on, and
         // the held feature is listed until its work is on the base branch (brought in by hand) or its branch is deleted.

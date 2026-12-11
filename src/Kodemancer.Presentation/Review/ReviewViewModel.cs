@@ -109,21 +109,17 @@ public sealed partial class ReviewViewModel(ReviewDeps deps) : ObservableObject,
 
     /// <summary>
     /// A stable word for the harness (not shown): <c>review:empty</c>, <c>review:loading</c>, <c>review:content</c>,
-    /// <c>review:changes</c>, <c>review:side-by-side</c>, <c>review:supervised</c>, <c>review:note</c>, <c>review:answered</c>,
-    /// <c>review:changes-failed</c>, <c>review:failed</c>; <c>review:counting</c> while the closed changes are still being read.
+    /// <c>review:changes</c>, <c>review:side-by-side</c>, <c>review:changes-failed</c>, <c>review:failed</c>; <c>review:counting</c> while the closed changes are still being read.
     /// </summary>
     public string SceneWord => State switch
     {
         ReviewState.Empty => "review:empty",
         ReviewState.Loading => "review:loading",
         ReviewState.Failed => "review:failed",
-        _ when Answered => "review:answered",
-        _ when NoteOpen => "review:note",
         _ when ChangesOpen && DiffState == DiffState.Failed => "review:changes-failed",
         _ when ChangesOpen && DiffState == DiffState.Ready => SideBySide ? "review:side-by-side" : "review:changes",
         _ when ChangesOpen => "review:changes-loading",
         _ when DiffState == DiffState.Loading => "review:counting", // the counts under What changed are still being read
-        _ when Page is { Supervised: true } => "review:supervised",
         _ => "review:content",
     };
 
@@ -184,7 +180,7 @@ public sealed partial class ReviewViewModel(ReviewDeps deps) : ObservableObject,
         VerdictDetailsOpen = false;
         ProofDetailsOpen = false;
         SelectedFile = 0;
-        ResetAnswer();
+        ResetNotes();
         return LoadAsync(quiet: false);
     }
 
@@ -232,9 +228,6 @@ public sealed partial class ReviewViewModel(ReviewDeps deps) : ObservableObject,
             return null;
         }
         _facts = facts;
-        AcceptCommand.NotifyCanExecuteChanged();
-        OpenNoteCommand.NotifyCanExecuteChanged();
-        SendBackCommand.NotifyCanExecuteChanged();
         if (before is null || before.Signature != facts.Signature || Page is null)
             Page = ReviewDisplay.Page(facts, _deps.Labs, _deps.Time.GetLocalNow());
         State = ReviewState.Content;
@@ -276,7 +269,7 @@ public sealed partial class ReviewViewModel(ReviewDeps deps) : ObservableObject,
         (Counts, Files, UnifiedRows, SideRows, FileNote, MoreFiles) = (string.Empty, [], [], [], string.Empty, string.Empty);
         ChangesOpen = false;
         SelectedFile = 0;
-        ResetAnswer();
+        ResetNotes();
     }
 
     /// <summary>What on the card says the task moved (status, column, commit, tries, wait); null when the task is not on the lane.</summary>

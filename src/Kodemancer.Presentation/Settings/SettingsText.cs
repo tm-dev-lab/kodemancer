@@ -213,9 +213,6 @@ public static class SettingsText
     /// <summary>"12 commands" / "1 command".</summary>
     public static string CommandCount(int count) => count == 1 ? "1 command" : count.ToString(CultureInfo.InvariantCulture) + " commands";
 
-    public const string Supervised = "Supervised mode";
-    public const string SupervisedBody = "Approve every delivery yourself, for features that run Guided";
-    public const string SupervisedWhileAutonomous = "This project runs Autonomous, which comes first. Choose Guided to use Supervised mode.";
     public const string Back = "Back to Settings";
 
     // Appearance (not drawn in the frame; owner Q2: Dark by default, Light, System).

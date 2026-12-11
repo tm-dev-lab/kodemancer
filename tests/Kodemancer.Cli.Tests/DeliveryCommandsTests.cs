@@ -140,7 +140,7 @@ public sealed partial class DeliveryCommandsTests : IDisposable
     }
 
     [Fact]
-    public async Task Accept_SupervisedWait_ResumesApprovedWithAcceptedSha()
+    public async Task Accept_OldAcceptanceWait_ResumesApprovedWithAcceptedSha()
     {
         Assert.Equal(0, await Cli("approve", "S1"));
         SetTask(State().Tasks[0] with
@@ -453,7 +453,6 @@ public sealed partial class DeliveryCommandsTests : IDisposable
     [InlineData(RunEnd.Completed, RunnerCodes.FinalFailed, 0)]
     [InlineData(RunEnd.NeedsYou, "host_setup_needed", 10)]
     [InlineData(RunEnd.NeedsYou, RunnerCodes.SpecBudget, 4)]
-    [InlineData(RunEnd.NeedsYou, RunnerCodes.Acceptance, 11)]
     [InlineData(RunEnd.NeedsYou, RunnerCodes.FinalFixProposed, 11)]
     [InlineData(RunEnd.Blocked, RunnerCodes.Rejections, 11)]
     [InlineData(RunEnd.Stalled, RunnerCodes.Stalled, 8)]
@@ -464,12 +463,26 @@ public sealed partial class DeliveryCommandsTests : IDisposable
         Assert.Equal(expected, ExitCodes.For(new RunReport(end, code, null, "")));
 
     [Fact]
+    public async Task Autonomy_OldSupervisedValue_RunsGuided_WithAPlainWarning_M3_37()
+    {
+        var parsed = CliArgsParser.Parse(["deliver", "S1", "--repo", "r", "--autonomy", "Supervised"]).Value;
+        Assert.Equal(AutonomyMode.Guided, parsed.Autonomy);
+        Assert.Equal(["Supervised mode is no longer available; this runs Guided."], parsed.Warnings);
+        Assert.Equal("--autonomy must be guided or autonomous", CliArgsParser.Parse(["deliver", "S1", "--repo", "r", "--autonomy", "manual"]).Error);
+
+        await Cli("deliver", "S1", "--autonomy", "supervised"); // not approved: it stops, but the warning comes first
+
+        Assert.StartsWith("warning: Supervised mode is no longer available; this runs Guided.", _box.Err.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Parse_DeliveryCommands_ReadsPositionalsSwitchesAndOptions()
     {
-        var deliver = CliArgsParser.Parse(["deliver", "S1", "--repo", "r", "--final-verification", "--autonomy", "supervised"]).Value;
+        var deliver = CliArgsParser.Parse(["deliver", "S1", "--repo", "r", "--final-verification", "--autonomy", "autonomous"]).Value;
         Assert.Equal("S1", deliver.SpecId);
         Assert.Contains("--final-verification", deliver.Flags);
-        Assert.Equal(AutonomyMode.Supervised, deliver.Autonomy);
+        Assert.Equal(AutonomyMode.Autonomous, deliver.Autonomy);
+        Assert.Empty(deliver.Warnings);
         Assert.False(DeliverCommand.Options(CliArgsParser.Parse(["deliver", "S1", "--repo", "r"]).Value, _box.Host()).FinalVerification);
         Assert.Equal("accept", CliArgsParser.Parse(["accept", "S1", "T1", "--repo", "r"]).Value.Option);
         Assert.False(CliArgsParser.Parse(["unblock", "S1", "T1", "--repo", "r"]).IsSuccess);

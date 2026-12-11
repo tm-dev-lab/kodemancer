@@ -50,8 +50,6 @@ public static class NeedsYouText
     public const string WeakenedChecks = "The AI weakened your existing tests or checks";
     public const string SetUpComputer = "A step on your computer needs you";
     public const string FilesChangedOutside = "Files changed outside Kodemancer";
-    public const string OkToDeliver = "The AI is waiting for your OK to deliver";
-    public const string FinalFix = "A final fix is proposed for a feature";
 
     /// <summary>"The AI wants to change 2 files that were not in the plan".</summary>
     public static string OutsidePlan(int files) => files switch
@@ -194,10 +192,6 @@ public static class NeedsYouText
     public const string TaskFileOpened = "The task file is open in your editor. Save it, then try again: the changed task is checked before it runs.";
     public const string GoOn = "Go on";
 
-    // A proposed final fix (Supervised; main/FinalCheck's NOTES name the two choices the simple frame dropped).
-    public const string RunFinalFix = "Run the proposed fix";
-    /// <summary>M3-13: finishing without the fix completes the feature but never lands unproven work (held_not_proven).</summary>
-    public const string FinishWithFailure = "Finish without the fix (your branch is not changed)";
     public const string AcceptAndDeliver = "Accept and deliver";
     public const string Answered = "Answered. It goes on when the feature runs again.";
     public const string WriteFirst = "write it first.";

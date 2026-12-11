@@ -53,8 +53,6 @@ public sealed partial class ReviewView : UserControl
         {
             ReviewState.Empty => OpenBoardButton,
             ReviewState.Failed => RetryButton,
-            ReviewState.Content when ViewModel.NoteOpen => NoteInput,
-            ReviewState.Content when ViewModel.AcceptCommand.CanExecute(null) && !ViewModel.Answered => AcceptButton,
             ReviewState.Content => ChangesButton,
             _ => null,
         };
@@ -85,16 +83,6 @@ public sealed partial class ReviewView : UserControl
                 break;
             case nameof(ReviewViewModel.ChangesOpen) when ViewModel.ChangesOpen:
                 Play(DiffSlot, MotionMoment.ReviewAppear);
-                break;
-            case nameof(ReviewViewModel.NoteOpen):
-                if (ViewModel.NoteOpen)
-                    Play(NoteBox, MotionMoment.ReviewAppear);
-                FocusLater();
-                break;
-            case nameof(ReviewViewModel.AnswerText):
-                if (ViewModel.AnswerText.Length > 0)
-                    Play(AnswerArea, MotionMoment.ReviewAppear);
-                _live.Announce(AnswerLine, ViewModel.AnswerText);
                 break;
         }
     }

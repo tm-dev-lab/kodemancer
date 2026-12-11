@@ -8,7 +8,7 @@ using LibGit2Sharp;
 
 namespace Kodemancer.Presentation.Tests.Review;
 
-/// <summary>M3-12: the page's states, toggles, the Proof moment, Open in editor and the Supervised answers, with fakes only.</summary>
+/// <summary>M3-12: the page's states, toggles, the Proof moment and Open in editor, with fakes only.</summary>
 public sealed partial class ReviewViewModelTests
 {
     private static readonly ReviewTarget T03 = new("012", "T03");
@@ -22,10 +22,6 @@ public sealed partial class ReviewViewModelTests
 
         public bool OpenWorks { get; set; } = true;
 
-        public List<(string Task, string Option, string? Note)> Answers { get; } = [];
-
-        public Func<DeliveryError?> Answer { get; set; } = () => null;
-
         public int BoardOpened { get; private set; }
 
         public ManualTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 10, 14, 20, 0, TimeSpan.Zero));
@@ -34,11 +30,6 @@ public sealed partial class ReviewViewModelTests
         public ManualResetEventSlim? LoadGate { get; set; }
 
         public ReviewViewModel Create(Kodemancer.Presentation.Session.IUiDispatcher? dispatcher = null) => new(new ReviewDeps(dispatcher ?? new InlineDispatcher(), Clipboard, new Opener(this),
-            (_, _, task, option, note) =>
-            {
-                Answers.Add((task, option, note));
-                return Answer();
-            },
             Time, model =>
             {
                 if (model.Length == 0)
@@ -110,34 +101,13 @@ public sealed partial class ReviewViewModelTests
     }
 
     [Fact]
-    public async Task Follow_PicksTheAcceptanceWait_AndTheBarAnswers()
-    {
-        using var repo = AppFixtures.ReviewSupervised();
-        var h = new Harness();
-        using var vm = h.Create();
-
-        vm.Follow(repo.Root, AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false)));
-        await WaitFor(() => vm.SceneWord == "review:supervised"); // after the counts: a capture never misses them
-
-        Assert.Equal(T04, vm.Target);
-        Assert.Equal("review:supervised", vm.SceneWord);
-        Assert.True(vm.AcceptCommand.CanExecute(null));
-        await vm.AcceptCommand.ExecuteAsync(null);
-
-        Assert.Equal([("T04", "accept", (string?)null)], h.Answers);
-        Assert.Equal(ReviewText.Accepted, vm.AnswerText);
-        Assert.True(vm.Answered);
-        Assert.Equal("review:answered", vm.SceneWord);
-    }
-
-    [Fact]
     public async Task Files_AFileThePersonAllowed_IsMarkedAllowedByYou_M3_34()
     {
-        using var repo = AppFixtures.ReviewSupervised();
+        using var repo = AppFixtures.ReviewApproved();
         using var vm = new Harness().Create();
 
-        vm.Follow(repo.Root, AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false)));
-        await WaitFor(() => vm.SceneWord == "review:supervised");
+        await vm.OpenAsync(repo.Root, T04); // M3-37: a Guided task, tested and approved (was the Supervised wait)
+        await WaitFor(() => vm.SceneWord == "review:content"); // after the counts
 
         var allowed = vm.Files.Single(f => f.Path == "web/src/strings.ts");
         Assert.Equal(ReviewText.AllowedByYou, allowed.Allowed);
@@ -146,68 +116,35 @@ public sealed partial class ReviewViewModelTests
     }
 
     [Fact]
-    public async Task SendBack_NeedsANote_AndAFailedAnswerSaysNothingChanged()
-    {
-        using var repo = AppFixtures.ReviewSupervised();
-        var h = new Harness { Answer = () => new DeliveryError(DeliveryCodes.IoError, "disk") };
-        using var vm = h.Create();
-        await vm.OpenAsync(repo.Root, T04);
-
-        vm.OpenNoteCommand.Execute(null);
-        Assert.Equal("review:note", vm.SceneWord);
-        Assert.False(vm.SendBackCommand.CanExecute(null));
-        vm.NoteText = "  Also handle an empty account.  ";
-        Assert.True(vm.SendBackCommand.CanExecute(null));
-        await vm.SendBackCommand.ExecuteAsync(null);
-
-        Assert.Equal([("T04", "retry", (string?)"Also handle an empty account.")], h.Answers);
-        Assert.Equal(ReviewText.AnswerNotSaved, vm.AnswerText);
-        Assert.Equal(DeliveryCodes.IoError, vm.AnswerProblem?.Code);
-        Assert.DoesNotContain(DeliveryCodes.IoError, vm.AnswerText, StringComparison.Ordinal);
-        Assert.True(vm.NoteOpen); // the note is kept to try again
-        Assert.False(vm.Answered); // the bar stays
-        Assert.Equal("review:note", vm.SceneWord);
-        Assert.True(vm.SendBackCommand.CanExecute(null));
-    }
-
-    [Fact]
     public async Task Follow_WhileThePageIsRead_KeepsItsTask()
     {
         using var review = AppFixtures.Review();
-        using var supervised = AppFixtures.ReviewSupervised();
         using var vm = new Harness().Create();
         vm.Follow(review.Root, AppFixtures.Read(review, AppFixtures.Options(lockAlive: false)));
         await WaitFor(() => vm.SceneWord == "review:content");
         vm.IsShown = true;
         vm.ToggleChangesCommand.Execute(null);
 
-        // Same root, a snapshot whose default task is another one (T04 now waits for acceptance): the reader keeps T03.
-        var moved = AppFixtures.Read(supervised, AppFixtures.Options(lockAlive: false));
+        // Same root, a snapshot whose default task is another one (T03's card gone, so an earlier delivered task is last): the
+        // reader keeps T03.
+        var snapshot = AppFixtures.Read(review, AppFixtures.Options(lockAlive: false));
+        var moved = snapshot with { Active = snapshot.Active! with { Cards = [.. snapshot.Active.Cards.Where(c => c.TaskId != "T03")] } };
+        var other = ReviewReader.Pick(moved);
+        Assert.NotNull(other);
+        Assert.NotEqual(T03, other);
         vm.Follow(review.Root, moved);
         Assert.Equal(T03, vm.Target);
         Assert.True(vm.ChangesOpen);
 
         vm.IsShown = false;
         vm.Follow(review.Root, moved);
-        Assert.Equal(T04, vm.Target);
-    }
-
-    [Fact]
-    public async Task DeliveredTask_HasNoSupervisedBar()
-    {
-        using var repo = AppFixtures.Review();
-        using var vm = new Harness().Create();
-        await vm.OpenAsync(repo.Root, T03);
-
-        Assert.False(vm.AcceptCommand.CanExecute(null));
-        Assert.False(vm.OpenNoteCommand.CanExecute(null));
-        Assert.False(vm.Page!.Supervised);
+        Assert.Equal(other, vm.Target);
     }
 
     [Fact]
     public async Task ProofMoment_FiresOnlyWhenTheTaskOnScreenBecomesDelivered()
     {
-        using var repo = AppFixtures.ReviewSupervised();
+        using var repo = AppFixtures.ReviewApproved();
         using var vm = new Harness().Create();
         var moments = 0;
         vm.ProofMoment += () => moments++;
@@ -228,7 +165,7 @@ public sealed partial class ReviewViewModelTests
     [Fact]
     public async Task ProofMoment_NotWhileThePageIsHidden()
     {
-        using var repo = AppFixtures.ReviewSupervised();
+        using var repo = AppFixtures.ReviewApproved();
         using var vm = new Harness().Create();
         var moments = 0;
         vm.ProofMoment += () => moments++;
@@ -289,7 +226,7 @@ public sealed partial class ReviewViewModelTests
         var h = new Harness();
         var gate = new TaskCompletionSource();
         // A slow read: the catalog call (made first, off the UI thread) waits on the gate.
-        using var slow = new ReviewViewModel(new ReviewDeps(new InlineDispatcher(), h.Clipboard, NoFileOpener.Instance, (_, _, _, _, _) => null, h.Time,
+        using var slow = new ReviewViewModel(new ReviewDeps(new InlineDispatcher(), h.Clipboard, NoFileOpener.Instance, h.Time,
             _ =>
             {
                 gate.Task.Wait();
@@ -308,7 +245,7 @@ public sealed partial class ReviewViewModelTests
     [Fact]
     public async Task OpenAsync_AnotherTask_StartsOnItsFirstFile()
     {
-        using var repo = AppFixtures.ReviewSupervised();
+        using var repo = AppFixtures.ReviewApproved();
         using var vm = new Harness().Create();
         await vm.OpenAsync(repo.Root, T03);
         vm.SelectFileCommand.Execute(2);

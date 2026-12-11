@@ -72,6 +72,9 @@ public sealed record CliArgs(CliCommand Command)
     /// <summary>BLUEPRINT §4.1; null keeps Guided.</summary>
     public AutonomyMode? Autonomy { get; init; }
 
+    /// <summary>Plain warnings about the arguments, printed before the command runs (M3-37: <c>--autonomy supervised</c>).</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
     public string? Option { get; init; }
 
     public string? Note { get; init; }
@@ -362,15 +365,21 @@ public static class CliArgsParser
             AutonomyMode? a = autonomy.ToLowerInvariant() switch
             {
                 "guided" => AutonomyMode.Guided,
-                "supervised" => AutonomyMode.Supervised,
+                "supervised" => AutonomyMode.Guided, // M3-37: Supervised left v1; the old value runs Guided, with a warning
                 "autonomous" => AutonomyMode.Autonomous,
                 _ => null,
             };
             if (a is null)
             {
-                return Fail("--autonomy must be guided, supervised or autonomous");
+                return Fail("--autonomy must be guided or autonomous");
             }
-            parsed = parsed with { Autonomy = a };
+            parsed = parsed with
+            {
+                Autonomy = a,
+                Warnings = autonomy.Equals("supervised", StringComparison.OrdinalIgnoreCase)
+                    ? [.. parsed.Warnings, "Supervised mode is no longer available; this runs Guided."]
+                    : parsed.Warnings,
+            };
         }
         if (o.TryGetValue("--max-usd", out var usd))
         {

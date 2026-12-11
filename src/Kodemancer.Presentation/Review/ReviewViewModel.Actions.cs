@@ -7,42 +7,11 @@ namespace Kodemancer.Presentation.Review;
 /// <summary>
 /// M3-12: the page's actions. Show details and the changes open in place; Open in editor hands the selected file to Windows
 /// only when the project folder holds the version shown (<see cref="ReviewReader.InProjectFolder"/>) and never runs it
-/// (<see cref="EditorRule"/>); Copy commit puts the full SHA on the clipboard; the Supervised bar answers the acceptance wait
-/// through <see cref="ReviewAnswer"/> (Hosting's <c>unblock</c>), one answer at a time. Results, never exceptions.
+/// (<see cref="EditorRule"/>); Copy commit puts the full SHA on the clipboard. Results, never exceptions. M3-37: the Supervised
+/// bar (accept, send back with a note) left v1 with Supervised.
 /// </summary>
 public sealed partial class ReviewViewModel
 {
-    /// <summary>Supervised: the "Your note for the next try" box is open.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SceneWord))]
-    public partial bool NoteOpen { get; private set; }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SendBackCommand))]
-    public partial string NoteText { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AcceptCommand), nameof(SendBackCommand), nameof(OpenNoteCommand))]
-    public partial bool Answering { get; private set; }
-
-    /// <summary>What the answer did ("Accepted. …", "Sent back …", or that it was not saved); empty before.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SceneWord), nameof(Answered))]
-    public partial string AnswerText { get; private set; } = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SceneWord), nameof(Answered))]
-    public partial PresentationError? AnswerProblem { get; private set; }
-
-    /// <summary>
-    /// An answer was saved. The shell then lets the feature go on (M3-28's <c>Kick</c>, as after a raised limit): an explicit
-    /// click, so nothing starts by itself.
-    /// </summary>
-    public event Action? AnswerSaved;
-
-    /// <summary>The answer was saved: the Supervised bar gives way to what it did. A failed answer keeps the bar (and the note) to try again.</summary>
-    public bool Answered => AnswerText.Length > 0 && AnswerProblem is null;
-
     /// <summary>Why Open in editor did nothing (the version is not in the folder yet, it could not be checked, or Windows could not open it); empty otherwise.</summary>
     [ObservableProperty]
     public partial string EditorNote { get; private set; } = string.Empty;
@@ -129,75 +98,9 @@ public sealed partial class ReviewViewModel
         CopyNote = ReviewText.CommitCopied;
     }
 
-    private bool CanAccept() => !Answering && _facts is { Stage: ReviewStage.WaitingForYou } f && f.Options.Any(o => o.Id == "accept");
-
-    private bool CanRetry() => !Answering && _facts is { Stage: ReviewStage.WaitingForYou } f && f.Options.Any(o => o.Id == "retry");
-
-    /// <summary>Accept and deliver: the reviewed work is accepted (as <c>unblock --option accept</c>); the next run integrates it.</summary>
-    [RelayCommand(CanExecute = nameof(CanAccept))]
-    private Task Accept() => AnswerAsync("accept", null, ReviewText.Accepted);
-
-    [RelayCommand(CanExecute = nameof(CanRetry))]
-    private void OpenNote() => NoteOpen = true;
-
-    [RelayCommand]
-    private void CancelNote()
-    {
-        NoteOpen = false;
-        NoteText = string.Empty;
-    }
-
-    private bool CanSendBack() => CanRetry() && !string.IsNullOrWhiteSpace(NoteText);
-
-    /// <summary>Try again with the note: the task reopens with it for the next try (as <c>unblock --option retry</c>).</summary>
-    [RelayCommand(CanExecute = nameof(CanSendBack))]
-    private Task SendBack() => AnswerAsync("retry", NoteText.Trim(), ReviewText.SentBack);
-
-    /// <summary>
-    /// Saves the answer off the UI thread. What comes back is applied on the UI thread, and only to the task it was given for:
-    /// when the page moved to another task (or project) meanwhile, <see cref="Show"/>/<see cref="Clear"/> already reset the
-    /// bar, so the outcome is dropped. The reread after a saved answer starts on the UI thread, as every load does.
-    /// </summary>
-    private async Task AnswerAsync(string option, string? note, string done)
-    {
-        if (Root is not { } root || Target is not { } target || Answering)
-            return;
-        var showing = _showing;
-        Answering = true;
-        (AnswerText, AnswerProblem) = (string.Empty, null); // a second failed answer is said again
-        DeliveryError? failed;
-        try
-        {
-            failed = await Task.Run(() => _deps.Answer(root, target.SpecId, target.TaskId, option, note)).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            failed = new DeliveryError(DeliveryCodes.IoError, ex.Message); // never a crash: the page says it was not saved
-        }
-        var reload = Task.CompletedTask;
-        await OnUi(() =>
-        {
-            if (failed is null && Root == root)
-                AnswerSaved?.Invoke(); // the answer is saved in this project: the feature goes on, whatever is on screen now
-            if (showing != _showing || Root != root || Target != target)
-                return; // answered for a task no longer on screen: its own page rereads it when shown again
-            Answering = false;
-            AnswerProblem = failed is null ? null : new PresentationError(failed.Code, failed.Detail);
-            AnswerText = failed is null ? done : ReviewText.AnswerNotSaved;
-            if (failed is not null)
-                return;
-            NoteOpen = false;
-            reload = LoadAsync(quiet: true);
-        }).ConfigureAwait(false);
-        await reload.ConfigureAwait(false);
-    }
-
-    private void ResetAnswer()
+    private void ResetNotes()
     {
         _showing++;
-        (NoteOpen, NoteText, AnswerText, AnswerProblem, EditorNote, EditorProblem, CopyNote) = (false, string.Empty, string.Empty, null, string.Empty, null, string.Empty);
-        Answering = false;
-        AcceptCommand.NotifyCanExecuteChanged();
-        OpenNoteCommand.NotifyCanExecuteChanged();
+        (EditorNote, EditorProblem, CopyNote) = (string.Empty, null, string.Empty);
     }
 }

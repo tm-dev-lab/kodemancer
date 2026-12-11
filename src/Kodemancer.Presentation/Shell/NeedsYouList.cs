@@ -116,8 +116,6 @@ public static class NeedsYouList
             NeedsYouKind.HostSetup => (WaitKind.HostSetup, NeedsYouText.SetUpComputer, "Set up your computer"),
             NeedsYouKind.PendingApproval => (WaitKind.Other, NeedsYouText.RunCommand, NeedsYouText.NavCommand),
             NeedsYouKind.ExternalEdit => (WaitKind.Other, NeedsYouText.FilesChangedOutside, "Files changed outside"),
-            NeedsYouKind.Acceptance => (WaitKind.Other, NeedsYouText.OkToDeliver, "Accept and deliver"),
-            null when item.Code == RunnerCodes.FinalFixProposed => (WaitKind.Other, NeedsYouText.FinalFix, "Final fix"),
             null when IsIdentity(item) => (WaitKind.Identity, IdentityText.NeedsYouTitle, IdentityText.NeedsYouTitle),
             null when IsHeld(item) && facts?.Hold is { } hold => (WaitKind.Held, Finish.FinishText.HoldRow(hold), Finish.FinishText.HoldNav(hold)), // M3-33
             null when IsHeld(item) =>

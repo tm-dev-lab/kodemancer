@@ -1,5 +1,6 @@
 using Kodemancer.Core.Agents;
 using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Integration;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Proof;
@@ -51,15 +52,17 @@ public sealed class DeliveryRunnerResumeTests : IDisposable
     [Fact]
     public async Task Run_TaskFileEditedWhileWaiting_KeepsTheWait()
     {
-        var supervised = new RunnerOptions { Mode = AutonomyMode.Supervised };
-        await Run(supervised);
-        _fx.SetState(_fx.TaskState("T1") with { ApprovalHash = "aaaa" });
+        // M3-37: was Supervised's acceptance wait; a question waits the same way.
+        _fx.Executor.Script.Enqueue(_ => new ExecutorOutcome(ExecutorEnd.NeedsYou, "question") { NeedsYou = NeedsYouKind.Question, Detail = "A or B?" });
+        Assert.Equal(RunEnd.NeedsYou, (await Run()).End);
+        var waiting = _fx.TaskState("T1");
+        _fx.SetState(waiting with { ApprovalHash = "aaaa" });
 
-        var report = await Run(supervised, "bbbb");
+        var report = await Run(null, "bbbb");
 
         Assert.Equal(RunEnd.NeedsYou, report.End);
         var t = _fx.TaskState("T1");
-        Assert.Equal(DeliveryTaskStatus.Approved, t.ResumeStatus);
+        Assert.Equal((waiting.ResumeStatus, DeliveryTaskStatus.NeedsYou), (t.ResumeStatus, t.Status));
         Assert.Single(t.NeedsYou);
     }
 

@@ -61,9 +61,6 @@ public sealed record ShellServices(
     /// <summary>M3-12: Open in editor's opener (tests and scenes: one that opens nothing).</summary>
     public Review.IFileOpener FileOpener { get; init; } = Kodemancer.Presentation.Review.NoFileOpener.Instance;
 
-    /// <summary>M3-12: answers a Supervised acceptance wait (accept, retry with a note); tests: a fake.</summary>
-    public Review.ReviewAnswer ReviewAnswer { get; init; } = Kodemancer.Presentation.Review.ReviewDeps.HostedAnswer;
-
     /// <summary>
     /// M3-38: the project's runs wait for a Git name and email before the hand-off (the app); off, DLV-084's fallback signs the
     /// work as before (the view-model tests' default).

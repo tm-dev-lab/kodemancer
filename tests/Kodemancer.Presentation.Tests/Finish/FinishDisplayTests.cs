@@ -90,7 +90,7 @@ public sealed class FinishDisplayTests
         Assert.Equal(FinalCheckStage.Checked, page.Stage);
         Assert.Equal(("1 of 3 goals not met", true), (page.Badge, page.BadgeIsError));
         var fix = Assert.IsType<FixPanel>(page.Fix);
-        Assert.Equal((FinishText.FixingByItself, false, true), (fix.Title, fix.Waiting, fix.Automatic));
+        Assert.Equal((FinishText.FixingByItself, true), (fix.Title, fix.Automatic));
         Assert.Equal(FinishText.ConfirmedAutomatically, fix.ConfirmedWord);
         Assert.Equal("Building · first try", fix.Status);
         Assert.StartsWith("Done when the invoice list's Export button", fix.DoneWhen, StringComparison.Ordinal);
@@ -98,14 +98,17 @@ public sealed class FinishDisplayTests
     }
 
     [Fact]
-    public void FinalCheck_FixProposed_WaitsForYou_Supervised()
+    public void FinalCheck_FixProposed_ReadsAsTheRunsOwn_M3_37()
     {
-        using var repo = AppFixtures.FinalFixWaiting();
+        using var repo = AppFixtures.FinalFixProposed();
 
         var page = FinalCheckDisplay.Page(Facts(repo), RerunProgress.None);
 
         var fix = Assert.IsType<FixPanel>(page.Fix);
-        Assert.Equal((FinishText.FixWaits(1), true, string.Empty), (fix.Title, fix.Waiting, fix.ConfirmedWord));
+        // A fix proposed and not confirmed yet (a run stopped in between): the next run confirms and starts it by itself; nothing
+        // waits for the person (the Supervised inset left v1).
+        Assert.Equal((FinishText.FixingByItself, true, string.Empty, string.Empty), (fix.Title, fix.Automatic, fix.ConfirmedWord, fix.ConfirmedLine));
+        Assert.Equal("Starting · first try", fix.Status);
     }
 
     [Fact]
@@ -181,7 +184,8 @@ public sealed class FinishDisplayTests
         var page = FinalCheckDisplay.Page(proposed, RerunProgress.None);
 
         var fix = Assert.IsType<FixPanel>(page.Fix);
-        Assert.Equal(FinishText.FixWaitsTestFailed, fix.Title);
+        Assert.Equal(FinishText.FixingByItself, fix.Title); // M3-37: a proposed fix is the run's own, nothing waits for you
+        Assert.StartsWith(FinishText.FixWaitsTestFailed, fix.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("npm run typecheck", fix.DoneWhen, StringComparison.Ordinal);
         Assert.StartsWith("Done when the tests of “", fix.DoneWhen, StringComparison.Ordinal);
         Assert.All(page.Goals, g => Assert.Equal(GoalTone.NotChecked, g.Tone));

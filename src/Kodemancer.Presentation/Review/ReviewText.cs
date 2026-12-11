@@ -16,7 +16,6 @@ public static class ReviewText
     public const string OpenInEditor = "Open in editor";
     public const string AddedByItself = "Tested and approved · added to the feature by itself";
     public const string AddedAfterYou = "Tested and approved · added to the feature after you accepted it";
-    public const string WaitsForYou = "Tested and approved · waits for you to accept it";
     public const string BeingAdded = "Tested and approved · being added to the feature";
 
     // Verdict.
@@ -51,7 +50,6 @@ public static class ReviewText
     // Proof (main/Review).
     public const string Proof = "Proof";
     public const string ProvenDelivered = "Proven · delivered";
-    public const string ProvenWaiting = "Proven · waits for you";
     public const string Proven = "Proven";
     public const string WhatWasProven = "What was proven";
     public const string CheckedByHand = "for you to check by hand";
@@ -67,18 +65,6 @@ public static class ReviewText
     public const string SameCommit = "same commit";
     public const string NoOutput = "No output.";
     public const string ResultsAfterDelivery = "Each command's output is kept in the receipt once the task is delivered.";
-
-    // Supervised (frame 3's bar, in plain words).
-    public const string SupervisedLine = "Waiting for you: accept it to add it to the feature, or send it back with a note.";
-    public const string AcceptAndDeliver = "Accept and deliver";
-    public const string RetryWithNote = "Retry with a note";
-    public const string NoteHeading = "Your note for the next try";
-    public const string NoteHint = "This counts as a new try. Everything so far is kept, and the note is saved with the task.";
-    public const string Cancel = "Cancel";
-    public const string SendBack = "Try again";
-    public const string Accepted = "Accepted. It is added to the feature as the feature goes on.";
-    public const string SentBack = "Sent back with your note. The next try starts as the feature goes on.";
-    public const string AnswerNotSaved = "Your answer was not saved. Nothing was changed.";
 
     // Open in editor.
     public const string NotInFolderYet = "This version is not in your project folder yet. It arrives there when the feature is added to your project.";

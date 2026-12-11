@@ -87,7 +87,6 @@ public static class TierPolicy
 
 public sealed record RunnerOptions
 {
-    /// <summary>Supervised waits for the human before each integration (BLUEPRINT §4.1).</summary>
     public AutonomyMode Mode { get; init; } = AutonomyMode.Guided;
 
     /// <summary>O2 (b): escalation from the second rejection; a human reopen resets to the planned tier.</summary>
@@ -227,7 +226,6 @@ public static class RunnerCodes
     public const string DoneWithoutCommit = "done_without_commit";
     public const string TaskBudget = "task_budget";
     public const string SpecBudget = "spec_budget";
-    public const string Acceptance = "awaiting_acceptance";
     public const string WeakenedChecks = "weakened_checks";
     public const string NotWaiting = "not_waiting";
     public const string UnknownOption = "unknown_option";

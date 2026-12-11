@@ -7,7 +7,7 @@ namespace Kodemancer.Presentation.Finish;
 /// M3-13: every word of the Final check (<c>docs/design/mockups/main/FinalCheck.png</c>), Delivery (<c>main/Handoff.png</c>)
 /// and the final report (<c>gap2/FinalReport.png</c>), their states (<c>gap2/StatesB.png</c>) and, behind "Show details", what
 /// the approved frames 7 and 8 (<c>7-final-verification.png</c>, <c>8-delivery.png</c>) put on the main path. Plain words
-/// (principle 10): codes, ids, SHAs and commands only behind details. The Supervised choices of the fix task use M3-10's words.
+/// (principle 10): codes, ids, SHAs and commands only behind details.
 /// </summary>
 public static partial class FinishText
 {
@@ -28,14 +28,12 @@ public static partial class FinishText
     public const string CheckDetails = "Show details · each test, the reviewer and the files it looked at";
     public const string FixingByItself = "Kodemancer is fixing it by itself";
     public const string FixingAfterYou = "Kodemancer is fixing it";
-    public const string FixWaitsBody = "Kodemancer made one fix task for it. In Supervised mode the fix waits for you.";
     public const string FixRule = "If the check fails again, the feature finishes and the report says what is missing. No more fixes are made on their own.";
     public const string WatchOnBoard = "Watch it on the board";
     public const string DoneWhenPrefix = "Done when ";
     public const string FixDetails = "Show details";
     public const string ConfirmedAutomatically = "Fix confirmed automatically";
     public const string ConfirmedByYou = "Fix confirmed by you";
-    public const string SupervisedInset = "Only in Supervised mode: the fix task waits for you";
     public const string AllMetTitle = "Everything you asked for is there";
     public const string AllMetDone = "The feature is finished.";
     public const string OpenTheDelivery = "Open the delivery";

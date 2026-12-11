@@ -39,7 +39,7 @@ public sealed record SettingsDeps(
 /// <summary>
 /// M3-15 (main/Settings): the Settings page. AI services (<see cref="ConnectionsViewModel"/>), How features run (the project's
 /// Autonomous consent), Spending limits (no limit by default, owner 2026-12-10), Advanced (Which AI does what, the command
-/// lists, Supervised), Appearance and About. Every change saves itself; invalid input shows under its field and is not saved.
+/// lists), Appearance and About. Every change saves itself; invalid input shows under its field and is not saved.
 /// Disk and Credential Manager are read off the UI thread when the page opens; results come back through the dispatcher.
 /// </summary>
 public sealed partial class SettingsViewModel : ObservableObject
@@ -95,7 +95,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>The shell moved to another page.</summary>
     public void Leave() => Left?.Invoke();
 
-    /// <summary>Raised after a spending limit or Supervised is saved: the shell reloads the Board so its lane shows the new limit.</summary>
+    /// <summary>Raised after a spending limit is saved: the shell reloads the Board so its lane shows the new limit.</summary>
     public event Action? ProjectSettingsSaved;
 
     [ObservableProperty]

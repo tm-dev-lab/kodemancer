@@ -177,19 +177,14 @@ public sealed class NeedsYouPanelsTests
     }
 
     [Fact]
-    public async Task FinalFix_OffersItsOwnOptions_AnsweredWithTheFixTask_DLV_095()
+    public void FinalFix_Proposed_IsNoNeedsYouItem_TheNextRunConfirmsIt_M3_37()
     {
         using var repo = AppFixtures.Blocked();
         FinalFixFixture.Propose(repo.Root, "012", "T06");
         var snap = AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false));
-        var item = Assert.Single(NeedsYouList.Build(snap, []), i => i.Item?.Code == Core.Delivery.Runner.RunnerCodes.FinalFixProposed);
-        var panel = new DecisionPanelViewModel(item, repo.Root, (r, s, t, o, n, p) => Answer(r, s, t, o, n, p), _launcher);
 
-        Assert.Equal((NeedsYouText.RunFinalFix, NeedsYouText.FinishWithFailure), (panel.PrimaryText, panel.SecondaryText));
-        await panel.PrimaryActionCommand.ExecuteAsync(null);
-
-        Assert.Equal([("012", "T06", "confirm_final_fix", (string?)null)], _answers);
-        Assert.Equal(NeedsYouText.Answered, panel.Outcome);
+        Assert.DoesNotContain(snap.NeedsYou, i => i.SpecId == "012" && i.TaskId is null);
+        Assert.DoesNotContain(NeedsYouList.Build(snap, []), i => i.Item is { SpecId: "012", TaskId: null });
     }
 
     [Fact]

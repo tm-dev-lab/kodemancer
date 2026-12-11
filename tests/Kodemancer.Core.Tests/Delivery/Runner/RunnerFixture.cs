@@ -79,6 +79,52 @@ public sealed class RunnerFixture : IDisposable
         Assert.True(Store.Save(new SpecState { SpecId = Spec, Status = SpecStatus.InProgress, Tasks = tasks }, current.Hash).IsSuccess);
     }
 
+    /// <summary>A crash point that kills the run once, at <paramref name="point"/>.</summary>
+    public static Action<string> CrashOnceAt(string point)
+    {
+        var crashed = false;
+        return p =>
+        {
+            if (p == point && !crashed)
+            {
+                crashed = true;
+                throw new InvalidOperationException("killed at " + p);
+            }
+        };
+    }
+
+    /// <summary>
+    /// M3-37: turns an APPROVED task into the acceptance wait Supervised wrote before it left v1 (NEEDS_YOU, resumed APPROVED),
+    /// so the tests read a state an earlier version left on disk.
+    /// </summary>
+    public void ToOldAcceptanceWait(string taskId)
+    {
+        var loaded = Store.Load(Spec).Value;
+        var state = loaded.State!;
+        Assert.Equal(DeliveryTaskStatus.Approved, state.Tasks.Single(t => t.TaskId == taskId).Status);
+        var tasks = state.Tasks.Select(t => t.TaskId != taskId ? t : t with
+        {
+            Status = DeliveryTaskStatus.NeedsYou,
+            ResumeStatus = DeliveryTaskStatus.Approved,
+            NeedsYou = [new NeedsYouRecord(NeedsYouKind.Acceptance, "awaiting_acceptance: Supervised: the delivery waits for the human", DateTimeOffset.UnixEpoch)],
+        }).ToList();
+        Assert.True(Store.Save(state with { Tasks = tasks }, loaded.Hash).IsSuccess);
+    }
+
+    /// <summary>
+    /// M3-37: a proposed final fix nobody confirmed yet, as a run stopped between the proposal and the mode's own confirmation
+    /// (or Supervised, before it left v1) leaves it: the confirmation is undone and the fix task is not in the state.
+    /// </summary>
+    public void UnconfirmFix()
+    {
+        var loaded = Store.Load(Spec).Value;
+        var state = loaded.State!;
+        var final = state.Final!;
+        Assert.Equal(FinalVerificationStatus.FixConfirmed, final.Status);
+        var proposed = final with { Status = FinalVerificationStatus.FixProposed, ConfirmedBy = null, ConfirmedMode = null };
+        Assert.True(Store.Save(state with { Final = proposed, Tasks = [.. state.Tasks.Where(t => t.TaskId != final.Fix!.Id)] }, loaded.Hash).IsSuccess);
+    }
+
     /// <summary>The approval hashes M2-13 writes (the default task hash <c>h</c>); a task without one parks as an external edit.</summary>
     public void Approve(params string[] ids) => SetState([.. ids.Select(id => new TaskState { TaskId = id, ApprovalHash = "h" })]);
 

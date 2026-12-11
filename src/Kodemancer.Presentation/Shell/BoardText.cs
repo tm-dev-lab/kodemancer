@@ -71,7 +71,6 @@ public static class BoardText
         NeedsYouKind.NeedsScope => "a change outside the task",
         NeedsYouKind.Question => "a question",
         NeedsYouKind.ExternalEdit => "files changed outside Kodemancer",
-        NeedsYouKind.Acceptance => "your OK to deliver",
         NeedsYouKind.Budget => "the spending limit",
         NeedsYouKind.WeakenedChecks => "weaker checks",
         _ => "the final check",

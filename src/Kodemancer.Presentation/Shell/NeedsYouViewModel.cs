@@ -232,11 +232,6 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
         Lane.Show(item, item is null ? null : PanelFor(item));
     }
 
-    /// <summary>M3-13: the panel of a feature's proposed final fix, the very one this list shows (one flow); null when none waits.</summary>
-    public DecisionPanelViewModel? FinalFixPanel(string specId) =>
-        _items.FirstOrDefault(i => i.SpecId == specId && i.Item?.Code == Core.Delivery.Runner.RunnerCodes.FinalFixProposed) is { } item
-            ? PanelFor(item) as DecisionPanelViewModel : null;
-
     private object PanelFor(WaitItem item)
     {
         if (_panels.TryGetValue(item.Key, out var panel))

@@ -26,12 +26,10 @@ public sealed class PlanApprovalTests
         return PlanApproval.Decide(mode, report, set, policy ?? Policy, question, threshold, windows: false);
     }
 
-    [Theory]
-    [InlineData(AutonomyMode.Guided)]
-    [InlineData(AutonomyMode.Supervised)]
-    public void Decide_GuidedAndSupervised_WaitForApprove(AutonomyMode mode)
+    [Fact]
+    public void Decide_Guided_WaitsForApprove()
     {
-        var d = Decide(mode, PlanCheckTests.Task("T1"));
+        var d = Decide(AutonomyMode.Guided, PlanCheckTests.Task("T1"));
         Assert.Equal(ApprovalKind.WaitForApprove, d.Kind);
         Assert.Equal(ApprovalCodes.GuidedWaits, Assert.Single(d.Reasons).Code);
     }

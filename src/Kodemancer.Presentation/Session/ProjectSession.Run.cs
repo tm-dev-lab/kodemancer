@@ -81,7 +81,7 @@ public sealed partial class ProjectSession
     /// </summary>
     private string? NextQueued(string spec, RunReport? report)
     {
-        // M3-24 (7): an Autonomous feature parked in Needs you lets the queue go on (Guided and Supervised never park).
+        // M3-24 (7): an Autonomous feature parked in Needs you lets the queue go on (Guided never parks).
         var parked = report?.Parked is not null && new StateStore(_paths).Load(spec).TryGetValue(out var p) && p.State is { } ps && ProjectGate.IsParked(ps);
         if (!parked && report is not { End: RunEnd.Completed, Handoff: { IsDelivered: true } or { IsHeld: true } })
             return null;

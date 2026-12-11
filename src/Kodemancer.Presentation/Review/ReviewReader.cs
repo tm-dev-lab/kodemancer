@@ -35,21 +35,23 @@ public static class ReviewReader
     /// <summary>The receipt's path inside the integration commit (M2-13).</summary>
     public static string ReceiptPath(string specId, string taskId) => $"{DeliveryPaths.FolderName}/specs/{specId}/receipts/{taskId}.json";
 
-    /// <summary>What the Review page opens on: a task waiting for the person's acceptance, else the last delivered one; null when none.</summary>
+    /// <summary>What the Review page opens on: the last delivered task; null when none.</summary>
     public static ReviewTarget? Pick(ProjectSnapshot? snapshot)
     {
         if (snapshot?.Active is not { } lane)
             return null;
-        var card = lane.Cards.FirstOrDefault(c => c.WaitingFor == NeedsYouKind.Acceptance)
-                   ?? lane.Cards.LastOrDefault(c => c.Column == BoardColumn.Delivered);
+        var card = lane.Cards.LastOrDefault(c => c.Column == BoardColumn.Delivered);
         return card is null ? null : new ReviewTarget(lane.SpecId, card.TaskId);
     }
 
-    /// <summary>A card the Review page has something for: delivered, approved, or waiting for the person's acceptance.</summary>
+    /// <summary>
+    /// A card the Review page has something for: delivered or approved. M3-37: an acceptance wait written by Supervised (which
+    /// left v1) is approved work the next run adds by itself.
+    /// </summary>
     public static bool IsReviewable(TaskCard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return card.Column == BoardColumn.Delivered || card.WaitingFor == NeedsYouKind.Acceptance || card.Status is DTS.Approved or DTS.Integrating;
+        return card.Column == BoardColumn.Delivered || card.Status is DTS.Approved or DTS.Integrating;
     }
 
     public static Result<ReviewFacts, PresentationError> Read(string root, ReviewTarget target)
@@ -104,7 +106,6 @@ public static class ReviewReader
                     return new PresentationError(ReviewCodes.GitFailed, found.Error.ToString());
             }
             var stage = commit is not null ? ReviewStage.Delivered
-                : task is { Status: DTS.NeedsYou, ResumeStatus: DTS.Approved, NeedsYou: [.., { Kind: NeedsYouKind.Acceptance }] } ? ReviewStage.WaitingForYou
                 : task.ReviewedSha is not null && task.Status is DTS.Approved or DTS.Integrating or DTS.NeedsYou ? ReviewStage.Approved
                 : ReviewStage.NotReviewed;
             var (receipt, receiptProblem) = commit is null ? (null, null) : ReadReceipt(git, commit, spec, taskId);
@@ -116,10 +117,9 @@ public static class ReviewReader
             };
             // A spend log that cannot be read leaves the cost unknown (null, not shown), never a false $0.00.
             var spend = SpendLog.Read(paths.SpendFile(spec));
-            var options = stage == ReviewStage.WaitingForYou ? Unblock.OptionsFor(task, doc.Tier) : [];
             return new ReviewFacts(spec, f.Spec.Title, taskId, doc.Title, index + 1, docs.Count, stage, task, commit, receipt,
                 receipt?.Criteria ?? Criteria(doc, task), receipt is { Proof.Count: > 0 } r ? r.Proof : doc.Proof,
-                spend.TryGetValue(out var s) ? s.ForTask(taskId).Usd : null, options, diffBase, diffHead)
+                spend.TryGetValue(out var s) ? s.ForTask(taskId).Usd : null, diffBase, diffHead)
             {
                 ReceiptProblem = receiptProblem,
             };

@@ -76,20 +76,20 @@ public sealed class DeliveryEventsTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_SupervisedWaitThenAccept_RaisesAndClearsNeedsYou_KeepsThePhase()
+    public async Task Run_OldAcceptanceWait_ClearedByTheRun_KeepsThePhase_M3_37()
     {
-        var supervised = new RunnerOptions { Mode = AutonomyMode.Supervised, Events = _events };
-        var report = await Run(supervised);
-
-        Assert.Equal(RunEnd.NeedsYou, report.End);
-        Assert.Equal(["phase T1 NEEDS_YOU REVIEWING", "needs T1 Acceptance awaiting_acceptance"], _events.Lines.TakeLast(2));
-        Assert.Equal(TaskPhase.Reviewing, _fx.TaskState("T1").Phase); // the card stays in Reviewing with its badge
+        // A wait Supervised wrote before it left v1: the run accepts it itself, and the Board hears the wait end.
+        var options = new RunnerOptions { Events = _events };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run(options with { CrashPoint = RunnerFixture.CrashOnceAt(RunnerCrashPoints.AfterReviewPersisted) }));
+        _fx.ToOldAcceptanceWait("T1");
         _events.Clear();
 
-        Assert.True(_fx.Runner(supervised).Unblock(RunnerFixture.Spec, T1, "accept", null).IsSuccess);
+        Assert.Equal(RunEnd.Completed, (await Run(options)).End);
 
-        Assert.Equal(["cleared T1 Acceptance awaiting_acceptance", "phase T1 APPROVED REVIEWING"], _events.Lines);
-        Assert.Equal(RunEnd.Completed, (await Run(supervised)).End);
+        var cleared = _events.Lines.IndexOf("cleared T1 Acceptance awaiting_acceptance");
+        Assert.True(cleared >= 0, string.Join(" | ", _events.Lines));
+        Assert.Equal("phase T1 APPROVED REVIEWING", _events.Lines[cleared + 1]);
+        Assert.Empty(_events.Mismatches);
     }
 
     [Fact]

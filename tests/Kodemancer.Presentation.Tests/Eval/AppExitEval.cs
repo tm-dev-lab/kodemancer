@@ -88,9 +88,8 @@ internal sealed class AppExitEval : IAsyncDisposable
                 var done = DeliveryService.Unblock(_box.Host(), root, new DeliverySettings(spec), task, option, note, shown);
                 return done.IsSuccess ? null : new DeliveryError(done.Error.Code, done.Error.Message);
             },
-            // Nothing in the scenario raises a limit, accepts a review or checks a hand-off: these would run on the system's host.
+            // Nothing in the scenario raises a limit or checks a hand-off: these would run on the system's host.
             ContinueWait = (_, _, _, _) => throw new InvalidOperationException("the eval raises no limit"),
-            ReviewAnswer = (_, _, _, _, _) => throw new InvalidOperationException("the eval answers no review"),
             CheckHandoff = (_, _) => throw new InvalidOperationException("the eval checks no hand-off"),
         };
         Shell = new ShellViewModel(services, LaunchOptions.Default, new AppPreferences());

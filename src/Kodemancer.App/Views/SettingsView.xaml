@@ -21,13 +21,6 @@
             <Setter Property="FontSize" Value="13" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
-        <Style x:Key="SettingsTickStyle" TargetType="FontIcon" BasedOn="{StaticResource KmIconStyle}">
-            <Setter Property="Glyph" Value="&#xE73E;" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Foreground" Value="{ThemeResource KmSuccessBrush}" />
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
         <!-- An Advanced row: the whole row is the button, a line above it (frame: chevron at the end). -->
         <Style x:Key="SettingsRowButtonStyle" TargetType="Button" BasedOn="{StaticResource KmSubtleButtonStyle}">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -139,7 +132,7 @@
 
                     <ContentPresenter x:Name="LimitsHost" />
 
-                    <!-- Advanced: two pages and Supervised. -->
+                    <!-- Advanced: two pages (M3-37: Supervised left v1). -->
                     <Border Style="{StaticResource KmCardStyle}" Padding="18,16,18,8">
                         <StackPanel>
                             <StackPanel Spacing="4" Margin="0,0,0,8">
@@ -174,26 +167,6 @@
                                     <FontIcon Grid.Column="1" Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE76C;" />
                                 </Grid>
                             </Button>
-                            <Grid ColumnSpacing="12" Padding="0,12,0,10" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" Text="{x:Bind settings:SettingsText.Supervised}" />
-                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind settings:SettingsText.SupervisedBody}" />
-                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind local:Ui.Text(ViewModel.SupervisedNote), Mode=OneWay}"
-                                               Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.SupervisedNote), Mode=OneWay}" />
-                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmErrorBrush}" TextWrapping="Wrap"
-                                               Text="{x:Bind local:Ui.Text(ViewModel.SupervisedError), Mode=OneWay}"
-                                               Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.SupervisedError), Mode=OneWay}" />
-                                </StackPanel>
-                                <FontIcon x:Name="SupervisedTick" Grid.Column="1" Style="{StaticResource SettingsTickStyle}" AutomationProperties.AccessibilityView="Raw" />
-                                <ToggleSwitch x:Name="SupervisedSwitch" Grid.Column="2" MinWidth="0" VerticalAlignment="Center" OnContent="" OffContent=""
-                                              IsEnabled="{x:Bind ViewModel.CanEditSupervised, Mode=OneWay}" IsOn="{x:Bind ViewModel.Supervised, Mode=TwoWay}"
-                                              AutomationProperties.Name="{x:Bind settings:SettingsText.Supervised}" AutomationProperties.HelpText="{x:Bind settings:SettingsText.SupervisedBody}" />
-                            </Grid>
                         </StackPanel>
                     </Border>
 

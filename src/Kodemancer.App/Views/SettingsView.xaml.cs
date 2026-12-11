@@ -53,9 +53,6 @@ public sealed partial class SettingsView : UserControl
                 if (shown is not null)
                     SettingsFeedback.Play(shown, MotionMoment.PageNavigation, _motion);
                 break;
-            case nameof(SettingsViewModel.SupervisedSaveCount):
-                SettingsFeedback.Saved(SupervisedTick, SupervisedSwitch, _motion);
-                break;
             case nameof(SettingsViewModel.IsAutonomous):
                 SyncMode();
                 break;

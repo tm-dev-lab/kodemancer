@@ -35,7 +35,7 @@ public sealed class FinishIdentityTests
             {
                 Checks++;
                 return Check(root);
-            }, _ => null)
+            })
             {
                 SaveIdentity = root => (name, email, ct) =>
                 {

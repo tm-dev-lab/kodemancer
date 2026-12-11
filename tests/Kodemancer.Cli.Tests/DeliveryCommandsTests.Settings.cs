@@ -5,7 +5,7 @@ using Kodemancer.Hosting.Delivery;
 namespace Kodemancer.Cli.Tests;
 
 /// <summary>
-/// M3-15 review note 1: the CLI's deliver reads the project's Settings file too (limits, Supervised), and a damaged one is
+/// M3-15 review note 1: the CLI's deliver reads the project's Settings file too (limits), and a damaged one is
 /// refused with its code before any model is called, as in the app.
 /// </summary>
 public sealed partial class DeliveryCommandsTests

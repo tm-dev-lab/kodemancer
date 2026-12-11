@@ -16,25 +16,23 @@ public sealed class FinalVerificationTests : IDisposable
     private static readonly SpecDocument Spec = new(RunnerFixture.Spec, "Spec", SpecStatus.InProgress, "", "", "",
         [new GlobalCriterion("G1", "It works end to end")], []);
 
-    // M2-30: only Supervised still waits for the human on a proposed fix, so the human-path tests run in it.
-    private static readonly RunnerOptions On = new() { FinalVerification = true, Mode = AutonomyMode.Supervised };
+    // M3-37: no mode waits for the person on a proposed fix any more; the human-path tests answer a fix proposed and not yet
+    // confirmed (a run stopped in between, or a state Supervised wrote before it left v1), seeded by Propose.
     private static readonly RunnerOptions Guided = new() { FinalVerification = true };
 
     public FinalVerificationTests() => _fx.Approve("T1");
 
     public void Dispose() => _fx.Dispose();
 
-    /// <summary>Runs once; in Supervised, each task's acceptance wait is answered and the run goes on.</summary>
-    private async Task<RunReport> Run(RunnerOptions? options = null)
+    /// <summary>Runs once (Guided unless said otherwise).</summary>
+    private Task<RunReport> Run(RunnerOptions? options = null) =>
+        _fx.Runner(options ?? Guided).RunAsync(RunnerFixture.Spec, [RunnerFixture.Task(T1)], CancellationToken.None, Spec);
+
+    /// <summary>Runs until the fix is proposed and leaves it unconfirmed (<see cref="RunnerFixture.UnconfirmFix"/>).</summary>
+    private async Task Propose()
     {
-        var o = options ?? On;
-        while (true)
-        {
-            var report = await _fx.Runner(o).RunAsync(RunnerFixture.Spec, [RunnerFixture.Task(T1)], CancellationToken.None, Spec);
-            if (report.Code != RunnerCodes.Acceptance || report.TaskId is not { } id)
-                return report;
-            Assert.True(_fx.Runner(o).Unblock(RunnerFixture.Spec, id == T1.Id ? T1 : _fx.State().Final!.Fix!.ToDocument(), "accept", null).IsSuccess);
-        }
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run(Guided with { CrashPoint = RunnerFixture.CrashOnceAt(RunnerCrashPoints.AfterFinalFixAutoConfirmed) }));
+        _fx.UnconfirmFix();
     }
 
     private List<ReviewRequest> FinalCalls => _fx.Reviewer.Calls.Where(c => c.Task.Id == FinalVerification.ScratchId).ToList();
@@ -77,14 +75,12 @@ public sealed class FinalVerificationTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_CriterionNotMet_ProposesOneFixTaskAndWaits()
+    public async Task Run_CriterionNotMet_ProposesOneFixTask()
     {
         FinalAnswers(NotMet);
 
-        var report = await Run();
+        await Propose();
 
-        Assert.Equal(RunEnd.NeedsYou, report.End);
-        Assert.Equal(RunnerCodes.FinalFixProposed, report.Code);
         var final = _fx.State().Final!;
         Assert.Equal(FinalVerificationStatus.FixProposed, final.Status);
         Assert.Equal("T2", final.Fix!.Id);
@@ -93,18 +89,31 @@ public sealed class FinalVerificationTests : IDisposable
         Assert.NotEqual(SpecStatus.Completed, _fx.State().Status);
         Assert.False(_fx.WorktreeExists(FinalVerification.ScratchId));
 
-        var again = await Run(); // waits for the human; no second verification
-        Assert.Equal(RunnerCodes.FinalFixProposed, again.Code);
         Assert.Single(FinalCalls);
+    }
+
+    [Fact]
+    public async Task Run_FixProposedNotConfirmed_TheNextRunConfirmsItItself_NoSecondCheckOfTheOldTip_M3_37()
+    {
+        // A proposed fix left by a stopped run, or by Supervised before it left v1: nobody is asked; the run goes on with it.
+        FinalAnswers(NotMet);
+        await Propose();
+
+        var report = await Run();
+
+        Assert.True(RunnerCodes.FinalPassed == report.Code, report.Detail);
+        Assert.Equal((FinalFixConfirmedBy.Mode, AutonomyMode.Guided), (_fx.State().Final!.ConfirmedBy, _fx.State().Final!.ConfirmedMode));
+        Assert.Equal(DeliveryTaskStatus.Done, _fx.TaskState("T2").Status);
+        Assert.Equal(2, FinalCalls.Count); // the proposal's check and the one after the fix
     }
 
     [Fact]
     public async Task Run_ConfirmedFixFailsAgain_CompletesHeldWithFailureReportedNoLoop()
     {
         FinalAnswers(NotMet, NotMet);
-        await Run();
+        await Propose();
 
-        var confirmed = _fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
+        var confirmed = _fx.Runner(Guided).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
         Assert.True(confirmed.IsSuccess, confirmed.ToString());
         var report = await Run();
 
@@ -129,8 +138,8 @@ public sealed class FinalVerificationTests : IDisposable
     public async Task Run_ConfirmedFixPasses_CompletesPassed()
     {
         FinalAnswers(NotMet);
-        await Run();
-        _fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
+        await Propose();
+        _fx.Runner(Guided).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
 
         var report = await Run();
 
@@ -142,9 +151,9 @@ public sealed class FinalVerificationTests : IDisposable
     public async Task ConfirmFinalFix_Declined_CompletesHeldWithoutRunningFix()
     {
         FinalAnswers(NotMet);
-        await Run();
+        await Propose();
 
-        Assert.True(_fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "complete_with_failure").IsSuccess);
+        Assert.True(_fx.Runner(Guided).ConfirmFinalFix(RunnerFixture.Spec, "complete_with_failure").IsSuccess);
         var report = await Run();
 
         Assert.Equal(RunEnd.Completed, report.End);
@@ -156,10 +165,10 @@ public sealed class FinalVerificationTests : IDisposable
     [Fact]
     public async Task ConfirmFinalFix_NothingProposedOrUnknownOption_Refused()
     {
-        Assert.Equal(RunnerCodes.NotWaiting, _fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix").Error.Code);
+        Assert.Equal(RunnerCodes.NotWaiting, _fx.Runner(Guided).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix").Error.Code);
         FinalAnswers(NotMet);
-        await Run();
-        Assert.Equal(RunnerCodes.UnknownOption, _fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "skip").Error.Code);
+        await Propose();
+        Assert.Equal(RunnerCodes.UnknownOption, _fx.Runner(Guided).ConfirmFinalFix(RunnerFixture.Spec, "skip").Error.Code);
     }
 
     [Fact]
@@ -168,9 +177,9 @@ public sealed class FinalVerificationTests : IDisposable
         _fx.ProofFake.Script.Enqueue(ProofStatus.Passed); // the task's own proof
         _fx.ProofFake.Script.Enqueue(ProofStatus.Failed); // the final rerun
 
-        var report = await Run();
+        await Propose();
 
-        Assert.Equal(RunnerCodes.FinalFixProposed, report.Code);
+        Assert.Equal(FinalVerificationStatus.FixProposed, _fx.State().Final!.Status);
         Assert.Empty(FinalCalls);
         Assert.Contains("dotnet test", Assert.Single(_fx.State().Final!.Fix!.Criteria), StringComparison.Ordinal);
     }
@@ -240,9 +249,9 @@ public sealed class FinalVerificationTests : IDisposable
     {
         FinalAnswers(r => FakeReviewer.Result(ReviewSessionStatus.Reviewed, r, new ReviewOutcome(ReviewVerdict.ChangesRequested, [], [], [], false, [])));
 
-        var report = await Run();
+        await Propose();
 
-        Assert.Equal(RunnerCodes.FinalFixProposed, report.Code);
+        Assert.Equal(FinalVerificationStatus.FixProposed, _fx.State().Final!.Status);
         Assert.Equal(["G1: It works end to end"], _fx.State().Final!.Unmet);
     }
 
@@ -372,26 +381,12 @@ public sealed class FinalVerificationTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_SupervisedFails_StillWaitsForTheHuman_M2_30()
-    {
-        FinalAnswers(NotMet);
-
-        var options = new RunnerOptions { FinalVerification = true, Mode = AutonomyMode.Supervised };
-        var report = await Run(options);
-
-        Assert.Equal(RunEnd.NeedsYou, report.End);
-        Assert.Equal(RunnerCodes.FinalFixProposed, report.Code);
-        Assert.Null(_fx.State().Final!.ConfirmedBy);
-        Assert.DoesNotContain(_fx.Executor.Calls, c => c.Request.Brief.Task.Id == "T2");
-    }
-
-    [Fact]
     public async Task ConfirmFinalFix_Human_RecordsConfirmedByHuman_M2_26()
     {
         FinalAnswers(NotMet);
-        await Run();
+        await Propose();
 
-        var confirmed = _fx.Runner(On).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
+        var confirmed = _fx.Runner(Guided).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
 
         Assert.Equal(FinalFixConfirmedBy.Human, confirmed.Value.ConfirmedBy);
         Assert.Contains("confirmed by you", DeliveryRunner.FinalFixConfirmedText(confirmed.Value), StringComparison.Ordinal);

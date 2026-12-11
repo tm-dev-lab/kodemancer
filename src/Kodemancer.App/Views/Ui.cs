@@ -280,9 +280,6 @@ public static partial class Ui
 
     public static Visibility DiffFailed(DiffState state) => Show(state == DiffState.Failed);
 
-    /// <summary>The Supervised bar: a task waiting for acceptance, until it is answered.</summary>
-    public static Visibility SupervisedBar(ReviewPage? page, bool answered) => Show(page is { Supervised: true } && !answered);
-
     public static Visibility ToneSuccess(ReviewTone tone) => Show(tone == ReviewTone.Success);
 
     public static Visibility ToneError(ReviewTone tone) => Show(tone == ReviewTone.Error);

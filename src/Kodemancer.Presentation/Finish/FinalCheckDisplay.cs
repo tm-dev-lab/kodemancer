@@ -61,10 +61,12 @@ public sealed record RerunRow(string Title, RowState State, string AutomationNam
 /// <summary>One proof command behind "Show details" (frame 7's table).</summary>
 public sealed record ProofRow(string Tasks, string Command, string Result, string Time, bool Failed);
 
-/// <summary>The fix task's card and what surrounds it (main/FinalCheck; frame 7's Supervised inset when it waits for the person).</summary>
-/// <param name="Waiting">Proposed and not answered: the Supervised inset with its two choices.</param>
-/// <param name="Automatic">The mode confirmed it by itself (Guided, Autonomous): "Fix confirmed automatically" behind details.</param>
-public sealed record FixPanel(string Title, string Body, string Status, string TaskTitle, string DoneWhen, bool Waiting, bool Automatic,
+/// <summary>
+/// The fix task's card and what surrounds it (main/FinalCheck). M3-37: a fix proposed and not confirmed yet (a run stopped in
+/// between) reads as the run's own: the next run confirms and starts it by itself (the Supervised inset left v1).
+/// </summary>
+/// <param name="Automatic">The mode confirmed it by itself (or will): "Fix confirmed automatically" behind details once it did.</param>
+public sealed record FixPanel(string Title, string Body, string Status, string TaskTitle, string DoneWhen, bool Automatic,
     string DetailId, string Scope, string ProofLine, string ConfirmedWord, string ConfirmedLine, string FixTaskId);
 
 /// <summary>The page as drawn: every word is <see cref="FinishText"/>'s.</summary>
@@ -265,21 +267,20 @@ public static class FinalCheckDisplay
     {
         if (facts.Final is not { Fix: { } fix } final || final.Status is not (FinalVerificationStatus.FixProposed or FinalVerificationStatus.FixConfirmed))
             return null;
-        var waiting = final.Status == FinalVerificationStatus.FixProposed;
-        var automatic = final.ConfirmedBy == FinalFixConfirmedBy.Mode;
+        var proposed = final.Status == FinalVerificationStatus.FixProposed;
+        var automatic = proposed || final.ConfirmedBy == FinalFixConfirmedBy.Mode;
         var task = facts.FixTask;
         // F-01: a fix for a failed test names the test's task, never the raw command as a goal.
         var testFailed = FinalJudgement.Unjudged(facts);
         var goals = fix.Criteria.Select(c => c.IndexOf(": ", StringComparison.Ordinal) is var i and > 0 && i < 6 ? c[(i + 2)..] : c);
         var doneWhen = testFailed ? FinishText.DoneWhenTestsPass(FailedTask(facts, final)) : FinishText.DoneWhen(LowerFirst(string.Join("; ", goals)));
         var count = Math.Max(1, fix.Criteria.Count);
-        var (title, body) = waiting ? (testFailed ? FinishText.FixWaitsTestFailed : FinishText.FixWaits(count), testFailed ? FinishText.FixWaitsTestBody : FinishText.FixWaitsBody)
-            : automatic ? (FinishText.FixingByItself, FinishText.FixingByItselfBody(count, testFailed))
+        var (title, body) = automatic ? (FinishText.FixingByItself, FinishText.FixingByItselfBody(count, testFailed))
             : (FinishText.FixingAfterYou, FinishText.FixingAfterYouBody(count, testFailed));
-        return new FixPanel(title, body, waiting ? FinishText.WaitsForYou : FinishText.FixStatus(FinishText.StatusWord(task?.Status), Math.Max(1, task?.Tries ?? 1)),
-            FinishText.FixTaskTitle, doneWhen, waiting, automatic, FinishText.FixCardDetail(fix.Id, fix.Tier.ToString()), FinishText.FixScope(fix.Scope),
-            FinishText.FixProof(facts.Planned.Count), waiting ? string.Empty : automatic ? FinishText.ConfirmedAutomatically : FinishText.ConfirmedByYou,
-            waiting ? string.Empty : FinishText.ConfirmedLine(automatic), fix.Id);
+        return new FixPanel(title, body, FinishText.FixStatus(FinishText.StatusWord(task?.Status), Math.Max(1, task?.Tries ?? 1)),
+            FinishText.FixTaskTitle, doneWhen, automatic, FinishText.FixCardDetail(fix.Id, fix.Tier.ToString()), FinishText.FixScope(fix.Scope),
+            FinishText.FixProof(facts.Planned.Count), proposed ? string.Empty : automatic ? FinishText.ConfirmedAutomatically : FinishText.ConfirmedByYou,
+            proposed ? string.Empty : FinishText.ConfirmedLine(automatic), fix.Id);
     }
 
     private static string LowerFirst(string s) => s.Length > 1 && char.IsUpper(s[0]) && !char.IsUpper(s[1]) ? char.ToLowerInvariant(s[0]) + s[1..] : s;

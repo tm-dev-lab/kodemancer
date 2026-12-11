@@ -41,15 +41,14 @@ public sealed class HeldHandoffTests : IDisposable
 
     private int FinalCalls => _fx.Reviewer.Calls.Count(c => c.Task.Id == FinalVerification.ScratchId);
 
-    private async Task<RunReport> Run(RunnerOptions options)
+    private Task<RunReport> Run(RunnerOptions options)
+        => _fx.Runner(options).RunAsync(RunnerFixture.Spec, [RunnerFixture.Task(T1)], CancellationToken.None, Spec);
+
+    /// <summary>M3-37: runs until the fix is proposed and leaves it unconfirmed (<see cref="RunnerFixture.UnconfirmFix"/>).</summary>
+    private async Task Propose(RunnerOptions options)
     {
-        while (true)
-        {
-            var report = await _fx.Runner(options).RunAsync(RunnerFixture.Spec, [RunnerFixture.Task(T1)], CancellationToken.None, Spec);
-            if (report.Code != RunnerCodes.Acceptance || report.TaskId is not { } id)
-                return report;
-            Assert.True(_fx.Runner(options).Unblock(RunnerFixture.Spec, id == T1.Id ? T1 : _fx.State().Final!.Fix!.ToDocument(), "accept", null).IsSuccess);
-        }
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run(options with { CrashPoint = RunnerFixture.CrashOnceAt(RunnerCrashPoints.AfterFinalFixAutoConfirmed) }));
+        _fx.UnconfirmFix();
     }
 
     private static ReviewSessionResult NotMet(ReviewRequest r) =>
@@ -122,10 +121,10 @@ public sealed class HeldHandoffTests : IDisposable
     public async Task Run_Declined_Held()
     {
         FinalAnswers(NotMet);
-        await Run(Mode(AutonomyMode.Supervised));
-        Assert.True(_fx.Runner(Mode(AutonomyMode.Supervised)).ConfirmFinalFix(RunnerFixture.Spec, "complete_with_failure").IsSuccess);
+        await Propose(Mode(AutonomyMode.Guided));
+        Assert.True(_fx.Runner(Mode(AutonomyMode.Guided)).ConfirmFinalFix(RunnerFixture.Spec, "complete_with_failure").IsSuccess);
 
-        var report = await Run(Mode(AutonomyMode.Supervised));
+        var report = await Run(Mode(AutonomyMode.Guided));
 
         AssertHeld(report, HandoffCodes.HeldNotProven);
     }

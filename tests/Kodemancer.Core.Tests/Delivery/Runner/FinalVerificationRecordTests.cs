@@ -20,21 +20,20 @@ public sealed class FinalVerificationRecordTests : IDisposable
     private static readonly SpecDocument Spec = new(RunnerFixture.Spec, "Spec", SpecStatus.InProgress, "", "", "",
         [new GlobalCriterion("G1", "It works end to end"), new GlobalCriterion("G2", "It stays small"), new GlobalCriterion("G3", "It is documented")], []);
 
-    private static readonly RunnerOptions Supervised = new() { FinalVerification = true, Mode = AutonomyMode.Supervised };
+    private static readonly RunnerOptions Guided = new() { FinalVerification = true };
 
     public FinalVerificationRecordTests() => _fx.Approve("T1");
 
     public void Dispose() => _fx.Dispose();
 
-    private async Task<RunReport> Run(RunnerOptions options)
+    private Task<RunReport> Run(RunnerOptions options)
+        => _fx.Runner(options).RunAsync(RunnerFixture.Spec, [RunnerFixture.Task(T1)], CancellationToken.None, Spec);
+
+    /// <summary>M3-37: runs until the fix is proposed and leaves it unconfirmed (<see cref="RunnerFixture.UnconfirmFix"/>).</summary>
+    private async Task Propose(RunnerOptions options)
     {
-        while (true)
-        {
-            var report = await _fx.Runner(options).RunAsync(RunnerFixture.Spec, [RunnerFixture.Task(T1)], CancellationToken.None, Spec);
-            if (report.Code != RunnerCodes.Acceptance || report.TaskId is not { } id)
-                return report;
-            Assert.True(_fx.Runner(options).Unblock(RunnerFixture.Spec, id == T1.Id ? T1 : _fx.State().Final!.Fix!.ToDocument(), "accept", null).IsSuccess);
-        }
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run(options with { CrashPoint = RunnerFixture.CrashOnceAt(RunnerCrashPoints.AfterFinalFixAutoConfirmed) }));
+        _fx.UnconfirmFix();
     }
 
     private void FinalAnswer(Func<ReviewRequest, ReviewSessionResult> final) =>
@@ -55,9 +54,8 @@ public sealed class FinalVerificationRecordTests : IDisposable
                     Verdict(3, CriterionStatus.Met, "cites a file that is not there")],
             });
 
-        var report = await Run(Supervised);
+        await Propose(Guided);
 
-        Assert.Equal(RunnerCodes.FinalFixProposed, report.Code);
         var final = _fx.State().Final!;
         Assert.Equal(
             [("G1", FinalCriterionStatus.NotMet), ("G2", FinalCriterionStatus.Met), ("G3", FinalCriterionStatus.Unverified)],
@@ -73,7 +71,7 @@ public sealed class FinalVerificationRecordTests : IDisposable
     [Fact]
     public async Task Run_Approved_CountsEveryCriterionMet()
     {
-        var report = await Run(Supervised);
+        var report = await Run(Guided);
 
         Assert.True(RunnerCodes.FinalPassed == report.Code, report.Detail);
         Assert.All(_fx.State().Final!.Criteria, c => Assert.Equal(FinalCriterionStatus.Met, c.Status));
@@ -86,7 +84,7 @@ public sealed class FinalVerificationRecordTests : IDisposable
         _fx.ProofFake.Script.Enqueue(Kodemancer.Core.Delivery.Proof.ProofStatus.Passed); // T1's own proof
         _fx.ProofFake.Script.Enqueue(Kodemancer.Core.Delivery.Proof.ProofStatus.Failed); // the rerun on the tip
 
-        await Run(Supervised);
+        await Propose(Guided);
 
         var final = _fx.State().Final!;
         Assert.Equal(FinalVerificationStatus.FixProposed, final.Status);
@@ -99,9 +97,9 @@ public sealed class FinalVerificationRecordTests : IDisposable
     {
         FinalAnswer(r => FakeReviewer.Result(ReviewSessionStatus.Reviewed, r, new ReviewOutcome(ReviewVerdict.ChangesRequested, [], [], [], false, []))
             with { NotMetCriteria = [1], MetCriteria = [2, 3] });
-        await Run(Supervised);
+        await Propose(Guided);
 
-        var confirmed = _fx.Runner(Supervised).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
+        var confirmed = _fx.Runner(Guided).ConfirmFinalFix(RunnerFixture.Spec, "confirm_final_fix");
 
         Assert.True(confirmed.IsSuccess);
         Assert.Equal(3, _fx.State().Final!.Criteria.Count);
@@ -111,7 +109,7 @@ public sealed class FinalVerificationRecordTests : IDisposable
     [Fact]
     public void HandoffAgain_NotCompleted_IsRefused()
     {
-        var again = _fx.Runner(Supervised).HandoffAgain(RunnerFixture.Spec);
+        var again = _fx.Runner(Guided).HandoffAgain(RunnerFixture.Spec);
 
         Assert.Equal(RunnerCodes.NotWaiting, again.Error.Code);
     }

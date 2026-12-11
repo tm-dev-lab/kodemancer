@@ -94,7 +94,7 @@ public sealed class ScopePanelStaleTests : IDisposable
             Review = new ReviewRecord("m", ReviewVerdict.Approved, "a"), StartedAt = DateTimeOffset.UnixEpoch, CompletedAt = DateTimeOffset.UnixEpoch,
             AllowedByPerson = ["docs/receipt.md"],
         };
-        ReviewFacts Facts(Receipt? r) => new("012", "f", "T03", "t", 1, 1, ReviewStage.Delivered, state, "c", r, [], [], null, [], null, "c");
+        ReviewFacts Facts(Receipt? r) => new("012", "f", "T03", "t", 1, 1, ReviewStage.Delivered, state, "c", r, [], [], null, null, "c");
 
         Assert.Equal(["docs/receipt.md"], Facts(receipt).Granted);
         Assert.Equal(["docs/state.md"], Facts(receipt with { AllowedByPerson = [] }).Granted); // a receipt made before M3-34

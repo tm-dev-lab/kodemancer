@@ -64,7 +64,7 @@
                                        TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level2"
                                        Text="{x:Bind ViewModel.Lane.Display.Title, Mode=OneWay}" />
                             <!-- Guided | Autonomous (M3-24): two named buttons; the selected one has the brand fill behind it and says
-                                 "Selected" to Narrator (ItemStatus). Supervised lives in Settings, not here. -->
+                                 "Selected" to Narrator (ItemStatus). -->
                             <Border Grid.Column="2" Padding="2" CornerRadius="5" BorderThickness="1" VerticalAlignment="Center"
                                     BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmBackgroundBrush}">
                                 <StackPanel Orientation="Horizontal">

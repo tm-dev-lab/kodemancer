@@ -15,7 +15,7 @@ public sealed partial class ShellViewModel
     private void SetUpFinish()
     {
         Finish = new FinishViewModel(new FinishDeps(_services.Dispatcher, _services.Time, _services.Clipboard, _services.Launcher,
-            root => Caps.RunCapUsd(root), _services.CheckHandoff, specId => Waits.FinalFixPanel(specId))
+            root => Caps.RunCapUsd(root), _services.CheckHandoff)
         {
             SaveIdentity = root => IdentityFormViewModel.Hosted(_services.Processes, () => root), // M3-38: only on Save
         })

@@ -12,8 +12,7 @@ namespace Kodemancer.Core.Delivery.Runner;
 /// stronger model where the configuration has one: in Autonomous mode the planner rewrites it first (M3-24 (3)); in Guided mode
 /// the task the person approved is kept as it is and only tried again with the findings. The retry is durable
 /// (<see cref="TaskState.AutoRetried"/>, saved before anything is spent), so a refused or failed one is never paid for again by
-/// the next run; the person's own answer (<see cref="Runner.Unblock"/>) clears it. Supervised keeps its M2 behaviour (M3-37
-/// removes it).
+/// the next run; the person's own answer (<see cref="Runner.Unblock"/>) clears it. M3-37: Supervised left v1.
 /// </summary>
 internal sealed partial class TaskRun
 {
@@ -25,7 +24,7 @@ internal sealed partial class TaskRun
     /// (the DLV-005 check is skipped for a BLOCKED task, M3-24 F-01) and, in Autonomous mode, a rewriter wired and no rewrite in force.
     /// </summary>
     private bool CanRetryAlone =>
-        _o.AutoRetry && _o.Mode != AutonomyMode.Supervised && !Task.AutoRetried
+        _o.AutoRetry && !Task.AutoRetried
         && string.Equals(Task.ApprovalHash, input.FileHash, StringComparison.OrdinalIgnoreCase)
         && Task is { Status: DTS.Blocked, Block.Class: BlockClass.Quality }
         && (!Autonomous || (_o.Rewriter is not null && ActiveRewrite is null));
@@ -123,16 +122,34 @@ internal sealed partial class TaskRun
     /// <summary>
     /// A task that waits for the person. M3-36: one parked on weakened checks by an earlier version (which asked the person to
     /// accept it) is redone now, as a rejection would be: reopened with the finding, never integrated as it was; null then, so the
-    /// loop goes on with the new attempt.
+    /// loop goes on with the new attempt. M3-37: one parked by Supervised (which left v1) on the person's acceptance is accepted, as
+    /// Guided would have integrated it (tested and approved); null then, so the loop integrates it.
     /// </summary>
     private RunReport? Waiting()
     {
         var t = Task;
+        if (t is { Status: DTS.NeedsYou, ResumeStatus: DTS.Approved, NeedsYou: [.., { Kind: NeedsYouKind.Acceptance }] })
+        {
+            if (EditedAfterApproval() is { } edited) // DLV-005 (M3-37 F-01): never integrated past an edited task file
+                return edited(DTS.Approved, t);
+            // M3-37: nobody accepted it, so AcceptedSha stays as it was (the Review page reads the work as added by itself)
+            var accepted = Runner.Unblock.Apply(t, input.Task.Tier, "accept", null, _o.Clock());
+            return accepted.TryGetValue(out var resumed) ? Save(resumed with { AcceptedSha = t.AcceptedSha }) : Stop(accepted.Error.Code, accepted.Error.Detail);
+        }
         if (t is not { Status: DTS.NeedsYou, NeedsYou: [.., { Kind: NeedsYouKind.WeakenedChecks }] })
             return StillWaiting();
+        if (EditedAfterApproval() is { } changed) // DLV-005 (M3-37 F-01): the redo waits for the edited file's approval
+            return changed(DTS.ChangesRequested, t with { Findings = [.. t.Findings, WeakenedFinding(t.Findings)] });
         var reopened = Runner.Unblock.Apply(t, input.Task.Tier, "retry", null);
         if (!reopened.TryGetValue(out var next))
             return Stop(reopened.Error.Code, reopened.Error.Detail);
         return Save(next with { Findings = [.. t.Findings, WeakenedFinding(t.Findings)] });
     }
+
+    /// <summary>DLV-005: a task file edited after approval (or never approved) parks the task as an external edit, as RunAsync does.</summary>
+    private Func<DTS, TaskState, RunReport>? EditedAfterApproval() =>
+        string.Equals(Task.ApprovalHash, input.FileHash, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : (resume, from) => Park(NeedsYouKind.ExternalEdit, DeliveryCodes.ExternalEdit, from.ApprovalHash is null
+                ? "the task file has no approval hash; approve the plan" : "the task file changed after approval; approve it again", resume, from);
 }

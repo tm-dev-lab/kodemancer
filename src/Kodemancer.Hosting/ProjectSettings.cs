@@ -3,20 +3,20 @@ using System.Text.Json.Serialization;
 using Kodemancer.Core.Binding;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Autonomy;
-using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Models;
 using Kodemancer.Hosting.Delivery;
 
 namespace Kodemancer.Hosting;
 
 /// <summary>
-/// M3-15: the project's Settings values beside its command list: the spending limits per task and per feature and Supervised
-/// mode. Owner, 2026-12-10: no spending limit by default anywhere, so both limits are null (no limit) until the person sets
+/// M3-15: the project's Settings values beside its command list: the spending limits per task and per feature. M3-37: Supervised
+/// mode left v1; an old file's <c>"supervised"</c> key is ignored when read (the project runs Guided) and dropped on the next
+/// save. Owner, 2026-12-10: no spending limit by default anywhere, so both limits are null (no limit) until the person sets
 /// one; a set limit is above zero, never 0 for "none".
 /// </summary>
-public sealed record ProjectSettings(decimal? TaskLimitUsd, decimal? FeatureLimitUsd, bool Supervised)
+public sealed record ProjectSettings(decimal? TaskLimitUsd, decimal? FeatureLimitUsd)
 {
-    public static ProjectSettings Default { get; } = new(null, null, false);
+    public static ProjectSettings Default { get; } = new(null, null);
 
     /// <summary>
     /// M3-36: the file was damaged and a limit in it could not be read back, so no run starts until the person sets the limits
@@ -58,7 +58,7 @@ public static class ProjectSettingsStore
     /// <summary>M3-36: the file was damaged and a limit could not be recovered; runs wait until the limits are set again.</summary>
     public const string LimitsLostCode = "settings_limits_lost";
 
-    private sealed record FileShape(decimal? TaskLimitUsd, decimal? FeatureLimitUsd, bool Supervised, bool TaskLimitLost = false, bool FeatureLimitLost = false);
+    private sealed record FileShape(decimal? TaskLimitUsd, decimal? FeatureLimitUsd, bool TaskLimitLost = false, bool FeatureLimitLost = false);
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -83,7 +83,7 @@ public static class ProjectSettingsStore
         try
         {
             if (JsonSerializer.Deserialize<FileShape>(snapshot.Bytes, Json) is { } shape && Valid(shape.TaskLimitUsd) && Valid(shape.FeatureLimitUsd))
-                return new LoadedProjectSettings(new ProjectSettings(shape.TaskLimitUsd, shape.FeatureLimitUsd, shape.Supervised) { TaskLimitLost = shape.TaskLimitLost, FeatureLimitLost = shape.FeatureLimitLost },
+                return new LoadedProjectSettings(new ProjectSettings(shape.TaskLimitUsd, shape.FeatureLimitUsd) { TaskLimitLost = shape.TaskLimitLost, FeatureLimitLost = shape.FeatureLimitLost },
                     snapshot.Hash);
         }
         catch (JsonException)
@@ -117,9 +117,7 @@ public static class ProjectSettingsStore
         var text = System.Text.Encoding.UTF8.GetString(damaged);
         var (task, taskOk) = Limit(text, "task_limit_usd");
         var (feature, featureOk) = Limit(text, "feature_limit_usd");
-        var supervised = System.Text.RegularExpressions.Regex.IsMatch(text, "\"supervised\"\\s*:\\s*true", System.Text.RegularExpressions.RegexOptions.None,
-            TimeSpan.FromSeconds(1));
-        return (JsonSerializer.SerializeToUtf8Bytes(new FileShape(task, feature, supervised, !taskOk, !featureOk), Json), !taskOk || !featureOk);
+        return (JsonSerializer.SerializeToUtf8Bytes(new FileShape(task, feature, !taskOk, !featureOk), Json), !taskOk || !featureOk);
     }
 
     private static (decimal? Value, bool Ok) Limit(string text, string field)
@@ -159,7 +157,7 @@ public static class ProjectSettingsStore
         {
             return new BindingError(WriteFailed, file);
         }
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(new FileShape(settings.TaskLimitUsd, settings.FeatureLimitUsd, settings.Supervised, settings.TaskLimitLost, settings.FeatureLimitLost), Json);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new FileShape(settings.TaskLimitUsd, settings.FeatureLimitUsd, settings.TaskLimitLost, settings.FeatureLimitLost), Json);
         var written = AtomicFile.Write(file, bytes, expectedHash);
         return written.TryGetValue(out var hash) ? hash
             : new BindingError(written.Error.Code == DeliveryCodes.ExternalEdit ? Changed : WriteFailed, file);
@@ -167,7 +165,7 @@ public static class ProjectSettingsStore
 
     /// <summary>
     /// The settings a run uses: the smaller of the run's own cap and the project's limit, per feature and per task (either alone
-    /// when the other is missing; none when neither is set), and Supervised for a run that named no mode. A damaged file stops
+    /// when the other is missing; none when neither is set). A damaged file stops
     /// the run (a limit the person set is never ignored).
     /// </summary>
     public static Result<DeliverySettings, HostingError> Apply(HostContext host, string repo, DeliverySettings settings)
@@ -183,7 +181,6 @@ public static class ProjectSettingsStore
         {
             MaxUsd = Min(settings.MaxUsd, s.FeatureLimitUsd),
             TaskMaxUsd = Min(settings.TaskMaxUsd, s.TaskLimitUsd),
-            Autonomy = settings.Autonomy ?? (s.Supervised ? AutonomyMode.Supervised : null),
         };
     }
 

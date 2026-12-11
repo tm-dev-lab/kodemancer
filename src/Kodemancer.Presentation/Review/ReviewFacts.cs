@@ -13,9 +13,6 @@ public enum ReviewStage
     /// <summary>Tested and approved, not yet added to the feature (Approved, Integrating, or another wait).</summary>
     Approved,
 
-    /// <summary>Supervised: tested and approved, waiting for the person to accept it (NEEDS_YOU, acceptance).</summary>
-    WaitingForYou,
-
     /// <summary>Its integration commit is on the feature's branch (principle 3: Git, never the file).</summary>
     Delivered,
 }
@@ -31,7 +28,6 @@ public sealed record ReviewTarget(string SpecId, string TaskId);
 /// <param name="Commit">The integration commit when delivered.</param>
 /// <param name="Receipt">The receipt committed with the integration commit; null before delivery, or when it is missing.</param>
 /// <param name="Criteria">"Done when": the receipt's, else the task file's with the AI's cited evidence (what the receipt will hold).</param>
-/// <param name="Options">Supervised: the code-generated ways out of the acceptance wait (<see cref="Unblock.OptionsFor"/>).</param>
 /// <param name="Usd">The task's spend; null when the spend log could not be read (the cost is not shown, never a false $0.00).</param>
 /// <param name="DiffBase">The diff's two ends: the feature's branch tip and the reviewed SHA; when delivered, null and the commit (its parent is read with the diff).</param>
 public sealed record ReviewFacts(
@@ -48,7 +44,6 @@ public sealed record ReviewFacts(
     IReadOnlyList<CriterionCoverage> Criteria,
     IReadOnlyList<string> Proof,
     decimal? Usd,
-    IReadOnlyList<UnblockOption> Options,
     string? DiffBase,
     string? DiffHead)
 {

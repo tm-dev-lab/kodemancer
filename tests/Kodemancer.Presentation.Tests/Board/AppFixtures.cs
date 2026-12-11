@@ -70,8 +70,11 @@ internal static class AppFixtures
     /// <summary>M3-12 (main/Review): 012 not running, T03 delivered on its second try, with its receipt in the integration commit.</summary>
     public static FixtureRepo Review() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-review"));
 
-    /// <summary>M3-12 (Supervised): as <see cref="Review"/>, and T04 tested and approved, waiting for the person to accept it.</summary>
-    public static FixtureRepo ReviewSupervised() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-review"), Layer("invoicer-review-supervised"));
+    /// <summary>
+    /// M3-12: as <see cref="Review"/>, and T04 tested and approved, being added (Guided). M3-34: T04 changed
+    /// <c>web/src/strings.ts</c>, outside its scope, allowed by the person ("Allowed by you"). M3-37: was the Supervised layer.
+    /// </summary>
+    public static FixtureRepo ReviewApproved() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-review"), Layer("invoicer-review-approved"));
 
     /// <summary>Specs, the queued 011, the planning 013 and the idea; 012 is planned but not approved.</summary>
     /// <summary>M3-13: every task of 012 delivered, the final check due; then each of its outcomes.</summary>
@@ -90,7 +93,8 @@ internal static class AppFixtures
 
     public static FixtureRepo FinalFix() => Final("invoicer-final-fix");
 
-    public static FixtureRepo FinalFixWaiting() => Final("invoicer-final-fix-waiting");
+    /// <summary>M3-37: a fix proposed and not confirmed yet (a run stopped in between); the next run confirms it by itself.</summary>
+    public static FixtureRepo FinalFixProposed() => Final("invoicer-final-fix-proposed");
 
     /// <summary>M3-13: the fix did not make goal 3 hold; the feature completed held (main not changed, gap2/StatesB).</summary>
     public static FixtureRepo FinalFailed() => Final("invoicer-final-failed");

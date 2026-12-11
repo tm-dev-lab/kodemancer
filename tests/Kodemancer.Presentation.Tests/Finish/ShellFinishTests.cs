@@ -93,40 +93,12 @@ public sealed class ShellFinishTests : IDisposable
         await WaitFor(() => shell.SceneState == "report:content");
     }
 
-    [Fact]
-    public async Task FixWaiting_TheInsetIsM3_10sPanel_AnsweringUsesTheSameOption()
-    {
-        using var repo = AppFixtures.FinalFixWaiting();
-        var answers = new List<(string Spec, string Task, string Option)>();
-        var services = _h.Services with
-        {
-            AnswerWait = (_, spec, task, option, _, _) =>
-            {
-                answers.Add((spec, task, option));
-                return (DeliveryError?)null;
-            },
-        };
-        using var shell = _h.Shell(LaunchOptions.Default with { Path = repo.Root }, services: services);
-        await shell.InitializeAsync();
-
-        shell.Navigate(ShellPage.FinalCheck);
-        await WaitFor(() => shell.SceneState == "final-check:fix-waiting" && shell.Finish.FixDecision is not null);
-        var panel = shell.Finish.FixDecision!;
-        Assert.Same(shell.Waits.FinalFixPanel("012"), panel); // one flow: the very panel Needs you shows
-        Assert.Equal((NeedsYouText.RunFinalFix, NeedsYouText.FinishWithFailure), (panel.PrimaryText, panel.SecondaryText));
-
-        await panel.PrimaryActionCommand.ExecuteAsync(null);
-
-        Assert.Equal([("012", "T06", "confirm_final_fix")], answers);
-        Assert.True(panel.IsResolved);
-    }
-
     /// <summary>The UI scenes' paths (Scenes.Finish.cs), proven here: the Board's word first, then the link pressed.</summary>
     [Theory]
     [InlineData("", "final-check:rerunning")]
     [InlineData("invoicer-final-passed", "final-check:all-met")]
     [InlineData("invoicer-final-fix", "final-check:fix")]
-    [InlineData("invoicer-final-fix-waiting", "final-check:fix-waiting")]
+    [InlineData("invoicer-final-fix-proposed", "final-check:fix")]
     public async Task ScenePath_TheLaneLinksToTheFinalCheck(string layer, string word)
     {
         using var repo = layer.Length == 0 ? AppFixtures.Final() : AppFixtures.Final(layer);

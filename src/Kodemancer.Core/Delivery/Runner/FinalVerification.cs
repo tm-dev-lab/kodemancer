@@ -13,7 +13,7 @@ namespace Kodemancer.Core.Delivery.Runner;
 /// <summary>
 /// M2-18 (O5, DLV-095, RPL-045): once every task is DONE, every task's proof reruns on the integration tip in an app-owned
 /// scratch worktree (always removed), then one reviewer pass judges only the spec's global criteria with the evidence check
-/// (DLV-055). A first failure proposes one <c>final_fix</c> task, which Guided and Autonomous confirm themselves and Supervised leaves to the human (M2-26/M2-30); a failure after it completes the
+/// (DLV-055). A first failure proposes one <c>final_fix</c> task, which the mode confirms itself (M2-26; M3-37: Supervised, which left it to the human, left v1); a failure after it completes the
 /// spec with the failure reported, never a loop. A verification that cannot run lets completion go ahead with a notice, and the
 /// next run tries it again (M3-36: after one more try in the same run). M3-13: either way the base branch is not moved (<see cref="HeldHandoff"/>).
 /// Spend is logged against the spec. Results, never exceptions.

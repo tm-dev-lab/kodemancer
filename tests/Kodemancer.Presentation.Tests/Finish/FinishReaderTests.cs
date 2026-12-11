@@ -76,7 +76,7 @@ public sealed class FinishReaderTests
     [Fact]
     public void Read_FixProposed_TheFixTaskIsNotInTheFeatureYet()
     {
-        using var repo = AppFixtures.FinalFixWaiting();
+        using var repo = AppFixtures.FinalFixProposed();
 
         var facts = Facts(repo);
 

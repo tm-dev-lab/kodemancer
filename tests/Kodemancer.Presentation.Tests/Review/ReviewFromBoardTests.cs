@@ -11,9 +11,9 @@ public sealed class ReviewFromBoardTests
     private static readonly DateTimeOffset Now = new(2026, 12, 10, 14, 20, 0, TimeSpan.Zero);
 
     [Fact]
-    public void OpenCard_DeliveredOrWaitingCard_OpensItsTask_OthersDoNot()
+    public void OpenCard_DeliveredOrApprovedCard_OpensItsTask_OthersDoNot()
     {
-        using var repo = AppFixtures.ReviewSupervised();
+        using var repo = AppFixtures.ReviewApproved();
         var project = new ProjectView("invoicer", repo.Root, ProjectPhase.Ready, AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false)), null);
         var board = new BoardHostViewModel(new FakeLauncher(), () => { });
         var opened = new List<ReviewTarget>();

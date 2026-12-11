@@ -33,21 +33,19 @@ public sealed partial class ReviewDisplayTests
         Assert.Equal("2 tries", page.Tries);
         Assert.Equal("$1.71", page.Cost);
         Assert.Equal(ReviewText.SameCommit, page.SameCommit);
-        Assert.False(page.Supervised);
         Assert.NotEmpty(page.DeliveredLine);
         Assert.All(page.Proven, p => Assert.True(p.Met));
     }
 
     [Fact]
-    public void Page_WaitingForAcceptance_IsSupervised_AndCopiesTheReviewedCommit()
+    public void Page_Approved_IsBeingAdded_AndCopiesTheReviewedCommit()
     {
-        using var repo = AppFixtures.ReviewSupervised();
+        using var repo = AppFixtures.ReviewApproved();
         var facts = ReviewReaderTests.Facts(repo, new ReviewTarget("012", "T04"));
         var page = ReviewDisplay.Page(facts, Labs, Now);
 
-        Assert.True(page.Supervised);
-        Assert.Equal(ReviewText.WaitsForYou, page.Badge);
-        Assert.Equal(ReviewText.ProvenWaiting, page.ProofBadge);
+        Assert.Equal(ReviewText.BeingAdded, page.Badge);
+        Assert.Equal(ReviewText.Proven, page.ProofBadge);
         Assert.Equal(ReviewText.TestsPassedNoCount, page.Checks[0].Text);
         Assert.Equal(ReviewText.ResultsAfterDelivery, page.CommandsNote);
         Assert.Equal(string.Empty, page.DeliveredLine);
@@ -57,7 +55,7 @@ public sealed partial class ReviewDisplayTests
     [Fact]
     public void Page_TestedIsNotReviewed_SaysSoInRed()
     {
-        using var repo = AppFixtures.ReviewSupervised();
+        using var repo = AppFixtures.ReviewApproved();
         var facts = ReviewReaderTests.Facts(repo, new ReviewTarget("012", "T04"));
         facts = facts with { State = facts.State with { TestedSha = new string('a', 40) } };
 
@@ -81,10 +79,10 @@ public sealed partial class ReviewDisplayTests
     [InlineData("T03", false)]
     [InlineData("T01", false)]
     [InlineData("T04", true)]
-    public void MainPath_HasNoIdsModelsTiersOrTokens(string task, bool supervised)
+    public void MainPath_HasNoIdsModelsTiersOrTokens(string task, bool approved)
     {
         // "Simple first frames": models, tries, commits and commands sit behind Show details; the first frame is plain words.
-        using var repo = supervised ? AppFixtures.ReviewSupervised() : AppFixtures.Review();
+        using var repo = approved ? AppFixtures.ReviewApproved() : AppFixtures.Review();
         var page = ReviewDisplay.Page(ReviewReaderTests.Facts(repo, new ReviewTarget("012", task)), Labs, Now);
 
         var words = new[] { page.Crumb, page.Title, page.Badge, page.Verdict, page.VerdictBody, page.ProofBadge, page.Tries, page.Cost }

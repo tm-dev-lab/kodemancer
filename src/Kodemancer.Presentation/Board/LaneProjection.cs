@@ -62,6 +62,9 @@ internal static class LaneProjection
     private static TaskCard Card(TaskDocument doc, TaskState? task, string? commit, SpendSummary spend, List<SpecProblem> problems, string specId)
     {
         task ??= new TaskState { TaskId = doc.Id };
+        // M3-37 (F-02): an acceptance wait Supervised left behind waits for no one; the next run integrates it, so it reads as approved.
+        if (LegacyWaits.IsOldAcceptance(task))
+            task = task with { Status = DTS.Approved, ResumeStatus = null, NeedsYou = [] };
         if (task.Status == DTS.Done && commit is null)
             problems.Add(new SpecProblem(specId, null, PresentationCodes.DoneWithoutCommit,
                 $"{doc.Id} is DONE on disk but its integration commit is not on the spec's branch"));
@@ -117,8 +120,7 @@ internal static class LaneProjection
             : (RunningKind.Stopped, open.FirstOrDefault());
         if (card is null)
             return running ? new RunningLine(RunningKind.Running, null, 0, null, null, null)
-                : state.Final?.Status == FinalVerificationStatus.FixProposed ? new RunningLine(RunningKind.WaitingForYou, null, 0, null, null, null)
-                : null;
+                : null; // M3-37 (F-02): a proposed final fix waits for no one either; the next run confirms it (Stopped, Continue)
         return new RunningLine(kind, card.TaskId, card.Attempt, card.Tier, card.Model, card.Phase);
     }
 }

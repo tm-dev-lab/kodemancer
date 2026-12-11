@@ -62,7 +62,7 @@ public sealed class SettingsRepairTests : IDisposable
         Assert.Single(SettingsRepair.Repair(Host, _box.ConfigPath, _box.Repo, Now));
 
         var loaded = ProjectSettingsStore.Load(Host, _box.Repo).Value.Settings;
-        Assert.Equal((null, 12.5m, true, false), (loaded.TaskLimitUsd, loaded.FeatureLimitUsd, loaded.Supervised, loaded.LimitsLost));
+        Assert.Equal((null, 12.5m, false), (loaded.TaskLimitUsd, loaded.FeatureLimitUsd, loaded.LimitsLost)); // M3-37: "supervised" is dropped
         var applied = ProjectSettingsStore.Apply(Host, _box.Repo, new DeliverySettings("012") { MaxUsd = 30m });
         Assert.Equal(12.5m, applied.Value.MaxUsd);
     }
@@ -91,10 +91,10 @@ public sealed class SettingsRepairTests : IDisposable
         Assert.Single(SettingsRepair.Repair(Host, null, _box.Repo, Now));
         var hash = ProjectSettingsStore.Load(Host, _box.Repo).Value.Hash;
 
-        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, null, true) { FeatureLimitLost = true }, hash).IsSuccess);
+        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, null) { FeatureLimitLost = true }, hash).IsSuccess);
         Assert.True(ProjectSettingsStore.Load(Host, _box.Repo).Value.Settings.LimitsLost); // a mode change keeps the stop
         hash = ProjectSettingsStore.Load(Host, _box.Repo).Value.Hash;
-        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, null, true), hash).IsSuccess);
+        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, null), hash).IsSuccess);
         Assert.False(ProjectSettingsStore.Load(Host, _box.Repo).Value.Settings.LimitsLost); // "No limit", saved on purpose
     }
 
@@ -150,7 +150,7 @@ public sealed class SettingsRepairTests : IDisposable
     public void Repair_WholeFiles_LeftAlone_NoCopy()
     {
         var config = _box.WriteConfig(HostingSandbox.AnthropicConfig);
-        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(2m, 10m, false), null).IsSuccess);
+        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(2m, 10m), null).IsSuccess);
 
         var done = SettingsRepair.Repair(Host, null, _box.Repo, Now);
 

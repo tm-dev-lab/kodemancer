@@ -9,7 +9,7 @@ namespace Kodemancer.App.Views;
 
 /// <summary>
 /// M3-13: the Final check page. Plays its motion from <see cref="MotionCatalog"/> (each step of the rerun and each goal resolves
-/// with Confirm's 40 ms stagger, the fix card and the outcome appear), hosts M3-10's own panel in the Supervised inset, puts
+/// with Confirm's 40 ms stagger, the fix card and the outcome appear), puts
 /// focus on the page's primary action and raises its live regions once per real change (<see cref="LiveAnnouncer"/>). No rule
 /// lives here.
 /// </summary>
@@ -25,7 +25,6 @@ public sealed partial class FinalCheckView : UserControl
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
         InitializeComponent();
         ViewModel.PropertyChanged += OnViewModelChanged;
-        ShowFixDecision();
     }
 
     public FinishViewModel ViewModel { get; }
@@ -36,7 +35,7 @@ public sealed partial class FinalCheckView : UserControl
         {
             FinishState.Empty => EmptyBoardButton,
             FinishState.Failed => RetryButton,
-            FinishState.Content when ViewModel.FinalCheck?.Fix is { Waiting: false } => WatchButton,
+            FinishState.Content when ViewModel.FinalCheck?.Fix is not null => WatchButton,
             FinishState.Content when ViewModel.FinalCheck?.AllMet == true => OpenDeliveryButton,
             FinishState.Content when ViewModel.FinalCheck?.Hold is { CanPlanFix: true } => PlanFixButton,
             FinishState.Content when ViewModel.FinalCheck?.Hold is { NotChecked: true } => HeldCheckAgainButton,
@@ -59,9 +58,6 @@ public sealed partial class FinalCheckView : UserControl
                 break;
             case nameof(FinishViewModel.FinalCheck):
                 Redrawn(ViewModel.FinalCheck);
-                break;
-            case nameof(FinishViewModel.FixDecision):
-                ShowFixDecision();
                 break;
             case nameof(FinishViewModel.CheckDetailsOpen) when ViewModel.CheckDetailsOpen:
                 Play(CheckDetails, MotionMoment.FinishAppear);
@@ -113,10 +109,6 @@ public sealed partial class FinalCheckView : UserControl
         if (_motion.Animates)
             Motion.Staggered(args.Element, MotionMoment.RerunResolves, args.Index, _motion.Reduced);
     }
-
-    /// <summary>M3-10's panel for the proposed fix, in the Supervised inset (the same view model Needs you shows).</summary>
-    private void ShowFixDecision() =>
-        FixDecisionSlot.Content = ViewModel.FixDecision is { } panel ? new DecisionPanel(panel, _motion) : null;
 
     private void Play(UIElement element, MotionMoment moment)
     {

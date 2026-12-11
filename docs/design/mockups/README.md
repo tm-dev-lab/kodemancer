@@ -36,6 +36,13 @@ over it:
   "About $0.60" and "never more than $2.00" and the large project's part costs (gap2/Intake, IntakeEdges), and
   "Usually under 5 seconds" (Delivery). The intake has no limit of its own; a large project is one over 5,000
   files.
+- **Supervised mode (owner, 2026-12-11; M3-37):** Supervised left v1; only Guided and Autonomous remain, and a project
+  set to Supervised runs Guided. Void, the PNGs kept for history: frame 3's Supervised bar ("Accept and deliver",
+  "Retry with a note") and its note box (gap1/BlockedRetry's note as drawn on Review), frame 7's "Only in Supervised
+  mode" inset with the fix-task choices, the Supervised row under Settings › Advanced (gap2 AI services and Settings
+  frames, `main/Settings.png`), the Supervised option of the old mode select (frame 2), and the "Accept anyway" choice of
+  gap1/Escalations' weakened-test panel (M3-36). The main/NOTES.md items about redrawing Supervised screens in Advanced
+  are void too.
 
 ## Slice frames (M3-00a)
 
@@ -84,7 +91,7 @@ S8, S10 and S11 are spec sheets, not app screens. Screenshots are not compared a
   runtime. All frames are static markup, with no bindings or scripts. In the real viewer, S1 and S5 were
   checked and look the same.
 - S3b's inset (the missing Git identity) is a second state, drawn beside the dialog inside a dashed box,
-  as frames 3 and 7 draw their Supervised variants. It is not part of the dialog's screenshot.
+  as frames 3 and 7 draw their Supervised variants (void since M3-37). It is not part of the dialog's screenshot.
 - The app icon and the Kodemancer marks are the files in `docs/brand/identity/`, the same bytes the artifact
   uploaded. The TM Dev Lab lockup in frame 4 is the repo's `logo/lockup-tmdevlab-dark.svg`. The artifact
   holds a sanitised copy of that file that looks the same.

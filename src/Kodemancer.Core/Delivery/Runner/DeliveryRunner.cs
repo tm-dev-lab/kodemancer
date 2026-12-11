@@ -60,7 +60,7 @@ public sealed partial class DeliveryRunner
             if (state.State.Tasks.Any(t => t.NeedsYou.Any(n => n.Kind == NeedsYouKind.HostSetup)))
                 _parts.Options.RefreshHostEnvironment?.Invoke(); // Q2: a fresh process still holds the old environment
             RunReport report;
-            // M2-26: at most two passes; the second only after the mode (any but Supervised, M2-30) confirmed the single fix task itself.
+            // M2-26: at most two passes; the second only after the mode confirmed the single fix task itself.
             for (var autoConfirmed = false; ; autoConfirmed = true)
             {
                 // M2-18: a confirmed final-fix task lives only in the state (added on confirmation); it joins the run last.
@@ -80,7 +80,7 @@ public sealed partial class DeliveryRunner
                         report = report with { Warnings = warnings = [.. report.Warnings, caughtUp] };
                     report = await new FinalVerification(_parts, state, spec, tasks, order, ct).RunAsync(report).ConfigureAwait(false);
                 }
-                if (autoConfirmed || report.Code != RunnerCodes.FinalFixProposed || _parts.Options.Mode == AutonomyMode.Supervised)
+                if (autoConfirmed || report.Code != RunnerCodes.FinalFixProposed)
                     break;
                 warnings = [.. report.Warnings];
                 if (ApplyFixAnswer(state, "confirm_final_fix", FinalFixConfirmedBy.Mode, _parts.Options.Mode) is { } notConfirmed)
@@ -156,7 +156,7 @@ public sealed partial class DeliveryRunner
             {
                 // DLV-001: Git decides. APPROVED/INTEGRATING finish through the integration service (cleanup included).
                 var finished = task.Status is DeliveryTaskStatus.Approved or DeliveryTaskStatus.Integrating
-                    ? await run.IntegrateAsync(skipAcceptance: true).ConfigureAwait(false)
+                    ? await run.IntegrateAsync().ConfigureAwait(false)
                     : task.Status == DeliveryTaskStatus.Done ? null : run.MarkDone();
                 if (finished is not null && !ReferenceEquals(finished, TaskRun.Finished))
                     return finished with { Warnings = warnings };

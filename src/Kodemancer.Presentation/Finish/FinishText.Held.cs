@@ -17,9 +17,6 @@ public static partial class FinishText
 
     public static string FixingAfterYouBody(int goals, bool testFailed) => $"{Lead(goals, testFailed)}. You chose to run the fix task, and it has started.";
 
-    /// <summary>The Supervised inset's body when a test failed rather than a goal.</summary>
-    public const string FixWaitsTestBody = "Kodemancer made one fix task for the failing test. In Supervised mode the fix waits for you.";
-
     /// <summary>"Done when the tests of “Add an Export button” pass on the finished work. Every earlier test must still pass."</summary>
     public static string DoneWhenTestsPass(string? task) => task is null
         ? DoneWhenPrefix + "every test passes on the finished work."

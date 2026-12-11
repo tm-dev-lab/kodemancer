@@ -82,7 +82,7 @@
     },
     {
       "task_id": "T04",
-      "status": "NEEDS_YOU",
+      "status": "APPROVED",
       "approval_hash": "179bc4c608039d88be016653b8b75a0d8563b45b0a1b8370b5c5b4046a101acb",
       "phase": "REVIEWING",
       "attempt_log": [
@@ -96,14 +96,6 @@
       "tested_sha": "4383a830406f1d26bf74d93a03d8038b34c66b75",
       "reviewed_sha": "4383a830406f1d26bf74d93a03d8038b34c66b75",
       "base_sha": "9b24f525fd5c10bf23da9d7ed18c6fc4cf7aaa68",
-      "needs_you": [
-        {
-          "kind": "ACCEPTANCE",
-          "detail": "Supervised: the delivery waits for the human",
-          "at": "2026-12-10T14:31:00+00:00"
-        }
-      ],
-      "resume_status": "APPROVED",
       "reviewer_model": "claude-opus-4-5",
       "scope_grants": [
         {

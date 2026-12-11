@@ -412,7 +412,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   not finish (Plan the fix / Try again with a note / Leave it); you and the AI changed the same file (M3-39); needs
   you outside the app (computer setup, Git name, AI service refused); the spending limit (only if set). Tier
   complex. Deps M3-33.
-- [ ] **M3-37** Guided and Autonomous only (owner, 2026-12-11; Core + Presentation + App): the Supervised mode
+- [x] **M3-37** Guided and Autonomous only (owner, 2026-12-11; Core + Presentation + App): the Supervised mode
   leaves v1 with its screens (acceptance, final-fix inset, Supervised bar on Review); existing projects set to
   Supervised read as Guided. Tier normal. Deps M3-36.
 - [x] **M3-38** Git name and email form (owner, 2026-12-11; mockups gap3 GitName, approved 2026-12-11; Hosting + App): when Git has no name or
@@ -2004,7 +2004,52 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   evidence: the memory test only gains stage markers. Tests now wait on signals and move manual clocks; bounds are
   generous and fail loudly.
 
+- 2026-12-11 (M3-37, not ticked): Guided and Autonomous only. Core: `AutonomyMode.Supervised` and the acceptance park before
+  integration are gone (also the `awaiting_acceptance` code, the "Supervised keeps its M2 behaviour" skip of the automatic
+  retry, and the Supervised break before the mode confirms a final fix). `NeedsYouKind.Acceptance` and `AcceptedSha` stay so
+  states written before still load: a run that finds an old acceptance wait accepts it itself and integrates it, as Guided
+  would have (`TaskRun.Waiting`, the same place M3-36 redoes an old weakened-checks wait); the CLI's `accept` still answers
+  one. Hosting: `ProjectSettings` has no Supervised; an old settings file with `"supervised": true` loads as it is (unknown
+  keys are ignored, never taken for damage), runs Guided, keeps its limits, and loses the key on the next save; the damaged-file
+  salvage no longer carries it. CLI: `--autonomy supervised` runs Guided with "warning: Supervised mode is no longer available;
+  this runs Guided." (exit codes unchanged); usage and the error text name guided and autonomous only. Presentation + App: the
+  Review page's Supervised bar, its note and answer (accept, send back), `ReviewAnswer` and its texts; the Final check's
+  Supervised inset with M3-10's panel (`FixDecision`, `FinishDeps.FixPanel`, `NeedsYouViewModel.FinalFixPanel`) and its texts
+  and icon; the Settings toggle, its note and tick; `review:supervised`, `review:note`, `review:answered` and
+  `final-check:fix-waiting` words. A fix proposed and not confirmed yet (a run stopped in between, or an old Supervised
+  state) now reads as the run's own fix card ("Kodemancer is fixing it by itself", "Starting · first try"); the next run
+  confirms it by itself. Review picks the last delivered task (no acceptance wait comes first); an old acceptance wait reads
+  as tested and approved. Fixtures: `invoicer-review-supervised` became `invoicer-review-approved` (T04 APPROVED, Guided,
+  still with the file the person allowed, so M3-34's "Allowed by you" keeps a carrier); `invoicer-final-fix-waiting` became
+  `invoicer-final-fix-proposed`. Tests: Core runs that stopped at the acceptance or at the proposal now seed the same state
+  (`RunnerFixture.ToOldAcceptanceWait`, `UnconfirmFix`, an existing crash point), no hidden option; new tests read an old
+  settings file, an old acceptance wait (Core, Review), an unconfirmed fix, and the CLI's old value. Scenes: Review_Supervised
+  and Review_Note go, Review_Approved (dark, light; T04 opened from its card) and Review_AllowedByYou (its changes) replace
+  them; Finish_FixWaiting goes (the fix card stays covered by Finish_FixCard). Mockups README marks the Supervised frames void.
+  Left for M3-19: BLUEPRINT §4.1's Supervised row and the rulebook's final-fix line (03-delivery-flow-git) still name it.
+
 ## Decision Log
+
+- 2026-12-11 — **M3-37 Done** (gate at 7aeb10e, review approved after 2 rounds; ci/M3-37 and ci/M3-37b green on both OSes). Old states: an acceptance wait and a proposed-but-unconfirmed final fix read as stopped and Continue resolves them (TO CONFIRM WITH THE OWNER). Follow-ups: an external-edit park that resumes at APPROVED shows "Accept and deliver" (pre-existing; wording off for an edited file); BLUEPRINT §4.1 and the rulebook still mention Supervised (M3-19).
+
+- 2026-12-11 (M3-37, review F-02, orchestrator, TO CONFIRM WITH THE OWNER; owner direction "the app resolves it itself"):
+  two waits an earlier version or an interrupted run can leave no longer count as waiting for the person: a task Supervised
+  parked for acceptance (tested and approved) and a final fix proposed but not confirmed. Needs you never lists them, the
+  lane reads Stopped, and Continue starts the run that resolves them: the run integrates the accepted-by-nobody task (leaving
+  `accepted_sha` empty, so Review shows the work as added by itself) and confirms the proposed fix as the mode's own. The
+  words "your OK to deliver", "Run the proposed fix" and "Finish without the fix" went with their items; "Accept and deliver"
+  stays for other waits the engine resumes at APPROVED. `NeedsYouKind.Acceptance` stays only so old states load (an unknown
+  value would read as damaged). The CLI keeps `accept`, `confirm_final_fix` and `complete_with_failure`. Not chosen: keeping
+  the Needs you items (the pages would contradict them) or turning such a wait into a question.
+- 2026-12-11 (M3-37, review F-01): an old acceptance wait or an old weakened-checks wait whose task file was edited after
+  approval is never integrated or redone as it is (DLV-005): the run parks it as an external edit (resuming at APPROVED,
+  or at CHANGES_REQUESTED with the weakened finding for the redo), as it does for any other task.
+- 2026-12-11 (M3-37, executor): a settings file that still says `"supervised": true` reads as Guided with no warning in the
+  app (there is nothing left to act on) and no copy aside; the key goes on the next save. The CLI says it in one plain line
+  because the person typed the old value. The earlier entries that keep Supervised (2026-12-10 "Supervised moves to advanced
+  settings", the Simple first frames' "Supervised screens are drawn again under Advanced", M3-15's toggle and F-04, M3-12's
+  F-06 bar, M3-13's inset) are void; so is M3-34's note that "Allowed by you" rides on `review-supervised`: the capture is now
+  `review-allowed-by-you`, on the Guided `invoicer-review-approved` layer.
 
 - 2026-12-11 — **M3-36 Done** (gate at 78c188c, review approved after 2 rounds; ci/M3-36b green on both OSes incl. the Intake_Large scene that hung once in ci/M3-36 — root cause not found, repairs on open now guarded and off the UI thread). Owner decisions taken by the orchestrator (TO CONFIRM WITH THE OWNER): a damaged spending-limits file keeps every limit that still reads; a limit that cannot be recovered stops every model call with a plain line until it is set again; a damaged command list keeps the patterns that still read and never turns Full auto on until the lists are changed. Follow-ups: clear the commands `reset_after_damage` marker only from the Settings editor, not from "Always allow" during a run; a stuck task's "Plan the fix / Leave it" panel needs engine support and a mockup; check the PolicyCommandGate rebuilt-settings notice shows only behind Show details; `Partly()` reads the machine's global Git config in StateRepairTests (same follow-up as M3-38); Check again on a skipped catch-up starts a run that ends at the same stop (M3-39 replaces the same-file case).
 
@@ -2013,7 +2058,7 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-11 — **M3-38 Done** (gate at 07d0f77 after merging M3-35 and M3-33; review approved after 4 rounds plus a merge check; ci/M3-38h green on both OSes). Follow-ups: hosted test runs still sign via LibGit2Sharp GitIdentity.Resolve, which reads the machine's global config (point its global search path at a temp folder for test assemblies); FinishDeps.HostedCheck still reads identity through the system git (give it the shell's runner before a shell-level Check again test is added); git-program vs LibGit2Sharp read mismatch in unusual setups (consider a warning when UsesFallback); one shared overlay slot for all dialogs; codes on the Delivery LeftAsIs card shown without Show details (M3-13/M3-35).
 
 - 2026-12-11 (M3-36): the six questions, as built. Removed from the person: Accept anyway on weakened checks (in every
-  mode, Supervised included: accepted in review as groundwork for M3-37, which removes Supervised); the stronger-model choice on a stuck task (the app tries it once alone); a plan
+  mode; M3-37 then removed Supervised itself, so no mode keeps it); the stronger-model choice on a stuck task (the app tries it once alone); a plan
   with problems after one correction (one more round alone); a final check that could not run once; a project that moved
   on (brought in and checked again); a damaged feature state that Git can rebuild; damaged settings files. Still asked:
   (1) the plan; (2) something risky in Guided (unchanged); (3) could not finish: a task still stuck after the retry
@@ -2476,7 +2521,8 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   source in the engine; panels say what kind of thing waits and show the command, question or finding itself. No "See the
   change" for a protected file (the request carries no diff).
 - 2026-12-11 (M3-10): "Allow these 2 files" is "Go on without them" (continue with a note naming the files) plus "Change the
-  task": the engine has no scope grant. Weakened checks: "Send back with this note" is retry, "Accept anyway" is accept.
+  task": the engine has no scope grant. Weakened checks: "Send back with this note" is retry, "Accept anyway" is accept
+  (corrected: M3-36 removed "Accept anyway" in every mode, Supervised included, and M3-37 removed Supervised).
 - 2026-12-11 (M3-10): "Change the task" opens the task file in its editor (checked again before it runs); the BlockedEditTask
   sheet is left for M3-11, which shares it. "Set up your computer" stays M3-11's (disabled).
 - 2026-12-11 (M3-10): list order is paused work first, then the longest wait; a block has no wait time (none is recorded)

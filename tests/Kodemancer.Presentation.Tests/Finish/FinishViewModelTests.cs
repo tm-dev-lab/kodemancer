@@ -28,14 +28,8 @@ public sealed class FinishViewModelTests
         public Func<string, string, Result<HandoffState, PresentationError>> Check { get; set; } =
             (_, _) => new PresentationError("x", "no check in this test");
 
-        public List<string> FixPanels { get; } = [];
-
         public FinishViewModel Create(Kodemancer.Presentation.Session.IUiDispatcher dispatcher) =>
-            new(new FinishDeps(dispatcher, Time, Refusing ?? Clipboard, Launcher, _ => 15.00m, (root, spec) => Check(root, spec), spec =>
-            {
-                FixPanels.Add(spec);
-                return null;
-            }));
+            new(new FinishDeps(dispatcher, Time, Refusing ?? Clipboard, Launcher, _ => 15.00m, (root, spec) => Check(root, spec)));
     }
 
     private static async Task<FinishViewModel> Shown(Harness h, QueuedDispatcher ui, FixtureRepo repo, FinishPageKind page)
@@ -72,15 +66,14 @@ public sealed class FinishViewModelTests
     }
 
     [Fact]
-    public async Task Follow_FixWaiting_AsksForM3_10sPanel()
+    public async Task Follow_FixProposed_IsTheFixCard_NoPanelWaits_M3_37()
     {
-        using var repo = AppFixtures.FinalFixWaiting();
+        using var repo = AppFixtures.FinalFixProposed();
         using var ui = new QueuedDispatcher();
         var h = new Harness();
         using var vm = await Shown(h, ui, repo, FinishPageKind.FinalCheck);
 
-        Assert.Equal("final-check:fix-waiting", vm.FinalCheckWord);
-        Assert.Equal(["012"], h.FixPanels);
+        Assert.Equal("final-check:fix", vm.FinalCheckWord);
     }
 
     [Fact]

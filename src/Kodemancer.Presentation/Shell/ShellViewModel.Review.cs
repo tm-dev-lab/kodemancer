@@ -20,9 +20,8 @@ public sealed partial class ShellViewModel
     {
         // The catalog (for each model's lab) loads on first use, which the page makes off the UI thread.
         var labs = new Lazy<LabOf>(() => ReviewReader.Labs(Session.ProjectSessionOptions.DefaultCatalog()));
-        var review = new ReviewViewModel(new ReviewDeps(_services.Dispatcher, _services.Clipboard, _services.FileOpener, _services.ReviewAnswer,
+        var review = new ReviewViewModel(new ReviewDeps(_services.Dispatcher, _services.Clipboard, _services.FileOpener,
             _services.Time, model => labs.Value(model), () => Navigate(ShellPage.Board)));
-        review.AnswerSaved += () => StartWithIdentity(_runs.Kick); // M3-38 // accepted or sent back: the feature goes on, as after a raised limit (M3-28)
         review.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(ReviewViewModel.SceneWord) && Page == ShellPage.Review)

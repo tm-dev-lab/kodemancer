@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  M3-12: the Review page (main/Review; frame 3's Supervised bar in plain words; gap2/StatesA for empty, loading and error).
+  M3-12: the Review page (main/Review; gap2/StatesA for empty, loading and error;
+  M3-37: frame 3's Supervised bar left v1 with Supervised).
   The first frame is plain words (owner, "Simple first frames"): the crumb, the title, the badge, the verdict and the proof.
   Models, tries, findings, commits and commands are one click away (Show details), and so is the diff (Show the changes).
   Borders and panels carry no Narrator names (no automation peer): their texts are read in order.
@@ -135,43 +136,6 @@
                         </StackPanel>
                     </StackPanel>
                 </Grid>
-
-                <!-- Supervised (frame 3, in plain words): accept it, or send it back with a note (gap1/BlockedRetry's note). -->
-                <Border x:Name="SupervisedBar" Padding="14,12,14,12" CornerRadius="6" Background="{ThemeResource KmInfoSubtleBrush}"
-                        Visibility="{x:Bind local:Ui.SupervisedBar(ViewModel.Page, ViewModel.Answered), Mode=OneWay}">
-                    <StackPanel Spacing="10">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" VerticalAlignment="Center" TextWrapping="Wrap" Text="{x:Bind review:ReviewText.SupervisedLine}" />
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Ui.Hide(ViewModel.NoteOpen), Mode=OneWay}">
-                                <Button x:Name="RetryWithNoteButton" Style="{StaticResource KmButtonStyle}" Content="{x:Bind review:ReviewText.RetryWithNote}" Command="{x:Bind ViewModel.OpenNoteCommand}" />
-                                <Button x:Name="AcceptButton" Style="{StaticResource KmPrimaryButtonStyle}" Content="{x:Bind review:ReviewText.AcceptAndDeliver}" Command="{x:Bind ViewModel.AcceptCommand}" />
-                            </StackPanel>
-                        </Grid>
-                        <StackPanel x:Name="NoteBox" Spacing="8" Visibility="{x:Bind local:Ui.Show(ViewModel.NoteOpen), Mode=OneWay}">
-                            <TextBox x:Name="NoteInput" Header="{x:Bind review:ReviewText.NoteHeading}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
-                                     Text="{x:Bind ViewModel.NoteText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind review:ReviewText.NoteHint}" />
-                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                                <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind review:ReviewText.Cancel}" Command="{x:Bind ViewModel.CancelNoteCommand}" />
-                                <Button Style="{StaticResource KmPrimaryButtonStyle}" Content="{x:Bind review:ReviewText.SendBack}" Command="{x:Bind ViewModel.SendBackCommand}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-                <StackPanel x:Name="AnswerArea" Spacing="4" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.AnswerText), Mode=OneWay}">
-                    <TextBlock x:Name="AnswerLine" Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                               Text="{x:Bind ViewModel.AnswerText, Mode=OneWay}" />
-                    <StackPanel Spacing="4" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.AnswerProblem), Mode=OneWay}">
-                        <Button Style="{StaticResource KmSubtleButtonStyle}" Padding="0,2,4,2" Content="{x:Bind local:Ui.DetailsWord(ViewModel.CodesOpen), Mode=OneWay}"
-                                Command="{x:Bind ViewModel.ToggleCodesCommand}" />
-                        <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind local:Ui.Code(ViewModel.AnswerProblem), Mode=OneWay}"
-                                   Visibility="{x:Bind local:Ui.Show(ViewModel.CodesOpen), Mode=OneWay}" />
-                    </StackPanel>
-                </StackPanel>
 
                 <!-- The verdict (main/Review): a full-width band above both columns; the tries, reviewer and commits behind Show details. -->
                 <Border Style="{StaticResource KmCardStyle}" Padding="18,14,18,14">

@@ -9,7 +9,7 @@ using Kodemancer.Presentation.Tests.Board;
 namespace Kodemancer.Presentation.Tests.Settings;
 
 /// <summary>
-/// M3-15: the project's part of Settings: spending limits (none by default, owner 2026-12-10), Supervised, How features run
+/// M3-15: the project's part of Settings: spending limits (none by default, owner 2026-12-10), How features run
 /// (the project's consent) and Appearance; and follow-ups (a) and (b) of the raise.
 /// </summary>
 public sealed class SettingsViewModelTests : IDisposable
@@ -94,14 +94,19 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Supervised_Toggle_SavedAndTicks()
+    public async Task OldFileSayingSupervised_OpensAsGuided_LimitsShown_NoDamage_M3_37()
     {
+        var file = ProjectSettingsStore.FileFor(_h.Host, _h.Repo)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "{\n  \"task_limit_usd\": 3,\n  \"feature_limit_usd\": null,\n  \"supervised\": true\n}");
+
         var vm = await _h.OpenAsync();
 
-        vm.Supervised = true;
-
-        Assert.True(SavedSettings().Supervised);
-        Assert.Equal(1, vm.SupervisedSaveCount);
+        Assert.True(vm.IsGuided);
+        Assert.False(vm.ShowsLimitsNotice);
+        Assert.True(vm.CanEditProject);
+        Assert.Equal(ShellText.Usd(3m), vm.TaskLimitText);
+        Assert.Equal(new ProjectSettings(3m, null), SavedSettings());
     }
 
     [Fact]
@@ -255,15 +260,10 @@ public sealed class SettingsViewModelTests : IDisposable
         var vm = await _h.OpenAsync();
         Assert.True(vm.IsAutonomous);
 
-        Assert.False(vm.CanEditSupervised); // review F-04: the consent comes first, so Supervised is off with the reason
-        Assert.Equal(SettingsText.SupervisedWhileAutonomous, vm.SupervisedNote);
-
         vm.ChooseGuidedCommand.Execute(null);
 
         Assert.True(vm.IsGuided);
         Assert.Null(AutonomyConsents.ForProject(paths));
-        Assert.True(vm.CanEditSupervised);
-        Assert.Null(vm.SupervisedNote);
     }
 
     [Fact]

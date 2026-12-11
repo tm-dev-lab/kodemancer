@@ -266,11 +266,11 @@ public sealed class AutonomyConsentTests : IDisposable
     }
 
     [Fact]
-    public void FollowConsent_SupervisedOrUnreadableConsent_Unchanged()
+    public void FollowConsent_ExplicitAutonomousOrUnreadableConsent_Unchanged()
     {
         Assert.True(AutonomyConsents.Record(Paths, new AutonomyConsent(ConsentScope.Feature, "012", "Ana", Now, 15m)).IsSuccess);
-        var supervised = new DeliverySettings("012") { Autonomy = AutonomyMode.Supervised };
-        Assert.Same(supervised, AutonomyConsents.FollowConsent(Paths, supervised));
+        var autonomous = new DeliverySettings("012") { Autonomy = AutonomyMode.Autonomous, MaxUsd = 3m };
+        Assert.Same(autonomous, AutonomyConsents.FollowConsent(Paths, autonomous));
 
         File.WriteAllText(AutonomyConsents.FilePath(Paths), "not json");
         var guided = new DeliverySettings("012");

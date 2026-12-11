@@ -232,10 +232,8 @@ public sealed record NeedsYouSummary(NeedsYouTone Tone, string Text, int Count)
             NeedsYouKind.NeedsScope => NeedsYouText.NavFiles,
             NeedsYouKind.Question => NeedsYouText.NavQuestion,
             NeedsYouKind.ExternalEdit => "Files changed outside",
-            NeedsYouKind.Acceptance => "Accept and deliver",
             NeedsYouKind.Budget => NeedsYouText.NavLimit,
             NeedsYouKind.WeakenedChecks => NeedsYouText.NavChecks,
-            null when item.Code == RunnerCodes.FinalFixProposed => "Final fix",
             _ => NeedsYouText.NavStuck,
         };
         return what + " · " + feature;

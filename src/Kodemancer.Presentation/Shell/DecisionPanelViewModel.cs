@@ -355,8 +355,6 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
         "retry_higher_tier" => new(option.Id, NeedsYouText.TryStronger, true),
         "revise_task" => new(option.Id, NeedsYouText.ChangeTheTask, false),
         Core.Delivery.Runner.Unblock.AllowFilesId => new(option.Id, NeedsYouText.AllowFiles(0), false),
-        "confirm_final_fix" => new(option.Id, NeedsYouText.RunFinalFix, false), // DLV-095: a proposed final fix
-        "complete_with_failure" => new(option.Id, NeedsYouText.FinishWithFailure, false),
         _ => new(option.Id, NeedsYouText.GoOn, false),
     };
 

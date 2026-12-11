@@ -5,7 +5,7 @@ using Kodemancer.Hosting.Delivery;
 
 namespace Kodemancer.Hosting.Tests;
 
-/// <summary>M3-15: the project's spending limits and Supervised mode beside its command list; no limit by default (owner).</summary>
+/// <summary>M3-15: the project's spending limits beside its command list; no limit by default (owner). M3-37: Supervised left v1.</summary>
 public sealed class ProjectSettingsTests : IDisposable
 {
     private readonly HostingSandbox _box = new();
@@ -15,21 +15,21 @@ public sealed class ProjectSettingsTests : IDisposable
     private HostContext Host => _box.Context();
 
     [Fact]
-    public void Load_NoFile_IsNoLimitAndNotSupervised()
+    public void Load_NoFile_IsNoLimit()
     {
         var loaded = ProjectSettingsStore.Load(Host, _box.Repo);
 
         Assert.Equal((ProjectSettings.Default, (string?)null), (loaded.Value.Settings, loaded.Value.Hash));
-        Assert.Equal((null, null, false), (ProjectSettings.Default.TaskLimitUsd, ProjectSettings.Default.FeatureLimitUsd, ProjectSettings.Default.Supervised));
+        Assert.Equal((null, null), (ProjectSettings.Default.TaskLimitUsd, ProjectSettings.Default.FeatureLimitUsd));
     }
 
     [Fact]
     public void Save_ThenLoad_RoundTripsBesideTheCommandList()
     {
-        var saved = ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(3m, 15m, true), null);
+        var saved = ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(3m, 15m), null);
 
         var loaded = ProjectSettingsStore.Load(Host, _box.Repo).Value;
-        Assert.Equal(new ProjectSettings(3m, 15m, true), loaded.Settings);
+        Assert.Equal(new ProjectSettings(3m, 15m), loaded.Settings);
         Assert.Equal(saved.Value, loaded.Hash);
         var file = ProjectSettingsStore.FileFor(Host, _box.Repo)!;
         Assert.Equal(Path.GetDirectoryName(ProjectPolicy.FileFor(Host, _box.Repo)), Path.GetDirectoryName(file));
@@ -39,10 +39,10 @@ public sealed class ProjectSettingsTests : IDisposable
     [Fact]
     public void Save_FileChangedSinceLoad_RefusedWithCode()
     {
-        var first = ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, 10m, false), null).Value;
-        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, 12m, false), first).IsSuccess);
+        var first = ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, 10m), null).Value;
+        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, 12m), first).IsSuccess);
 
-        var stale = ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, 20m, false), first);
+        var stale = ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, 20m), first);
 
         Assert.Equal(ProjectSettingsStore.Changed, stale.Error.Code);
         Assert.Equal(12m, ProjectSettingsStore.Load(Host, _box.Repo).Value.Settings.FeatureLimitUsd);
@@ -53,7 +53,7 @@ public sealed class ProjectSettingsTests : IDisposable
     [InlineData(-1.0)]
     public void Save_LimitNotAboveZero_Refused(double limit)
     {
-        var saved = ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings((decimal)limit, null, false), null);
+        var saved = ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings((decimal)limit, null), null);
 
         Assert.Equal(ProjectSettingsStore.LimitInvalid, saved.Error.Code);
         Assert.False(File.Exists(ProjectSettingsStore.FileFor(Host, _box.Repo)));
@@ -81,7 +81,7 @@ public sealed class ProjectSettingsTests : IDisposable
     [InlineData(10.0, 15.0, 10.0)]
     public void Apply_FeatureLimit_TheSmallerOfTheRunsCapAndSettings(double? run, double? limit, double? expected)
     {
-        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, (decimal?)limit, false), null).IsSuccess);
+        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, (decimal?)limit), null).IsSuccess);
 
         var applied = ProjectSettingsStore.Apply(Host, _box.Repo, new DeliverySettings("012") { MaxUsd = (decimal?)run }).Value;
 
@@ -89,23 +89,45 @@ public sealed class ProjectSettingsTests : IDisposable
     }
 
     [Fact]
-    public void Apply_TaskLimitAndSupervised_ReachTheRunnerOptions()
+    public void Apply_TaskLimit_ReachesTheRunnerOptions()
     {
-        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(3m, null, true), null).IsSuccess);
+        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(3m, null), null).IsSuccess);
 
         var applied = ProjectSettingsStore.Apply(Host, _box.Repo, new DeliverySettings("012")).Value;
         var options = DeliveryComposer.Options(applied, Host);
 
-        Assert.Equal((3m, (decimal?)null, AutonomyMode.Supervised), (applied.TaskMaxUsd!.Value, applied.MaxUsd, applied.Autonomy!.Value));
+        Assert.Equal((3m, (decimal?)null, (AutonomyMode?)null), (applied.TaskMaxUsd!.Value, applied.MaxUsd, applied.Autonomy));
         Assert.Equal(3m, options.TaskBudget!.MaxUsd);
         Assert.Null(options.SpecBudget);
-        Assert.Equal(AutonomyMode.Supervised, options.Mode);
+        Assert.Equal(AutonomyMode.Guided, options.Mode);
+    }
+
+    [Fact]
+    public void Load_OldFileSayingSupervised_ReadsAsGuided_KeepsTheLimits_AndTheKeyGoesOnSave_M3_37()
+    {
+        // A settings file written before Supervised left v1: no error, no data lost, nothing copied aside; the run is Guided.
+        var file = ProjectSettingsStore.FileFor(Host, _box.Repo)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "{\n  \"task_limit_usd\": 3,\n  \"feature_limit_usd\": 15,\n  \"supervised\": true\n}");
+
+        var loaded = ProjectSettingsStore.Load(Host, _box.Repo);
+        var applied = ProjectSettingsStore.Apply(Host, _box.Repo, new DeliverySettings("012")).Value;
+
+        Assert.Equal(new ProjectSettings(3m, 15m), loaded.Value.Settings);
+        Assert.True(ProjectSettingsStore.Parses(File.ReadAllBytes(file))); // never taken for a damaged file (M3-36's repair)
+        Assert.Equal(AutonomyMode.Guided, DeliveryComposer.Options(applied, Host).Mode);
+        Assert.Null(applied.Autonomy);
+        Assert.Equal([file], Directory.GetFiles(Path.GetDirectoryName(file)!, Path.GetFileName(file) + "*"));
+
+        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, loaded.Value.Settings with { TaskLimitUsd = 4m }, loaded.Value.Hash).IsSuccess);
+        Assert.DoesNotContain("supervised", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.Equal(new ProjectSettings(4m, 15m), ProjectSettingsStore.Load(Host, _box.Repo).Value.Settings);
     }
 
     [Fact]
     public void Apply_ARunThatNamedItsMode_KeepsIt()
     {
-        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, null, true), null).IsSuccess);
+        Assert.True(ProjectSettingsStore.Save(Host, _box.Repo, new ProjectSettings(null, null), null).IsSuccess);
 
         var applied = ProjectSettingsStore.Apply(Host, _box.Repo, new DeliverySettings("012") { Autonomy = AutonomyMode.Autonomous }).Value;
 

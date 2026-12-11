@@ -57,7 +57,6 @@ public sealed record ReviewPage(
     string SameCommit,
     string Tries,
     string Cost, // empty when the spend could not be read: the cost is not shown
-    bool Supervised,
     string? CopyableCommit)
 {
     public bool HasFixed => Fixed.Count > 0;
@@ -82,7 +81,6 @@ public static class ReviewDisplay
         var badge = facts.Stage switch
         {
             ReviewStage.Delivered => byItself ? ReviewText.AddedByItself : ReviewText.AddedAfterYou,
-            ReviewStage.WaitingForYou => ReviewText.WaitsForYou,
             ReviewStage.Approved => ReviewText.BeingAdded,
             _ => string.Empty,
         };
@@ -110,7 +108,6 @@ public static class ReviewDisplay
             facts.Stage switch
             {
                 ReviewStage.Delivered => ReviewText.ProvenDelivered,
-                ReviewStage.WaitingForYou => ReviewText.ProvenWaiting,
                 _ => ReviewText.Proven,
             },
             facts.Criteria.Select(c => new ProvenItem(c.Text, c.Met ? c.Evidence ?? string.Empty : ReviewText.CheckedByHand, c.Met)).ToList(),
@@ -122,7 +119,6 @@ public static class ReviewDisplay
             tested is not null && tested == reviewed ? ReviewText.SameCommit : string.Empty,
             ReviewText.Tries(tries),
             facts.Usd is { } usd ? Shell.ShellText.Usd(usd) : string.Empty,
-            facts.Stage == ReviewStage.WaitingForYou,
             facts.Commit ?? reviewed);
     }
 

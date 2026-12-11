@@ -66,6 +66,11 @@ public enum NeedsYouKind
     Question,
     PendingApproval,
     ExternalEdit,
+
+    /// <summary>
+    /// Supervised's wait before integration. M3-37: no longer raised (Supervised left v1); kept so states written before still
+    /// load, and a run accepts such a task as Guided would have (it was tested and approved).
+    /// </summary>
     Acceptance,
 
     /// <summary>The task or spec budget cap is reached (BLUEPRINT §4.1).</summary>
@@ -184,7 +189,7 @@ public enum FinalCriterionStatus
 /// <summary>M3-13: one global criterion as judged: its reference (<c>G1</c>), its text, the verdict and the reviewer's evidence or reason (redacted).</summary>
 public sealed record FinalCriterion(string Ref, string Text, FinalCriterionStatus Status, string? Evidence);
 
-/// <summary>M2-26 (O5 b): the human (<c>confirm_final_fix</c>) or the mode, which confirms the fix itself in every mode except Supervised (M2-30).</summary>
+/// <summary>M2-26 (O5 b): the human (<c>confirm_final_fix</c>) or the mode, which confirms the fix itself (M2-26; M3-37 removed Supervised, which left it to the human).</summary>
 public enum FinalFixConfirmedBy
 {
     Human,
@@ -278,7 +283,7 @@ public sealed record TaskState
     /// <summary>Where a NEEDS_YOU task resumes once the human answers.</summary>
     public DeliveryTaskStatus? ResumeStatus { get; init; }
 
-    /// <summary>The reviewed SHA the human accepted (Supervised, weakened checks); integration does not wait twice for it.</summary>
+    /// <summary>The reviewed SHA the human accepted (an acceptance wait written before M3-37); kept so the review says who added it.</summary>
     public string? AcceptedSha { get; init; }
 
     /// <summary>Decision Log M1 Q2: the host setup a waiting task asked for; <c>setup-done</c> runs its verify command.</summary>

@@ -149,18 +149,6 @@ public sealed class SelfResolveTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_Supervised_NoAutomaticRetry()
-    {
-        _fx.Reviewer.Default = _fx.Reviewer.Reject;
-
-        var report = await Run(new RunnerOptions { Mode = AutonomyMode.Supervised });
-
-        Assert.Equal(RunEnd.Blocked, report.End);
-        Assert.Equal(3, _fx.Executor.Calls.Count);
-        Assert.False(_fx.TaskState("T1").AutoRetried);
-    }
-
-    [Fact]
     public async Task Run_GuidedWeakenedChecks_RejectedAndRedone_NeverAskedNorIntegratedWeakened()
     {
         _fx.Reviewer.Script.Enqueue(FakeReviewer.ApproveWeakened);
@@ -199,5 +187,30 @@ public sealed class SelfResolveTests : IDisposable
         Assert.Equal(RunEnd.Completed, report.End);
         Assert.Equal("WC-1", Assert.Single(_fx.Executor.Calls.Single().Request.Brief.OpenFindings).Id);
         Assert.Equal(FindingStatus.Resolved, _fx.TaskState("T1").Findings.Single().Status);
+    }
+
+    [Fact]
+    public async Task Run_OldWeakenedChecksWait_TaskFileEditedAfterApproval_ParksAsExternalEdit_M3_37()
+    {
+        // DLV-005 (M3-37 F-01): the redo never runs an edited task file; it waits for the approval, finding kept.
+        _fx.SetState(new TaskState
+        {
+            TaskId = "T1",
+            ApprovalHash = "aaaa",
+            Status = DeliveryTaskStatus.NeedsYou,
+            ResumeStatus = DeliveryTaskStatus.Approved,
+            ReviewedSha = new string('a', 40),
+            NeedsYou = [new NeedsYouRecord(NeedsYouKind.WeakenedChecks, "weakened_checks: weaker", DateTimeOffset.UnixEpoch)],
+        });
+
+        var report = await Run();
+
+        Assert.Equal((RunEnd.NeedsYou, DeliveryCodes.ExternalEdit), (report.End, report.Code));
+        Assert.Empty(_fx.Executor.Calls);
+        Assert.Null(_fx.IntegrationCommit("T1"));
+        var t = _fx.TaskState("T1");
+        Assert.Equal((DeliveryTaskStatus.NeedsYou, DeliveryTaskStatus.ChangesRequested), (t.Status, t.ResumeStatus));
+        Assert.Equal(NeedsYouKind.ExternalEdit, t.NeedsYou[^1].Kind);
+        Assert.Equal("WC-1", Assert.Single(t.Findings).Id);
     }
 }

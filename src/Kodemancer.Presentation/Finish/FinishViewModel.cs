@@ -30,9 +30,8 @@ public delegate Result<HandoffState, PresentationError> CheckHandoff(string root
 
 /// <summary>What the pages use from outside, so tests swap each for a fake.</summary>
 /// <param name="CapUsd">The project's run cap now (the snapshot's and the hosted run's source, M3-28).</param>
-/// <param name="FixPanel">M3-10's panel for the feature's proposed final fix (the same Needs-you item and Hosting options; null when none waits).</param>
 public sealed record FinishDeps(IUiDispatcher Dispatcher, TimeProvider Time, IClipboard Clipboard, ILauncher Launcher,
-    Func<string, decimal?> CapUsd, CheckHandoff CheckHandoff, Func<string, DecisionPanelViewModel?> FixPanel)
+    Func<string, decimal?> CapUsd, CheckHandoff CheckHandoff)
 {
     /// <summary>The app's Check again: the hand-off once more, under the feature's run lock (DLV-001: never forced).</summary>
     public static Result<HandoffState, PresentationError> HostedCheck(string root, string specId)
@@ -89,11 +88,6 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
     [NotifyPropertyChangedFor(nameof(ReportWord), nameof(HasReport))]
     public partial ReportPage? Report { get; private set; }
 
-    /// <summary>M3-10's final-fix panel, in the Supervised inset (frame 7): the same item Needs you shows, never a second flow.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FinalCheckWord))]
-    public partial DecisionPanelViewModel? FixDecision { get; private set; }
-
     /// <summary>"Next in line: … has started." under the report; empty when nothing started after it.</summary>
     [ObservableProperty]
     public partial string NextInLine { get; private set; } = string.Empty;
@@ -119,7 +113,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
     public event Action? ProofMoment;
 
     /// <summary>The harness's words (not shown): <c>final-check:not-yet</c>, <c>:rerunning</c>, <c>:all-met</c>, <c>:fix</c>,
-    /// <c>:fix-waiting</c>, <c>:still-not-met</c>, <c>:declined</c>, <c>:not-run</c>, <c>:none</c>, <c>:loading</c>, <c>:failed</c>, <c>:empty</c>.</summary>
+    /// <c>:still-not-met</c>, <c>:declined</c>, <c>:not-run</c>, <c>:none</c>, <c>:loading</c>, <c>:failed</c>, <c>:empty</c>.</summary>
     public string FinalCheckWord => "final-check:" + (Common() ?? FinalCheck?.Stage switch
     {
         FinalCheckStage.NotYet => "not-yet",
@@ -128,7 +122,6 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         FinalCheckStage.Declined => "declined",
         FinalCheckStage.NotRun => "not-run",
         FinalCheckStage.None => "none",
-        _ when FinalCheck?.Fix is { Waiting: true } => "fix-waiting",
         _ when FinalCheck?.Fix is not null => "fix",
         _ => "all-met",
     });
@@ -177,7 +170,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         {
             SpecId = null;
             _facts = null;
-            (FinalCheck, Delivery, Report, FixDecision, State) = (null, null, null, null, FinishState.Empty);
+            (FinalCheck, Delivery, Report, State) = (null, null, null, FinishState.Empty);
             return;
         }
         var key = Key(snapshot, target);
@@ -262,7 +255,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
     {
         if (!read.TryGetValue(out var facts))
         {
-            (_facts, FinalCheck, Delivery, Report, FixDecision, Problem, State) = (null, null, null, null, null, read.Error, FinishState.Failed);
+            (_facts, FinalCheck, Delivery, Report, Problem, State) = (null, null, null, null, read.Error, FinishState.Failed);
             return;
         }
         Problem = null;
@@ -279,7 +272,6 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         FinalCheck = FinalCheckDisplay.Page(facts, _rerun);
         Delivery = DeliveryDisplay.Page(facts, now);
         Report = ReportDisplay.Page(facts, now);
-        FixDecision = FinalCheck.Fix is { Waiting: true } ? FixDecision ?? _deps.FixPanel(facts.SpecId) : null;
         State = FinishState.Content;
         AskForIdentityIfWaiting(); // M3-38 (G1)
         if (before is not null && before.SpecId == facts.SpecId && before.Handoff?.IsDelivered != true && facts.Handoff?.IsDelivered == true)
@@ -315,7 +307,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         _generation++;
         StopSkeleton();
         (Root, SpecId, _facts, _pinned, _key, _rerun) = (null, null, null, null, null, RerunProgress.None);
-        (FinalCheck, Delivery, Report, FixDecision, Problem, State, NextInLine) = (null, null, null, null, null, FinishState.Empty, string.Empty);
+        (FinalCheck, Delivery, Report, Problem, State, NextInLine) = (null, null, null, null, FinishState.Empty, string.Empty);
         ResetActions();
     }
 

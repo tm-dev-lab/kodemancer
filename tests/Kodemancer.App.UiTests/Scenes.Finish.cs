@@ -35,14 +35,6 @@ public sealed partial class Scenes
         Run("final-check", "fix", new Launch(theme, 1440, 900), "final-check:fix", world => Finish(world, theme, "invoicer-final-fix"),
             OpenFinalCheck, before: "board:content");
 
-    /// <summary>Frame 7, Supervised: the proposed fix waits for the person, in M3-10's own panel (Run the fix, Finish with failure).</summary>
-    [Theory]
-    [InlineData("dark")]
-    [InlineData("light")]
-    public void Finish_FixWaiting(string theme) =>
-        Run("final-check", "fix-waiting", new Launch(theme, 1440, 900), "final-check:fix-waiting", world => Finish(world, theme, "invoicer-final-fix-waiting"),
-            OpenFinalCheck, before: "board:content");
-
     /// <summary>gap2/StatesB: the fix did not meet the goal either; Kodemancer stopped and main was not changed (held).</summary>
     [Theory]
     [InlineData("dark")]

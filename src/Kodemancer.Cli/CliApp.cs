@@ -21,7 +21,7 @@ public static class CliApp
           kodemancer catalog refresh [--accept-smaller]
           kodemancer key set <connection> | key list | key remove <connection>   [--config <file>]
           kodemancer plan <spec> ["<request>"] --repo <path> [--answer <question>=<option>]... [--decide] [--restart] [--plan-review]
-                          [--autonomy guided|supervised|autonomous] [--max-usd N] [--config <file>]
+                          [--autonomy guided|autonomous] [--max-usd N] [--config <file>]
           kodemancer approve <spec> --repo <path>
           kodemancer deliver <spec> --repo <path> [--autonomy ...] [--mode ...] [--max-usd N] [--final-verification] [--config <file>]
           kodemancer status <spec> --repo <path> | report <spec> --repo <path> | receipt <spec> <task> --repo <path>
@@ -56,7 +56,7 @@ public static class CliApp
         `plan`). `approve` commits the plan to kodemancer/<spec> and records each task file's hash. `deliver` reconciles
         with Git, then runs the tasks one at a time; running it again resumes. `status` lists each waiting task's
         options; `unblock` applies one (`confirm_final_fix`/`complete_with_failure` answer a proposed final-fix task);
-        `accept` = `unblock --option accept` (Supervised). A final check that fails or cannot run never moves your
+        `accept` = `unblock --option accept` (a delivery waiting for your OK). A final check that fails or cannot run never moves your
         branch: the work stays on kodemancer/<spec> and `deliver` prints the command to bring it in by hand. `receipt` and `report` read the committed receipts, the state
         and the spend log. --plan-review and --final-verification are off by default. Session logs per task:
         .kodemancer/logs/<spec>/<task>/ (git-ignored, secrets redacted).
@@ -72,6 +72,8 @@ public static class CliApp
             host.Err.WriteLine("Run `kodemancer --help` for usage.");
             return ExitCodes.Usage;
         }
+        foreach (var warning in cli.Warnings)
+            host.Err.WriteLine("warning: " + warning);
         try
         {
             return cli.Command switch

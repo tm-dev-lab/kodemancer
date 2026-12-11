@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  M3-13: the Final check page (main/FinalCheck; frame 7's table, fix-card details and Supervised inset behind Show details;
+  M3-13: the Final check page (main/FinalCheck; frame 7's table, fix-card details behind Show details;
   gap2/StatesB's column 7 for not yet, running every test again, and the second failure). Plain words first: what you asked for,
-  each goal with its evidence or the reason it is not met, whether every test passed again. The fix card when a goal is not met;
-  in Supervised mode the fix waits for you in M3-10's own panel (the same Needs-you item and options, never a second flow).
+  each goal with its evidence or the reason it is not met, whether every test passed again. The fix card when a goal is not met
+  (M3-37: the Supervised inset, where the fix waited for you, left v1).
   Borders and panels carry no Narrator names (no automation peer): their texts are read in order.
 -->
 <UserControl
@@ -202,7 +202,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Right: the fix task, the Supervised inset, or how the check ended. -->
+                    <!-- Right: the fix task, or how the check ended. -->
                     <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Top">
                         <Border x:Name="FixCard" Style="{StaticResource KmCardStyle}" Padding="18,16,18,14" Visibility="{x:Bind local:Ui.FixShown(ViewModel.FinalCheck), Mode=OneWay}">
                             <StackPanel Spacing="12">
@@ -212,9 +212,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <FontIcon Style="{StaticResource KmIconStyle}" FontSize="15" Glyph="&#xE72C;" Foreground="{ThemeResource KmBrandBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
-                                              AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind local:Ui.FixRunning(ViewModel.FinalCheck), Mode=OneWay}" />
-                                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="15" Glyph="&#xE7BA;" Foreground="{ThemeResource KmWarningBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
-                                              AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind local:Ui.FixWaiting(ViewModel.FinalCheck), Mode=OneWay}" />
+                                              AutomationProperties.AccessibilityView="Raw" />
                                     <StackPanel Grid.Column="1" Spacing="4">
                                         <TextBlock x:Name="FixTitle" Style="{StaticResource KmSectionTitleStyle}" FontSize="15" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2"
                                                    AutomationProperties.LiveSetting="Polite" Text="{x:Bind ViewModel.FinalCheck.Fix.Title, Mode=OneWay}" />
@@ -231,14 +229,6 @@
                                         <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.FinalCheck.Fix.DoneWhen, Mode=OneWay}" />
                                     </StackPanel>
                                 </Border>
-                                <!-- Frame 7's Supervised inset: the fix waits for you; M3-10's panel answers it. -->
-                                <Border x:Name="SupervisedInset" Padding="14,12,14,12" CornerRadius="6" Background="{ThemeResource KmInfoSubtleBrush}"
-                                        Visibility="{x:Bind local:Ui.FixWaiting(ViewModel.FinalCheck), Mode=OneWay}">
-                                    <StackPanel Spacing="8">
-                                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind finish:FinishText.SupervisedInset}" />
-                                        <ContentControl x:Name="FixDecisionSlot" HorizontalContentAlignment="Stretch" IsTabStop="False" />
-                                    </StackPanel>
-                                </Border>
                                 <Grid ColumnSpacing="10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
@@ -253,8 +243,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Button x:Name="WatchButton" Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.GoToBoardCommand}" AutomationProperties.Name="{x:Bind finish:FinishText.WatchOnBoard}"
-                                            Visibility="{x:Bind local:Ui.FixRunning(ViewModel.FinalCheck), Mode=OneWay}">
+                                    <Button x:Name="WatchButton" Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.GoToBoardCommand}" AutomationProperties.Name="{x:Bind finish:FinishText.WatchOnBoard}">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xF0E2;" />
                                             <TextBlock Text="{x:Bind finish:FinishText.WatchOnBoard}" />

@@ -294,20 +294,39 @@ public sealed class DeliveryRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_Supervised_WaitsBeforeIntegrationAndAcceptIntegrates()
+    public async Task Run_OldAcceptanceWait_TaskFileEditedAfterApproval_ParksAsExternalEdit_NeverIntegrated_M3_37()
     {
-        var supervised = new RunnerOptions { Mode = AutonomyMode.Supervised };
+        // DLV-005 (M3-37 F-01): an old acceptance wait whose task file changed after approval is not integrated.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run(new RunnerOptions { CrashPoint = RunnerFixture.CrashOnceAt(RunnerCrashPoints.AfterReviewPersisted) },
+            RunnerFixture.Task(T1)));
+        _fx.ToOldAcceptanceWait("T1");
 
-        var first = await Run(supervised, RunnerFixture.Task(T1));
+        var report = await Run(null, RunnerFixture.Task(T1, "edited"));
 
-        Assert.Equal(RunnerCodes.Acceptance, first.Code);
+        Assert.Equal((RunEnd.NeedsYou, DeliveryCodes.ExternalEdit), (report.End, report.Code));
         Assert.Null(_fx.IntegrationCommit("T1"));
-        Assert.True(_fx.Runner().Unblock(RunnerFixture.Spec, T1, "accept", null).IsSuccess);
-        var second = await Run(supervised, RunnerFixture.Task(T1));
+        var t = _fx.TaskState("T1");
+        Assert.Equal((DeliveryTaskStatus.NeedsYou, DeliveryTaskStatus.Approved), (t.Status, t.ResumeStatus));
+        Assert.Equal(NeedsYouKind.ExternalEdit, t.NeedsYou[^1].Kind);
+    }
 
-        Assert.Equal(RunEnd.Completed, second.End);
+    [Fact]
+    public async Task Run_OldSupervisedAcceptanceWait_IntegratedAsGuidedWould_M3_37()
+    {
+        // A state Supervised wrote before it left v1: the task was tested and approved and waits for an acceptance no screen asks
+        // for any more. The run accepts it itself and integrates it, without trying or reviewing it again.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run(new RunnerOptions { CrashPoint = RunnerFixture.CrashOnceAt(RunnerCrashPoints.AfterReviewPersisted) },
+            RunnerFixture.Task(T1)));
+        _fx.ToOldAcceptanceWait("T1");
+
+        var report = await Run(null, RunnerFixture.Task(T1));
+
+        Assert.Equal(RunEnd.Completed, report.End);
         Assert.NotNull(_fx.IntegrationCommit("T1"));
         Assert.Single(_fx.Reviewer.Calls);
+        Assert.Single(_fx.Executor.Calls);
+        var t = _fx.TaskState("T1");
+        Assert.Equal((DeliveryTaskStatus.Done, (string?)null), (t.Status, t.AcceptedSha));
     }
 
     [Fact]

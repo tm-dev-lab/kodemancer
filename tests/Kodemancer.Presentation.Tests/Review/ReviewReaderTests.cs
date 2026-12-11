@@ -28,7 +28,6 @@ public sealed class ReviewReaderTests
         Assert.Equal("a test measured 61 MB at most", facts.Criteria[1].Evidence);
         Assert.Equal(facts.TestedSha, facts.ReviewedSha);
         Assert.Equal(1.71m, facts.Usd);
-        Assert.Empty(facts.Options);
     }
 
     [Fact]
@@ -60,16 +59,15 @@ public sealed class ReviewReaderTests
     }
 
     [Fact]
-    public void Read_AcceptanceWait_IsWaitingForYou_WithAcceptAndRetry_AndItsBranchDiff()
+    public void Read_Approved_IsApproved_WithItsBranchDiff()
     {
-        using var repo = AppFixtures.ReviewSupervised();
+        using var repo = AppFixtures.ReviewApproved();
 
         var facts = Facts(repo, T04);
         var diff = ReviewReader.ReadDiff(repo.Root, facts);
 
-        Assert.Equal(ReviewStage.WaitingForYou, facts.Stage);
+        Assert.Equal(ReviewStage.Approved, facts.Stage);
         Assert.Null(facts.Commit);
-        Assert.Equal(["accept", "retry"], facts.Options.Select(o => o.Id));
         Assert.Equal("the button links to /invoices/export, a test checks the request", facts.Criteria[0].Evidence);
         Assert.Equal(["web/src/InvoiceList.tsx", "web/src/strings.ts"], diff.Value.Files.Select(f => f.Path)); // the Export diff stays first
         Assert.Equal((7, 1), (diff.Value.Added, diff.Value.Deleted));
@@ -77,10 +75,26 @@ public sealed class ReviewReaderTests
     }
 
     [Fact]
+    public void Read_OldSupervisedAcceptanceWait_ReadsAsApproved_M3_37()
+    {
+        // A state written by Supervised (which left v1): the task waits for an acceptance no screen asks for any more. It reads
+        // as tested and approved; the next run adds it by itself.
+        using var repo = AppFixtures.ReviewApproved();
+        var state = File.ReadAllText(Path.Combine(repo.Root, ".kodemancer", "state", "012.json"));
+        var old = state.Replace("\"status\": \"APPROVED\",", "\"status\": \"NEEDS_YOU\", \"resume_status\": \"APPROVED\", \"needs_you\": [ { \"kind\": \"ACCEPTANCE\", \"detail\": \"Supervised: the delivery waits for the human\", \"at\": \"2026-12-10T14:31:00+00:00\" } ],", StringComparison.Ordinal);
+        Assert.NotEqual(state, old);
+        repo.Write(".kodemancer/state/012.json", old);
+
+        var facts = Facts(repo, T04);
+
+        Assert.Equal((ReviewStage.Approved, DeliveryTaskStatus.NeedsYou), (facts.Stage, facts.State.Status));
+    }
+
+    [Fact]
     public void Fixture_ReviewedShaIsTheTaskBranchTip()
     {
         // The state names a SHA the fixture's commits produce; a change to a layer must update it, or the scene reads nothing.
-        using var repo = AppFixtures.ReviewSupervised();
+        using var repo = AppFixtures.ReviewApproved();
         using var git = new Repository(repo.Root);
 
         Assert.Equal(git.Refs["refs/heads/kodemancer-task/012/T04"].TargetIdentifier, Facts(repo, T04).ReviewedSha);
@@ -105,14 +119,14 @@ public sealed class ReviewReaderTests
     }
 
     [Fact]
-    public void Pick_PrefersTheAcceptanceWait_ElseTheLastDelivered()
+    public void Pick_TheLastDelivered()
     {
         using var review = AppFixtures.Review();
-        using var supervised = AppFixtures.ReviewSupervised();
+        using var approved = AppFixtures.ReviewApproved();
         using var bare = AppFixtures.Base();
 
         Assert.Equal(T03, ReviewReader.Pick(AppFixtures.Read(review, AppFixtures.Options(lockAlive: false))));
-        Assert.Equal(T04, ReviewReader.Pick(AppFixtures.Read(supervised, AppFixtures.Options(lockAlive: false))));
+        Assert.Equal(T03, ReviewReader.Pick(AppFixtures.Read(approved, AppFixtures.Options(lockAlive: false)))); // M3-37: no acceptance wait comes first
         Assert.Null(ReviewReader.Pick(AppFixtures.Read(bare)));
     }
 
