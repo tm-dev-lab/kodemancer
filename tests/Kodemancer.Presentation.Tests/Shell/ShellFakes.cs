@@ -116,7 +116,10 @@ internal sealed class ShellHarness : IDisposable
     {
         DataDir = Directory.CreateTempSubdirectory("km-shell-").FullName;
         Connections = new FakeConnections(connections);
-        Services = new ShellServices(new InlineDispatcher(), Picker, Clipboard, Launcher, Connections, Runner, Time, DataDir, Feed);
+        Services = new ShellServices(new InlineDispatcher(), Picker, Clipboard, Launcher, Connections, Runner, Time, DataDir, Feed)
+        {
+            SpendFeeds = (root, time) => new LiveSpendFeed(root, Watch, time) { Background = work => work() }, // M3-09: the manual watch, never the file system's; reads inline (LiveCostTests has the thread-pool case)
+        };
     }
 
     public string DataDir { get; }

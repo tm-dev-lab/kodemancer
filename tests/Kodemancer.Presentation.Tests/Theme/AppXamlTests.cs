@@ -32,6 +32,7 @@ public sealed partial class AppXamlTests
         ["LaneView.xaml"] = typeof(BoardHostViewModel),
         ["BoardListsView.xaml"] = typeof(BoardHostViewModel),
         ["CardView.xaml"] = typeof(CardViewModel),
+        ["SpendDetailsView.xaml"] = typeof(LaneViewModel),
         ["AutonomyConsentDialog.xaml"] = typeof(AutonomyConsentViewModel),
         ["ConversationView.xaml"] = typeof(ConversationViewModel),
         ["NewFeaturePanel.xaml"] = typeof(NewFeatureViewModel),
@@ -74,6 +75,7 @@ public sealed partial class AppXamlTests
         ["RunText"] = typeof(RunText),
         ["NeedsYouText"] = typeof(NeedsYouText),
         ["ReviewText"] = typeof(ReviewText),
+        ["SpendText"] = typeof(SpendText),
     };
 
     [Fact]

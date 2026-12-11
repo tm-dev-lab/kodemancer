@@ -27,6 +27,12 @@ internal static class AppFixtures
         FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-live"), Layer("invoicer-autonomous"), Layer("invoicer-spend-80"));
 
     /// <summary>
+    /// M3-09: frame 2's running 012 with its spend log ($4.68: claude-opus-4-5, gpt-5 and the unpriced local qwen3-coder at
+    /// $0) ending in a line cut by a crash, and the price records that say qwen3-coder has no price.
+    /// </summary>
+    public static FixtureRepo LiveCost() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-live"), Layer("invoicer-live-cost"));
+
+    /// <summary>
     /// M3-24 UI part B (gap3/Parked): 012 stopped at its $15.00 limit (T03 waits on the budget, $15.02 spent), and 011, with its own
     /// consent ($10.00), runs next (its lock names PID 4242).
     /// </summary>

@@ -71,6 +71,9 @@ public sealed record LaneView(
     /// hosts; the app shows it as such and never starts a second run (M2-29).
     /// </summary>
     public bool RunElsewhere { get; init; }
+
+    /// <summary>M3-09: the lane's models with no price (M3-27); their spend shows as $0, said plainly on the lane.</summary>
+    public IReadOnlyList<UnpricedModel> Unpriced { get; init; } = [];
 }
 
 /// <summary>One task on the lane.</summary>

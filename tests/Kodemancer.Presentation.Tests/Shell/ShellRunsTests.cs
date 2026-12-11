@@ -35,6 +35,7 @@ public sealed partial class ShellRunsTests : IAsyncLifetime, IDisposable
         var services = new ShellServices(_ui, new FakePicker(), new FakeClipboard(), new FakeLauncher(), new FakeConnections(1),
             new RecordingRunner(), TimeProvider.System, _data, Feed)
         {
+            SpendFeeds = (root, time) => new LiveSpendFeed(root, _watch, time) { Background = work => work() }, // M3-09: the manual watch, not the file system's; reads inline
             Runs = host,
             Sessions = sessions ?? ((root, options) => new ProjectSession(root, options)),
             Planner = planner ?? NoPlanner.Instance,

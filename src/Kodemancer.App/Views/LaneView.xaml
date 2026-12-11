@@ -162,6 +162,8 @@
                             <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.RunNote), Mode=OneWay}"
                                        Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.RunNote), Mode=OneWay}" />
                         </StackPanel>
+                        <!-- M3-09: a model with no price (always), tokens per model behind Show details (SpendDetailsView). -->
+                        <StackPanel x:Name="SpendDetailsSlot" />
                         <!-- Guided could not be saved (no frame): plain words, the code beside. -->
                         <StackPanel Orientation="Horizontal" Spacing="10" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.ModeProblem), Mode=OneWay}">
                             <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}" TextWrapping="Wrap"

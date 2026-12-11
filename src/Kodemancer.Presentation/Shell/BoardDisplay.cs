@@ -99,6 +99,21 @@ public sealed record LaneDisplay(
 
     /// <summary>M3-24 (gap3/SpendingWarning): the spend reached 80% of a set limit, so the lane's bar is amber.</summary>
     public bool Warn { get; init; }
+
+    /// <summary>M3-09: tokens per model behind Show details ("gpt-5 742k · $2.10"), by model name.</summary>
+    public IReadOnlyList<string> ModelLines { get; init; } = [];
+
+    /// <summary>M3-09: the spend log's unreadable lines, said behind Show details; null when every line was read.</summary>
+    public string? SkippedNote { get; init; }
+
+    /// <summary>M3-09 (M3-27): one plain sentence per model with no price, always shown (never only behind details).</summary>
+    public IReadOnlyList<string> NoPrice { get; init; } = [];
+
+    /// <summary>M3-09: the spend log could not be read (the last figures stay), with its code; null when it was read.</summary>
+    public string? SpendProblem { get; init; }
+
+    /// <summary>M3-09: Show details has something to show.</summary>
+    public bool HasSpendDetails => ModelLines.Count > 0 || SkippedNote is not null || SpendProblem is not null;
 }
 
 /// <summary>
@@ -152,6 +167,11 @@ public static class BoardDisplay
             Raise = AutonomyDisplay.RaiseFor(lane),
             RunNote = lane.Consent is not null && tone == RunningTone.Working ? AutonomyText.RunsOnItsOwn : null,
             Warn = Warns(lane.Spend.Fraction),
+            ModelLines = lane.TokensPerModel.Select(SpendText.ModelLine).ToList(),
+            SkippedNote = lane.Spend.SkippedLines > 0 ? SpendText.Skipped(lane.Spend.SkippedLines) : null,
+            NoPrice = lane.Unpriced.Select(SpendText.NoPrice).ToList(),
+            SpendProblem = lane.Problems.LastOrDefault(p => p.File?.EndsWith(".spend.jsonl", StringComparison.Ordinal) == true) is { } bad
+                ? SpendText.Unreadable(bad.Code) : null,
         };
     }
 
@@ -184,7 +204,8 @@ public static class BoardDisplay
             : null;
         if (kept)
             footer = footer is null ? AutonomyText.WorkKept : ShellText.Join([footer, AutonomyText.WorkKept]);
-        var spend = card.Usd > 0 ? BoardText.Usd(card.Usd) : null;
+        // M3-09: a task that has started shows its spend, $0.00 included (a model with no price is said on the lane).
+        var spend = card.Usd > 0 || card.Attempt > 0 ? BoardText.Usd(card.Usd) : null;
         return new CardDisplay(card.TaskId, (int)card.Column, order, CardSize.Full, card.Title, badge, tone, footer, spend)
         {
             DecidedAlone = alone ? AutonomyText.DecidedAlone(card.DecidedAlone) : null,

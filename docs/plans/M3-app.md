@@ -244,11 +244,20 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
     later. Surprise: `ProjectGate.FindActive` and the planner snapshot list every valid-id
     `state/*.json` as a spec state, so a plain `queue.json` read as spec "queue" (review F-01); the
     file is `project.queue.json` instead (see the Decision Log), which no listing takes for a spec.
-- [ ] **M3-09** Live cost (Presentation, Linux, Win CI for the chip): incremental tail of
+- [x] **M3-09** Live cost (Presentation, Linux, Win CI for the chip): incremental tail of
   `spend.jsonl` (partial last line, file rotation, a skipped bad line counted); title-bar chip and
   lane spend update within one second of a model call; tokens per model; per-task spend on cards;
   the cap shown as drawn; the budget escalation lands in Needs you (M3-10). Tier normal. Deps
   M3-03, M3-06, M3-07. Est. 250.
+  Done 2026-12-11. Follow-ups: (a) `PriceLog.Read` returns an empty list when the price file cannot be read (an
+  error swallowed; the no-price line can vanish until the next read): return a result and keep the last no-price
+  list; (b) the lane's "no announcement when Autonomous" check reads the feature's own consent, not the project's:
+  align it with the M3-24 notice so 80% is heard once; (c) when the Board's full read cannot read the spend log the
+  lane shows $0 with the reason only behind Show details (M3-04): give it a visible line; (d) screenshot review: the
+  lane's Show details block opens right-aligned above the columns and pushes them down with an empty left half;
+  M3-16's visual pass places it under the spend figure; (e) the Windows-only flake
+  `SystemProcessRunnerTests.RunAsync_CallerCanceled_IsCanceledNotATimeout` (Dispose deletes the temp folder while
+  the cancelled process still holds it): wait for the exit or retry the delete.
 - [x] **M3-10** Needs you and inline approvals (frames 2 and 5; Win CI): the command approval panel
   under the lane (Allow once, For this run, Always, Deny; Always disabled with the broker's reason
   when not offered; protected-file writes once-only), its parts list for composite commands; the
@@ -1586,6 +1595,34 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     proposed final fix offers its own options ("Run the final fix", "Finish with the failure reported", DLV-095). The stuck
     headline is "A task is stuck: the reviewer turned it down 3 times" on the panel too (gap1/NeedsYou's row; the crumb names
     the task). The panels' outcome, problem and "task file opened" lines are announced through M3-12's `LiveAnnouncer`.
+- 2026-12-11: M3-09 written (Presentation + App, Linux; Win CI for the chip, the lane details and the scenes; not yet
+  reviewed). `Watch/SpendTail`: incremental reader of `<spec>.spend.jsonl` (consumes only appended bytes; a last line
+  without its newline is held, neither counted nor skipped; an unparsable line is counted in `SkippedLines`; a shorter
+  file or a changed 1 KiB head starts over). `Watch/LiveSpendFeed`: follows the active feature; a hosted run's
+  `SpendAppended` reads at once (`ShellViewModel.OnSpendEvent`), a change of the spend or price file reads after 100 ms
+  quiet, capped at 500 ms from the first change (a steady stream cannot starve it); the event's amounts are never added,
+  the file is the one source. `Board/SpendOverlay`: the live totals replace the snapshot lane's spend, tokens per model,
+  cards' spend and the models with no price, before anything is drawn, so the chip, the lane, the cards, the 80% notice
+  and the budget panel in Needs you (`BudgetPanelViewModel.Follow`) show the same numbers. No price: from the latest
+  `prices.jsonl` record per model and connection (`Priced: false`; a price-file change alone redraws), said with M3-27's sentence on the lane (always) and as the chip's
+  tooltip and Narrator name; a live read error stays visible behind Show details with its code; a started task's card shows its spend, $0.00 included. Announcements: `SpendBands` (below 80%, from 80%, at
+  the limit); the lane's spend text and the chip announce only when the band (or the limit, the state word, the mode)
+  changes, `LaneFigures.SpendAmount` only fades; the chip no longer replays its Appear on a spend tick. Shell changes in
+  `ShellViewModel.Spend.cs`; `ShellViewModel.cs` 403 to 388 lines (`HeadBranch` moved to `ShellViewModel.Head.cs`). Scenes `cost-mid-run` (dark, light) and `cost-details`;
+  fixture layer `invoicer-live-cost` ($4.68, the unpriced local qwen3-coder at $0, one line cut by a crash).
+- 2026-12-11: M3-09 review round 1 (CHANGES_REQUESTED, F-01 High, F-02 Medium, plus small notes) fixed; not yet re-reviewed.
+  F-01: a failed live read never replaces figures it does not have (`LiveSpend.Summary` is null until a good read); with no
+  good read the full read's figures and models with no price are drawn and the error is a lane problem shown once (the overlay
+  is laid over the lane as read, never over a lane already drawn, so a re-show neither stacks nor keeps it); a Board snapshot
+  read after the tail's last good read wins over its totals, unless that read failed or could not read the spend log itself
+  (it would carry older figures or $0); the feed re-reads 1 s after a failure. The tail reads through
+  `SpendLog.ReadTail` (one open, `SharedFile.Retry`; a missing folder is zero spend). F-02: the budget panel in Needs you says
+  M3-27's sentence under the amount (`BudgetPanelViewModel.NoPrice`, follows the lane); the chip shows a warning mark beside
+  the amount (tooltip: the sentence; Narrator: the chip's name; the lane says it in full). Also: reads run on the thread pool,
+  one at a time, outside the feed's lock (pokes fold into one more read), and the feed's watch starts off the UI thread; every
+  snapshot pokes a read; no price is named per (connection, model) that actually spent (`SpendSummary.Bindings`); crossing
+  80% is announced by one region (an Autonomous feature's notice, else a Guided feature's lane spend text; the chip never);
+  the Decision Log's crash-cut wording is corrected.
 
 ## Decision Log
 
@@ -2012,6 +2049,15 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   Follow-ups: the generic and final-fix panels show the engine's `facts.Detail` as the body (plain, but not from the
   text classes); one shared linger timer keeps an earlier answered panel up until a later one's linger ends (cosmetic);
   `ShellViewModel.cs` is 403 lines, split it in the next task that touches it (M3-13).
+- 2026-12-11 (M3-09): tokens per model sit behind the lane's Show details (the brief, Simple first), not inline under the
+  spend as frame 2 draws them; the screenshot review treats that as intended. The no-price sentence is always shown on the
+  lane (as on Settings' Models page); the chip carries a warning mark beside the amount, with the sentence as its tooltip and in its Narrator name (review round 1; no room for the sentence itself). The live path tails the
+  file instead of adding the event's amounts: one source, so no double count when the watch and the event both fire, and
+  the command line's runs are live too. Narrator hears the spend only on crossing 80%, once, by one region (review round 1: an Autonomous feature's notice, else a Guided feature's lane spend text; the chip never), and on a changed limit; no market
+  check was made for this (left to the orchestrator). A line without its newline is held by the live tail, while
+  `SpendLog.Read` (the Board's full read) counts it as skipped. While the tail reads, its figures replace the full read's,
+  so a crash-cut last line shows as skipped only after the next append (which ends the cut line with a newline, so the
+  tail counts it as a bad line); it is never lost. (Corrected in review round 1: it used to say "after the next full read".)
 
 ## Surprises
 

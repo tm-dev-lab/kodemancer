@@ -42,12 +42,12 @@ internal static class LaneProjection
         var spendView = new SpendView(usd, cap, cap is > 0m ? (double)(usd / cap.Value) : null,
             summary.Spec.InputTokens + summary.Spec.OutputTokens, summary.SkippedLines)
         { RunCapUsd = runCap.Usd, RunCapFromSettings = runCap.FromSettings };
-        var tokens = summary.PerModel.OrderBy(m => m.Key, StringComparer.Ordinal)
-            .Select(m => new ModelTokens(m.Key, m.Value.InputTokens + m.Value.OutputTokens, m.Value.Usd)).ToList();
+        var tokens = SpendOverlay.Tokens(summary);
         return new LaneView(specId, folder.Spec.Title, state.Status, ProjectGate.Activity(state, running), cards, delivered, cards.Count,
             Line(cards, state, running), spendView, tokens, problems)
         {
             Consent = consent, // M3-24/M3-15: the covering consent; the run path follows the same one (review F-04)
+            Unpriced = SpendOverlay.Unpriced(PriceLog.Read(paths.PriceFile(specId)), summary.Bindings), // M3-09
         };
     }
 

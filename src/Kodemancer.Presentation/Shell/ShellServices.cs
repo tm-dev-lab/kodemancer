@@ -51,6 +51,9 @@ public sealed record ShellServices(
     /// </summary>
     public Func<string, ProjectSessionOptions, ProjectSession> Sessions { get; init; } = (root, options) => new ProjectSession(root, options);
 
+    /// <summary>M3-09: the live spend feed of an open project (tests: a fake watch and the manual clock).</summary>
+    public Func<string, TimeProvider, LiveSpendFeed> SpendFeeds { get; init; } = (root, time) => new LiveSpendFeed(root, new FileSystemFileWatch(), time);
+
     /// <summary>M3-12: Open in editor's opener (tests and scenes: one that opens nothing).</summary>
     public Review.IFileOpener FileOpener { get; init; } = Kodemancer.Presentation.Review.NoFileOpener.Instance;
 

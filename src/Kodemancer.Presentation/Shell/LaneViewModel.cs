@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Kodemancer.Presentation.Board;
 
 namespace Kodemancer.Presentation.Shell;
@@ -19,8 +20,15 @@ public enum LaneFigures
     /// <summary>The progress row: "2 of 5 delivered" and the running line (its words or its tone).</summary>
     Progress = 1,
 
-    /// <summary>The spend: the amount, the spending limit or the bar.</summary>
+    /// <summary>
+    /// The spend's limit changed, or a Guided feature crossed 80% of it: faded and announced. M3-09 review: crossing 80% is said
+    /// once, by one region: an Autonomous feature's lane notice says it (M3-24, announced when it appears), so there the lane
+    /// only fades; a Guided feature has no notice, so its spend text says it. The chip never announces the spend.
+    /// </summary>
     Spend = 2,
+
+    /// <summary>M3-09: only the amount or the bar moved (a model call): faded, never announced (not every cent is read out).</summary>
+    SpendAmount = 4,
 }
 
 /// <summary>
@@ -53,6 +61,13 @@ public sealed partial class LaneViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasLane { get; private set; }
 
+    /// <summary>M3-09: the lane's spend details are open (tokens per model, unreadable lines); closed for each new feature.</summary>
+    [ObservableProperty]
+    public partial bool SpendDetailsOpen { get; private set; }
+
+    [RelayCommand]
+    private void ToggleSpendDetails() => SpendDetailsOpen = !SpendDetailsOpen;
+
     /// <summary>Raised after <see cref="Apply"/> when cards changed column (the same feature, read again).</summary>
     public event Action<IReadOnlyList<CardMove>>? Moved;
 
@@ -71,8 +86,10 @@ public sealed partial class LaneViewModel : ObservableObject
         var changed = LaneFigures.None;
         if (before.Progress != after.Progress || before.Running != after.Running || before.RunningTone != after.RunningTone)
             changed |= LaneFigures.Progress;
-        if (before.Spent != after.Spent || before.Limit != after.Limit || before.SpendFraction != after.SpendFraction)
+        if (before.Limit != after.Limit || (before.Warn != after.Warn && !after.Autonomous))
             changed |= LaneFigures.Spend;
+        else if (before.Spent != after.Spent || before.SpendFraction != after.SpendFraction)
+            changed |= LaneFigures.SpendAmount;
         return changed;
     }
 
@@ -89,7 +106,10 @@ public sealed partial class LaneViewModel : ObservableObject
         var sameFeature = HasLane && Display.SpecId == lane.SpecId;
         var figures = sameFeature ? Compare(Display, lane) : LaneFigures.None;
         if (!sameFeature)
+        {
             Cards.Clear();
+            SpendDetailsOpen = false;
+        }
         // A task id twice in one read (a damaged state file) must not throw in this UI callback: the first one wins.
         var incoming = lane.Cards.DistinctBy(c => c.Key, StringComparer.Ordinal).ToList();
         var moves = new List<CardMove>();

@@ -53,6 +53,7 @@ public sealed partial class ShellViewModel
         };
         _runs.ReloadWanted += ReloadSoon;
         _runs.Delivery += Board.OnDelivery;
+        _runs.Delivery += OnSpendEvent; // M3-09: a hosted model call reads the spend log at once
         Board.Raise.Raised += _runs.Kick; // a raised limit can let a stopped feature go on (M3-24 "goes on next")
         Board.TryAgain = _runs.Kick;
         Board.ContinueRun = _runs.Kick; // owner (M3-28): opening a project never starts spending; Continue is the click

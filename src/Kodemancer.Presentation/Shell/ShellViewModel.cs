@@ -233,12 +233,14 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         var feed = _services.Feeds(root, Caps.Snapshot(root)); // M3-28: the same cap source as the hosted run
         _feed = feed;
+        OpenSpend(root, generation); // M3-09: the live spend, apart from the Board's full reread
         feed.Changed += state => _services.Dispatcher.Post(() =>
         {
             if (generation == _openGeneration)
                 Apply(name, root, state);
         });
         await Task.Run(feed.Start).ConfigureAwait(true);
+        await StartSpendAsync(generation).ConfigureAwait(true);
         if (generation == _openGeneration)
             await _runs.OpenAsync(root).ConfigureAwait(true); // M3-28: the session; nothing starts (owner), Continue offers it
     }
@@ -249,12 +251,14 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (state.Snapshot is { } s)
             Branch = s.Branch;
         SeeSnapshot(state.Snapshot);
+        SeeSpendSnapshot(root, state); // M3-09: before it is drawn, so a good full read wins over a failing tail's older totals
         Show(new ProjectView(name, root, phase, state.Snapshot, state.Error));
+        FollowSpend(state.Snapshot);
     }
 
     private void Show(ProjectView? project)
     {
-        project = WithRun(project);
+        project = WithLiveSpend(WithRun(project));
         Project = project;
         Pause = PauseControl.For(project);
         Chip = TitleChip.For(project);
@@ -274,6 +278,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _openGeneration++;
         _feed?.Dispose();
         _feed = null;
+        CloseSpend();
         _skeletonTimer?.Dispose();
         _skeletonTimer = null;
         _skeleton = false;
@@ -307,7 +312,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             }
         }
     }
-
 
     private void SetPage(ShellPage page, bool remember)
     {
@@ -372,24 +376,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _ = Conversation.PlanIdeaAsync(project.Root, specId);
     }
 
-    /// <summary>The branch named by <c>.git/HEAD</c>, read before the first snapshot so the title bar shows it while opening (S5).</summary>
-    public static string? HeadBranch(string root)
-    {
-        var head = Path.Combine(root, ".git", "HEAD");
-        try
-        {
-            if (!File.Exists(head))
-                return null;
-            var text = File.ReadAllText(head).Trim();
-            const string prefix = "ref: refs/heads/";
-            return text.StartsWith(prefix, StringComparison.Ordinal) ? text[prefix.Length..] : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null; // the snapshot reads it properly a moment later
-        }
-    }
-
     public void Dispose()
     {
         _openGeneration++; // review F-01: an open still in flight neither draws nor starts a run after the window closed
@@ -398,6 +384,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _review?.Dispose();
         _ = _runs.DisposeAsync().AsTask(); // nothing live: the window closes only after the run stopped (RequestWindowClose)
         _feed?.Dispose();
+        CloseSpend();
         _skeletonTimer?.Dispose();
     }
 }

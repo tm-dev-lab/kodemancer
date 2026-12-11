@@ -25,6 +25,7 @@ public sealed partial class BudgetPanelViewModel : ObservableObject
         Spent = ShellText.Usd(lane?.Spend.Usd ?? 0m);
         OfLimit = limit is null ? string.Empty : NeedsYouText.SpentOf + " " + limit;
         Fraction = lane?.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : null;
+        NoPrice = NoPriceOf(lane);
         if (lane is not null && AutonomyDisplay.RaiseFor(lane) is { } figures)
         {
             CanRaise = true;
@@ -50,13 +51,26 @@ public sealed partial class BudgetPanelViewModel : ObservableObject
 
     public string Body { get; } = NeedsYouText.StoppedBeforeOver;
 
-    /// <summary>"$14.62" (tabular figures).</summary>
-    public string Spent { get; }
+    /// <summary>"$14.62" (tabular figures); M3-09: follows the live spend (<see cref="Follow"/>).</summary>
+    [ObservableProperty]
+    public partial string Spent { get; private set; }
 
     /// <summary>"spent of $15.00"; empty without a known limit.</summary>
     public string OfLimit { get; }
 
-    public double? Fraction { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFraction))]
+    public partial double? Fraction { get; private set; }
+
+    /// <summary>
+    /// M3-09 (M3-27): one plain sentence per model with no price ("No price found for qwen3-coder on local; spend shows as
+    /// $0"), under the amount: the spend shown here is never a silent $0. Empty when every model is priced.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoPrice))]
+    public partial IReadOnlyList<string> NoPrice { get; private set; }
+
+    public bool HasNoPrice => NoPrice.Count > 0;
 
     /// <summary>A limit is known, so the bar is drawn.</summary>
     public bool HasFraction => Fraction is not null;
@@ -90,6 +104,20 @@ public sealed partial class BudgetPanelViewModel : ObservableObject
         : [];
 
     public event Action<BudgetPanelViewModel>? Answered;
+
+    /// <summary>M3-09: the lane read again (a live spend read): the figures and the models with no price follow; the limit and the raise stay as opened.</summary>
+    public void Follow(LaneView? lane)
+    {
+        if (lane is null)
+            return;
+        Spent = ShellText.Usd(lane.Spend.Usd);
+        Fraction = lane.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : null;
+        var noPrice = NoPriceOf(lane);
+        if (!noPrice.SequenceEqual(NoPrice, StringComparer.Ordinal))
+            NoPrice = noPrice;
+    }
+
+    private static List<string> NoPriceOf(LaneView? lane) => lane?.Unpriced.Select(SpendText.NoPrice).ToList() ?? [];
 
     [RelayCommand]
     private void NotNow() => Deferred = true;

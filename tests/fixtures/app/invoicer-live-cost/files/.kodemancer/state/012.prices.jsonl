@@ -1,0 +1,3 @@
+{"recorded_at":"2026-12-10T09:00:00+00:00","connection":"anthropic","model":"claude-opus-4-5","priced":true,"source":"catalog","catalog_date":"2026-12-01T00:00:00+00:00"}
+{"recorded_at":"2026-12-10T09:00:00+00:00","connection":"openai","model":"gpt-5","priced":true,"source":"catalog","catalog_date":"2026-12-01T00:00:00+00:00"}
+{"recorded_at":"2026-12-10T09:00:00+00:00","connection":"local","model":"qwen3-coder","priced":false,"source":"none","catalog_date":null}

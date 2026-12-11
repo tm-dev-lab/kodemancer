@@ -35,6 +35,8 @@ public sealed partial class BudgetPanel : UserControl
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(BudgetPanelViewModel.Fraction))
+            Fill.Width = Ui.BarWidth(ViewModel.Fraction, Track.ActualWidth); // M3-09: the live spend moves the bar
         if (e.PropertyName is not nameof(BudgetPanelViewModel.Outcome) || ViewModel.Outcome is null)
             return;
         if (_motion.Animates)

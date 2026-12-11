@@ -119,7 +119,7 @@ public sealed class LaneViewModelTests
     }
 
     [Fact]
-    public void Apply_OnlySpendChanged_ReportsOnlySpend()
+    public void Apply_OnlySpendAmountChanged_ReportsOnlyTheAmount()
     {
         using var live = AppFixtures.Live();
         var lane = new LaneViewModel();
@@ -130,7 +130,7 @@ public sealed class LaneViewModelTests
 
         lane.Apply(Lane(live) with { Spent = "$5.10", SpendFraction = 0.34 });
 
-        Assert.Equal([LaneFigures.Spend], raised);
+        Assert.Equal([LaneFigures.SpendAmount], raised); // M3-09: below every notice threshold: drawn, not announced
         Assert.Equal("Spent $5.10 of the $15.00 spending limit", lane.Display.SpendName);
     }
 
@@ -155,9 +155,11 @@ public sealed class LaneViewModelTests
     [InlineData("Progress", LaneFigures.Progress)]
     [InlineData("Running", LaneFigures.Progress)]
     [InlineData("RunningTone", LaneFigures.Progress)]
-    [InlineData("Spent", LaneFigures.Spend)]
+    [InlineData("Spent", LaneFigures.SpendAmount)]
     [InlineData("Limit", LaneFigures.Spend)]
-    [InlineData("SpendFraction", LaneFigures.Spend)]
+    [InlineData("SpendFraction", LaneFigures.SpendAmount)]
+    [InlineData("SpendFraction80", LaneFigures.Spend)]
+    [InlineData("SpendFraction80Autonomous", LaneFigures.SpendAmount)]
     [InlineData("Title", LaneFigures.None)]
     public void Compare_OneFieldChanged_NamesItsGroup(string field, LaneFigures expected)
     {
@@ -170,7 +172,9 @@ public sealed class LaneViewModelTests
             "RunningTone" => before with { RunningTone = RunningTone.Stopped },
             "Spent" => before with { Spent = "$9.99" },
             "Limit" => before with { Limit = null },
-            "SpendFraction" => before with { SpendFraction = 0.9 },
+            "SpendFraction" => before with { SpendFraction = 0.5 },
+            "SpendFraction80" => before with { SpendFraction = 0.85, Warn = true, Autonomous = false }, // Guided: no notice, the lane says it
+            "SpendFraction80Autonomous" => before with { SpendFraction = 0.85, Warn = true, Autonomous = true }, // the notice says it (M3-24)
             _ => before with { Title = "Another title" },
         };
 

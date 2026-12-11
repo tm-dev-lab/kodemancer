@@ -53,8 +53,20 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
     /// <summary>M3-24 (gap3/SpendingWarning): the spend reached 80% of a set limit; the bar turns amber (no limit: no bar).</summary>
     public bool Warn { get; init; }
 
+    /// <summary>M3-09 (M3-27): the active feature spent on a model with no price; the chip's tooltip and Narrator name say so.</summary>
+    public string? NoPrice { get; init; }
+
+    /// <summary>
+    /// M3-09: what must change for the chip to be announced: its state word, the mode and a model with no price, not the
+    /// amount (every cent is drawn, not read out) nor crossing 80% (the lane says that once: its notice, or a Guided feature's spend text).
+    /// </summary>
+    public string AnnounceKey => string.Join("|", Kind, Text, Autonomous, NoPrice);
+
+    /// <summary>M3-09: the chip's visible no-price mark beside the amount (the sentence is its tooltip and in its name).</summary>
+    public bool HasNoPrice => NoPrice is not null;
+
     /// <summary>What Narrator reads (a polite live region): "Autonomous, Building, $4.68 / $15.00".</summary>
-    public string AutomationName => string.Join(", ", new[] { Autonomous ? BoardText.Autonomous : null, Text, Spend }.OfType<string>());
+    public string AutomationName => string.Join(", ", new[] { Autonomous ? BoardText.Autonomous : null, Text, Spend, NoPrice }.OfType<string>());
 
     public static TitleChip For(ProjectView? project)
     {
@@ -80,6 +92,7 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
             {
                 Autonomous = lane.Consent is not null,
                 Warn = BoardDisplay.Warns(lane.Spend.Fraction),
+                NoPrice = NoPriceOf(lane),
             };
         }
         return project.StateProblem is { } problem
@@ -109,8 +122,12 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
             return new(k, word, null, null);
         var spend = lane.Spend.CapUsd is { } cap ? ShellText.Usd(lane.Spend.Usd) + " / " + ShellText.Usd(cap) : ShellText.Usd(lane.Spend.Usd);
         var fraction = lane.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : (double?)null;
-        return new(k, word, spend, fraction) { Autonomous = lane.Consent is not null, Warn = BoardDisplay.Warns(lane.Spend.Fraction) };
+        return new(k, word, spend, fraction) { Autonomous = lane.Consent is not null, Warn = BoardDisplay.Warns(lane.Spend.Fraction), NoPrice = NoPriceOf(lane) };
     }
+
+    /// <summary>M3-09: M3-27's sentence per model with no price, one per line; null when every model is priced.</summary>
+    private static string? NoPriceOf(LaneView lane) =>
+        lane.Unpriced.Count == 0 ? null : string.Join(Environment.NewLine, lane.Unpriced.Select(SpendText.NoPrice));
 
     /// <summary>
     /// The active feature's state in one or two words: "Building" while the run lock is held (main/Settings), "Waiting for

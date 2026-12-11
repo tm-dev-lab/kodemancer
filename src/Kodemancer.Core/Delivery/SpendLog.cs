@@ -28,7 +28,16 @@ public sealed record SpendSummary(IReadOnlyDictionary<string, SpendTotals> PerTa
     /// <summary>M3-03: totals per model (the lane's tokens per model), every role and task included.</summary>
     public IReadOnlyDictionary<string, SpendTotals> PerModel { get; init; } = new Dictionary<string, SpendTotals>();
 
+    /// <summary>M3-09: each (connection, model) that logged a call, so a missing price is named on the connection that spent.</summary>
+    public IReadOnlySet<(string Connection, string Model)> Bindings { get; init; } = new HashSet<(string Connection, string Model)>();
+
     public SpendTotals ForTask(string taskId) => PerTask.GetValueOrDefault(taskId, SpendTotals.Zero);
+}
+
+/// <summary>M3-09: what <see cref="SpendLog.ReadTail"/> read: the length, the head and the bytes from the offset asked.</summary>
+public sealed record SpendLogBytes(bool Exists, long Length, byte[] Head, byte[] Appended)
+{
+    public static readonly SpendLogBytes Missing = new(false, 0, [], []);
 }
 
 /// <summary>
@@ -95,11 +104,12 @@ public static class SpendLog
         }
         var perTask = new Dictionary<string, SpendTotals>(StringComparer.Ordinal);
         var perModel = new Dictionary<string, SpendTotals>(StringComparer.Ordinal);
+        var bindings = new HashSet<(string Connection, string Model)>();
         var spec = SpendTotals.Zero;
         var skipped = 0;
         foreach (var line in lines.Where(l => !string.IsNullOrWhiteSpace(l)))
         {
-            var entry = TryParse(line);
+            var entry = ParseLine(line);
             if (entry is null)
             {
                 skipped++;
@@ -107,15 +117,58 @@ public static class SpendLog
             }
             spec = spec.Add(entry);
             perModel[entry.Model] = perModel.GetValueOrDefault(entry.Model, SpendTotals.Zero).Add(entry);
+            bindings.Add((entry.Connection, entry.Model));
             if (entry.Task is { } task)
             {
                 perTask[task] = perTask.GetValueOrDefault(task, SpendTotals.Zero).Add(entry);
             }
         }
-        return new SpendSummary(perTask, spec, skipped) { PerModel = perModel };
+        return new SpendSummary(perTask, spec, skipped) { PerModel = perModel, Bindings = bindings };
     }
 
-    private static SpendEntry? TryParse(string line)
+    /// <summary>
+    /// M3-09: one incremental read for the app's live tail, in one open, contention retried like <see cref="Read"/>: the file's
+    /// length, its first <paramref name="headLength"/> bytes (to tell a replaced file from a grown one) and every byte from
+    /// <paramref name="offset"/> (none when the file is shorter). A missing file or folder is <see cref="SpendLogBytes.Missing"/>.
+    /// </summary>
+    public static Result<SpendLogBytes, DeliveryError> ReadTail(string path, long offset, int headLength)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        ArgumentOutOfRangeException.ThrowIfNegative(headLength);
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return SpendLogBytes.Missing;
+            }
+            return SharedFile.Retry(path, () =>
+            {
+                using var fs = SharedFile.OpenRead(path);
+                var length = fs.Length;
+                var head = new byte[(int)Math.Min(headLength, length)];
+                fs.ReadExactly(head);
+                if (length <= offset)
+                {
+                    return new SpendLogBytes(true, length, head, []);
+                }
+                fs.Seek(offset, SeekOrigin.Begin);
+                using var ms = new MemoryStream();
+                fs.CopyTo(ms);
+                return new SpendLogBytes(true, length, head, ms.ToArray());
+            });
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return SpendLogBytes.Missing; // removed between the check and the open: zero spend, as a missing file
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return SharedFile.ErrorOf(ex);
+        }
+    }
+
+    /// <summary>M3-09: one line of the log, or null when it cannot be read (a cut or damaged line; the caller counts it).</summary>
+    public static SpendEntry? ParseLine(string line)
     {
         try
         {

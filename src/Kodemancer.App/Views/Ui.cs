@@ -230,6 +230,9 @@ public static class Ui
     /// <summary>"Show details" or "Hide details" on a Needs-you panel.</summary>
     public static string WaitDetails(bool open) => open ? NeedsYouText.HideDetails : NeedsYouText.ShowDetails;
 
+    /// <summary>M3-09: the lane's spend details button, for Narrator: "Show spend details" or "Hide spend details".</summary>
+    public static string SpendDetailsName(bool open) => open ? SpendText.HideSpendDetails : SpendText.ShowSpendDetails;
+
     public static bool Not(bool value) => !value;
 
     /// <summary>The note box in the panel itself (a question, weakened checks), not the stuck panel's note card.</summary>

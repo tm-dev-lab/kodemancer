@@ -55,6 +55,7 @@ public sealed class SimulatedRunSceneTests : IAsyncLifetime, IDisposable
         var services = new ShellServices(_ui, new FakePicker(), new FakeClipboard(), new FakeLauncher(), new FakeConnections(1),
             new RecordingRunner(), TimeProvider.System, Data, Feed)
         {
+            SpendFeeds = (root, time) => new LiveSpendFeed(root, _watch, time) { Background = work => work() }, // M3-09: the manual watch, not the file system's; reads inline
             Runs = host,
             Planner = new ScriptedPlanner(ScriptedPlanner.Hold, host),
             Settings = new SettingsServices(host, catalog,

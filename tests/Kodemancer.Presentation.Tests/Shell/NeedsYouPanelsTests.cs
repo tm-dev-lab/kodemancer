@@ -309,9 +309,33 @@ public sealed class NeedsYouPanelsTests
 
         Assert.Equal((NeedsYouText.PassLimit("$15.00", list: false), "$15.02"), (panel.Title, panel.Spent));
         Assert.Equal(panel.CanRaise, panel.NoRaise.Length == 0);
+        // M3-09: a later read of the lane (the live spend) moves the figures; the limit stays as opened.
+        panel.Follow(item.Lane! with { Spend = item.Lane!.Spend with { Usd = 15.30m, Fraction = 1.02 } });
+        Assert.Equal(("$15.30", 1.0), (panel.Spent, panel.Fraction));
         panel.NotNowCommand.Execute(null);
         Assert.True(panel.Deferred);
         Assert.Null(panel.Outcome);
+    }
+
+    /// <summary>M3-09 review F-02: the budget panel shows spend, so a model with no price is said there too (M3-27).</summary>
+    [Fact]
+    public void Budget_ModelWithNoPrice_IsSaidUnderTheAmountAndFollowsTheLane()
+    {
+        using var repo = AppFixtures.Parked();
+        var snap = AppFixtures.Read(repo, AppFixtures.Options(lockAlive: false));
+        var item = Assert.Single(NeedsYouList.Build(snap, []));
+        var unpriced = new Presentation.Board.UnpricedModel("local", "qwen3-coder");
+        item = item with { Lane = item.Lane! with { Unpriced = [unpriced] } };
+
+        var panel = new BudgetPanelViewModel(item, repo.Root, new RaiseLimitViewModel(new ManualTimeProvider(), (_, _, _, _) => null));
+        Assert.Equal(["No price found for qwen3-coder on local; spend shows as $0"], panel.NoPrice);
+        Assert.True(panel.HasNoPrice);
+
+        panel.Follow(item.Lane! with { Unpriced = [] }); // priced later (a price record says so)
+        Assert.Empty(panel.NoPrice);
+        Assert.False(panel.HasNoPrice);
+        panel.Follow(item.Lane! with { Unpriced = [unpriced, new Presentation.Board.UnpricedModel("proxy", "gpt-5")] });
+        Assert.Equal(2, panel.NoPrice.Count);
     }
 
     [Fact]

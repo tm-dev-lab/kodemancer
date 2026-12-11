@@ -222,7 +222,10 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
     private object PanelFor(WaitItem item)
     {
         if (_panels.TryGetValue(item.Key, out var panel))
+        {
+            (panel as BudgetPanelViewModel)?.Follow(item.Lane); // M3-09: the live numbers feed the escalation
             return panel;
+        }
         var root = _project?.Root ?? string.Empty;
         object made = item.Kind switch
         {

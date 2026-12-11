@@ -129,8 +129,8 @@ public sealed partial class ShellWindow : Window
                 CrossFadeCount();
                 break;
             case nameof(ShellViewModel.Chip):
-                Appear(Chip, MotionMoment.TitleBarChip);
-                AnnounceChip();
+                if (AnnounceChip())
+                    Appear(Chip, MotionMoment.TitleBarChip); // M3-09: a spend tick redraws the figures without replaying the chip
                 break;
             case nameof(ShellViewModel.Pause):
                 WriteReport();
@@ -171,20 +171,21 @@ public sealed partial class ShellWindow : Window
 
     /// <summary>
     /// The chip's state word is a polite live region (Pausing… to Paused, Building to Waiting for you): raised only when what
-    /// Narrator reads really changed, not on every reload that rebuilds the same chip.
+    /// Narrator reads really changed, not on every reload that rebuilds the same chip. True when the chip really changed.
     /// </summary>
-    private void AnnounceChip()
+    private bool AnnounceChip()
     {
-        var name = ViewModel.Chip.AutomationName;
+        var name = ViewModel.Chip.AnnounceKey; // M3-09: the state, the mode and a model with no price, not every cent (80% is the lane's to say)
         if (string.Equals(name, _chipName, StringComparison.Ordinal))
-            return;
+            return false;
         var first = _chipName is null;
         _chipName = name;
         if (first)
-            return;
+            return true;
         var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(ChipState)
                    ?? Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(ChipState);
         peer?.RaiseAutomationEvent(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.LiveRegionChanged);
+        return true;
     }
 
     /// <summary>Puts the page in the host, selects its navigation item and plays the page motion (premium bar 6).</summary>

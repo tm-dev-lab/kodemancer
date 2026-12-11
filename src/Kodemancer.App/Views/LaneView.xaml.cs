@@ -39,6 +39,7 @@ public sealed partial class LaneView : UserControl
             LanePanel.SetColumn(_slots[i], i);
             Cards.Children.Add(_slots[i]);
         }
+        SpendDetailsSlot.Children.Add(new SpendDetailsView(ViewModel.Lane)); // M3-09
         Sync();
         ViewModel.Lane.Cards.CollectionChanged += OnCardsChanged;
         ViewModel.Lane.Moved += OnMoved;
@@ -160,12 +161,16 @@ public sealed partial class LaneView : UserControl
             Changed(ProgressRow, ProgressLive);
         if (changed.HasFlag(LaneFigures.Spend))
             Changed(SpendFigures, SpendLive);
+        else if (changed.HasFlag(LaneFigures.SpendAmount))
+            Changed(SpendFigures, live: null); // M3-09: a model call's cents are drawn, not read out
     }
 
-    private void Changed(UIElement figures, FrameworkElement live)
+    private void Changed(UIElement figures, FrameworkElement? live)
     {
         if (_motion.Animates)
             Motion.Appear(figures, MotionMoment.ProgressAndSpend, _motion.Reduced);
+        if (live is null)
+            return;
         // A TextBlock's peer may not exist yet (no client walked the tree): create it so the first change is announced too.
         var peer = FrameworkElementAutomationPeer.FromElement(live) ?? FrameworkElementAutomationPeer.CreatePeerForElement(live);
         peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);

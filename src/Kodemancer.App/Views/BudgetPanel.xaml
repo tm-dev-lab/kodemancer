@@ -30,11 +30,19 @@
 
             <!-- "$14.62 spent of $15.00" and the bar. -->
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Style="{StaticResource KmTextStyle}" FontFamily="{StaticResource KmMonoFontFamily}" FontSize="20" FontWeight="SemiBold" Text="{x:Bind ViewModel.Spent}" />
+                <TextBlock Style="{StaticResource KmTextStyle}" FontFamily="{StaticResource KmMonoFontFamily}" FontSize="20" FontWeight="SemiBold" Text="{x:Bind ViewModel.Spent, Mode=OneWay}" />
                 <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="{x:Bind ViewModel.OfLimit}" />
             </StackPanel>
+            <!-- M3-09 (M3-27): a model with no price, said where the spend shows (never a silent $0). -->
+            <ItemsControl ItemsSource="{x:Bind ViewModel.NoPrice, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasNoPrice), Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <Grid x:Name="Track" Height="6" CornerRadius="3" Background="{ThemeResource KmSurfaceRaisedBrush}" AutomationProperties.AccessibilityView="Raw"
-                  Visibility="{x:Bind local:Ui.Show(ViewModel.HasFraction)}">
+                  Visibility="{x:Bind local:Ui.Show(ViewModel.HasFraction), Mode=OneWay}">
                 <Border x:Name="Fill" HorizontalAlignment="Left" CornerRadius="3" Background="{ThemeResource KmWarningBrush}" />
             </Grid>
 

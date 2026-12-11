@@ -35,4 +35,7 @@ public static class PresentationCodes
     /// opened); nothing was saved, so a raise never lowers or adds a limit.
     /// </summary>
     public const string LimitNotRaised = "limit_not_raised";
+
+    /// <summary>M3-09: the live spend tail could not read the spend log; the last totals stay and the code is shown.</summary>
+    public const string SpendUnreadable = "spend_unreadable";
 }
