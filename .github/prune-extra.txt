@@ -1,0 +1,7 @@
+# Temporary branches to delete that no feat(...) commit retires (spikes, dropped tasks).
+# One branch per line; prune-ci-branches deletes each one that still exists.
+ci/M1-18a
+ci/M2-01
+ci/M3-26
+ci/M3-26b
+ci/M3-26c

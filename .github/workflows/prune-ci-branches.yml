@@ -55,3 +55,17 @@ jobs:
               echo "keep $branch (not integrated yet)"
             fi
           done < "$RUNNER_TEMP/branches.txt"
+
+      - name: Delete branches listed in .github/prune-extra.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ -f .github/prune-extra.txt ] || exit 0
+          grep -vE '^\s*(#|$)' .github/prune-extra.txt > "$RUNNER_TEMP/extra.txt" || true
+          while read -r branch; do
+            case "$branch" in ci/*|wip/*|pkg/*) ;; *) echo "skip $branch (not a temporary branch)"; continue ;; esac
+            if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+              echo "delete $branch (listed)"
+              git push origin --delete "$branch"
+            fi
+          done < "$RUNNER_TEMP/extra.txt"
