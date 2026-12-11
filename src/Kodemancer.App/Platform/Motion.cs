@@ -3,6 +3,7 @@ using Kodemancer.Presentation.Shell;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Kodemancer.App.Platform;
 
@@ -39,6 +40,22 @@ internal static class Motion
         var implicitAnimations = compositor.CreateImplicitAnimationCollection();
         implicitAnimations["Offset"] = slide;
         visual.ImplicitAnimations = implicitAnimations;
+    }
+
+    /// <summary>
+    /// M3-12 and M3-16, "Review opens from the card": the connected animation's length and curve come from the catalog (240 ms
+    /// decelerate) instead of the service's defaults. Set on the service before the card is prepared; the Review header then
+    /// starts it with the basic configuration, which uses these values.
+    /// </summary>
+    public static void Travel(ConnectedAnimationService service, UIElement source)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(source);
+        var spec = MotionCatalog.For(MotionMoment.ReviewOpensFromCard, reduced: false);
+        var (x1, y1, x2, y2) = spec.Bezier;
+        service.DefaultDuration = spec.Duration;
+        service.DefaultEasingFunction = ElementCompositionPreview.GetElementVisual(source).Compositor
+            .CreateCubicBezierEasingFunction(new Vector2(x1, y1), new Vector2(x2, y2));
     }
 
     /// <summary>

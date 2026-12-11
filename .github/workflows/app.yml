@@ -17,7 +17,7 @@ permissions:
 jobs:
   app:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 70
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
@@ -106,12 +106,12 @@ jobs:
         shell: pwsh
         run: tests/Kodemancer.App.UiTests/display-mode.ps1 -OutDir $env:REPORTS
 
-      # Direct `dotnet test` on the Windows solution; TEMP points at a per-run folder removed afterwards (what
+      # Direct `dotnet test` on the Windows solution (M3-16: each screen and state is also walked with Tab, <name>.tab.txt); TEMP points at a per-run folder removed afterwards (what
       # scripts/test.sh does on Linux). The harness shell-executes the app and kills it in finally; the step timeout is
       # the backstop. No dumps: the hang blame writes none and the results directory is outside the uploaded paths.
       # Scenes place their projects under C:\dev, as the frames show them (C:\dev\invoicer, C:\dev\notes).
       - name: UI scenes (FlaUI UIA3)
-        timeout-minutes: 20
+        timeout-minutes: 30
         shell: pwsh
         env:
           KODEMANCER_SCREENS: ${{ env.SCREENS }}
@@ -126,6 +126,19 @@ jobs:
           Remove-Item -Recurse -Force $tmp, $results -ErrorAction SilentlyContinue
           if ($code -ne 0) { throw "dotnet test exited $code" }
 
+      # M3-16: the accessibility passes (high contrast, text at 150% and 200%, motion reduced and full) over one scene per
+      # screen. Windows is set up per pass and always put back (the script's finally). Non-blocking while the runner's
+      # support for each setting is being learned: the outcome and a11y-passes.json are in the report below.
+      - name: Accessibility passes (non-blocking)
+        id: a11y
+        continue-on-error: true
+        timeout-minutes: 25
+        shell: pwsh
+        env:
+          KODEMANCER_SCREENS: ${{ env.SCREENS }}
+          KODEMANCER_UI_PROJECTS: C:\dev
+        run: tests/Kodemancer.App.UiTests/a11y-passes.ps1 -OutDir $env:REPORTS
+
       - name: Stop a leftover app
         if: always()
         timeout-minutes: 2
@@ -137,10 +150,12 @@ jobs:
         timeout-minutes: 3
         shell: pwsh
         run: |
-          Write-Host "arm64 build: ${{ steps.arm64.outcome }}; display mode: ${{ steps.display.outcome }}"
+          Write-Host "arm64 build: ${{ steps.arm64.outcome }}; display mode: ${{ steps.display.outcome }}; accessibility passes: ${{ steps.a11y.outcome }}"
           foreach ($f in Get-ChildItem $env:REPORTS -File -Filter *.json -ErrorAction SilentlyContinue) { Write-Host "=== $($f.Name)"; Get-Content $f.FullName -Raw | Write-Host }
           # Each scene's report (scene, themes, backdrop, motion, sizes, dpi, pane) sits next to its capture.
           foreach ($f in Get-ChildItem $env:SCREENS -File -Filter *.json -ErrorAction SilentlyContinue) { Write-Host "=== $($f.Name)"; Get-Content $f.FullName -Raw | Write-Host }
+          # M3-16: each screen's Tab order (what Narrator reads at each stop) and the motion comparisons.
+          foreach ($f in Get-ChildItem $env:SCREENS -File -Include *.tab.txt, *.motion.txt -Recurse -ErrorAction SilentlyContinue) { Write-Host "=== $($f.Name)"; Get-Content $f.FullName -Raw | Write-Host }
           $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = (Get-Date).AddHours(-1) } -ErrorAction SilentlyContinue |
             Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Windows Error Reporting' } |
             Select-Object -First 10 TimeCreated, ProviderName, Id, Message

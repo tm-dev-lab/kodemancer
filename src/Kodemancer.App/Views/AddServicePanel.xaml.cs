@@ -22,6 +22,7 @@ public sealed partial class AddServicePanel : UserControl
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
         InitializeComponent();
+        EscapeKey.Closes(this, () => ViewModel.IsOpen, ViewModel.CancelCommand); // M3-16: Esc is Cancel; focus returns to the opener
         KeysLiveTitleRun.Text = SettingsText.KeysLiveTitle + " ";
         KeysLiveBodyRun.Text = SettingsText.KeysLiveBody;
         viewModel.PropertyChanged += OnViewModelChanged;

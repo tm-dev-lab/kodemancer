@@ -169,6 +169,44 @@ public sealed class BoardFeedTests
         Assert.Equal((1, 0), (_loads, _time.ActiveTimers));
     }
 
+    /// <summary>
+    /// CI M3-16: a reload already past its check when the feed is disposed (a timer callback on another thread) still raised
+    /// Changed after Dispose returned, and its post hit a disposed dispatcher. Now Dispose waits for a raise in flight and none
+    /// starts after it.
+    /// </summary>
+    [Fact]
+    public async Task Dispose_WhileAReloadIsInFlight_NothingIsRaisedAfterItReturns()
+    {
+        using var loading = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var feed = Feed(() =>
+        {
+            loading.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+            return Empty;
+        });
+        var disposed = 0;
+        var lateRaises = 0;
+        feed.Changed += _ =>
+        {
+            if (Volatile.Read(ref disposed) == 1)
+                Interlocked.Increment(ref lateRaises);
+        };
+
+        var reload = Task.Run(feed.Reload);
+        Assert.True(loading.Wait(TimeSpan.FromSeconds(30)), "the reload never started");
+        var dispose = Task.Run(() =>
+        {
+            feed.Dispose();
+            Volatile.Write(ref disposed, 1);
+        });
+        release.Set();
+        await Task.WhenAll(reload, dispose).WaitAsync(TimeSpan.FromSeconds(30));
+        feed.Reload();
+
+        Assert.Equal(0, lateRaises);
+    }
+
     [Fact]
     public void FileSystemWatch_MissingFolder_IsWatchFailed() =>
         Assert.Equal(PresentationCodes.WatchFailed, new FileSystemFileWatch().Watch(Under("missing-" + Guid.NewGuid().ToString("N")), _ => { }).Error.Code);

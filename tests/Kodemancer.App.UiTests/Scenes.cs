@@ -7,8 +7,9 @@ namespace Kodemancer.App.UiTests;
 /// <summary>
 /// M3-05 scene runner: each scene starts the real app on fixture repositories (M3-04 layers), waits for the scene the
 /// app reports, captures the client area to <c>screens/&lt;screen&gt;-&lt;state&gt;-&lt;theme&gt;-&lt;size&gt;.png</c>, and only
-/// then asserts: the client size, a non-blank capture, and a name on every focusable element. Scenes are independent:
-/// own data folder, own projects, own app process.
+/// then asserts: the client size, a non-blank capture, and a name on every focusable element; then (M3-16) walks it with
+/// Tab and runs the accessibility pass, if any (<c>Scenes.Walkthrough.cs</c>). Scenes are independent: own data folder, own
+/// projects, own app process.
 /// </summary>
 public sealed partial class Scenes
 {
@@ -335,10 +336,12 @@ public sealed partial class Scenes
         Action<AppSession>? act = null, string? before = null, Action<SceneWorld>? check = null, Action<AppSession>? settle = null,
         Action<AppSession>? after = null)
     {
+        if (SkippedInPass(launch))
+            return; // M3-16: a pass runs the dark 1440 x 900 variant only (Scenes.Walkthrough.cs)
         // An empty state leaves its part out (M3-24: "paused-dark-1440x900").
-        var name = string.Join('-', new[] { screen, state, launch.Theme, launch.Size }.Where(part => part.Length > 0));
+        var name = string.Join('-', new[] { screen, state, launch.Theme, launch.Size }.Where(part => part.Length > 0)) + PassSuffix;
         using var world = new SceneWorld(name);
-        var actual = arrange?.Invoke(world) ?? launch;
+        var actual = ForPass(arrange?.Invoke(world) ?? launch);
         using var app = AppSession.Start(actual, world.DataDir);
         if (act is not null)
         {
@@ -379,11 +382,15 @@ public sealed partial class Scenes
         Assert.True(captured.Printed, $"{name}: PrintWindow failed");
         Assert.Equal((launch.Width, launch.Height), Expected(report, captured));
         Assert.False(blank, $"{name}: the capture is one flat colour");
-        Assert.Equal(launch.Theme == "light" ? "Light" : "Dark", report.GetProperty("actualTheme").GetString());
+        if (ChecksTheme)
+            Assert.Equal(launch.Theme == "light" ? "Light" : "Dark", report.GetProperty("actualTheme").GetString());
         Assert.Equal("solid-screenshot", report.GetProperty("backdrop").GetString());
         Assert.True(unnamed.Count == 0, $"{name}: focusable elements without a name: {string.Join("; ", unnamed)}");
+        CheckPass(name, report, file); // M3-16: the pass's state, and a motion capture against the still one
+        var walk = Walk(app, screen, state, name); // M3-16: the Tab walk, once per screen and state
         after?.Invoke(app); // a step after the capture (M3-24: Resume once the paused board is captured)
         check?.Invoke(world);
+        Assert.True(walk is null, walk);
     }
 
     /// <summary>The capture's size in device-independent pixels (the runner is at 96 DPI; a scaled display divides).</summary>

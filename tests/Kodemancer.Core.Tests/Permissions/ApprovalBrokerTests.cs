@@ -114,8 +114,27 @@ public sealed class ApprovalBrokerTests
         var id = await WaitPendingAsync(broker);
         await Task.Delay(300);
         Assert.False(task.IsCompleted);
-        broker.Resolve("p1", id, ApprovalDecision.Once);
-        Assert.True((await task.WaitAsync(TimeSpan.FromSeconds(10))).Approved);
+        Assert.Equal(ResolveStatus.Resolved, broker.Resolve("p1", id, ApprovalDecision.Once).Status); // never lost to the registration
+        Assert.True((await WaitResolvedAsync(task, broker)).Approved);
+    }
+
+    /// <summary>
+    /// CI ci/M3-16d: a resolved request once did not end within 10 s on Windows. Its end needs only a thread-pool turn (no lock
+    /// held, no clock on this path), so a timeout now says what the pool and the registry held, to tell starvation from a hang.
+    /// </summary>
+    private static async Task<ApprovalOutcome> WaitResolvedAsync(Task<ApprovalOutcome> task, ApprovalBroker broker)
+    {
+        try
+        {
+            return await task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        catch (TimeoutException)
+        {
+            Assert.Fail($"the resolved request did not end: task {task.Status}, still pending {broker.Pending("p1").Count}, "
+                + $"pool threads {ThreadPool.ThreadCount}, queued work {ThreadPool.PendingWorkItemCount}, "
+                + $"completed work {ThreadPool.CompletedWorkItemCount}");
+            throw;
+        }
     }
 
     [Fact]

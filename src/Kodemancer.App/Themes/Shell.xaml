@@ -28,7 +28,92 @@
     <FontFamily x:Key="KmChromeFontFamily">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="KmChromeDisplayFontFamily">Segoe UI Variable Display, Segoe UI</FontFamily>
 
-    <!-- Buttons: one template, three looks. Hover and press lay the text colour at 8% over the fill. -->
+    <!--
+      Buttons: two templates, three looks. Hover and press lay the text colour at 8% over the fill. Disabled (M3-16, M3-14
+      follow-up d): no opacity over the whole button, which left a disabled primary at 2.7:1 (dark) and 1.9:1 (light); the
+      filled looks turn to the surface with the muted text (6.3:1 dark, 7.4:1 light; GrayText on Window in high contrast: the
+      KmDisabled brushes, generated into Tokens.xaml beside the colours so they follow the element's theme); the subtle look keeps no fill and dims
+      only its content (0.6), so styled text inside it (recent projects, More choices) dims too. A filled button's content
+      that sets its own Foreground keeps it when disabled (none is disabled today).
+    -->
+    <ControlTemplate x:Key="KmButtonTemplate" TargetType="Button">
+        <Grid x:Name="Root"
+              Background="{TemplateBinding Background}"
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}"
+              CornerRadius="{TemplateBinding CornerRadius}">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Target="Hover.Opacity" Value="1" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Target="Hover.Opacity" Value="0.6" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Target="Root.Background" Value="{ThemeResource KmDisabledFillBrush}" />
+                            <Setter Target="Root.BorderBrush" Value="{ThemeResource KmDisabledBorderBrush}" />
+                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource KmDisabledTextBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <Border x:Name="Hover" Opacity="0" Background="{ThemeResource KmHoverOverlayBrush}" />
+            <ContentPresenter x:Name="ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                              Foreground="{TemplateBinding Foreground}"
+                              FontWeight="{TemplateBinding FontWeight}" />
+        </Grid>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="KmSubtleButtonTemplate" TargetType="Button">
+        <Grid x:Name="Root"
+              Background="{TemplateBinding Background}"
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}"
+              CornerRadius="{TemplateBinding CornerRadius}">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Target="Hover.Opacity" Value="1" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Target="Hover.Opacity" Value="0.6" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Target="ContentPresenter.Opacity" Value="0.6" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <Border x:Name="Hover" Opacity="0" Background="{ThemeResource KmHoverOverlayBrush}" />
+            <ContentPresenter x:Name="ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                              Foreground="{TemplateBinding Foreground}"
+                              FontWeight="{TemplateBinding FontWeight}" />
+        </Grid>
+    </ControlTemplate>
+
     <Style x:Key="KmButtonStyle" TargetType="Button">
         <Setter Property="FontFamily" Value="{StaticResource KmChromeFontFamily}" />
         <Setter Property="FontSize" Value="13" />
@@ -44,47 +129,7 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Grid x:Name="Root"
-                          Background="{TemplateBinding Background}"
-                          BorderBrush="{TemplateBinding BorderBrush}"
-                          BorderThickness="{TemplateBinding BorderThickness}"
-                          CornerRadius="{TemplateBinding CornerRadius}">
-                        <VisualStateManager.VisualStateGroups>
-                            <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
-                                <VisualState x:Name="PointerOver">
-                                    <VisualState.Setters>
-                                        <Setter Target="Hover.Opacity" Value="1" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                                <VisualState x:Name="Pressed">
-                                    <VisualState.Setters>
-                                        <Setter Target="Hover.Opacity" Value="0.6" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                                <VisualState x:Name="Disabled">
-                                    <VisualState.Setters>
-                                        <Setter Target="Root.Opacity" Value="0.42" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                            </VisualStateGroup>
-                        </VisualStateManager.VisualStateGroups>
-                        <Border x:Name="Hover" Opacity="0" Background="{ThemeResource KmHoverOverlayBrush}" />
-                        <ContentPresenter x:Name="ContentPresenter"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          Padding="{TemplateBinding Padding}"
-                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          FontWeight="{TemplateBinding FontWeight}" />
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Template" Value="{StaticResource KmButtonTemplate}" />
     </Style>
 
     <!-- The one brand-filled action per view (guide §4: brand used sparingly). -->
@@ -98,6 +143,7 @@
     <Style x:Key="KmSubtleButtonStyle" TargetType="Button" BasedOn="{StaticResource KmButtonStyle}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Template" Value="{StaticResource KmSubtleButtonTemplate}" />
     </Style>
 
     <!-- Type (guide §5; sizes from the frames). -->

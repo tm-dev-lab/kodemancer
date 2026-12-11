@@ -76,7 +76,7 @@
                             <Button Grid.Column="1" Style="{StaticResource KmPrimaryButtonStyle}" Tag="{Binding ElementName=KeyBox}" Click="OnRowSaveKeyClick"
                                     AutomationProperties.Name="{x:Bind settings:SettingsText.SaveKey}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE72E;" Foreground="{ThemeResource KmOnBrandBrush}" />
+                                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE72E;" />
                                     <TextBlock Text="{x:Bind settings:SettingsText.SaveKey}" />
                                 </StackPanel>
                             </Button>

@@ -190,7 +190,7 @@ public static class ReviewReader
                     return new PresentationError(ReviewCodes.GitFailed, read.Error.ToString());
                 if (blob is null)
                     return Result.Ok<string?, PresentationError>(null);
-                var disk = File.ReadAllBytes(full);
+                var disk = SharedRead.Bytes(full);
                 var same = disk.AsSpan().SequenceEqual(blob) || WithoutCr(disk).SequenceEqual(WithoutCr(blob));
                 return Result.Ok<string?, PresentationError>(same ? full : null);
             }

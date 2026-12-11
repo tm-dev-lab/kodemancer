@@ -28,6 +28,9 @@ internal sealed record Launch(string Theme, int Width, int Height)
     /// <summary>M3-23: the scripted project analysis (<c>hold</c> or <c>none</c>); screenshot runs default to <c>hold</c>.</summary>
     public string? Intake { get; init; }
 
+    /// <summary>M3-16: screenshot mode with its motion kept (<c>--live-motion</c>), for the reduced- and full-motion captures.</summary>
+    public bool LiveMotion { get; init; }
+
     public string Size => $"{Width}x{Height}";
 }
 
@@ -36,7 +39,7 @@ internal sealed record Launch(string Theme, int Width, int Height)
 /// kept <c>dotnet test</c> waiting 43 minutes in M3-01), found by process id, always killed with its tree in
 /// <see cref="Dispose"/>. Screenshot mode: a solid background (no Mica) and no motion, so captures are deterministic.
 /// </summary>
-internal sealed class AppSession : IDisposable
+internal sealed partial class AppSession : IDisposable
 {
     public const string Now = "2026-12-10T14:05:00+00:00";
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(60);
@@ -60,6 +63,8 @@ internal sealed class AppSession : IDisposable
     public string DataDir { get; }
 
     public bool HasExited => _process.HasExited;
+
+    public int ProcessId => _process.Id;
 
     public nint Handle => Window.Properties.NativeWindowHandle.ValueOrDefault;
 
@@ -132,6 +137,8 @@ internal sealed class AppSession : IDisposable
             yield return "--intake";
             yield return intake;
         }
+        if (launch.LiveMotion)
+            yield return "--live-motion";
         if (launch.Path is { } path)
             yield return path;
     }

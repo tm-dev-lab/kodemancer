@@ -167,7 +167,7 @@
                             </Border>
                         </Grid>
                         <!-- M3-10 (gap1/NeedsYou): up to three lines, each with its kind's icon. -->
-                        <ItemsControl ItemsSource="{x:Bind ViewModel.Waits.NavLines, Mode=OneWay}" Visibility="{x:Bind views:Ui.HasCount(ViewModel.Waits.Count), Mode=OneWay}">
+                        <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Waits.NavLines, Mode=OneWay}" Visibility="{x:Bind views:Ui.HasCount(ViewModel.Waits.Count), Mode=OneWay}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="shell:NavLine">
                                     <Grid ColumnSpacing="6" Margin="0,2,0,2">

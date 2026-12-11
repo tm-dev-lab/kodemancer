@@ -34,7 +34,7 @@
                 <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="{x:Bind ViewModel.OfLimit}" />
             </StackPanel>
             <!-- M3-09 (M3-27): a model with no price, said where the spend shows (never a silent $0). -->
-            <ItemsControl ItemsSource="{x:Bind ViewModel.NoPrice, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasNoPrice), Mode=OneWay}">
+            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.NoPrice, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasNoPrice), Mode=OneWay}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
                         <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind}" />
@@ -113,7 +113,7 @@
 
             <Border Padding="12,8,12,8" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
                     Visibility="{x:Bind local:Ui.Show(ViewModel.DetailsOpen), Mode=OneWay}">
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Details}">
+                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Details}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
                             <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,3,0,3" Text="{x:Bind}" />

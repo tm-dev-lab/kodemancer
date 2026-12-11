@@ -23,6 +23,7 @@ public sealed partial class HostSetupPage : UserControl
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
         InitializeComponent();
+        EscapeKey.Closes(NoteCard, () => ViewModel.NoteOpen, ViewModel.CancelNoteCommand, NoteOpener); // M3-16: Esc in the note is its Cancel (review F-02: the note only)
         foreach (var row in ViewModel.Commands)
         {
             var view = new SetupCommandRowView(row);

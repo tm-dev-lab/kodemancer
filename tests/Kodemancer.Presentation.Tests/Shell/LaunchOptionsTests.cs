@@ -22,6 +22,16 @@ public sealed class LaunchOptionsTests
         Assert.Equal(new DateTimeOffset(2026, 12, 10, 14, 5, 0, TimeSpan.Zero), parsed.Now);
     }
 
+    /// <summary>M3-16: screenshot mode with its motion kept (the harness's reduced- and full-motion captures); off by default.</summary>
+    [Fact]
+    public void Parse_LiveMotion_KeepsScreenshotAndTurnsMotionOn()
+    {
+        var parsed = LaunchOptions.Parse(["--screenshot", "--live-motion"]).Value;
+
+        Assert.True(parsed.Screenshot && parsed.LiveMotion);
+        Assert.False(LaunchOptions.Parse(["--screenshot"]).Value.LiveMotion);
+    }
+
     [Theory]
     [InlineData("ok")]
     [InlineData("refused")]

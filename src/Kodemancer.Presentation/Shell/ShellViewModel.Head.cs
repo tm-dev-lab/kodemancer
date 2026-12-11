@@ -11,7 +11,7 @@ public sealed partial class ShellViewModel
         {
             if (!File.Exists(head))
                 return null;
-            var text = File.ReadAllText(head).Trim();
+            var text = SharedRead.Text(head).Trim();
             const string prefix = "ref: refs/heads/";
             return text.StartsWith(prefix, StringComparison.Ordinal) ? text[prefix.Length..] : null;
         }

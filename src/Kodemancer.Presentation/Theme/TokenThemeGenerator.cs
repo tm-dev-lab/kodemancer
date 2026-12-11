@@ -59,6 +59,14 @@ public static class TokenThemeGenerator
         ("TextFillColorSecondaryBrush", "textMuted"),
     ];
 
+    /// <summary>The disabled button's brushes: key, the token it uses in dark and light, the system colour in high contrast.</summary>
+    public static readonly IReadOnlyList<(string Key, string Token, string HighContrast)> DisabledBrushes =
+    [
+        ("KmDisabledFillBrush", "surface", "SystemColorWindowColor"),
+        ("KmDisabledBorderBrush", "border", "SystemColorGrayTextColor"),
+        ("KmDisabledTextBrush", "textMuted", "SystemColorGrayTextColor"),
+    ];
+
     private static readonly string[] TransparentBrushes =
     [
         "NavigationViewDefaultPaneBackground", "NavigationViewExpandedPaneBackground", "NavigationViewMinimalPaneBackground",
@@ -183,6 +191,15 @@ public static class TokenThemeGenerator
         x.Append(literal
             ? "            <SolidColorBrush x:Key=\"KmHoverOverlayBrush\" Color=\"{ThemeResource KmTextColor}\" Opacity=\"0.08\" />\n"
             : "            <SolidColorBrush x:Key=\"KmHoverOverlayBrush\" Color=\"{ThemeResource SystemColorHighlightColor}\" Opacity=\"0.3\" />\n");
+        // M3-16 (M3-14 follow-up d): a disabled filled button is muted text on the surface with the border (WCAG AA, no
+        // opacity); high contrast uses the system's disabled pair, GrayText on Window. Here, beside the colours, so each theme's
+        // brush follows the element's theme like every other brush of this file.
+        foreach (var (key, token, system) in DisabledBrushes)
+        {
+            x.Append(literal
+                ? string.Create(CultureInfo.InvariantCulture, $"            <SolidColorBrush x:Key=\"{key}\" Color=\"{{ThemeResource {KeyStem(token)}Color}}\" />\n")
+                : string.Create(CultureInfo.InvariantCulture, $"            <SolidColorBrush x:Key=\"{key}\" Color=\"{{ThemeResource {system}}}\" />\n"));
+        }
         x.Append("        </ResourceDictionary>\n");
     }
 }

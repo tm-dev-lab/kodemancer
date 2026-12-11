@@ -31,6 +31,8 @@ public enum ThemeChoice
 /// of <see cref="Session.SimulatedRuns"/>, which holds every call (never a provider, never Credential Manager); M3-10's <c>ask</c> and
 /// <c>ask-composite</c> have it ask for one command first (nothing runs). Null is the real
 /// run, except in screenshot mode, where it is <c>off</c>, so no scene can start a real one.</param>
+/// <param name="LiveMotion">M3-16: screenshot mode with its motion kept (the solid backdrop stays): the harness captures after the moments
+/// played, so a reduced (CI's default) or full-motion run proves nothing is left mid-way or invisible.</param>
 /// <param name="IntakeScript">M3-23 scenes: <c>hold</c> or <c>none</c> puts a <see cref="Intake.ScriptedIntake"/> behind the Board's
 /// project analysis (a fixed price list, never a model). Null is the real one, except in screenshot mode, where it is <c>hold</c>.</param>
 public sealed record LaunchOptions(
@@ -47,7 +49,8 @@ public sealed record LaunchOptions(
     string? PlannerScript = null,
     string? SettingsScene = null,
     string? Runs = null,
-    string? IntakeScript = null)
+    string? IntakeScript = null,
+    bool LiveMotion = false)
 {
     /// <summary>The intake in force: <see cref="IntakeScript"/>, or <c>hold</c> in screenshot mode; null is the real one.</summary>
     public string? IntakeInForce => IntakeScript ?? (Screenshot ? Intake.ScriptedIntake.Hold : null);
@@ -73,6 +76,9 @@ public sealed record LaunchOptions(
                     break;
                 case "--hold-loading":
                     o = o with { HoldLoading = true };
+                    break;
+                case "--live-motion":
+                    o = o with { LiveMotion = true };
                     break;
                 case "--reduced-motion":
                     o = o with { ReducedMotion = true };

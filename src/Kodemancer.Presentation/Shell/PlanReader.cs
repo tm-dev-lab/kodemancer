@@ -1,4 +1,3 @@
-using System.Text;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Planner;
@@ -95,7 +94,7 @@ public static class PlanReader
     {
         try
         {
-            return SpecHeader.Parse(File.ReadAllText(paths.SpecFile(specId), Encoding.UTF8)).TryGetValue(out var h) && h.IsIdea;
+            return SpecHeader.Parse(SharedRead.Text(paths.SpecFile(specId))).TryGetValue(out var h) && h.IsIdea;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

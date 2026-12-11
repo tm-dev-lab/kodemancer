@@ -347,7 +347,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   a saved key swaps "No key" for "Key saved" by cross-fade; a Test result Appears inline; Add
   connection expands with Appear. Premium bar 1-9. Tier complex, Win CI. Deps M3-00b, M3-02, M3-05.
   Est. 750.
-- [ ] **M3-16** Cross-screen motion, keyboard and accessibility pass (Win CI): the motion catalog
+- [x] **M3-16** Cross-screen motion, keyboard and accessibility pass (Win CI): the motion catalog
   audited on every screen against the M3-00a and M3-00b storyboards, the keymap complete, a scripted UIA
   walkthrough of every screen in tab order with names (what Narrator reads), high-contrast run,
   three-size and reduced-motion captures (the runner has system animations off, so reduced motion is CI's default;
@@ -2098,7 +2098,86 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   them; Finish_FixWaiting goes (the fix card stays covered by Finish_FixCard). Mockups README marks the Supervised frames void.
   Left for M3-19: BLUEPRINT §4.1's Supervised row and the rulebook's final-fix line (03-delivery-flow-git) still name it.
 
+- 2026-12-11 (M3-16, not ticked; not yet run on Windows): cross-screen motion, keyboard and accessibility pass.
+  Motion audit (every `MotionMoment` against S10 and the Motion sentences of M3-10 to M3-15, which stand in for the M3-00b
+  storyboard: gap2 holds no storyboard text): every moment is played by its owning screen and every reduced path is S10's
+  (cards appear in place, Confirm and the Proof moment's badge cross-fade in 100 ms, the hairline sweep is dropped). Two
+  gaps: the Board card's travel to the Review header ran on the connected-animation service's defaults (now the catalog's
+  240 ms decelerate, `Motion.Travel`, basic configuration); S10's "Navigation selection" is NavigationView's own indicator
+  (follows Windows' setting, not the app's switch; owner's). Keymap (S11, `docs/design/keymap.md`, `KeymapText` data): added
+  F6/Shift+F6 regions (title bar Pause, navigation, page), the Board's arrows (XY focus), Home/End and a reading-order
+  Tab over the cards (local TabIndex by column and place; cards were visited in insertion order), the access keys that
+  still have their action (A Allow, D Don't allow, R For this try, W Always, N New feature, S Settings), Esc as Cancel in
+  the Add AI service form and the note boxes (`EscapeKey`, read on PreviewKeyDown). Fixes: the lane's Show details sits
+  under the spend figure (M3-09 follow-up d; the no-price line stays on the lane); the disabled button look (M3-14
+  follow-up d) is the surface with muted text (6.3:1 dark, 7.4:1 light) instead of 42% opacity (2.7:1 and 1.9:1 for the
+  primary), GrayText in high contrast; the Save key icons inherit the button's colour. `ContrastTests` check every token
+  text colour on every fill for AA (all pass) and that Shell.xaml's disabled look uses the checked pair. UI tests: every
+  scene is walked with real Tab presses once per screen and state (`Scenes.Walkthrough.cs`, hooked in `Run`, so new
+  scenes are covered without a list), writing `<name>.tab.txt` (what Narrator reads per stop) and asserting names, no
+  trap, focus never leaving the app; `a11y-passes.ps1` (non-blocking step) reruns one scene per screen under
+  `KODEMANCER_PASS` = hc, text-150, text-200, motion-reduced, motion-full, each checked first against the app's report
+  (new fields: `textScale`, `highContrast`, `liveMotion`); `--live-motion` keeps motion in screenshot mode and a motion
+  capture must match the still one within 3% of pixels. Size: about 990 added lines (380 in `src/`, of which the
+  Shell.xaml template split is about 100; the rest tests, CI and docs) against the 250 estimate (Decision Log).
+  Motion call sites per screen (the audit's evidence; each reduced path read against S10 for the shell and Board moments,
+  the other screens through the catalog's single reduced rule): shell (PageNavigation, FirstRunAppear, LoadingToContent,
+  TitleBarChip, EmptyOrErrorState, NeedsYouCount); Board lane (CardChangesColumn, CardReachesDelivered, ProgressAndSpend,
+  ReviewOpensFromCard) and dialogs (DialogEnters/Leaves); Needs you (NeedsYouAppears/Resolves/Leaves in Decision, Approval,
+  Budget, Wait panels); Conversation (PlannerMessage, PlanRowFills, AnswerResolves); Review (ReviewAppear, AttemptResolves,
+  DiffViewSwitch, ProofMoment); Final check and Delivery (FinishAppear, RerunResolves, DeliveryProof); Host setup
+  (HostSetupAppears, HostSetupStepResolves, HostSetupOutputAppears); Settings (PageNavigation, SettingsAppear,
+  KeyStateChanges, SettingSaved). Review round before handback: the subtle button's disabled look dims only its content
+  (0.6), so styled text inside it dims too; the keymap class is `KeymapText` (text rule); a pass fails on fewer captures
+  than scenes and on a high-contrast theme left on (hc runs last); a walk finding is asserted after the scene's own steps
+  and checks; the walk accepts any window of the app in front (flyouts); `<name>.focus.png` shows the focus ring.
+  First Windows CI (ci/M3-16 at 631b3a9): build and the other tests green; the walk failed 24 scenes on an unnamed Pane
+  stop, the Needs-you card's ItemsControl (a Control, so a Tab stop by default; every ItemsControl now has IsTabStop
+  False, checked by a XAML test), and create-git-confirm started behind the dialog (the dialog layer now takes any focus
+  that would land behind it); the Ubuntu test host crashed on a BoardFeed raise after Dispose (both feeds now raise
+  nothing once Dispose returned; the test dispatcher drops late posts). Review round 1 (F-01..F-05): access keys go
+  through `AccessKeyGate` (nothing acts, no tips, while a dialog is open); `EscapeKey` leaves Esc to an open drop-down or
+  popup and the note cards scope it to themselves; F6 does nothing in a flyout; the disabled brushes are generated into
+  Tokens.xaml beside their colours; the opened spend details have a row of their own (a 1024 px scene checks the progress
+  row); `Scenes.Keys.cs` presses real keys for the gate, Esc, F6 and the Board's Home/End and Tab-by-column;
+  `KeymapTests` read the app's accelerators and access keys; `a11y-passes.ps1` uses the wide API, runs only in CI,
+  restores each setting on its own (the scheme too) and stops only its own processes. None of the new UI checks has run
+  yet: they need SendInput to reach the app on the runner.
+  ci/M3-16b (dbe4830): the App build failed on CA1822 (the two access-key handlers did not touch the instance; they now
+  pass `this`). `BoardLiveTests.FileChanges_InABurst_AreOneReload` failed on Windows: its helper replaced the state with a
+  bare `File.Move`, outside the in-process lock our state reads take, while the shell read the state in the background; it
+  now writes through `AtomicFile` as the CLI does. The app's own reads of project files (spec headers, Git's HEAD, the
+  intake profile, Review's disk copy) used `File.ReadAll*`, which shares Read only; they now go through `SharedRead`
+  (Read, Write and Delete shared), so an editor or the AI saving or deleting the file is never refused by the app.
+  `ExitEvalKillTests` (seed 20261210) failed because its "killed" run finished before the kill time: the reference run
+  (13.7 s, cold) is longer than the later warm runs, and kills fall within 60% of it. No file of that path changed in
+  M3-16 (Core, Hosting and Cli untouched); left for the orchestrator as a timing flake of the eval.
+  Gate on the merge of main (e1594c1) and ci/M3-39b: `ShellRunsTests.KeepWorking_AfterTheRunEndedByItself_...` hung on
+  "a fresh session". The cause was the test UI thread, not the product. `ProjectRuns.OpenAsync` awaits the session's creation with
+  `ConfigureAwait(true)`. The app resumes it on the UI thread (the generated Main installs the DispatcherQueue context), but
+  the test's `QueuedDispatcher` installed no context. So the session was assigned on a pool thread that posted nothing, and
+  the wait woke only if an unrelated post came later. With the Board's reload already drawn, it hung for the full minute.
+  A 500 ms delay in session creation (temporary, not committed) made it fail every time. While draining, the
+  `QueuedDispatcher` now installs a context that posts to its queue, as the app's UI thread does. With the same delay the
+  test then passed in 1 s. `QueuedDispatcherTests` proves it without a delay and fails on the old dispatcher. Not the cause: the
+  feed's raise lock and the dropped posts after Dispose (the reopen keeps the same feed and dispatcher; posts drop only at the
+  test's end), nor the lock-first reader.
+  ci/M3-16d: `ApprovalBrokerTests.RequestAsync_NoTimeoutByDefault_...`: the request was resolved, but its task did not end
+  within 10 s on Windows. Ruled out:
+  - a lost Resolve. The entry is registered under the lock before the first await, and the test now asserts `Resolved`.
+  - the M3-40 Clock. It is not on the path with no timeout.
+  - a lock or sync context on the continuation. It needs only a thread-pool turn.
+
+  A temporary experiment (not committed), shaped like the test with the pool capped and busy, gave the exact failure:
+  `Resolved`, then a timeout. The wait's timer won over the queued continuation. So the leading cause is thread-pool
+  starvation in the shared Core test process, not proven for that run. A likely source on Windows only: `WindowsCommandRunner`
+  reads anonymous pipes through `FileStream(isAsync: false)`, so every running command keeps two pool threads blocked for its
+  whole life. .NET's own `Process` does the same. The Posix runner's pipes are truly async. On a timeout the test now prints
+  the pool's thread count and queued work. Follow-up for the orchestrator: overlapped pipes for the Windows runner.
+
 ## Decision Log
+
+- 2026-12-11 — **Done: M3-16** (motion, keyboard and accessibility pass). Board cards Tab by column with arrows/Home/End; F6 region cycling; access keys A/D/R/W/N/S, all refused while a dialog is open (AccessKeyGate); focus held inside the dialog layer; Esc closes forms but never an open list or popup; disabled buttons with theme tokens (GrayText in high contrast); Tab walk on every scene (names, no traps) and real-keypress scenes; a11y passes (text 150/200%, reduced/full motion, high contrast) restoring Windows settings; SharedRead so the app never blocks a person's or the AI's save; feeds raise nothing after Dispose. Test harness: QueuedDispatcher now resumes awaits through its queue like the app's UI thread (root cause of the ShellRunsTests.KeepWorking hang). Gate at ee37f17; CI ci/M3-16e green. Follow-ups: Windows command runner reads pipes synchronously (two pool threads per command), the suspected cause of a one-off ApprovalBrokerTests timeout on Windows CI (diagnostics added); ExitEvalKillTests reference run measured cold; SceneReport.Write retry on a locked file.
 
 - 2026-12-11 — **Done: M3-39** (same file changed by the person and the AI). Asked in every mode with Join both / Keep mine / Keep the AI's; every version not kept is backed up and shown with Restore (ignored and staged versions included); literal per-path writes (no pathspec checkout); linked worktrees honoured (RunIn); case (b) clashes settled by the answer; Join refused above 256 KB or for non-UTF-8 text; answer re-validated against the AI tip; CRLF-only differences on text files backed up and replaced. Also fixed the board reader race (locks before states) behind the AppExitEval flake. Gate at af1b07d; CI ci/M3-39c green. TO CONFIRM WITH THE OWNER: ignored files replaced without asking when backed up, shown and restorable. Follow-ups: CLI command to answer the question; SceneReport.Write retry on a locked file; ShellRunsTests.KeepWorking Windows timeout (unexplained, once).
 
@@ -2960,6 +3039,31 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   started) and CheckEvaluator's kill (`Process.Kill(entireProcessTree)` can miss a child spawned during the kill; the
   app's own runner uses a Job Object; the eval harness does not, noted as a follow-up). The AppExitEval board mismatch
   seen in ci/M3-38d was already fixed by M3-38's `Done()` (waits for the Board drawn after the second delivery).
+
+- 2026-12-11 (M3-16): scope and overrun. The task's estimate (250) did not count the UI-test walk, the passes script or the
+  keymap data and doc; the pass came to about 990 added lines, 380 of them in `src/` (the rest tests, CI and docs). Not stopped for a decision:
+  the parts are the task's own acceptance (premium bar 4 and 5), each small, and the brief asked for all of them.
+- 2026-12-11 (M3-16): "three-size" in the task line is read as the brief says, three Windows text sizes (100% in the normal
+  run, 150% and 200% in passes), not window sizes, which every scene already covers at 1024, 1440 and 1880 px (premium bar
+  6). Reduced-motion captures need motion on: screenshot mode turned motion off entirely, so no capture ever went through
+  the reduced path; `--live-motion` keeps the solid backdrop and lets the views animate. CI exercises reduced motion by
+  default (animations off on the runner); `motion-full` turns Windows' client-area animations on for one pass
+  (`SPI_SETCLIENTAREAANIMATION`). If the runner does not honour a setting, the pass fails on the report check, never on
+  a false capture; the step is non-blocking until the first run shows which settings the runner takes.
+- 2026-12-11 (M3-16): S11 items not bound, for the owner: Ctrl+C on a focused command, path or SHA (selectable text and the
+  drawn Copy buttons cover it), Ctrl+Tab (the only tab pair, Settings Commands, is a radio group moved with the arrows),
+  access keys O (Open plan: one Open per In line row) and U (Move up: dropped by the Simple first frames). S11's "Deny" and
+  "For this run" keep their letters on "Don't allow" and "For this try". The lane's spend details: no frame draws them
+  open; placed under the spend figure as the M3-09 screenshot review asked, no flyout (no frame draws one there).
+- 2026-12-11 (M3-16): disabled buttons use their own colours, not an opacity over the whole button: WCAG exempts disabled
+  controls, but the owner asked (M3-14 follow-up d), and Fluent's own disabled look is a neutral fill with readable text.
+  Two button templates (filled and subtle) so a disabled subtle button gains no fill.
+- 2026-12-11 (M3-16, review round 1): the disabled brushes could not simply point at KmSurfaceBrush, KmBorderBrush and
+  KmTextMutedBrush as suggested: in high contrast those are Window and WindowText, so a disabled button would look enabled.
+  They are generated into Tokens.xaml's theme dictionaries instead (the tokens in dark and light, GrayText on Window in high
+  contrast), the same-dictionary pattern every brush there uses. The access-key gate is one static question set by the
+  window (`ViewModel.IsModalOpen`), consulted by each access-keyed element's AccessKeyInvoked (a test checks none is
+  missing) and by Alt's display mode; an access-key scope toggled per dialog would have hidden the dialogs' own keys too.
 
 ## Surprises
 

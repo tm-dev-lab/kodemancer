@@ -20,6 +20,7 @@ public sealed partial class DecisionPanel : UserControl
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
         InitializeComponent();
+        EscapeKey.Closes(NoteCard, () => ViewModel.NoteOpen && ViewModel.NoteOnRequest, ViewModel.CancelNoteCommand, this); // M3-16: Esc in the note card is its Cancel (review F-02)
         Loaded += (_, _) =>
         {
             ViewModel.PropertyChanged -= OnViewModelChanged;

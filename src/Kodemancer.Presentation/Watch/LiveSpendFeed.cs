@@ -33,6 +33,7 @@ public sealed class LiveSpendFeed : IDisposable
     private readonly IFileWatch _watch;
     private readonly TimeProvider _time;
     private readonly Lock _gate = new();
+    private readonly Lock _raise = new();
     private IDisposable? _subscription;
     private ITimer? _timer;
     private ITimer? _retry;
@@ -154,7 +155,7 @@ public sealed class LiveSpendFeed : IDisposable
                     Current = next;
             }
             if (next is not null)
-                Changed?.Invoke(next);
+                Raise(next);
         }
     }
 
@@ -185,16 +186,31 @@ public sealed class LiveSpendFeed : IDisposable
         }
     }
 
+    /// <summary>Raises outside the read's lock, but never after <see cref="Dispose"/> returned (as <see cref="BoardFeed"/>).</summary>
+    private void Raise(LiveSpend next)
+    {
+        lock (_raise)
+        {
+            if (Volatile.Read(ref _disposed))
+                return;
+            Changed?.Invoke(next);
+        }
+    }
+
     public void Dispose()
     {
         lock (_gate)
         {
             if (_disposed)
                 return;
-            _disposed = true;
+            Volatile.Write(ref _disposed, true);
             _subscription?.Dispose();
             _timer?.Dispose();
             _retry?.Dispose();
+        }
+        lock (_raise)
+        {
+            // Waits for a raise in flight (on another thread; the same thread re-enters): after this, nothing is raised.
         }
     }
 }

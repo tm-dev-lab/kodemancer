@@ -56,6 +56,9 @@
             <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
             <SolidColorBrush x:Key="NavigationViewMinimalPaneBackground" Color="Transparent" />
             <SolidColorBrush x:Key="KmHoverOverlayBrush" Color="{ThemeResource KmTextColor}" Opacity="0.08" />
+            <SolidColorBrush x:Key="KmDisabledFillBrush" Color="{ThemeResource KmSurfaceColor}" />
+            <SolidColorBrush x:Key="KmDisabledBorderBrush" Color="{ThemeResource KmBorderColor}" />
+            <SolidColorBrush x:Key="KmDisabledTextBrush" Color="{ThemeResource KmTextMutedColor}" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <Color x:Key="KmBrandColor">#FF0B6E7D</Color>
@@ -108,6 +111,9 @@
             <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
             <SolidColorBrush x:Key="NavigationViewMinimalPaneBackground" Color="Transparent" />
             <SolidColorBrush x:Key="KmHoverOverlayBrush" Color="{ThemeResource KmTextColor}" Opacity="0.08" />
+            <SolidColorBrush x:Key="KmDisabledFillBrush" Color="{ThemeResource KmSurfaceColor}" />
+            <SolidColorBrush x:Key="KmDisabledBorderBrush" Color="{ThemeResource KmBorderColor}" />
+            <SolidColorBrush x:Key="KmDisabledTextBrush" Color="{ThemeResource KmTextMutedColor}" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <StaticResource x:Key="KmBrandColor" ResourceKey="SystemColorHighlightColor" />
@@ -160,6 +166,9 @@
             <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
             <SolidColorBrush x:Key="NavigationViewMinimalPaneBackground" Color="Transparent" />
             <SolidColorBrush x:Key="KmHoverOverlayBrush" Color="{ThemeResource SystemColorHighlightColor}" Opacity="0.3" />
+            <SolidColorBrush x:Key="KmDisabledFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="KmDisabledBorderBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+            <SolidColorBrush x:Key="KmDisabledTextBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
     <FontFamily x:Key="KmDisplayFontFamily">ms-appx:///Assets/Fonts/SpaceGrotesk.ttf#Space Grotesk</FontFamily>

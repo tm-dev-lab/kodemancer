@@ -63,9 +63,9 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button x:Name="AllowButton" Style="{StaticResource KmPrimaryButtonStyle}" MinWidth="110" Content="{x:Bind ViewModel.AllowText}"
-                            Command="{x:Bind ViewModel.AllowCommand}" AutomationProperties.Name="{x:Bind ViewModel.AllowText}" />
+                            Command="{x:Bind ViewModel.AllowCommand}" AutomationProperties.Name="{x:Bind ViewModel.AllowText}" AccessKey="{x:Bind shell:KeymapText.AllowKey}" AccessKeyInvoked="OnAccessKeyInvoked" />
                     <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind shell:NeedsYouText.DontAllow}" Command="{x:Bind ViewModel.DontAllowCommand}"
-                            AutomationProperties.Name="{x:Bind shell:NeedsYouText.DontAllow}" />
+                            AutomationProperties.Name="{x:Bind shell:NeedsYouText.DontAllow}" AccessKey="{x:Bind shell:KeymapText.DontAllowKey}" AccessKeyInvoked="OnAccessKeyInvoked" />
                     <Button x:Name="MoreButton" Style="{StaticResource KmButtonStyle}" Visibility="{x:Bind local:Ui.Show(ViewModel.OffersMore)}"
                             IsEnabled="{x:Bind local:Ui.Not(ViewModel.IsBusy), Mode=OneWay}" AutomationProperties.Name="{x:Bind shell:NeedsYouText.MoreChoices}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -76,7 +76,7 @@
                             <Flyout x:Name="MoreFlyout" Placement="BottomEdgeAlignedLeft">
                                 <StackPanel Width="300" Spacing="2">
                                     <Button Style="{StaticResource KmSubtleButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8,10,8"
-                                            Command="{x:Bind ViewModel.AllowForTryCommand}" Click="OnMoreChosen"
+                                            Command="{x:Bind ViewModel.AllowForTryCommand}" Click="OnMoreChosen" AccessKey="{x:Bind shell:KeymapText.ForThisTryKey}" AccessKeyInvoked="OnAccessKeyInvoked"
                                             AutomationProperties.Name="{x:Bind shell:NeedsYouText.ForThisTry}" AutomationProperties.HelpText="{x:Bind shell:NeedsYouText.ForThisTryBody}">
                                         <StackPanel Spacing="2">
                                             <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Text="{x:Bind shell:NeedsYouText.ForThisTry}" />
@@ -84,7 +84,7 @@
                                         </StackPanel>
                                     </Button>
                                     <Button Style="{StaticResource KmSubtleButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8,10,8"
-                                            Command="{x:Bind ViewModel.AlwaysAllowCommand}" Click="OnMoreChosen"
+                                            Command="{x:Bind ViewModel.AlwaysAllowCommand}" Click="OnMoreChosen" AccessKey="{x:Bind shell:KeymapText.AlwaysKey}" AccessKeyInvoked="OnAccessKeyInvoked"
                                             AutomationProperties.Name="{x:Bind shell:NeedsYouText.AlwaysAllow}" AutomationProperties.HelpText="{x:Bind ViewModel.AlwaysNote}">
                                         <StackPanel Spacing="2">
                                             <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Text="{x:Bind shell:NeedsYouText.AlwaysAllow}" />
@@ -126,7 +126,7 @@
             <!-- Show details: the parts of a composite line, the gate's reason, who asked. -->
             <StackPanel Spacing="10" Padding="12" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
                         Visibility="{x:Bind local:Ui.Show(ViewModel.DetailsOpen), Mode=OneWay}">
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Parts}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasParts)}">
+                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Parts}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasParts)}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="shell:ApprovalPartRow">
                             <Grid ColumnSpacing="10" Padding="0,8,0,8" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource KmBorderBrush}">

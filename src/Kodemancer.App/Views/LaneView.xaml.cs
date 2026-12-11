@@ -39,7 +39,8 @@ public sealed partial class LaneView : UserControl
             LanePanel.SetColumn(_slots[i], i);
             Cards.Children.Add(_slots[i]);
         }
-        SpendDetailsSlot.Children.Add(new SpendDetailsView(ViewModel.Lane)); // M3-09
+        SpendDetailsSlot.Children.Add(new SpendDetailsView(ViewModel.Lane, block: false)); // M3-09: Show details under the figure
+        SpendBlockSlot.Children.Add(new SpendDetailsView(ViewModel.Lane, block: true)); // M3-16 review: the opened block, its own row
         Sync();
         ViewModel.Lane.Cards.CollectionChanged += OnCardsChanged;
         ViewModel.Lane.Moved += OnMoved;
@@ -95,7 +96,11 @@ public sealed partial class LaneView : UserControl
     /// </summary>
     private void OnCardActivated(CardView view)
     {
-        var prepared = _motion.Animates && !_motion.Reduced && Connected(service => service.PrepareToAnimate(ReviewView.CardAnimation, view));
+        var prepared = _motion.Animates && !_motion.Reduced && Connected(service =>
+        {
+            Motion.Travel(service, view); // M3-16: the catalog's 240 ms decelerate, not the service's default
+            service.PrepareToAnimate(ReviewView.CardAnimation, view);
+        });
         if (!ViewModel.OpenCard(view.ViewModel.Key) && prepared)
             Connected(service => service.GetAnimation(ReviewView.CardAnimation)?.Cancel());
     }
@@ -118,6 +123,19 @@ public sealed partial class LaneView : UserControl
     {
         LanePanel.SetColumn(view, view.ViewModel.Display.Column);
         LanePanel.SetOrder(view, view.ViewModel.Display.Order);
+        view.TabIndex = ReadingIndex(view); // local to the panel (TabFocusNavigation Local): reading order, not insertion order
+    }
+
+    private static int ReadingIndex(CardView view) => view.ViewModel.Display.Column * 1000 + view.ViewModel.Display.Order;
+
+    /// <summary>M3-16 (S11): Home and End move to the lane's first and last card in reading order.</summary>
+    private void OnCardsKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key is not (Windows.System.VirtualKey.Home or Windows.System.VirtualKey.End) || _cards.Count == 0)
+            return;
+        var ordered = _cards.Values.OrderBy(ReadingIndex).ToList();
+        var target = e.Key == Windows.System.VirtualKey.Home ? ordered[0] : ordered[^1];
+        e.Handled = target.Focus(FocusState.Keyboard);
     }
 
     private void UpdateSlots()

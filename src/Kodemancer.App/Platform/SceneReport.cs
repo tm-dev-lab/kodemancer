@@ -9,7 +9,8 @@ namespace Kodemancer.App.Platform;
 /// a reload brings (<c>T03:Testing,...</c>), and (M3-24) the lane switch's mode (<c>guided</c>, <c>autonomous</c>, or empty
 /// without a lane), and (M3-24 UI part B) the title bar Pause (<c>pause</c>, <c>pausing</c>, <c>paused</c> or empty), the 80%
 /// notice (<c>spend-80</c> or empty) and the stopped features' keys, and (M3-28) the hosted run (<c>starting</c>, <c>building</c>,
-/// <c>waiting</c>, <c>stopping</c>, <c>elsewhere</c>, <c>failed</c> or empty). Written only when the harness passes <c>--report</c>.
+/// <c>waiting</c>, <c>stopping</c>, <c>elsewhere</c>, <c>failed</c> or empty), and (M3-16) Windows' text size, whether a
+/// high-contrast theme is on and whether screenshot mode kept its motion (<c>--live-motion</c>). Written only when the harness passes <c>--report</c>.
 /// </summary>
 internal sealed record SceneReport(
     string Scene,
@@ -31,7 +32,10 @@ internal sealed record SceneReport(
     string Pause,
     string Notice,
     string Parked,
-    string Run)
+    string Run,
+    double TextScale,
+    bool HighContrast,
+    bool LiveMotion)
 {
     private static readonly JsonSerializerOptions Json = new()
     {

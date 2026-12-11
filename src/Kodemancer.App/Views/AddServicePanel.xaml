@@ -59,7 +59,7 @@
                                      AutomationProperties.Name="{x:Bind settings:SettingsText.ApiKey}" AutomationProperties.HelpText="{x:Bind settings:SettingsText.KeyKept}" />
                         <Button Grid.Column="1" Style="{StaticResource KmPrimaryButtonStyle}" Click="OnSaveKeyClick" AutomationProperties.Name="{x:Bind settings:SettingsText.SaveKey}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE72E;" Foreground="{ThemeResource KmOnBrandBrush}" />
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE72E;" />
                                 <TextBlock Text="{x:Bind settings:SettingsText.SaveKey}" />
                             </StackPanel>
                         </Button>

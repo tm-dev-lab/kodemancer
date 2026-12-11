@@ -25,6 +25,9 @@ public sealed class BoardFeed : IDisposable
     private readonly TimeProvider _time;
     private readonly TimeSpan _debounce;
     private readonly Lock _gate = new();
+
+    /// <summary>Held while <see cref="Changed"/> runs; <see cref="Dispose"/> takes it once, so no change is raised after it returns.</summary>
+    private readonly Lock _raise = new();
     private IDisposable? _subscription;
     private ITimer? _timer;
     private bool _disposed;
@@ -83,7 +86,7 @@ public sealed class BoardFeed : IDisposable
                 : Current with { Error = read.Error, Version = Current.Version + 1 };
             Current = next;
         }
-        Changed?.Invoke(next);
+        Raise(next);
         return next;
     }
 
@@ -114,15 +117,33 @@ public sealed class BoardFeed : IDisposable
         }
     }
 
+    /// <summary>
+    /// Raises outside the read's lock (a handler may read <see cref="Current"/>), but never after <see cref="Dispose"/>: a timer
+    /// callback already past its check would otherwise post to a UI that is gone (CI M3-16: a test's disposed dispatcher).
+    /// </summary>
+    private void Raise(BoardState next)
+    {
+        lock (_raise)
+        {
+            if (Volatile.Read(ref _disposed))
+                return;
+            Changed?.Invoke(next);
+        }
+    }
+
     public void Dispose()
     {
         lock (_gate)
         {
             if (_disposed)
                 return;
-            _disposed = true;
+            Volatile.Write(ref _disposed, true);
             _subscription?.Dispose();
             _timer?.Dispose();
+        }
+        lock (_raise)
+        {
+            // Waits for a raise in flight (on another thread; the same thread re-enters): after this, nothing is raised.
         }
     }
 }

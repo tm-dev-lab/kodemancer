@@ -151,7 +151,7 @@ public sealed partial class ProfileViewModel(IIntake intake, IUiDispatcher dispa
             ? q.Options.Select((o, i) => new ProfileOption(i, ProfileText.Option(o, i == q.Recommended)) { Chosen = i == q.Recommended }).ToList()
             : [];
         Answer = profile.Question?.Recommended ?? -1;
-        RawText = File.Exists(paths.ProfileFile) ? File.ReadAllText(paths.ProfileFile) : string.Empty;
+        RawText = File.Exists(paths.ProfileFile) ? SharedRead.Text(paths.ProfileFile) : string.Empty;
         AllowCommands = true;
         var (offered, refused) = ProposedCommands.Split(profile.Commands);
         Commands = offered.Where(c => CommandsViewModel.Check(c, [], allowing: true) is null).ToList();

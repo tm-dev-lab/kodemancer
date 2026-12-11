@@ -92,6 +92,7 @@ public sealed partial class AppXamlTests
         ["IntakeText"] = typeof(Kodemancer.Presentation.Intake.IntakeText), // M3-23
         ["ProfileText"] = typeof(Kodemancer.Presentation.Intake.ProfileText),
         ["FixText"] = typeof(Kodemancer.Presentation.Fix.FixText), // M3-33
+        ["KeymapText"] = typeof(KeymapText), // M3-16: the access keys
     };
 
     [Fact]
@@ -349,7 +350,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"(?:shell|settings|review|intake|finish|fix):(FixText|IntakeText|ProfileText|ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|NeedsYouText|ReviewText|HostSetupText|FinishText)\.(\w+)")]
+    [GeneratedRegex(@"(?:shell|settings|review|intake|finish|fix):(FixText|IntakeText|ProfileText|ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|NeedsYouText|ReviewText|HostSetupText|FinishText|KeymapText)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]

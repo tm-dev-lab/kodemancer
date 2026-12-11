@@ -82,7 +82,8 @@
                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" />
             </Grid>
             <Button x:Name="HeaderNewFeatureButton" Grid.Column="1" Style="{StaticResource KmButtonStyle}" VerticalAlignment="Center"
-                    Command="{x:Bind ViewModel.NewFeatureCommand}" AutomationProperties.Name="{x:Bind shell:ShellText.NewFeature}">
+                    Command="{x:Bind ViewModel.NewFeatureCommand}" AutomationProperties.Name="{x:Bind shell:ShellText.NewFeature}"
+                    AccessKey="{x:Bind shell:KeymapText.NewFeatureKey}" AccessKeyInvoked="OnAccessKeyInvoked">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE710;" />
                     <TextBlock Text="{x:Bind shell:ShellText.NewFeature}" />

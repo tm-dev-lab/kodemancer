@@ -47,8 +47,13 @@
             <Border x:Name="LaneCard" Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmBackgroundBrush}">
                 <StackPanel Spacing="10">
                     <StackPanel x:Name="LaneHeader" Spacing="4">
-                        <!-- Badge, title, mode; the spend at the right (frame 2). -->
-                        <Grid ColumnSpacing="10">
+                        <!-- Badge, title, mode; the spend at the right (frame 2). Row 1: the progress on the left and, under the spend
+                             figure, its Show details (M3-16, M3-09 follow-up d: the opened block stays at the right under the figure, not across the lane). -->
+                        <Grid ColumnSpacing="10" RowSpacing="4">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
@@ -107,7 +112,7 @@
                                 </StackPanel>
                             </Border>
                             <!-- The live region is the "Spent" text: a TextBlock has an automation peer (a StackPanel has none). -->
-                            <StackPanel x:Name="SpendFigures" Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <StackPanel x:Name="SpendFigures" Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Right">
                                 <TextBlock x:Name="SpendLive" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" Text="{x:Bind shell:BoardText.Spent}"
                                            AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{x:Bind ViewModel.Lane.Display.SpendName, Mode=OneWay}" />
                                 <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12.5" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"
@@ -126,45 +131,55 @@
                                             Visibility="{x:Bind local:Ui.LaneBarWarn(ViewModel.Lane.Display.Warn), Mode=OneWay}" />
                                 </Grid>
                             </StackPanel>
+                            <!-- "2 of 5 delivered · Working on: …" (frame 2, gap1 CloseRunning). -->
+                            <StackPanel x:Name="ProgressRow" Grid.Row="1" Grid.ColumnSpan="4" Orientation="Horizontal" Spacing="10" VerticalAlignment="Top">
+                                <Grid Width="120" Height="4" VerticalAlignment="Center" CornerRadius="2" Background="{ThemeResource KmBorderBrush}">
+                                    <Border HorizontalAlignment="Left" CornerRadius="2" Background="{ThemeResource KmSuccessBrush}"
+                                            Width="{x:Bind local:Ui.BarWidth(ViewModel.Lane.Display.ProgressFraction, 120.0), Mode=OneWay}" />
+                                </Grid>
+                                <!-- The live region is the progress text (a TextBlock has a peer); its name adds the running line. -->
+                                <TextBlock x:Name="ProgressLive" Style="{StaticResource KmCaptionTextStyle}" Typography.NumeralAlignment="Tabular"
+                                           Text="{x:Bind ViewModel.Lane.Display.Progress, Mode=OneWay}"
+                                           AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{x:Bind ViewModel.Lane.Display.ProgressName, Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.Running), Mode=OneWay}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind local:Ui.RunningPlain(ViewModel.Lane.Display.RunningTone), Mode=OneWay}">
+                                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmSuccessBrush}"
+                                             Visibility="{x:Bind local:Ui.RunningWorking(ViewModel.Lane.Display.RunningTone), Mode=OneWay}" />
+                                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmWarningBrush}"
+                                             Visibility="{x:Bind local:Ui.RunningWaiting(ViewModel.Lane.Display.RunningTone), Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}"
+                                               Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmErrorBrush}"
+                                           Visibility="{x:Bind local:Ui.RunningStuck(ViewModel.Lane.Display.RunningTone), Mode=OneWay}"
+                                           Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}"
+                                           Visibility="{x:Bind local:Ui.RunningStopped(ViewModel.Lane.Display.RunningTone), Mode=OneWay}"
+                                           Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
+                                <!-- Paused (gap3/Paused): the pause mark in grey, the line in the text colour. -->
+                                <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind local:Ui.RunningPaused(ViewModel.Lane.Display.RunningTone), Mode=OneWay}">
+                                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="&#xE769;" Foreground="{ThemeResource KmTextMutedBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}"
+                                               Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
+                                </StackPanel>
+                                <!-- Autonomous (gap3, recommendation 8): "Runs on its own; you are asked only if it cannot go on". -->
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.RunNote), Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.RunNote), Mode=OneWay}"
+                                           Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.RunNote), Mode=OneWay}" />
+                            </StackPanel>
+                            <!-- M3-09: tokens per model behind Show details (SpendDetailsView), right under the spend figure. -->
+                            <StackPanel x:Name="SpendDetailsSlot" Grid.Row="1" Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Top" />
                         </Grid>
-                        <!-- "2 of 5 delivered · Working on: …" (frame 2, gap1 CloseRunning). -->
-                        <StackPanel x:Name="ProgressRow" Orientation="Horizontal" Spacing="10">
-                            <Grid Width="120" Height="4" VerticalAlignment="Center" CornerRadius="2" Background="{ThemeResource KmBorderBrush}">
-                                <Border HorizontalAlignment="Left" CornerRadius="2" Background="{ThemeResource KmSuccessBrush}"
-                                        Width="{x:Bind local:Ui.BarWidth(ViewModel.Lane.Display.ProgressFraction, 120.0), Mode=OneWay}" />
-                            </Grid>
-                            <!-- The live region is the progress text (a TextBlock has a peer); its name adds the running line. -->
-                            <TextBlock x:Name="ProgressLive" Style="{StaticResource KmCaptionTextStyle}" Typography.NumeralAlignment="Tabular"
-                                       Text="{x:Bind ViewModel.Lane.Display.Progress, Mode=OneWay}"
-                                       AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{x:Bind ViewModel.Lane.Display.ProgressName, Mode=OneWay}" />
-                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.Running), Mode=OneWay}" />
-                            <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind local:Ui.RunningPlain(ViewModel.Lane.Display.RunningTone), Mode=OneWay}">
-                                <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmSuccessBrush}"
-                                         Visibility="{x:Bind local:Ui.RunningWorking(ViewModel.Lane.Display.RunningTone), Mode=OneWay}" />
-                                <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmWarningBrush}"
-                                         Visibility="{x:Bind local:Ui.RunningWaiting(ViewModel.Lane.Display.RunningTone), Mode=OneWay}" />
-                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}"
-                                           Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
-                            </StackPanel>
-                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmErrorBrush}"
-                                       Visibility="{x:Bind local:Ui.RunningStuck(ViewModel.Lane.Display.RunningTone), Mode=OneWay}"
-                                       Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
-                            <TextBlock Style="{StaticResource KmCaptionTextStyle}"
-                                       Visibility="{x:Bind local:Ui.RunningStopped(ViewModel.Lane.Display.RunningTone), Mode=OneWay}"
-                                       Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
-                            <!-- Paused (gap3/Paused): the pause mark in grey, the line in the text colour. -->
-                            <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind local:Ui.RunningPaused(ViewModel.Lane.Display.RunningTone), Mode=OneWay}">
-                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="&#xE769;" Foreground="{ThemeResource KmTextMutedBrush}" VerticalAlignment="Center" />
-                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}"
-                                           Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
-                            </StackPanel>
-                            <!-- Autonomous (gap3, recommendation 8): "Runs on its own; you are asked only if it cannot go on". -->
-                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.RunNote), Mode=OneWay}" />
-                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.RunNote), Mode=OneWay}"
-                                       Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.RunNote), Mode=OneWay}" />
-                        </StackPanel>
-                        <!-- M3-09: a model with no price (always), tokens per model behind Show details (SpendDetailsView). -->
-                        <StackPanel x:Name="SpendDetailsSlot" />
+                        <!-- M3-16 review: the opened details, right-aligned under the figure in a row of their own (never narrowing the progress row). -->
+                        <StackPanel x:Name="SpendBlockSlot" HorizontalAlignment="Right" Visibility="{x:Bind local:Ui.Show(ViewModel.Lane.SpendDetailsOpen), Mode=OneWay}" />
+                        <!-- M3-09: a model with no price, said plainly and always (M3-27; M3-35: the model is in the details). -->
+                        <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Lane.Display.NoPrice, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmWarningBrush}" TextWrapping="Wrap" Text="{x:Bind}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <!-- M3-13: every task is in; the final check is the feature's next step. -->
                         <HyperlinkButton x:Name="SeeFinalCheckButton" Padding="0" Command="{x:Bind ViewModel.GoToFinalCheckCommand}"
                                          Visibility="{x:Bind local:Ui.Show(ViewModel.Lane.Display.AtFinalCheck), Mode=OneWay}"
@@ -182,7 +197,9 @@
                         </StackPanel>
                     </StackPanel>
                     <Grid x:Name="HeaderColumns" ColumnSpacing="8" Padding="0,0,0,6" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource KmBorderBrush}" />
-                    <local:LanePanel x:Name="Cards" />
+                    <!-- M3-16 (S11 Board keys): Tab walks the cards in reading order (column, then place; TabIndex local to the
+                         panel), the arrows move to the next card in that direction, Home and End to the first and last card. -->
+                    <local:LanePanel x:Name="Cards" TabFocusNavigation="Local" XYFocusKeyboardNavigation="Enabled" KeyDown="OnCardsKeyDown" />
                     <!-- The 80% notice (M3-24 UI part B) and the first Needs-you panel of this feature (M3-10): an approval, a stuck task, an escalation. -->
                     <StackPanel x:Name="NeedsYouSlot" Spacing="8" />
                 </StackPanel>

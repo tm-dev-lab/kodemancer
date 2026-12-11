@@ -22,7 +22,7 @@ internal static class SettingsFeedback
         ArgumentNullException.ThrowIfNull(announcer);
         ArgumentNullException.ThrowIfNull(motion);
         Announce(announcer, SettingsText.Saved);
-        if (motion.Screenshot)
+        if (!motion.Animates)
             return;
         tick.Opacity = 1;
         Motion.Appear(tick, MotionMoment.SettingSaved, motion.Reduced);

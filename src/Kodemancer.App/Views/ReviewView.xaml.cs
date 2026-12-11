@@ -110,7 +110,7 @@ public sealed partial class ReviewView : UserControl
                     animation.Cancel();
                     return;
                 }
-                animation.Configuration = new DirectConnectedAnimationConfiguration();
+                animation.Configuration = new BasicConnectedAnimationConfiguration(); // the duration and curve set at prepare (Motion.Travel)
                 if (!animation.TryStart(Header))
                     animation.Cancel();
             }

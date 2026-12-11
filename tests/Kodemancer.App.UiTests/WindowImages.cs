@@ -53,6 +53,40 @@ internal static partial class WindowImages
         return true;
     }
 
+    /// <summary>
+    /// M3-16: the share of pixels that differ between two captures of the same size (any channel off by more than 24 of 255,
+    /// so antialiasing noise is not counted); 1 when the sizes differ.
+    /// </summary>
+    public static double Difference(string pathA, string pathB)
+    {
+        using var a = new Bitmap(pathA);
+        using var b = new Bitmap(pathB);
+        if (a.Width != b.Width || a.Height != b.Height)
+            return 1;
+        var rect = new Rectangle(0, 0, a.Width, a.Height);
+        var da = a.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        var db = b.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            var bytesA = new byte[Math.Abs(da.Stride) * a.Height];
+            var bytesB = new byte[bytesA.Length];
+            Marshal.Copy(da.Scan0, bytesA, 0, bytesA.Length);
+            Marshal.Copy(db.Scan0, bytesB, 0, bytesB.Length);
+            long differing = 0;
+            for (var i = 0; i + 3 < bytesA.Length; i += 4)
+            {
+                if (Math.Abs(bytesA[i] - bytesB[i]) > 24 || Math.Abs(bytesA[i + 1] - bytesB[i + 1]) > 24 || Math.Abs(bytesA[i + 2] - bytesB[i + 2]) > 24)
+                    differing++;
+            }
+            return (double)differing / ((long)a.Width * a.Height);
+        }
+        finally
+        {
+            a.UnlockBits(da);
+            b.UnlockBits(db);
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect
     {

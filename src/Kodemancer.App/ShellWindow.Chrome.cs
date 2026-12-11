@@ -225,7 +225,10 @@ public sealed partial class ShellWindow
             ViewModel.PauseWord,
             ViewModel.Board.NoticeWord,
             ViewModel.Board.ParkedWord,
-            ViewModel.RunWord).Write(file);
+            ViewModel.RunWord,
+            new Windows.UI.ViewManagement.UISettings().TextScaleFactor,
+            new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast,
+            _options.LiveMotion).Write(file);
     }
 
     [LibraryImport("user32.dll")]

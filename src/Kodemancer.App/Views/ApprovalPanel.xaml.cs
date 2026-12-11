@@ -51,4 +51,7 @@ public sealed partial class ApprovalPanel : UserControl
 
     /// <summary>A choice in More choices: the command runs (its Command binding); the flyout closes.</summary>
     private void OnMoreChosen(object sender, RoutedEventArgs e) => MoreFlyout.Hide();
+
+    /// <summary>M3-16 review F-01: the access key does nothing while a dialog is open (<see cref="AccessKeyGate"/>).</summary>
+    private void OnAccessKeyInvoked(UIElement sender, Microsoft.UI.Xaml.Input.AccessKeyInvokedEventArgs args) => AccessKeyGate.OnInvoked(this, args); // "this": an instance handler, as XAML needs
 }

@@ -54,6 +54,34 @@ public sealed partial class Scenes
             app.WaitUntil(() => app.BoundsOf("No price found for qwen3-coder on local") is not null, () => "the model with no price is not in the details");
         });
 
+    /// <summary>
+    /// M3-16 review: the opened details at 1024 px. The block has its own row under the lane's header, so the progress row keeps
+    /// its width: the block starts below the progress text, and the progress text is one line.
+    /// </summary>
+    [Fact]
+    public void LiveCost_DetailsOpen_At1024() =>
+        Run("cost", "details", new Launch("dark", 1024, 640), "board:content", world =>
+        {
+            var project = world.Project("invoicer", "invoicer", "invoicer-live", "invoicer-live-cost");
+            world.LiveRun(project, "012");
+            return new Launch("dark", 1024, 640) { Path = project, SpendCap = 15.00m };
+        }, act: app =>
+        {
+            app.WaitForReport("board", "T03:Building");
+            app.Press("Show spend details");
+        }, settle: app =>
+        {
+            System.Drawing.Rectangle? progress = null, block = null;
+            app.WaitUntil(() =>
+            {
+                progress = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("ProgressLive"))?.BoundingRectangle;
+                block = app.BoundsOf(Kodemancer.Presentation.Shell.SpendText.TokensPerModel, FlaUI.Core.Definitions.ControlType.Text);
+                return progress is not null && block is not null;
+            }, () => "the progress text or the opened details are not on the lane");
+            Assert.True(block!.Value.Top >= progress!.Value.Bottom, $"the details ({block}) start beside the progress row ({progress}), not under it");
+            Assert.True(progress.Value.Height < 28, $"the progress text wrapped ({progress})");
+        });
+
     /// <summary>The model call a run appends: T03's executor on gpt-5, $0.48.</summary>
     private const string CallLine =
         "{\"timestamp\":\"2026-12-10T14:05:00+00:00\",\"spec\":\"012\",\"task\":\"T03\",\"role\":\"executor\",\"connection\":\"openai\","

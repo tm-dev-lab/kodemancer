@@ -7,6 +7,7 @@ using Kodemancer.Presentation.Finish;
 using Kodemancer.Presentation.Shell;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 namespace Kodemancer.App;
 
@@ -41,7 +42,7 @@ public sealed partial class ShellWindow : Window
     public ShellWindow(LaunchOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
-        _motion = new MotionGate(options.Screenshot);
+        _motion = new MotionGate(options.Screenshot, options.LiveMotion);
         var dataDir = AppData.Directory(options.DataDir);
         TimeProvider time = options.Now is { } now ? new FixedClock(now) : TimeProvider.System;
         var runs = RunsHost(options, dataDir);
@@ -315,8 +316,14 @@ public sealed partial class ShellWindow : Window
             Overlay.Visibility = Visibility.Visible;
             Appear(dialog, MotionMoment.EmptyOrErrorState);
             // After layout: the dialog's buttons are not loaded yet in this call, so focus would stay behind the overlay.
-            if (focus is not null)
-                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => focus());
+            // M3-16 (CI walk, create-git-confirm): when the dialog's own call does not land (its button not ready yet), the
+            // first element of the dialog takes the focus, so Enter and Tab never act on the page behind.
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                focus?.Invoke();
+                if (Root.XamlRoot is { } root && (FocusManager.GetFocusedElement(root) is not DependencyObject now || !Under(now, Overlay)))
+                    (FocusManager.FindFirstFocusableElement(DialogHost) as Control)?.Focus(FocusState.Programmatic);
+            });
         }
         else
         {
@@ -401,7 +408,7 @@ public sealed partial class ShellWindow : Window
     /// </summary>
     private void Appear(UIElement element, MotionMoment moment)
     {
-        if (!_options.Screenshot)
+        if (_motion.Animates)
             Motion.Appear(element, moment, _motion.Reduced);
     }
 }

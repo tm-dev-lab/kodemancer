@@ -1,3 +1,4 @@
+using Kodemancer.Core.Delivery;
 using Kodemancer.Presentation.Board;
 using Kodemancer.Presentation.Shell;
 using Kodemancer.Presentation.Tests.Board;
@@ -16,13 +17,19 @@ public sealed class BoardLiveTests : IDisposable
 
     private static string StateFile(FixtureRepo repo) => Path.Combine(repo.Root, ".kodemancer", "state", "012.json");
 
-    /// <summary>Writes the proving state as the CLI does: a temporary file, then a rename over the old one.</summary>
+    /// <summary>
+    /// Writes the proving state as the CLI does, through <see cref="AtomicFile"/>: a temporary file, then a rename over the
+    /// old one under the path's in-process lock, retried while a reader holds the file. A bare <c>File.Move</c> (as before)
+    /// failed on Windows when the shell's background read of the state had it open (CI ci/M3-16b): on Windows any open
+    /// handle blocks a rename over the file, even one sharing Delete.
+    /// </summary>
     private static void DeliverMovesT03ToTesting(FixtureRepo repo)
     {
         var source = FixtureRepo.SourcePath("tests/fixtures/app/invoicer-live-proving/files/.kodemancer/state/012.json");
-        var temp = StateFile(repo) + ".tmp";
-        File.Copy(source, temp, overwrite: true);
-        File.Move(temp, StateFile(repo), overwrite: true);
+        var current = AtomicFile.Read(StateFile(repo));
+        Assert.True(current.IsSuccess, current.IsSuccess ? null : current.Error.ToString());
+        var written = AtomicFile.Write(StateFile(repo), File.ReadAllBytes(source), current.Value.Hash);
+        Assert.True(written.IsSuccess, written.IsSuccess ? null : written.Error.ToString());
     }
 
     private async Task<ShellViewModel> OpenLive(FixtureRepo repo)

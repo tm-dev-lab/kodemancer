@@ -91,7 +91,7 @@
                     </ListView>
 
                     <!-- The planners' questions: listed, never counted, nothing paused. -->
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.Questions, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasQuestions), Mode=OneWay}">
+                    <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Questions, Mode=OneWay}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasQuestions), Mode=OneWay}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="shell:PlanQuestionsRow">
                                 <Grid Margin="0,0,0,8">

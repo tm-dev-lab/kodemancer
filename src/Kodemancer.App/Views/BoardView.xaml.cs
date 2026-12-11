@@ -216,4 +216,7 @@ public sealed partial class BoardView : UserControl
             grid.Children.Add(body);
         }
     }
+
+    /// <summary>M3-16 review F-01: the access key does nothing while a dialog is open (<see cref="AccessKeyGate"/>).</summary>
+    private void OnAccessKeyInvoked(UIElement sender, Microsoft.UI.Xaml.Input.AccessKeyInvokedEventArgs args) => AccessKeyGate.OnInvoked(this, args); // "this": an instance handler, as XAML needs
 }

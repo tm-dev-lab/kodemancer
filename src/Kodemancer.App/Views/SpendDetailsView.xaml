@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  M3-09: the lane's cost beyond the figures. A model with no price is said plainly, always (M3-27; M3-35: one plain line, the
-  model and its AI service behind Show details); tokens per model and any unreadable line of the spending record sit behind
-  Show details (Simple first). Nothing here is a live region: the
+  M3-09: the lane's cost beyond the figures (M3-16: Show details right under the spend figure, the opened block in a row of its
+  own under the lane's header, so it never narrows the progress row; LaneView places one instance of each part): tokens per model, the model with no price and
+  its AI service (M3-35), and any unreadable line of the spending record, behind Show details (Simple first). The no-price line
+  itself is always on the lane (LaneView). Nothing here is a live region: the
   lane's spend text announces a changed limit, and crossing 80% when no notice (M3-24) says it (LaneViewModel.Compare).
 -->
 <UserControl
@@ -12,47 +13,45 @@
     xmlns:local="using:Kodemancer.App.Views"
     xmlns:shell="using:Kodemancer.Presentation.Shell">
 
-    <StackPanel Spacing="4">
-        <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Display.NoPrice, Mode=OneWay}">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmWarningBrush}" TextWrapping="Wrap" Text="{x:Bind}" />
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <Button x:Name="SpendDetailsButton" Style="{StaticResource KmSubtleButtonStyle}" Padding="0,2,4,2" HorizontalAlignment="Right"
-                Command="{x:Bind ViewModel.ToggleSpendDetailsCommand}"
-                AutomationProperties.Name="{x:Bind local:Ui.SpendDetailsName(ViewModel.SpendDetailsOpen), Mode=OneWay}"
-                Visibility="{x:Bind local:Ui.Show(ViewModel.Display.HasSpendDetails), Mode=OneWay}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="{x:Bind local:Ui.Chevron(ViewModel.SpendDetailsOpen), Mode=OneWay}" />
-                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.WaitDetails(ViewModel.SpendDetailsOpen), Mode=OneWay}" />
+    <!-- One part per instance (the other is collapsed in code): no spacing between them. -->
+    <StackPanel>
+        <Border x:Name="TogglePart">
+            <Button x:Name="SpendDetailsButton" Style="{StaticResource KmSubtleButtonStyle}" Padding="0,0,4,0" MinHeight="0" HorizontalAlignment="Right"
+                    Command="{x:Bind ViewModel.ToggleSpendDetailsCommand}"
+                    AutomationProperties.Name="{x:Bind local:Ui.SpendDetailsName(ViewModel.SpendDetailsOpen), Mode=OneWay}"
+                    Visibility="{x:Bind local:Ui.Show(ViewModel.Display.HasSpendDetails), Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="{x:Bind local:Ui.Chevron(ViewModel.SpendDetailsOpen), Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.WaitDetails(ViewModel.SpendDetailsOpen), Mode=OneWay}" />
+                </StackPanel>
+            </Button>
+        </Border>
+        <Border x:Name="BlockPart">
+            <StackPanel Spacing="2" MaxWidth="420" HorizontalAlignment="Right" Visibility="{x:Bind local:Ui.Show(ViewModel.SpendDetailsOpen), Mode=OneWay}">
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontWeight="SemiBold" Text="{x:Bind shell:SpendText.TokensPerModel}"
+                           AutomationProperties.HeadingLevel="Level3" />
+                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Display.ModelLines, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="11.5" Typography.NumeralAlignment="Tabular" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Display.NoPriceDetails, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmWarningBrush}" TextWrapping="Wrap"
+                           Text="{x:Bind local:Ui.Text(ViewModel.Display.SpendProblem), Mode=OneWay}"
+                           Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Display.SpendProblem), Mode=OneWay}" />
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmWarningBrush}" TextWrapping="Wrap"
+                           Text="{x:Bind local:Ui.Text(ViewModel.Display.SkippedNote), Mode=OneWay}"
+                           Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Display.SkippedNote), Mode=OneWay}" />
             </StackPanel>
-        </Button>
-        <StackPanel Spacing="2" HorizontalAlignment="Right" Visibility="{x:Bind local:Ui.Show(ViewModel.SpendDetailsOpen), Mode=OneWay}">
-            <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontWeight="SemiBold" Text="{x:Bind shell:SpendText.TokensPerModel}"
-                       AutomationProperties.HeadingLevel="Level3" />
-            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Display.ModelLines, Mode=OneWay}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                        <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="11.5" Typography.NumeralAlignment="Tabular"
-                                   Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Display.NoPriceDetails, Mode=OneWay}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmWarningBrush}" TextWrapping="Wrap"
-                       Text="{x:Bind local:Ui.Text(ViewModel.Display.SpendProblem), Mode=OneWay}"
-                       Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Display.SpendProblem), Mode=OneWay}" />
-            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmWarningBrush}" TextWrapping="Wrap"
-                       Text="{x:Bind local:Ui.Text(ViewModel.Display.SkippedNote), Mode=OneWay}"
-                       Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Display.SkippedNote), Mode=OneWay}" />
-        </StackPanel>
+        </Border>
     </StackPanel>
 </UserControl>

@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Executor;
@@ -164,7 +163,7 @@ public static class ProjectSnapshotReader
         var specFile = paths.SpecFile(id);
         if (File.Exists(specFile))
         {
-            var parsed = SpecHeader.Parse(Encoding.UTF8.GetString(File.ReadAllBytes(specFile)));
+            var parsed = SpecHeader.Parse(SharedRead.Text(specFile));
             if (!parsed.TryGetValue(out header))
                 return Fail(specFile, parsed.Error);
             if (header.IsIdea)

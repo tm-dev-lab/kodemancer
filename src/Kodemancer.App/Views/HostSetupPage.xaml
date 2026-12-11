@@ -102,7 +102,7 @@
                                            Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.VerifyCommand)}" />
                                 <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.VerifyCommand}"
                                            Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.VerifyCommand)}" />
-                                <ItemsControl ItemsSource="{x:Bind ViewModel.Details, Mode=OneWay}">
+                                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Details, Mode=OneWay}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="x:String">
                                             <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,2,0,2" Text="{x:Bind}" />
@@ -230,7 +230,7 @@
                             <HyperlinkButton Padding="4,2,4,2" Content="{x:Bind shell:HostSetupText.ChangeTaskInstead}" Command="{x:Bind ViewModel.ChangeTaskCommand}"
                                              AutomationProperties.Name="{x:Bind shell:HostSetupText.ChangeTaskInstead}" />
                         </StackPanel>
-                        <HyperlinkButton Padding="0,2,4,2" Content="{x:Bind shell:HostSetupText.TryAgainWithNote}" Command="{x:Bind ViewModel.TryAgainWithNoteCommand}"
+                        <HyperlinkButton x:Name="NoteOpener" Padding="0,2,4,2" Content="{x:Bind shell:HostSetupText.TryAgainWithNote}" Command="{x:Bind ViewModel.TryAgainWithNoteCommand}"
                                          AutomationProperties.Name="{x:Bind shell:HostSetupText.TryAgainWithNote}" />
                     </StackPanel>
 

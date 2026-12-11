@@ -42,7 +42,7 @@
             <local:HoldPanelView Hold="{x:Bind ViewModel.Hold}" ShowsHeader="Collapsed" Visibility="{x:Bind local:Ui.Show(ViewModel.IsHeld)}" />
 
             <!-- The files a change outside the plan names. -->
-            <ItemsControl ItemsSource="{x:Bind ViewModel.Files}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasFiles)}">
+            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Files}" Visibility="{x:Bind local:Ui.Show(ViewModel.HasFiles)}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
                         <Border Padding="0,6,0,6" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource KmBorderBrush}">
@@ -182,7 +182,7 @@
             <Border Padding="12,8,12,8" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
                     Visibility="{x:Bind local:Ui.Show(ViewModel.DetailsOpen), Mode=OneWay}">
                 <StackPanel>
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.Details}">
+                    <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Details}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
                                 <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,3,0,3" Text="{x:Bind}" />
