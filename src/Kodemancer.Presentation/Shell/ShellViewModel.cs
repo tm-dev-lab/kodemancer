@@ -48,6 +48,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             OpenFeature = OpenFeature,
             PlanIdea = PlanIdea,
+            OpenReview = OpenReview, // M3-12
         };
         Conversation = new ConversationViewModel(services.Planner, services.Connections, services.Launcher, services.Dispatcher,
             new ConversationActions(() => Navigate(ShellPage.Board), () => Navigate(ShellPage.Settings), OpenNewFeature),
@@ -168,6 +169,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         },
         ShellPage.Conversation => "conversation:" + Conversation.Scene,
         ShellPage.Settings => SettingsScene,
+        ShellPage.Review => Review.SceneWord, // M3-12
         _ => Page.ToString().ToLowerInvariant(),
     };
 
@@ -254,6 +256,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         NeedsYou = NeedsYouSummary.For(project);
         Board.Apply(project, _skeleton, _services.Time.GetLocalNow());
         Conversation.Follow(project?.Root, project?.Snapshot, project?.Phase == ProjectPhase.Opening, _skeleton);
+        Review.Follow(project?.Root, project?.Snapshot); // M3-12
         if (project is null)
             NewFeature.Close();
         OnPropertyChanged(nameof(SceneState));
@@ -388,6 +391,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         _openGeneration++; // review F-01: an open still in flight neither draws nor starts a run after the window closed
         Conversation.Dispose();
+        _review?.Dispose();
         _ = _runs.DisposeAsync().AsTask(); // nothing live: the window closes only after the run stopped (RequestWindowClose)
         _feed?.Dispose();
         _skeletonTimer?.Dispose();

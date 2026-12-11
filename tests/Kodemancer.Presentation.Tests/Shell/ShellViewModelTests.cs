@@ -298,7 +298,8 @@ public sealed class ShellViewModelTests : IDisposable
         shell.Navigate(ShellPage.Settings);
         shell.GoBackCommand.Execute(null);
 
-        Assert.Equal((ShellPage.Review, "review"), (shell.Page, shell.SceneState));
+        // M3-12: the Review page reports its own word (nothing is delivered on the base project).
+        Assert.Equal((ShellPage.Review, "review:empty"), (shell.Page, shell.SceneState));
     }
 
     [Fact]

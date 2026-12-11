@@ -35,10 +35,11 @@ public sealed class ShellConversationTests : IDisposable
         using var shell = await Open(repo);
 
         shell.Board.OpenRow("013");
-        await WaitUntil(() => shell.Conversation.SpecId == "013" && shell.Conversation.State == ConversationState.Content);
+        // The scene word, not State alone: the update sets State before the questions, and the load ends on another thread.
+        await WaitUntil(() => shell.Conversation.SpecId == "013" && shell.SceneState == "conversation:questions");
 
         Assert.Equal(ShellPage.Conversation, shell.Page);
-        Assert.Equal("conversation:questions", shell.SceneState);
+        Assert.Equal(ConversationState.Content, shell.Conversation.State);
     }
 
     [Fact]

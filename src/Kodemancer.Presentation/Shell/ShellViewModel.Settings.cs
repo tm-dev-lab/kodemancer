@@ -59,6 +59,7 @@ public sealed partial class ShellViewModel
         }
         if (newValue == ShellPage.Settings)
             _ = Settings.OpenAsync(Project);
+        Review.IsShown = newValue == ShellPage.Review; // M3-12: the Proof moment plays only for a task being watched
     }
 
     /// <summary>The project's "For each feature" limit from Settings, read by the feed on each reload (null: no limit).</summary>

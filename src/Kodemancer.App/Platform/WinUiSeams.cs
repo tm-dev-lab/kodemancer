@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Kodemancer.Presentation.Review;
 using Kodemancer.Presentation.Session;
 using Kodemancer.Presentation.Shell;
 using Microsoft.UI.Dispatching;
@@ -53,6 +54,28 @@ internal sealed class ExplorerLauncher : ILauncher
         catch (System.ComponentModel.Win32Exception ex)
         {
             CrashLog.Write("explorer", ex); // nothing opened; the card still shows the file's path
+        }
+    }
+}
+
+/// <summary>
+/// M3-12, Open in editor: hands a file to Windows with the verb <see cref="EditorRule"/> chose (its default app, or "edit" for
+/// a file that would run as code). False when Windows could not open it; the page says so.
+/// </summary>
+internal sealed class ShellFileOpener : IFileOpener
+{
+    public bool Open(string path, OpenVerb verb)
+    {
+        var start = new ProcessStartInfo(path) { UseShellExecute = true, Verb = verb == OpenVerb.Edit ? "edit" : "open" };
+        try
+        {
+            using var process = Process.Start(start);
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException)
+        {
+            CrashLog.Write("open-in-editor", ex);
+            return false;
         }
     }
 }

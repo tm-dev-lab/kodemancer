@@ -1,4 +1,5 @@
 using Kodemancer.Presentation;
+using Kodemancer.Presentation.Review;
 using Kodemancer.Presentation.Settings;
 using Kodemancer.Presentation.Shell;
 using Microsoft.UI.Xaml;
@@ -202,4 +203,36 @@ public static class Ui
     public static string DetailsWord(bool shown) => shown ? SettingsText.HideDetails : SettingsText.ShowDetails;
 
     public static Visibility ShowBoth(bool first, bool second) => Show(first && second);
+
+    // M3-12, the Review page.
+    public static Visibility ReviewEmpty(ReviewState state) => Show(state == ReviewState.Empty);
+
+    public static Visibility ReviewLoading(ReviewState state, bool skeleton) => Show(state == ReviewState.Loading && skeleton);
+
+    public static Visibility ReviewFailed(ReviewState state) => Show(state == ReviewState.Failed);
+
+    public static Visibility ReviewContent(ReviewState state) => Show(state == ReviewState.Content);
+
+    public static Visibility DiffLoading(DiffState state) => Show(state == DiffState.Loading);
+
+    public static Visibility DiffReady(DiffState state) => Show(state == DiffState.Ready);
+
+    public static Visibility DiffFailed(DiffState state) => Show(state == DiffState.Failed);
+
+    /// <summary>The Supervised bar: a task waiting for acceptance, until it is answered.</summary>
+    public static Visibility SupervisedBar(ReviewPage? page, bool answered) => Show(page is { Supervised: true } && !answered);
+
+    public static Visibility ToneSuccess(ReviewTone tone) => Show(tone == ReviewTone.Success);
+
+    public static Visibility ToneError(ReviewTone tone) => Show(tone == ReviewTone.Error);
+
+    public static Visibility ToneMuted(ReviewTone tone) => Show(tone == ReviewTone.Muted);
+
+    public static Visibility RowAdded(DiffRowKind kind) => Show(kind == DiffRowKind.Added);
+
+    public static Visibility RowRemoved(DiffRowKind kind) => Show(kind == DiffRowKind.Removed);
+
+    public static Visibility RowHunk(DiffRowKind kind) => Show(kind == DiffRowKind.Hunk);
+
+    public static Visibility RowBlank(DiffRowKind kind) => Show(kind == DiffRowKind.Blank);
 }

@@ -32,6 +32,12 @@ internal static class AppFixtures
     /// </summary>
     public static FixtureRepo Parked() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-parked"));
 
+    /// <summary>M3-12 (main/Review): 012 not running, T03 delivered on its second try, with its receipt in the integration commit.</summary>
+    public static FixtureRepo Review() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-review"));
+
+    /// <summary>M3-12 (Supervised): as <see cref="Review"/>, and T04 tested and approved, waiting for the person to accept it.</summary>
+    public static FixtureRepo ReviewSupervised() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-review"), Layer("invoicer-review-supervised"));
+
     /// <summary>Specs, the queued 011, the planning 013 and the idea; 012 is planned but not approved.</summary>
     public static FixtureRepo Base() => FixtureRepo.Build(Layer("invoicer"));
 

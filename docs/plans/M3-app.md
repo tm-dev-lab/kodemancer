@@ -280,7 +280,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   Appears; the four steps resolve with the Confirm stagger as the check runs; a still-failing check
   brings its output in with Appear. Premium bar 1-9; UAC itself is an owner hand check in
   `docs/TESTING-WINDOWS.md`. Tier complex, Win CI. Deps M3-00b, M3-01b, M3-10. Est. 450.
-- [ ] **M3-12** Review: task view, diff and proof (frame 3; Win CI): header with status words as
+- [x] **M3-12** Review: task view, diff and proof (frame 3; Win CI): header with status words as
   drawn, reviewer verdict summary (reviewer and builder model and lab), attempts timeline with
   findings, the Delivered line; the native diff view (Presentation diff model from LibGit2Sharp:
   files, hunks, unified and side-by-side line pairs, `+/-` counts; WinUI virtualized
@@ -470,6 +470,14 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   (to confirm with the owner); (c) the Continue line has no live region (by design, it is static);
   (d) `ConversationViewModel.cs` is 459 lines, split it when M3-10 touches it. M3-27's box stays open: the
   Board and the run summary still lack the "No price found ... spend shows as $0" line; M3-13 takes it.
+- [ ] **M3-29** Finish a half-removed task worktree (orchestrator, 2026-12-11; Core, Linux + Win CI): see Surprises
+  2026-12-11. In `TaskWorktrees.Remove`, when the removal marker already exists (the worktree was proven clean when
+  removal began) skip the dirt check, and when the prune fails on a registered worktree delete its admin dir directly
+  (as `Undo` does), then the folder and the branch; `GitRefs.PruneWorktree` treats a missing `commondir` like a
+  missing `gitdir`. A Completed run makes one more idempotent pass removing the branch of every DONE task whose tip
+  equals its `ReviewedSha`. Tests: a half-pruned admin dir (marker written, `commondir` deleted) is removed with its
+  branch and folder; a reconcile run on that state completes with no task branch left; a crash point inside
+  `Remove` after the marker (`after_removal_marked`) joins the exit eval's points. Tier normal. Est. 150.
 
 ## Open decisions (owner)
 
@@ -1461,6 +1469,63 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
       the stubs and the UI test project compiles. The run-continue scene and the Continue line in a real window need a
       Windows CI run.
 
+- 2026-12-11: M3-12 Review written (Core + Presentation + App; not yet reviewed; the M3-12 box is not ticked). Main
+  (M3-28) merged into the branch with a merge commit; both sides kept.
+  - The page per `main/Review` with the owner's "Simple first frames": crumb, title, the badge ("Tested and approved ·
+    added to the feature by itself"), the verdict ("A second AI approved this on the second try") and the Proof panel
+    first; models and labs, the tries with their result, the findings fixed and the notes, the Delivered line and Copy
+    commit behind "Show details · tries, reviewer, commits"; commands, exit codes, durations, output tails and both
+    commits behind "Show details · commands, output and commits". The diff is one click away ("Show the changes").
+  - Facts (`ReviewReader`, off the UI thread): the task from the spec folder and state; delivered only when its
+    integration commit is on `kodemancer/<spec>`; the receipt read from that commit's tree (never the folder); the diff
+    is the integration commit against its parent, or before delivery the reviewed SHA against the feature's branch
+    (three-dot). The receipt file is left out of the diff. Every IO and Git failure is a coded result.
+  - Diff (`DiffBuilder`): files, hunks, unified rows and side-by-side pairs with both line numbers and +/- counts. Bounded:
+    more than 5,000 changed lines in a file, a binary file or a settings-only change is a sentence; past 300 files the
+    rest are counted; a line is cut at 2,000 characters. The App draws it with two `ItemsRepeater`s in their own
+    scroller (only visible rows realized), JetBrains Mono, no syntax colours.
+  - Supervised bar (task NEEDS_YOU with an acceptance wait): Accept and deliver, Retry with a note (gap1/BlockedRetry's
+    note box), through Hosting's `unblock` (`accept`, `retry`) under the run lock; then M3-28's `Kick`, as after a
+    raised limit. A failed answer keeps the bar and the note, plain words, the code behind Show details.
+  - Open in editor: the selected file (else the first), only when the project folder holds the version shown, with
+    the edit verb for files Windows would run (`EditorRule`); otherwise a sentence. Copy commit copies the full SHA.
+  - States: empty, loading (skeleton after 300 ms), "This task could not be shown" (no mockup), and the changes'
+    loading and error from gap2/StatesA. Scene words `review:*` (`review:counting` until the counts are read).
+  - Board: a delivered or approved card is a button for Narrator (Invoke) and opens on click, Enter or Space.
+    Unpinned, the page follows the acceptance wait, else the last delivered task, but never switches under a reader.
+  - Motion through `MotionGate`: the card travels to the Review header (connected animation, 240 ms; skipped in
+    screenshots and reduced motion), the Proof moment (hairline sweep and badge settle, 320 ms, announced once on the
+    real change), the tries resolve with Confirm's 40 ms stagger, the diff cross-fades between views (120 ms), details
+    and answers Appear.
+  - Scenes (Windows CI, 1440x900): review-delivered and review-changes (dark, light), review-side-by-side,
+    review-supervised (dark, light), review-note, review-empty. Fixtures `invoicer-review` (T03 delivered on its second
+    try with a real receipt) and `invoicer-review-supervised` (T04 waiting for acceptance).
+  - Size: about 2,460 source and 1,100 test lines against the 800 estimate: the page, the diff, the proof, the Supervised
+    bar and four states each needed their own model, view and tests, plus the two fixtures.
+  - Linux checks: full suite green, 4390 tests (Core 2992, Presentation 673, PowerShell 291, Cli 176, Hosting 161,
+    Testing 83, Shell 14); the App code-behind compiles against Windows App SDK 2.7.2 with generated stubs; the UI test
+    project compiles with Windows targeting. XAML compile, the scenes, Narrator, motion, the connected animation and
+    the real Open in editor are checked on Windows CI only.
+  - Test fixes outside M3-12: the navigation test expects `review:empty` (the page's own word now), and
+    `OpenRow_ShowsThatFeaturesQuestionsInConversation` waits for the scene word (it raced: the update sets State before
+    the questions).
+  - Review round 1 (F-01 to F-05 and the notes; F-06, the Supervised bar, stays with the orchestrator):
+    F-01 the page's live regions (the answer, Open in editor's note, Copied, "This task could not be shown", "The
+    changes could not be shown" once the changes are open) are raised from the views through `LiveAnnouncer`, once per
+    real change, after layout; the loading texts never change and lost `LiveSetting`. F-02 `EditorRule` is an allowlist
+    of passive types (text, data, source no interpreter runs, images); everything else, no extension included, uses
+    "edit"; the name is read as Windows reads it (trailing dots and spaces dropped, a stream never opened) from the
+    validated full path that is opened. F-03 the integration commit's parent is read with the diff (a failure is "The
+    changes could not be shown", `git_failed`, and Try again reads it again); an unreadable spend log leaves the cost
+    out (never $0.00); `InProjectFolder` returns the full path, not-in-folder, or a coded error ("Could not check…",
+    the code behind Show details), and containment checks root plus separator. F-04 an answer or Open in editor that
+    comes back after the page showed another task is dropped (a counter only Show and Clear bump, plus the target);
+    the reread after a saved answer starts inside the UI-thread action; Show and Clear reset Answering; tests with a
+    queued dispatcher. The tries list says "Turned down" only for the first of two tries when a reviewer's finding was
+    fixed, else "Replaced by the next try". F-05 Show and Clear reset the selected file. Layout as `main/Review`: the badge on the title
+    line, the verdict a full-width band above the two columns (What changed, Proof). `ReviewViewModel` split
+    (`ReviewViewModel.Diff.cs`).
+
 ## Decision Log
 
 - 2026-12-10 (orchestrator, M3-06 size): about 1,230 product lines against the estimate of 600, over the 30% rule,
@@ -1826,9 +1891,48 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   unless `--screenshot` or `--data-dir` is given, so they never run against a user's own data folder.
 - 2026-12-11 (M3-28): `--runs off|hold` for the UI harness. A screenshot run without `--runs` hosts no run, so no scene
   can start a real one. `hold` keeps everything in the scene's data folder and never reads Credential Manager.
+- 2026-12-11 (M3-12): the diff is closed on first view ("Show the changes"), as the owner chose in "Simple first
+  frames"; `main/Review.png` still draws it open, so one scene captures it open for comparison.
+- 2026-12-11 (M3-12): the engine does not save the reviewer's own summary, so the verdict is composed from facts: the
+  number of tries, the turned-down try's finding quoted as the reviewer's words, the first note that did not block.
+  The builder's summary is never shown as the reviewer's.
+- 2026-12-11 (M3-12): models' labs come from the bundled catalog snapshot, and only when every entry with that id agrees.
+- 2026-12-11 (M3-12): Open in editor opens a file only when the project folder holds the version shown. The
+  integration branch has no worktree, so a just-delivered task's files say "This version is not in your project
+  folder yet" until the feature is put on the user's branch. Files Windows would run (programs, scripts, shortcuts,
+  installers) open with the edit verb, never "open". A new `IFileOpener` seam; `ILauncher` is unchanged. Market check:
+  editors and Git GUIs open a changed file in the configured editor, never by running it.
+- 2026-12-11 (M3-12): after Accept or Retry with a note the shell calls M3-28's `Kick`, as after a raised limit: an
+  explicit click, so the rule "nothing spends by itself" holds.
+- 2026-12-11 (M3-12 review round 1): the state keeps no outcome per try (`AttemptRecord` has none, `RejectedShas` is
+  cleared on approval and reopen), so an earlier try reads "Replaced by the next try" (muted), and the verdict says
+  "turned down" only when a finding the reviewer raised was fixed. A per-try outcome would need a Core state and
+  receipt change; not done here.
+- 2026-12-11 (M3-12 review round 1, deviations from the mockups): the page skeleton says "Opening this task" (StatesA
+  draws "Loading what changed" there; that wording stays for the changes' own loading, so the two states differ, as
+  Conversation's "Opening the conversation" does). The verdict band is a card like the two columns below it, not
+  Review.png's hairline band; the badge is a pill on the title line as drawn.
+- 2026-12-11 (M3-12 review round 1): Open in editor is an allowlist (passive types open, everything else uses "edit"),
+  not a denylist of types that run: a denylist always misses one (`.pyz`, `.chm`, `.msixbundle`, a trailing dot).
+  Markup that a browser runs (`.html`, `.htm`, `.svg`) and `.jsx` (ExtendScript) use "edit" too, a deviation from
+  "markup is passive"; project and solution files as well (opening one can run build targets).
+- 2026-12-11 (M3-12 review round 1): an answer saved after the page moved to another task in the same project still
+  raises `AnswerSaved` (the shell's `Kick`): the answer is on disk, so the feature goes on; only its words on the page
+  are dropped. A different project (Clear) raises nothing.
+- 2026-12-11 (M3-12 review F-06, orchestrator overnight, TO CONFIRM WITH THE OWNER): the Supervised bar on Review
+  (Accept and deliver, Retry with a note) shipped as built from the superseded frame 3 and gap1/BlockedRetry, without
+  a redrawn Advanced frame (the 2026-12-10 decision says Supervised screens are drawn again when their task starts).
+  The owner was asleep; per the overnight rule the recommended option was taken (ship as built, the screenshot
+  `review-supervised` sent for approval). If the owner changes it, a follow-up task redraws and adjusts the bar.
 
 ## Surprises
 
+- 2026-12-11 (M3-12 Windows CI, product bug): the random-kill eval (`ExitEvalKillTests`, seed 20261210) left
+  `kodemancer-task/EXIT5/T3` after a run that ended 0, with the warning `not_a_repository` on T3's worktree. A kill in
+  the middle of `TaskWorktrees.Remove`'s prune (NTFS deletes `commondir` before `gitdir`/`HEAD`) leaves a half-pruned
+  admin dir; every later run plans the cleanup, fails at the dirt check or the prune, logs a warning and completes,
+  so the branch, admin dir and folder stay for good. Cleanup failures are warnings only (`IntegrationService.Finish`,
+  `ReconcileStep.Apply`). Fixed by M3-29.
 - 2026-12-10 (M3-15, Windows CI): three failures Linux could not show. (1) The scene services' host follows the real OS,
   so on Windows it read the config from APPDATA while the test wrote it under HOME; the test now gives both. (2) The
   bundled catalog lists Ollama's models, so "On this PC" never asks for a test model; the scenes typed into a box that

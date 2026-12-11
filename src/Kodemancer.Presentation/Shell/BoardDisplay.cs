@@ -46,6 +46,9 @@ public sealed record CardDisplay(string Key, int Column, int Order, CardSize Siz
     /// <summary>M3-24: the info chip "Decided alone · 2" (gap2/AutonomousConsent inset); null when nothing was decided alone.</summary>
     public string? DecidedAlone { get; init; }
 
+    /// <summary>M3-12: the card opens its task on the Review page (delivered, approved, or waiting for your acceptance).</summary>
+    public bool Reviewable { get; init; }
+
     /// <summary>The chip's words for Narrator ("Decided alone 2 times"); null without a chip.</summary>
     public string? DecidedAloneName { get; init; }
 
@@ -136,7 +139,7 @@ public static class BoardDisplay
         var (running, tone) = Running(lane, paused);
         // M3-24 (gap3/Paused): the task that was being built shows its try with "work kept"; resuming continues that try.
         var kept = tone == RunningTone.Paused ? lane.Running?.TaskId : null;
-        var cards = lane.Cards.Select((c, i) => Card(c, i, c.TaskId == kept)).ToList();
+        var cards = lane.Cards.Select((c, i) => Card(c, i, c.TaskId == kept) with { Reviewable = Review.ReviewReader.IsReviewable(c) }).ToList();
         var progress = lane.Total > 0 ? (double)lane.Delivered / lane.Total : 0;
         var limit = lane.Spend.CapUsd is { } c ? BoardText.Usd(c) : null;
         var fraction = lane.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : (double?)null;

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Kodemancer.Presentation.Review;
 using Kodemancer.Presentation.Settings;
 using Kodemancer.Presentation.Shell;
 using Kodemancer.Testing.Repos;
@@ -46,6 +47,9 @@ public sealed partial class AppXamlTests
         ["ModelsPage.xaml"] = typeof(TiersViewModel),
         ["CommandsPage.xaml"] = typeof(CommandsViewModel),
         ["CloseRunningDialog.xaml"] = typeof(CloseRunningViewModel),
+        ["ReviewView.xaml"] = typeof(ReviewViewModel),
+        ["DiffView.xaml"] = typeof(ReviewViewModel),
+        ["ProofPanel.xaml"] = typeof(ReviewViewModel),
     };
 
     /// <summary>The static classes whose members the XAML binds (<c>shell:ShellText.Board</c>).</summary>
@@ -63,6 +67,7 @@ public sealed partial class AppXamlTests
         ["EffortOption"] = typeof(EffortOption),
         ["TiersViewModel"] = typeof(TiersViewModel),
         ["RunText"] = typeof(RunText),
+        ["ReviewText"] = typeof(ReviewText),
     };
 
     [Fact]
@@ -196,7 +201,8 @@ public sealed partial class AppXamlTests
                 var dataType = template.Attributes().FirstOrDefault(a => a.Name.LocalName == "DataType")?.Value;
                 // M3-15: Settings' rows live in Presentation.Settings (settings:).
                 var space = dataType?.StartsWith("shell:", StringComparison.Ordinal) == true ? "Shell"
-                    : dataType?.StartsWith("settings:", StringComparison.Ordinal) == true ? "Settings" : null;
+                    : dataType?.StartsWith("settings:", StringComparison.Ordinal) == true ? "Settings"
+                    : dataType?.StartsWith("review:", StringComparison.Ordinal) == true ? "Review" : null; // M3-12
                 if (dataType is null || space is null)
                     continue;
                 var type = typeof(ShellText).Assembly.GetType("Kodemancer.Presentation." + space + "." + dataType[(dataType.IndexOf(':', StringComparison.Ordinal) + 1)..]);
@@ -282,7 +288,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"(?:shell|settings):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText)\.(\w+)")]
+    [GeneratedRegex(@"(?:shell|settings|review):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|ReviewText)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]

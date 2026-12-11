@@ -3,7 +3,8 @@
   M3-06: one task card (frames 2 and 5, slice S8). Compact: one line, with the check when delivered. Full (the task in
   flight, or one with a badge or with decisions taken alone): the "Decided alone · N" info chip at the left (M3-24,
   gap2/AutonomousConsent inset), the badge at the right, the title, the try and the spend. Focusable so Narrator reads it and the
-  keyboard can walk the lane (2 px system focus ring); read-only, no action. The coloured border of a badge is an
+  keyboard can walk the lane (2 px system focus ring). A card with a review (delivered, or tested and approved) opens it in
+  Review on click, Enter or Space (M3-12); the others have no action. The coloured border of a badge is an
   overlay, so the brush always comes from the theme.
 -->
 <UserControl

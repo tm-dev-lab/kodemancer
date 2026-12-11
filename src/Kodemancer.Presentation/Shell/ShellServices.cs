@@ -48,6 +48,12 @@ public sealed record ShellServices(
     /// </summary>
     public Func<string, ProjectSessionOptions, ProjectSession> Sessions { get; init; } = (root, options) => new ProjectSession(root, options);
 
+    /// <summary>M3-12: Open in editor's opener (tests and scenes: one that opens nothing).</summary>
+    public Review.IFileOpener FileOpener { get; init; } = Kodemancer.Presentation.Review.NoFileOpener.Instance;
+
+    /// <summary>M3-12: answers a Supervised acceptance wait (accept, retry with a note); tests: a fake.</summary>
+    public Review.ReviewAnswer ReviewAnswer { get; init; } = Kodemancer.Presentation.Review.ReviewDeps.HostedAnswer;
+
     /// <summary>The real feed: <see cref="ProjectSnapshotReader"/> and the file system, debounced (M3-04).</summary>
     public static BoardFeed RealFeed(string root, SnapshotOptions options) => BoardFeed.ForProject(root, options);
 }

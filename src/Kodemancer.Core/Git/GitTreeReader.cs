@@ -46,6 +46,20 @@ public static class GitTreeReader
         });
     }
 
+    /// <summary>
+    /// M3-12: the first parent of <paramref name="commit"/> (an integration commit is a squash with one parent, so this is the
+    /// base its diff is read against); null for a root commit.
+    /// </summary>
+    public static Result<string?, GitError> Parent(GitRepository repo, string commit)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        if (GitNames.CheckSha(commit, "commit") is { } invalid)
+            return invalid;
+        return GitBoundary.Run(() => repo.Repo.Lookup<Commit>(commit) is { } c
+            ? Result.Ok<string?, GitError>(c.Parents.FirstOrDefault()?.Sha)
+            : new GitError(GitCodes.NotFound, "not a commit in this repository"));
+    }
+
     /// <summary>Every file path (blobs, recursively) in the tree of <paramref name="commit"/>.</summary>
     public static Result<IReadOnlyList<string>, GitError> Files(GitRepository repo, string commit)
     {

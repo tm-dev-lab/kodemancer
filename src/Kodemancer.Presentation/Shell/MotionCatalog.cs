@@ -56,6 +56,27 @@ public enum MotionMoment
 
     /// <summary>M3-15: a Test result, and the Add an AI service form opening: Appear (fade in with a 6 px rise, 180 ms).</summary>
     SettingsAppear,
+
+    /// <summary>
+    /// M3-12: the Board card the person opened travels to the Review header (<c>ConnectedAnimationService</c>), 240 ms
+    /// decelerate; reduced: the page cross-fades, 100 ms.
+    /// </summary>
+    ReviewOpensFromCard,
+
+    /// <summary>
+    /// M3-12, the Proof moment: a task the person is watching becomes Delivered. One hairline sweep brand → success along the
+    /// proof panel's edge, the badge locks, the SHA settles (cross-fade, no scramble), 320 ms decelerate; reduced: 100 ms cross-fade.
+    /// </summary>
+    ProofMoment,
+
+    /// <summary>M3-12: the tries resolve with Confirm, muted → their result, 240 ms decelerate, 40 ms apart.</summary>
+    AttemptResolves,
+
+    /// <summary>M3-12: switching One column and Side by side cross-fades the diff, 120 ms linear.</summary>
+    DiffViewSwitch,
+
+    /// <summary>M3-12: details, the changes and an answer's result Appear (fade in with a 6 px rise, 180 ms).</summary>
+    ReviewAppear,
 }
 
 public enum MotionKind
@@ -110,6 +131,9 @@ public static class MotionCatalog
 
     public const double RisePx = 6;
 
+    /// <summary>M3-12: the Proof moment's length (premium bar 2).</summary>
+    public static readonly TimeSpan ProofMomentLength = TimeSpan.FromMilliseconds(320);
+
     /// <summary>Confirm's stagger between a card's parts (S10, "Card reaches Delivered").</summary>
     public static readonly TimeSpan ConfirmStagger = TimeSpan.FromMilliseconds(40);
 
@@ -127,14 +151,15 @@ public static class MotionCatalog
         return moment switch
         {
             MotionMoment.PageNavigation or MotionMoment.FirstRunAppear or MotionMoment.EmptyOrErrorState or MotionMoment.DialogEnters
-                or MotionMoment.PlannerMessage or MotionMoment.PlanRowFills or MotionMoment.SettingsAppear =>
+                or MotionMoment.PlannerMessage or MotionMoment.PlanRowFills or MotionMoment.SettingsAppear or MotionMoment.ReviewAppear =>
                 new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx),
             MotionMoment.LoadingToContent => new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx, SkeletonDelay),
             MotionMoment.NavigationSelection => new MotionSpec(MotionKind.Slide, ms180, MotionEasing.Decelerate),
-            MotionMoment.TitleBarChip or MotionMoment.ProgressAndSpend or MotionMoment.KeyStateChanges =>
+            MotionMoment.TitleBarChip or MotionMoment.ProgressAndSpend or MotionMoment.KeyStateChanges or MotionMoment.DiffViewSwitch =>
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),
-            MotionMoment.CardChangesColumn => new MotionSpec(MotionKind.Slide, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
-            MotionMoment.CardReachesDelivered or MotionMoment.AnswerResolves or MotionMoment.SettingSaved =>
+            MotionMoment.CardChangesColumn or MotionMoment.ReviewOpensFromCard => new MotionSpec(MotionKind.Slide, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
+            MotionMoment.ProofMoment => new MotionSpec(MotionKind.Slide, ProofMomentLength, MotionEasing.Decelerate),
+            MotionMoment.CardReachesDelivered or MotionMoment.AnswerResolves or MotionMoment.SettingSaved or MotionMoment.AttemptResolves =>
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
             MotionMoment.DialogLeaves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Accelerate),
             _ => throw new ArgumentOutOfRangeException(nameof(moment), moment, null),

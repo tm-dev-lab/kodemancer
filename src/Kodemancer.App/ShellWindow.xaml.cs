@@ -24,6 +24,7 @@ public sealed partial class ShellWindow : Window
     private readonly CloseRunningDialog _closeDialog;
     private bool _closeAllowed;
     private readonly SettingsView _settings;
+    private readonly ReviewView _review;
     private bool _syncingNav;
     private readonly MotionGate _motion;
     private string? _chipName;
@@ -60,6 +61,7 @@ public sealed partial class ShellWindow : Window
             Settings = settings,
             // M3-28: the project's run in the app; --runs off (every screenshot run by default) hosts none, --runs hold the held model.
             Runs = runs,
+            FileOpener = new ShellFileOpener(), // M3-12: Open in editor
         };
         ViewModel = new ShellViewModel(services, options, AppPreferences.Load(dataDir));
         InitializeComponent();
@@ -70,12 +72,13 @@ public sealed partial class ShellWindow : Window
         _dialog = new CreateGitDialog(ViewModel.Start);
         _closeDialog = new CloseRunningDialog(ViewModel.CloseRunning);
         _settings = new SettingsView(ViewModel.Settings, _motion);
+        _review = new ReviewView(ViewModel.Review, _motion);
         _pages = new()
         {
             [ShellPage.Start] = _start,
             [ShellPage.Board] = _board,
             [ShellPage.Conversation] = _conversation,
-            [ShellPage.Review] = new PageHost(ShellText.Review),
+            [ShellPage.Review] = _review,
             [ShellPage.Settings] = _settings,
         };
 
@@ -184,7 +187,9 @@ public sealed partial class ShellWindow : Window
         {
             PageSlot.Children.Clear();
             PageSlot.Children.Add(view);
-            if (animate)
+            if (page == ShellPage.Review && ViewModel.OpenedCard is not null)
+                _review.ArriveFromCard(); // M3-12: the card travels to the header instead of the page fading in
+            else if (animate)
                 Appear(view, MotionMoment.PageNavigation);
         }
         _syncingNav = true;
@@ -273,6 +278,8 @@ public sealed partial class ShellWindow : Window
             _conversation.FocusPrimary();
         else if (ViewModel.Page == ShellPage.Settings)
             _settings.FocusPrimary();
+        else if (ViewModel.Page == ShellPage.Review)
+            _review.FocusPrimary();
     });
 
     /// <summary>

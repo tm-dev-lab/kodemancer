@@ -241,6 +241,18 @@ public sealed partial class BoardHostViewModel : ObservableObject
     /// <summary>M3-14: an idea's "Plan this" (the planner starts on it in Conversation); set by the shell.</summary>
     public Action<string>? PlanIdea { get; set; }
 
+    /// <summary>M3-12: a lane card opened (click or Enter): its task on the Review page; set by the shell.</summary>
+    public Action<Review.ReviewTarget>? OpenReview { get; set; }
+
+    /// <summary>M3-12: opens a lane card's task in Review when the page has something for it (<see cref="CardDisplay.Reviewable"/>).</summary>
+    public bool OpenCard(string taskId)
+    {
+        if (!Lane.HasLane || Lane.Cards.FirstOrDefault(c => c.Key == taskId) is not { Display.Reviewable: true })
+            return false;
+        OpenReview?.Invoke(new Review.ReviewTarget(Lane.Display.SpecId, taskId));
+        return OpenReview is not null;
+    }
+
     /// <summary>"Open" on an In line row.</summary>
     public void OpenRow(string specId) => OpenFeature?.Invoke(specId);
 

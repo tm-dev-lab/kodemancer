@@ -5,6 +5,7 @@ using Kodemancer.Presentation.Shell;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 
 namespace Kodemancer.App.Views;
@@ -56,6 +57,7 @@ public sealed partial class LaneView : UserControl
         {
             var view = _cards[gone];
             view.ViewModel.PropertyChanged -= OnCardChanged;
+            view.Activated -= OnCardActivated;
             Cards.Children.Remove(view);
             _cards.Remove(gone);
         }
@@ -64,6 +66,7 @@ public sealed partial class LaneView : UserControl
             if (_cards.ContainsKey(card.Key))
                 continue;
             var view = new CardView(card);
+            view.Activated += OnCardActivated;
             _cards[card.Key] = view;
             card.PropertyChanged += OnCardChanged;
             Place(view);
@@ -82,6 +85,31 @@ public sealed partial class LaneView : UserControl
         {
             Place(view);
             UpdateSlots();
+        }
+    }
+
+    /// <summary>
+    /// M3-12: a card with a review opens its task in Review; the card is prepared to travel to the Review header (a connected
+    /// animation, 240 ms), never in screenshots or reduced motion.
+    /// </summary>
+    private void OnCardActivated(CardView view)
+    {
+        var prepared = _motion.Animates && !_motion.Reduced && Connected(service => service.PrepareToAnimate(ReviewView.CardAnimation, view));
+        if (!ViewModel.OpenCard(view.ViewModel.Key) && prepared)
+            Connected(service => service.GetAnimation(ReviewView.CardAnimation)?.Cancel());
+    }
+
+    private static bool Connected(Action<ConnectedAnimationService> act)
+    {
+        try
+        {
+            act(ConnectedAnimationService.GetForCurrentView());
+            return true;
+        }
+        catch (System.Runtime.InteropServices.COMException ex)
+        {
+            CrashLog.Write("review-card", ex); // Review opens without the card's travel
+            return false;
         }
     }
 
