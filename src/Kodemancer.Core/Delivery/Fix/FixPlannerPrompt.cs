@@ -19,6 +19,7 @@ public static class FixPlannerPrompt
         - Call write_fix once with a small fix for the same feature: one task when one is enough, never more than three. Each call replaces the previous proposal.
         - The fix is done when every unmet goal is met and everything that worked before still works: every earlier test still passes.
         - Tasks build on the finished work and change only what the fix needs; nothing done is redone. Give each task a scope of path globs it may write, up to five checkable criteria, and proof: commands this repository already uses that show the criteria hold, one per entry, without shell operators. Prefer a test that shows the unmet goal now holds.
+        - setup (optional): the commands that install the project's dependencies, and setup_inputs the files they read; omit both to keep the feature's own. The app runs them itself before the work and the proof.
         - covers lists the unmet goals the task delivers, by reference (G1, G2...).
         - The explanation is for someone who does not read code: first what went wrong and why, in plain words; then, if an earlier automatic fix did not solve it, why; then what you propose. Short paragraphs, no code, no file paths, no commands.
         - When write_fix lists errors, fix them and call it again.

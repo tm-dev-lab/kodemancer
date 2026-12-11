@@ -103,7 +103,21 @@ public sealed partial class PolicyCommandGate
         }
         var summary = string.Join("; ", asks.Select(a => $"`{a.Subject}`: {a.Reason}"));
         var approval = new ApprovalRequest(ctx, text, Windows) { Reason = summary, Parts = asks.Select(a => a.ToApprovalPart()).ToList() };
-        return ToDecision(await _broker.RequestAsync(approval, ct).ConfigureAwait(false), onceOnly ? summary : null);
+        var outcome = await _broker.RequestAsync(approval, ct).ConfigureAwait(false);
+        // M3-22a: a denied line names only the parts that were asked about; the other parts of the line were allowed.
+        return onceOnly || outcome.Approved ? ToDecision(outcome, onceOnly ? summary : null) : PartsDenied(outcome, summary, findings.Count > asks.Count);
+    }
+
+    /// <summary>
+    /// M3-22a: the denial of a shell line names only the parts that needed approval, each with its reason, and says the rest of
+    /// the line was allowed (the owner's run: one script part denied `node -v; npm -v; git status`, and the agent read it as
+    /// every command being denied).
+    /// </summary>
+    private static CommandGateDecision PartsDenied(ApprovalOutcome outcome, string summary, bool othersAllowed)
+    {
+        var denied = ToDecision(outcome, null);
+        var rest = othersAllowed ? " The other parts of the line are allowed; run them without the denied part." : string.Empty;
+        return CommandGateDecision.Deny($"{denied.Reason} Denied part: {summary}.{rest}");
     }
 
     private List<ShellFinding> Findings(ShellPlan plan, ShellScope scope, ShellGateRequest request)

@@ -54,7 +54,8 @@ public sealed class CommandOutputTests
         Assert.DoesNotContain('�', text);
         var invalid = new HeadTailBuffer(64);
         invalid.Append([0x61, 0xFF, 0x62]);
-        Assert.Equal("a�b", invalid.ToText());
+        // M3-22a: a line that is not UTF-8 is read with the console's code page where one is known (Windows), else lossily.
+        Assert.Equal(ConsoleText.Fallback is { } oem ? oem.GetString([0x61, 0xFF, 0x62]) : "a�b", invalid.ToText());
     }
 
     [Fact]

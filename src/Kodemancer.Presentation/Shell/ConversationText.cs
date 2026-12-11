@@ -44,6 +44,11 @@ public static class ConversationText
     public const string ShowCodes = "Show details";
     public const string HideCodes = "Hide details";
     public const string TestsLabel = "Tests the app runs";
+
+    /// <summary>
+    /// M3-22a: a setup command, under the tests in the same place (approving the plan approves it too): "Prepares first: npm ci".
+    /// </summary>
+    public static string PreparesFirst(string command) => "Prepares first: " + command;
     public const string FilesLabel = "Files it may change";
     public const string KnowHowLabel = "Extra know-how";
     public const string OpenTaskFiles = "Open task files";
@@ -232,6 +237,8 @@ public static class ConversationText
             PlanCodes.ProofTooComplex => "One of its checks is too complex to run safely.",
             PlanCodes.ProofDenied => "One of its checks is a command Kodemancer never runs.",
             PlanCodes.ProofShellWrapper => "One of its checks starts another shell; it must run the command itself.",
+            PlanCodes.SetupInputInvalid => "One of the files its setup reads is not a plain file in this project.",
+            PlanCodes.SetupInputsWithoutSetup => "It lists files for a setup but no setup command.",
             PlanCodes.ScopeCite => "It mentions a file it is not allowed to change.",
             PlanCodes.Uncovered => "A goal in Done when is checked by no task.",
             PlanCodes.UnknownCover => "It points to a goal that is not in Done when.",

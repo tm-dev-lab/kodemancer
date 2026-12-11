@@ -78,6 +78,18 @@ public sealed partial class ConversationDisplayTests
     }
 
     [Fact]
+    public void Pane_TaskWithSetup_SetupShownFirstWhereTheTestsAre_M3_22a()
+    {
+        using var repo = AppFixtures.Planning();
+        var file = Path.Combine(repo.Root, ".kodemancer", "specs", "015", "tasks", "T02.md");
+        File.WriteAllText(file, File.ReadAllText(file).Replace("proof:", "setup: [npm ci]\nsetup_inputs: [package-lock.json]\nproof:", StringComparison.Ordinal));
+
+        var row = ConversationDisplay.Pane(PlanReader.Read(repo.Root, "015"))!.Tasks[1];
+
+        Assert.Equal("Prepares first: npm ci\nnpm test -- src/statements/pdf.test.ts", row.Tests);
+    }
+
+    [Fact]
     public void Pane_NoPlanYet_IsNull()
     {
         using var repo = AppFixtures.Base();

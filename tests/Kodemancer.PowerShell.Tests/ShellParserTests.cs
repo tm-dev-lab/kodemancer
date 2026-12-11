@@ -117,7 +117,7 @@ public sealed class ShellParserTests
     [InlineData("ForEach-Object { rm x }", "{ rm x }", "script block")]
     [InlineData("Get-Item (Get-Location)", "(Get-Location)", "( )")]
     [InlineData("[IO.File]::Delete('x')", "[IO.File]::Delete('x')", "method call")]
-    [InlineData("ls a,b", "a,b", "comma")]
+    [InlineData("ls a,b.txt", "a,b.txt", "comma")]
     [InlineData("x @{a=1}", "@{a=1}", "hashtable")]
     [InlineData("using namespace System", "using namespace System", "using")]
     [InlineData("'text' | Out-File a", "'text'", "expression")]

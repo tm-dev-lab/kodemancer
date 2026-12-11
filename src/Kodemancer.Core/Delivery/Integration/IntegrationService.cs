@@ -189,6 +189,18 @@ public sealed class IntegrationService : Runner.ITaskIntegrator
             var tip = GitRefs.Tip(_main, "refs/heads/" + scratch.Branch);
             if (scratch.Attached || !tip.IsSuccess || tip.Value != candidate)
                 return new IntegrationError(IntegrationCodes.ScratchMismatch, $"the scratch worktree is not on candidate {Short(candidate)}", integrating);
+            // M3-22a: a fresh checkout has no dependencies; the approved setup prepares it first, through the same runner.
+            if (request.Setup.Count > 0 && Setup.TaskSetup.InputsKey(scratch.Path, request.SetupInputs) is not null)
+            {
+                var setup = await _proof(request.Setup, scratch.Path, candidate).ConfigureAwait(false);
+                if (!setup.TryGetValue(out var prepared))
+                    return Block(session, request, IntegrationCodes.BaseTestsNotRun, BlockClass.Environmental, setup.Error.ToString(), null);
+                if (!prepared.Passed)
+                {
+                    var block = Setup.TaskSetup.Block(Setup.TaskSetup.Of(prepared, request.Setup, DateTimeOffset.UtcNow));
+                    return Block(session, request, block.Code, BlockClass.Environmental, block.Detail, null);
+                }
+            }
             run = await _proof(request.Proof, scratch.Path, candidate).ConfigureAwait(false);
         }
         finally

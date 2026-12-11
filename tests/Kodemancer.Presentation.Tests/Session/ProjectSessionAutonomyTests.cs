@@ -376,9 +376,13 @@ public sealed class ProjectSessionAutonomyTests : IDisposable
     {
         if (consented)
             Assert.True(AutonomyConsents.Record(_box.Paths, new AutonomyConsent(ConsentScope.Feature, "030", "Ana", Now, 50m)).IsSuccess);
-        // The example task's proof is on the allowed list, so the consent is the only thing that can hold the plan.
+        // The example task's proof and setup (M3-22a) are on the allowed list, so the consent is the only thing that can hold the plan.
         using (var main = GitRepository.Open(_box.Root).Value) // the settings are keyed by the folder as Git names it
-            Assert.True(ProjectPolicy.StoreFor(_box.Host(), main.WorkingDirectory!).TryAddAllowed("project-check *"));
+        {
+            var store = ProjectPolicy.StoreFor(_box.Host(), main.WorkingDirectory!);
+            Assert.True(store.TryAddAllowed("project-check *"));
+            Assert.True(store.TryAddAllowed("project-fetch-deps"));
+        }
         var planned = false;
         _box.Override = _ =>
         {

@@ -13,8 +13,9 @@ public enum TaskTier
 /// <summary>
 /// An agent-written task file (RPL-017/018): front matter <c>id</c>, <c>title</c>, <c>depends_on</c>, <c>scope</c>
 /// globs, <c>tier</c>, <c>skills</c>, <c>proof</c> (commands run by the app, principle 9) and <c>covers</c> (spec
-/// criterion refs, DLV-091); body <c>## Objective</c> and numbered <c>## Acceptance Criteria</c>. Execution state
-/// (status, attempts, SHAs, findings) is never here: it lives in the orchestrator state (RPL-017).
+/// criterion refs, DLV-091); body <c>## Objective</c> and numbered <c>## Acceptance Criteria</c>. M3-22a: optional <c>setup</c>
+/// (the commands that prepare a fresh workspace, run by the app like proof entries) and <c>setup_inputs</c> (the files they read).
+/// Execution state (status, attempts, SHAs, findings) is never here: it lives in the orchestrator state (RPL-017).
 /// </summary>
 public sealed record TaskDocument(
     string Id,
@@ -29,12 +30,26 @@ public sealed record TaskDocument(
     IReadOnlyList<string> Criteria,
     IReadOnlyList<DeliveryWarning> Warnings)
 {
+    /// <summary>
+    /// M3-22a (owner, 2026-12-11: setup commands come approved with the plan): the commands that prepare a fresh copy of the
+    /// project (install its dependencies), written by the planner from the repository's own files. The app runs each entry exactly
+    /// as written, through the proof runner, before the executor's session and before the proof; approving the task approves them
+    /// like proof lines (LTP-074 a/b, the same file hash, DLV-005). Empty: nothing to prepare.
+    /// </summary>
+    public IReadOnlyList<string> Setup { get; init; } = [];
+
+    /// <summary>
+    /// M3-22a: the repository-relative files <see cref="Setup"/> reads (manifests and lock files). The setup runs only once one of
+    /// them exists, and again whenever their content changes. Empty with a setup: it runs once per workspace.
+    /// </summary>
+    public IReadOnlyList<string> SetupInputs { get; init; } = [];
+
     public const string ObjectiveSection = "Objective";
     public const string CriteriaSection = "Acceptance Criteria";
 
-    private static readonly HashSet<string> Known = ["id", "title", "depends_on", "scope", "tier", "skills", "proof", "covers"];
+    private static readonly HashSet<string> Known = ["id", "title", "depends_on", "scope", "tier", "skills", "proof", "covers", "setup", "setup_inputs"];
 
-    private static readonly string[] ListFields = ["depends_on", "scope", "skills", "proof", "covers"];
+    private static readonly string[] ListFields = ["depends_on", "scope", "skills", "proof", "covers", "setup", "setup_inputs"];
 
     private static readonly string[] Sections = [ObjectiveSection, CriteriaSection];
 
@@ -74,6 +89,7 @@ public sealed record TaskDocument(
             }
         }
         var (dependsOn, scope, skills, proof, covers) = (lists[0].Value, lists[1].Value, lists[2].Value, lists[3].Value, lists[4].Value);
+        var (setup, setupInputs) = (lists[5].Value, lists[6].Value);
         if (!DeliveryIds.IsValid(id.Value))
         {
             return new DeliveryError(DeliveryCodes.InvalidId, $"task id '{id.Value}' is not valid (DLV-007)");
@@ -90,6 +106,10 @@ public sealed record TaskDocument(
         {
             return new DeliveryError(DeliveryCodes.EmptyProof, "`proof` needs at least one command and no empty entries");
         }
+        if (setup.Any(string.IsNullOrWhiteSpace) || setupInputs.Any(string.IsNullOrWhiteSpace))
+        {
+            return new DeliveryError(DeliveryCodes.EmptySetup, "`setup` and `setup_inputs` cannot have empty entries");
+        }
         var sections = MarkdownSections.Split(doc.Body);
         foreach (var name in Sections)
         {
@@ -105,7 +125,11 @@ public sealed record TaskDocument(
         }
         return new TaskDocument(
             id.Value, title.Value, dependsOn, scope, t, skills, proof.Select(p => p.Trim()).ToList(), covers,
-            sections[ObjectiveSection], criteria, doc.UnknownFields(Known));
+            sections[ObjectiveSection], criteria, doc.UnknownFields(Known))
+        {
+            Setup = setup.Select(c => c.Trim()).ToList(),
+            SetupInputs = setupInputs.Select(f => f.Trim()).ToList(),
+        };
     }
 }
 

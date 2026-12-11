@@ -52,7 +52,11 @@ internal sealed partial class TaskRun
         AloneDecision? decision = null;
         if (Autonomous && _o.Rewriter is { } rewriter)
         {
-            var request = new RewriteRequest(parts.Main.WorkingDirectory!, state.SpecId, input.Task, t.Findings, block, t.LastFailureTail) { SpendAppended = Spent };
+            var request = new RewriteRequest(parts.Main.WorkingDirectory!, state.SpecId, input.Task, t.Findings, block, t.LastFailureTail)
+            {
+                SpendAppended = Spent,
+                EnvironmentFacts = RewriteRequest.FactsOf(t), // M3-22a (4): denials and the setup result are facts, not code defects
+            };
             var rewritten = await rewriter.RewriteAsync(request, ct).ConfigureAwait(false);
             var checkedRewrite = rewritten.TryGetValue(out rewrite) ? rewrite.Check(input.Task) : rewritten.Error;
             if (checkedRewrite is { } refused)

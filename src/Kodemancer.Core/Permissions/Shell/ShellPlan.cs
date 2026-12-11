@@ -66,6 +66,14 @@ public sealed record ShellArgument(string Value, string Raw)
     public bool Quoted { get; init; }
 
     public bool IsParameter => Parameter is not null;
+
+    /// <summary>
+    /// M3-22a: a literal comma list of bare names (<c>Select-Object Name, Length</c>), only ever on a cmdlet; <see cref="Value"/>
+    /// (or <see cref="Attached"/>) is the names joined by commas. The gate allows it only on a read-only cmdlet's non-path parameter.
+    /// </summary>
+    public IReadOnlyList<string>? Items { get; init; }
+
+    public bool IsList => Items is not null;
 }
 
 /// <summary>A redirection of one part.</summary>
@@ -111,7 +119,14 @@ public sealed record ShellPipeline(IReadOnlyList<ShellPart> Parts);
 public sealed record ShellChainLink(ChainOperator Operator, ShellPipeline Pipeline);
 
 /// <summary>A statement: pipelines joined by <c>&amp;&amp;</c> / <c>||</c>.</summary>
-public sealed record ShellStatement(IReadOnlyList<ShellChainLink> Links);
+public sealed record ShellStatement(IReadOnlyList<ShellChainLink> Links)
+{
+    /// <summary>
+    /// M3-22a: the control flow this pipeline sits in (<c>if</c>: a condition or a body of an <c>if</c> around read-only cmdlets
+    /// only); null for a plain statement. Each part is still checked as if it always ran.
+    /// </summary>
+    public string? ControlFlow { get; init; }
+}
 
 /// <summary>
 /// Text the parser does not understand (variables, subexpressions, script blocks, control flow, <c>--%</c>...).

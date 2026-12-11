@@ -105,7 +105,7 @@ public sealed class FixPlannerSession(GitRepository main, WorktreeLayout layout,
         var spending = new SpendingBackend(model.Backend, paths.SpendFile(plan.SpecId), usage => new SpendEntry(_options.Clock(), plan.SpecId, null,
             SpendRole, model.ConnectionId, model.Model, usage.PromptTokens, usage.CompletionTokens, loopOptions.Pricer?.Invoke(usage).Amount ?? 0m),
             e => events.Publish(SpendAppended.From(e)));
-        var write = new WriteFixTool(f.TakenIds, f.FileIds, f.Check);
+        var write = new WriteFixTool(f.TakenIds, f.FileIds, f.Check) { Inherited = f.InheritedSetup };
         var turn = new PlannerTurns(spending, new ToolRegistry([new ReadFileTool(), new ListDirTool(), new SearchTool(), write]), workspace, loopOptions,
             _options.Budget, opening);
         var loop = await turn.RunAsync(null, ct).ConfigureAwait(false);
@@ -180,6 +180,14 @@ public sealed record FixFeature(SpecState State, SpecDocument Spec, IReadOnlyLis
 
     /// <summary>Every id the feature uses: its task files, and a final-fix task that lives only in its state.</summary>
     public IReadOnlyList<string> TakenIds => [.. State.Tasks.Select(t => t.TaskId).Union(Tasks.Select(t => t.Id), StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    /// M3-22a (review F-01): the setup a fix task gets when its planner gives none: the distinct union of the feature's tasks'
+    /// setup and inputs, as the final check runs it (<see cref="Runner.FinalVerification"/>).
+    /// </summary>
+    public FixSetup InheritedSetup => new(
+        [.. Tasks.SelectMany(t => t.Setup).Distinct(StringComparer.Ordinal)],
+        [.. Tasks.SelectMany(t => t.SetupInputs).Distinct(StringComparer.Ordinal)]);
 
     /// <summary>The ids of its task files, which a fix task depends on.</summary>
     public IReadOnlyList<string> FileIds => [.. Tasks.Select(t => t.Id)];

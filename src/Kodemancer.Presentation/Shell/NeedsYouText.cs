@@ -74,6 +74,21 @@ public static class NeedsYouText
         ? "A task is stuck: the reviewer turned it down " + Times(rejections)
         : "A task is stuck: it cannot go on by itself";
 
+    /// <summary>
+    /// M3-22a: the stuck panel's line for a block the app caused or found in the environment (a command Autonomous mode does not
+    /// run, the setup), so the person reads why before Show details; null for every other block (the reviewer's finding is shown).
+    /// </summary>
+    public static string? StuckBecause(string? blockCode) => blockCode switch
+    {
+        Core.Delivery.Setup.SetupCodes.CommandNeeded =>
+            "The AI needs a command that this run does not allow, so the task stopped instead of asking again. Show details names the command and why.",
+        Core.Delivery.Setup.SetupCodes.Failed => "The app could not prepare the project: a setup command failed. Show details has its output.",
+        Core.Delivery.Setup.SetupCodes.MissingProgram => "A program the setup needs is not installed on this computer. Show details names it.",
+        Core.Delivery.Setup.SetupCodes.ChangedFiles =>
+            "The setup changed files that could not be saved with the task, so the tests did not run. Show details says why.",
+        _ => null,
+    };
+
     private static string Times(int n) => n == 1 ? "once" : n.ToString(CultureInfo.InvariantCulture) + " times";
 
     // The navigation card's lines (gap1/NeedsYou): "Run a command? · Export invoices as CSV".

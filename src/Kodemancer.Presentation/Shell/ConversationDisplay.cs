@@ -74,7 +74,7 @@ public static class ConversationDisplay
         var after = task.DependsOn.Select(d => numbers.TryGetValue(d, out var n) ? n : 0).Where(n => n > 0).Order().ToList();
         return new PlanTaskRow(task.Id, number.ToString(System.Globalization.CultureInfo.InvariantCulture), task.Title,
             after.Count == 0 ? ConversationText.StartsFirst : ConversationText.After(after),
-            ConversationText.Difficulty(task.Tier), string.Join("\n", task.Proof), string.Join("\n", task.Scope), string.Join(", ", task.Skills));
+            ConversationText.Difficulty(task.Tier), string.Join("\n", [.. task.Setup.Select(ConversationText.PreparesFirst), .. task.Proof]), string.Join("\n", task.Scope), string.Join(", ", task.Skills));
     }
 
     private static IssueRow Issue(PlanIssue issue, WrittenPlan plan, Dictionary<string, int> numbers, bool isError)

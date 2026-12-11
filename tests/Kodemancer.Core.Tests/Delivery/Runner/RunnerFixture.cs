@@ -47,6 +47,9 @@ public sealed class RunnerFixture : IDisposable
     /// <summary>Base proofs the integration service ran on a candidate (evidence not reused).</summary>
     public int IntegrationProofRuns { get; private set; }
 
+    /// <summary>M3-22a: the command lists the integration service ran on candidates, in order (setup, then proof).</summary>
+    public List<IReadOnlyList<string>> IntegrationLists { get; } = [];
+
     public FakeExecutor Executor { get; } = new();
 
     public FakeProof ProofFake { get; } = new();
@@ -66,6 +69,7 @@ public sealed class RunnerFixture : IDisposable
             (proof, worktree, sha) =>
             {
                 IntegrationProofRuns++;
+                IntegrationLists.Add(proof);
                 return System.Threading.Tasks.Task.FromResult(Evidence(sha, ProofStatus.Passed));
             }, new IntegrationOptions { CrashPoint = integrationCrash });
         return new DeliveryRunner(Main, _wt.Layout, identity ?? WorktreeFixture.Identity, Executor, ProofFake, Reviewer, integration, options);
@@ -192,6 +196,9 @@ public sealed class FakeProof : ITaskProof
 
     public List<string> TestedShas { get; } = [];
 
+    /// <summary>M3-22a: every command list run, in order (setup lists and proof lists go through the same runner).</summary>
+    public List<IReadOnlyList<string>> Lists { get; } = [];
+
     /// <summary>Runs inside the proof with the worktree path (to leave files behind).</summary>
     public Action<string>? During { get; set; }
 
@@ -199,6 +206,7 @@ public sealed class FakeProof : ITaskProof
         Action<ProofEntryProgress>? progress, CancellationToken ct)
     {
         TestedShas.Add(testedSha);
+        Lists.Add(proof);
         During?.Invoke(worktree);
         var status = Script.Count > 0 ? Script.Dequeue() : ProofStatus.Passed;
         // M3-03: one start and one finish per entry, like the real runner (the last entry carries the scripted outcome).

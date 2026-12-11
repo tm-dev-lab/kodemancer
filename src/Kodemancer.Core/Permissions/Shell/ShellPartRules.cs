@@ -29,6 +29,11 @@ internal static class ShellPartRules
             return hard;
         }
         var cls = CmdletTable.ClassOf(part.CanonicalName);
+        // M3-22a: a comma list is read only by a read-only cmdlet (never as a path, below); anywhere else it stays computed.
+        if (cls != CmdletClass.ReadOnly && part.Arguments.Any(a => a.IsList))
+        {
+            return ShellFinding.HumanOnly(subject, "a comma list is a computed value");
+        }
         if (scope.Role == AgentRole.Architect && cls != CmdletClass.ReadOnly)
         {
             return ShellFinding.Deny(subject,
@@ -132,6 +137,10 @@ internal static class ShellPartRules
         if (part.HasUnknown)
         {
             return ShellFinding.HumanOnly(subject, "some of its arguments are computed at run time");
+        }
+        if (binding.Values.Any(v => v.FromList && v.Parameter.Path != PathUse.None))
+        {
+            return ShellFinding.HumanOnly(subject, "a comma list of paths cannot be checked path by path");
         }
         if (part.Position > 0 && spec.TakesPaths && !spec.Name.Equals("Select-String", StringComparison.OrdinalIgnoreCase))
         {

@@ -9,7 +9,7 @@ namespace Kodemancer.PowerShell;
 /// unknown fragment with a reason. A final sweep turns any node neither consumed nor inside an unknown fragment into
 /// an unknown fragment too, so a shape the descent does not expect can never pass silently.
 /// </summary>
-internal sealed class PlanBuilder(string text)
+internal sealed partial class PlanBuilder(string text)
 {
     private readonly HashSet<Ast> _seen = new(ReferenceEqualityComparer.Instance);
     private readonly List<ShellUnknown> _unknowns = [];
@@ -52,7 +52,11 @@ internal sealed class PlanBuilder(string text)
                 }
                 foreach (var st in end.Statements)
                 {
-                    if (Statement(st) is { } s)
+                    if (st is IfStatementAst ifs && ReadsOnly(ifs))
+                    {
+                        IfStatement(ifs, statements); // M3-22a: control flow around pure reads only
+                    }
+                    else if (Statement(st) is { } s)
                     {
                         statements.Add(s);
                     }
@@ -205,6 +209,15 @@ internal sealed class PlanBuilder(string text)
             case VariableExpressionAst v:
                 Unknown(v, v.Splatted ? "splatting passes a variable's contents as arguments" : "a variable is read at run time");
                 return null;
+            case ArrayLiteralAst list when kind == ShellPartKind.Cmdlet && NameList(list) is { } names:
+                // M3-22a: `Select-Object Name, Length`, a literal list of bare property names; the gate allows it only on a
+                // read-only cmdlet's non-path parameter (ShellPartRules), and never on a native program.
+                _seen.Add(list);
+                foreach (var e in list.Elements)
+                {
+                    _seen.Add(e);
+                }
+                return new ShellArgument(string.Join(',', names), list.Extent.Text) { Items = names };
             default:
                 Unknown(element, AstCatalog.UnknownReason(element.GetType()) ?? "an argument computed at run time");
                 return null;
@@ -214,6 +227,7 @@ internal sealed class PlanBuilder(string text)
     private ShellArgument? Parameter(CommandParameterAst p, ShellPartKind kind)
     {
         string? attached = null;
+        IReadOnlyList<string>? items = null;
         switch (p.Argument)
         {
             case null:
@@ -229,6 +243,15 @@ internal sealed class PlanBuilder(string text)
                 _seen.Add(k);
                 attached = k.Extent.Text;
                 break;
+            case ArrayLiteralAst list when kind == ShellPartKind.Cmdlet && NameList(list) is { } names:
+                _seen.Add(list);
+                foreach (var e in list.Elements)
+                {
+                    _seen.Add(e);
+                }
+                items = names;
+                attached = string.Join(',', names);
+                break;
             default:
                 Unknown(p, "the parameter value is computed at run time");
                 return null;
@@ -236,7 +259,7 @@ internal sealed class PlanBuilder(string text)
         _seen.Add(p);
         // En and em dashes are parameter dashes in PowerShell; the gate sees the plain form.
         var token = "-" + p.ParameterName + (attached is not null ? ":" + attached : p.Extent.Text.EndsWith(':') ? ":" : string.Empty);
-        return new ShellArgument(token, p.Extent.Text) { Parameter = p.ParameterName, Attached = attached };
+        return new ShellArgument(token, p.Extent.Text) { Parameter = p.ParameterName, Attached = attached, Items = items };
     }
 
     private ShellRedirect? Redirect(RedirectionAst r)

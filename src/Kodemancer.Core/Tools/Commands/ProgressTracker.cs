@@ -41,7 +41,7 @@ public sealed partial class ProgressTracker
                 {
                     if (!s.Overflow && s.Line.Count > 0)
                     {
-                        var line = Clean(Encoding.UTF8.GetString(s.Line.ToArray()));
+                        var line = Clean(ConsoleText.Decode(s.Line.ToArray()));
                         if (line.Length > 0)
                         {
                             _lastLine = line;

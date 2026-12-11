@@ -140,6 +140,11 @@ internal static class NativeMethods
         public int ThreadId;
     }
 
+    /// <summary>M3-22a: the system's OEM code page, which <c>cmd</c> and console programs write in by default (850 on a pt-BR Windows).</summary>
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    public static extern uint GetOEMCP();
+
     [DllImport("kernel32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -23,6 +23,9 @@ public static class DeliveryCodes
     public const string UnknownStatus = "unknown_status";
     public const string UnknownTier = "unknown_tier";
     public const string EmptyProof = "empty_proof";
+
+    /// <summary>M3-22a: an empty <c>setup</c> or <c>setup_inputs</c> entry.</summary>
+    public const string EmptySetup = "empty_setup";
     public const string MissingSection = "missing_section";
     public const string NoCriteria = "no_criteria";
     public const string UnknownField = "unknown_field";

@@ -33,6 +33,12 @@ public sealed record IntegrationRequest
     /// <summary>The task's proof list as approved; its hash must match the tested evidence for reuse (DLV-031).</summary>
     public required IReadOnlyList<string> Proof { get; init; }
 
+    /// <summary>M3-22a: the task's setup commands, run before the proof in the scratch checkout (a fresh one has no dependencies).</summary>
+    public IReadOnlyList<string> Setup { get; init; } = [];
+
+    /// <summary>M3-22a: the files the setup reads; none present skips it.</summary>
+    public IReadOnlyList<string> SetupInputs { get; init; } = [];
+
     /// <summary>The app's proof run on the reviewed SHA; null (for example after a restart) means the proof reruns on the candidate.</summary>
     public ProofEvidence? TestedEvidence { get; init; }
 

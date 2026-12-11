@@ -97,10 +97,15 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
             return notExecuting; // M3-03: a resumed attempt runs the executor again, whatever phase the kill left
         if (Worktree() is { } noWorktree)
             return noWorktree;
+        var (setupStop, setupNote) = await PrepareAsync(beforeProof: false).ConfigureAwait(false); // M3-22a: the app installs, not the agent
+        if (setupStop is not null)
+            return setupStop;
         t = Task;
-        var brief = new BriefInput(Doc, input.Skills, t.Findings.Where(f => f.Status == FindingStatus.Open).ToList(), t.LastFailureTail, t.Progress, t.Note)
+        var note = setupNote is null ? t.Note : string.IsNullOrWhiteSpace(t.Note) ? setupNote : t.Note + "\n\n" + setupNote;
+        var brief = new BriefInput(Doc, input.Skills, t.Findings.Where(f => f.Status == FindingStatus.Open).ToList(), t.LastFailureTail, t.Progress, note)
         {
             Granted = ScopeGrants.Granted(t), // M3-34: the person's grant, from the state (a resumed or reworked attempt keeps it)
+            Autonomous = Autonomous, // M3-22a: the brief says plainly which commands run
         };
         var request = new ExecutorRequest(parts.Main.WorkingDirectory!, state.SpecId, _worktree!, t.BaseSha!, brief,
             t.Contested.ToHashSet(StringComparer.Ordinal), _o.TaskBudget, _o.SpecBudget) { SpendAppended = Spent, Autonomous = Autonomous, DecisionTaken = Autonomous ? DecidedNow : null };
@@ -123,7 +128,7 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
                 // RPL-022: a new session with the progress block, never a review.
                 return Save(after with { Interruptions = t.Interruptions + 1, Progress = outcome.Progress ?? t.Progress });
             case ExecutorEnd.NeedsYou when Autonomous && outcome.NeedsYou is NeedsYouKind.Question or NeedsYouKind.NeedsScope && outcome.Result is { } ask:
-                return AnswerAlone(after, ask, outcome.Code);
+                return AnswerAlone(after, ask, outcome.Code, outcome.Decisions);
             case ExecutorEnd.NeedsYou:
                 var setup = outcome.HostSetup is { } asked ? HostSetupResume.Redacted(asked) : null; // M2-15 review F-03: stored redacted
                 return Park(outcome.NeedsYou ?? NeedsYouKind.Question, outcome.Code, setup?.What ?? outcome.Detail ?? outcome.Code, DTS.InProgress,
@@ -144,6 +149,8 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
     {
         if (Worktree() is { } noWorktree)
             return noWorktree;
+        if ((await PrepareAsync(beforeProof: true).ConfigureAwait(false)).Stop is { } setupStop) // M3-22a: a changed manifest installs again
+            return setupStop;
         var head = GitRefs.Tip(parts.Main, TaskRef);
         if (!head.TryGetValue(out var sha) || sha is null)
             return Stop(head.IsSuccess ? IntegrationCodes.BranchMissing : head.Error.Code, $"'{TaskRef}' cannot be read");
@@ -286,6 +293,8 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
             TaskId = Doc.Id,
             Title = Doc.Title,
             Proof = Doc.Proof,
+            Setup = Doc.Setup, // M3-22a: the scratch checkout is prepared like the task's workspace
+            SetupInputs = Doc.SetupInputs,
             TestedEvidence = _evidence is { } e && e.TestedSha == t.ReviewedSha ? e : null,
             ReceiptPath = $"{DeliveryPaths.FolderName}/specs/{state.SpecId}/receipts/{Doc.Id}.json",
             Saved = state.Observe, // M3-03: the INTEGRATING and DONE writes raise their events as they happen

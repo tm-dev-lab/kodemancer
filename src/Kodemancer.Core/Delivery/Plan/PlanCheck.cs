@@ -27,6 +27,12 @@ public static class PlanCodes
     public const string ProofDenied = "proof_denied";
     public const string ProofShellWrapper = "proof_shell_wrapper";
 
+    /// <summary>M3-22a: a <c>setup_inputs</c> entry that is not a plain relative file path inside the project.</summary>
+    public const string SetupInputInvalid = "setup_input_invalid";
+
+    /// <summary>M3-22a: <c>setup_inputs</c> without any <c>setup</c> command.</summary>
+    public const string SetupInputsWithoutSetup = "setup_inputs_without_setup";
+
     // Warnings (never block: RPL-030/031, DLV-091).
     public const string ScopeCite = "scope_cite";
     public const string Uncovered = "criterion_uncovered";
@@ -67,6 +73,7 @@ public static class PlanCheck
             foreach (var glob in task.Scope.Where(CoversReserved))
                 errors.Add(new(PlanCodes.ScopeReserved, $"{task.Id} scope `{glob}` covers `.kodemancer/` or `.git/`", task.Id));
             errors.AddRange(task.Proof.Select(p => ProofEntry(task.Id, p)).OfType<PlanIssue>());
+            errors.AddRange(SetupIssues(task));
             warnings.AddRange(ScopeCites(task));
             var known = spec.GlobalCriteria.Select(g => g.Ref).ToHashSet(StringComparer.Ordinal);
             warnings.AddRange(task.Covers.Where(c => !known.Contains(c))
@@ -86,20 +93,52 @@ public static class PlanCheck
     }
 
     /// <summary>The first error of one proof entry, in the proof runner's order, or null (M2-06 <c>Prepare</c>).</summary>
-    public static PlanIssue? ProofEntry(string taskId, string entry)
+    public static PlanIssue? ProofEntry(string taskId, string entry) => CommandEntry(taskId, entry, "proof");
+
+    /// <summary>
+    /// M3-22a: the setup commands run through the proof runner, so each entry passes the same checks as a proof entry (one
+    /// command, no shell operator, no denial, no inline shell code); each <c>setup_inputs</c> entry is a plain relative file path
+    /// inside the project, never in <c>.kodemancer/</c> or <c>.git/</c>, and inputs need a setup to belong to.
+    /// </summary>
+    public static IEnumerable<PlanIssue> SetupIssues(TaskDocument task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        foreach (var issue in task.Setup.Select(s => CommandEntry(task.Id, s, "setup")).OfType<PlanIssue>())
+            yield return issue;
+        if (task.Setup.Count == 0 && task.SetupInputs.Count > 0)
+            yield return new(PlanCodes.SetupInputsWithoutSetup, $"{task.Id} lists setup_inputs but no setup command", task.Id);
+        foreach (var input in task.SetupInputs.Where(i => SetupInputProblem(i) is not null))
+            yield return new(PlanCodes.SetupInputInvalid, $"{task.Id} setup input `{input}`: {SetupInputProblem(input)}", task.Id);
+    }
+
+    /// <summary>Null when <paramref name="input"/> is a plain relative file path inside the project; otherwise why not.</summary>
+    public static string? SetupInputProblem(string input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var p = input.Replace('\\', '/');
+        if (p.Length == 0 || p.Any(char.IsControl) || p.IndexOfAny(['*', '?', '[', ']']) >= 0)
+            return "it must be one file path, not a glob";
+        if (p.StartsWith('/') || p.StartsWith('~') || (p.Length >= 2 && p[1] == ':'))
+            return "it must be relative to the project folder";
+        if (p.Split('/').Any(s => s == ".."))
+            return "it must not leave the project folder (`..`)";
+        return CoversReserved(p) ? "it is in `.kodemancer/` or `.git/`" : null;
+    }
+
+    private static PlanIssue? CommandEntry(string taskId, string entry, string kind)
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (ProofEntryCheck.ShellOperator(entry) is { } op)
-            return new(PlanCodes.ProofShellOperator, $"{taskId} proof `{entry}` uses the shell operator `{op}`; one entry is one command", taskId);
+            return new(PlanCodes.ProofShellOperator, $"{taskId} {kind} `{entry}` uses the shell operator `{op}`; one entry is one command", taskId);
         var tokenized = CommandTokenizer.Tokenize(entry);
         if (!tokenized.TryGetValue(out var tokens))
-            return new(PlanCodes.ProofInvalid, $"{taskId} proof `{entry}`: {tokenized.Error}", taskId);
+            return new(PlanCodes.ProofInvalid, $"{taskId} {kind} `{entry}`: {tokenized.Error}", taskId);
         if (ProofEntryCheck.TooComplex(tokens) is { } complex)
-            return new(PlanCodes.ProofTooComplex, $"{taskId} proof `{entry}`: {complex}", taskId);
+            return new(PlanCodes.ProofTooComplex, $"{taskId} {kind} `{entry}`: {complex}", taskId);
         if (ProofEntryCheck.DeniedCommand(tokens) is { } denied)
-            return new(PlanCodes.ProofDenied, $"{taskId} proof `{entry}`: {denied}", taskId);
+            return new(PlanCodes.ProofDenied, $"{taskId} {kind} `{entry}`: {denied}", taskId);
         return ProofEntryCheck.ShellWrapper(tokens) is { } wrapper
-            ? new(PlanCodes.ProofShellWrapper, $"{taskId} proof `{entry}`: {wrapper}", taskId)
+            ? new(PlanCodes.ProofShellWrapper, $"{taskId} {kind} `{entry}`: {wrapper}", taskId)
             : null;
     }
 

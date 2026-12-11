@@ -1,7 +1,11 @@
 namespace Kodemancer.Core.Permissions.Shell;
 
 /// <summary>A bound value: the parameter and its constant value.</summary>
-public sealed record BoundValue(CmdletParameter Parameter, string Value);
+public sealed record BoundValue(CmdletParameter Parameter, string Value)
+{
+    /// <summary>M3-22a: the value is a comma list (<see cref="ShellArgument.Items"/>), several values in one.</summary>
+    public bool FromList { get; init; }
+}
 
 /// <summary>Result of <see cref="CmdletBinder.Bind"/>. <see cref="Error"/> is set when some argument could not be bound.</summary>
 public sealed record CmdletBinding(IReadOnlyList<BoundValue> Values, string? Error)
@@ -62,6 +66,7 @@ public static class CmdletBinder
                     continue;
                 }
                 var value = arg.Attached;
+                var fromList = arg.IsList;
                 if (value is null)
                 {
                     if (i + 1 >= arguments.Count || arguments[i + 1].IsParameter)
@@ -69,9 +74,10 @@ public static class CmdletBinder
                         error ??= $"`-{resolved.Name}` of {spec.Name} needs a value";
                         continue;
                     }
+                    fromList = arguments[i + 1].IsList;
                     value = arguments[++i].Value;
                 }
-                values.Add(new(resolved, value));
+                values.Add(new(resolved, value) { FromList = fromList });
                 bound.Add(resolved.Name);
                 continue;
             }
@@ -94,7 +100,7 @@ public static class CmdletBinder
                 error ??= $"{spec.Name} takes no more positional arguments (`{arg.Raw}`)";
                 continue;
             }
-            values.Add(new(target, arg.Value));
+            values.Add(new(target, arg.Value) { FromList = arg.IsList });
             bound.Add(target.Name);
         }
         return new(values, error) { Switches = switches };

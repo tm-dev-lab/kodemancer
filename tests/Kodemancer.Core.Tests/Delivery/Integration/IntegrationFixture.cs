@@ -51,6 +51,9 @@ public sealed class IntegrationFixture : IDisposable
     /// <summary>Calls of the fake proof: (worktree, sha, files present in the worktree).</summary>
     public List<(string Worktree, string Sha, string[] Files)> ProofCalls { get; } = [];
 
+    /// <summary>M3-22a: the command list of each call (the setup list, then the proof list).</summary>
+    public List<IReadOnlyList<string>> ProofLists { get; } = [];
+
     /// <summary>What the fake proof returns for a call; default a pass bound to the SHA it ran on.</summary>
     public Func<string, Result<ProofEvidence, DeliveryError>> ProofResult { get; set; } = sha => Evidence(sha, ProofStatus.Passed);
 
@@ -155,6 +158,7 @@ public sealed class IntegrationFixture : IDisposable
         var files = Directory.EnumerateFiles(worktree, "*.txt", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(worktree, f).Replace('\\', '/')).Order(StringComparer.Ordinal).ToArray();
         ProofCalls.Add((worktree, sha, files));
+        ProofLists.Add(proof);
         DuringProof?.Invoke();
         return Task.FromResult(ProofResult(sha));
     }

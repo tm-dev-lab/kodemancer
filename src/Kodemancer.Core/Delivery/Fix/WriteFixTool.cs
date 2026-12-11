@@ -24,11 +24,14 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
     public const int MaxTitle = 100;
 
     private static readonly HashSet<string> Fields = ["title", "explanation", "looked_at", "tasks"];
-    private static readonly HashSet<string> TaskKeys = ["title", "objective", "criteria", "scope", "proof", "tier", "covers"];
+    private static readonly HashSet<string> TaskKeys = ["title", "objective", "criteria", "scope", "proof", "tier", "covers", "setup", "setup_inputs"];
 
     public string Name => ToolName;
 
     public bool IsReadOnly => false;
+
+    /// <summary>M3-22a (review F-01): the feature's setup, given to each fix task whose planner gave none.</summary>
+    public FixSetup Inherited { get; init; } = FixSetup.None;
 
     /// <summary>The latest accepted proposal in this session, or null.</summary>
     public FixDraft? Latest { get; private set; }
@@ -49,12 +52,14 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
             "scope":{"type":"array","items":{"type":"string"},"description":"Path globs the task may write."},
             "proof":{"type":"array","items":{"type":"string"},"description":"Commands that show the criteria hold, one per entry."},
             "tier":{"type":"string","enum":["simple","normal","complex"]},
-            "covers":{"type":"array","items":{"type":"string"},"description":"The unmet goals it delivers, by reference (G1...)."}}}}}}
+            "covers":{"type":"array","items":{"type":"string"},"description":"The unmet goals it delivers, by reference (G1...)."},
+            "setup":{"type":"array","items":{"type":"string"},"description":"Optional: commands that install the project's dependencies; omit to keep the feature's."},
+            "setup_inputs":{"type":"array","items":{"type":"string"},"description":"Optional: the files those commands read."}}}}}}
         """));
 
     public Task<ToolOutput> ExecuteAsync(JsonElement args, ToolContext ctx, CancellationToken ct)
     {
-        var validated = Validate(args, takenIds, dependOn, check);
+        var validated = Validate(args, takenIds, dependOn, check, Inherited);
         if (!validated.TryGetValue(out var draft))
             return Task.FromResult(ToolOutput.Error("fix not written:\n" + string.Join('\n', validated.Error.Select(e => $"- {e.Code}: {e.Detail}"))));
         Latest = draft;
@@ -67,7 +72,7 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
     /// files' ids, which each fix task depends on (the state-only final-fix task is integrated already and is not a file).
     /// </summary>
     public static Result<FixDraft, IReadOnlyList<DeliveryError>> Validate(JsonElement args, IReadOnlyList<string> takenIds,
-        IReadOnlyList<string> dependOn, Func<IReadOnlyList<TaskDocument>, PlanReport> check)
+        IReadOnlyList<string> dependOn, Func<IReadOnlyList<TaskDocument>, PlanReport> check, FixSetup? inherited = null)
     {
         ArgumentNullException.ThrowIfNull(takenIds);
         ArgumentNullException.ThrowIfNull(dependOn);
@@ -84,7 +89,7 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
         var items = args.TryGetProperty("tasks", out var t) && t.ValueKind == JsonValueKind.Array ? t.EnumerateArray().ToList() : null;
         if (items is null || items.Count is 0 or > MaxTasks)
             Bad($"`tasks` must list 1 to {MaxTasks} tasks; a fix stays small");
-        var fields = (items ?? []).Select((item, i) => TaskFields(item, i, Bad)).ToList();
+        var fields = (items ?? []).Select((item, i) => TaskFields(item, i, Bad, inherited ?? FixSetup.None)).ToList();
         if (errors.Count > 0)
             return Result.Fail<FixDraft, IReadOnlyList<DeliveryError>>(errors);
 
@@ -117,7 +122,7 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
             : Result.Fail<FixDraft, IReadOnlyList<DeliveryError>>(errors);
     }
 
-    private static FixTaskFields? TaskFields(JsonElement item, int index, Action<string> bad)
+    private static FixTaskFields? TaskFields(JsonElement item, int index, Action<string> bad, FixSetup inherited)
     {
         var where = $"tasks[{index}]";
         if (item.ValueKind != JsonValueKind.Object)
@@ -133,6 +138,10 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
         var scope = List(item, "scope", m => bad($"{where}: {m}"));
         var proof = List(item, "proof", m => bad($"{where}: {m}"));
         var covers = List(item, "covers", m => bad($"{where}: {m}"));
+        var setup = item.TryGetProperty("setup", out _) ? List(item, "setup", m => bad($"{where}: {m}")) : [];
+        var inputs = item.TryGetProperty("setup_inputs", out _) ? List(item, "setup_inputs", m => bad($"{where}: {m}")) : [];
+        if (setup is { Count: 0 }) // none given: the feature's own setup, so the fix's workspace is prepared like its tasks'
+            (setup, inputs) = ([.. inherited.Setup], [.. inherited.Inputs]);
         var tierText = item.TryGetProperty("tier", out var tt) && tt.ValueKind == JsonValueKind.String ? tt.GetString() : null;
         TaskTier? tier = tierText switch { "simple" => TaskTier.Simple, "normal" => TaskTier.Normal, "complex" => TaskTier.Complex, _ => null };
         if (tier is null)
@@ -144,8 +153,9 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
         if (proof is { Count: 0 })
             bad($"{where}: `proof` needs at least one command");
         return title is null || objective is null || criteria is null || scope is null || proof is null || covers is null || tier is null
+            || setup is null || inputs is null
             ? null
-            : new FixTaskFields(title.ReplaceLineEndings(" "), objective, criteria, scope, proof, tier.Value, covers);
+            : new FixTaskFields(title.ReplaceLineEndings(" "), objective, criteria, scope, proof, tier.Value, covers) { Setup = setup, SetupInputs = inputs };
     }
 
     private static string? Text(JsonElement obj, string key, Action<string> bad, int maxBytes)
@@ -182,4 +192,10 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
 
     /// <summary>DLV-048: model-written text shown to people or stored is redacted fail-closed.</summary>
     private static string Redact(string text) => ProofRunner.RedactOrWithhold(SecretRedactor.Redact, text);
+}
+
+/// <summary>M3-22a (review F-01): setup commands and their inputs a fix task inherits from its feature.</summary>
+public sealed record FixSetup(IReadOnlyList<string> Setup, IReadOnlyList<string> Inputs)
+{
+    public static FixSetup None { get; } = new([], []);
 }

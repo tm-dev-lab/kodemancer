@@ -159,6 +159,20 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
     private async Task<FinalVerificationState> JudgeAsync(string worktree, string tip, Agents.RunBudget? budget)
     {
         var proof = tasks.SelectMany(t => t.Task.Proof).Distinct(StringComparer.Ordinal).ToList();
+        // M3-22a: the scratch checkout of the tip has no dependencies; every task's approved setup prepares it first.
+        var setup = tasks.SelectMany(t => t.Task.Setup).Distinct(StringComparer.Ordinal).ToList();
+        var inputs = tasks.SelectMany(t => t.Task.SetupInputs).Distinct(StringComparer.Ordinal).ToList();
+        if (setup.Count > 0 && Setup.TaskSetup.InputsKey(worktree, inputs) is not null)
+        {
+            var prepared = await Setup.TaskSetup.RunAsync(parts.Proof, setup, worktree, tip, parts.Options.Clock(), ct).ConfigureAwait(false);
+            _cancelled = ct.IsCancellationRequested || prepared is { IsSuccess: false, Error.Code: ProofCodes.Cancelled };
+            if (_cancelled)
+                return Unavailable(ProofCodes.Cancelled, "cancelled");
+            if (!prepared.TryGetValue(out var ready))
+                return Unavailable(Setup.SetupCodes.Failed, prepared.Error.Detail);
+            if (ready.Status != Setup.SetupStatus.Passed)
+                return Unavailable(Setup.TaskSetup.Block(ready).Code, Setup.TaskSetup.Block(ready).Detail);
+        }
         var run = await parts.Proof.RunAsync(proof, worktree, tip, rerunAvailable: true, TaskRun.ProgressTo(parts.Events, state.SpecId, null), ct)
             .ConfigureAwait(false);
         _cancelled = ct.IsCancellationRequested || run is { IsSuccess: false, Error.Code: ProofCodes.Cancelled };

@@ -41,6 +41,9 @@ public static class FixText
     public const string Stop = "Stop";
     public const string PlanningAFix = "Planning a fix";
     public const string ProvesWith = "Proved by: ";
+
+    /// <summary>M3-22a: the fix task's setup, approved with the fix, after its proof: " · first prepared by: npm ci".</summary>
+    public const string PreparedBy = " · first prepared by: ";
     public const string Changes = "Changes: ";
     public const string Approved = "Fix approved. It is being built now; the final check runs again when it is done.";
     public const string ApprovedQueued = "Fix approved. It is built as soon as the feature running now is finished.";

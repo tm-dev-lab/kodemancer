@@ -64,7 +64,7 @@ public static class FixDisplay
         var done = (hold?.Unmet.Select(g => g.Goal) ?? []).Append(FixText.StillWorks)
             .Select((t, i) => new FixDoneRow((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), t)).ToList();
         var tasks = facts.DraftTasks.Select((t, i) => new FixTaskRow((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), t.Title,
-            FixText.ProvesWith + string.Join(", ", t.Proof), FixText.Changes + string.Join(", ", t.Scope))).ToList();
+            FixText.ProvesWith + string.Join(", ", t.Proof) + (t.Setup.Count > 0 ? FixText.PreparedBy + string.Join(", ", t.Setup) : string.Empty), FixText.Changes + string.Join(", ", t.Scope))).ToList();
         var after = new[] { FixText.BuiltOnItsOwn, FixText.CheckRunsAgain(Math.Max(1, facts.Goals.Count)), FixText.ProvenOrHeld };
         return new FixPane(title, done, FixText.TasksHeading(tasks.Count), FixText.TasksCaption(tasks.Count), tasks, after, Tiles(facts));
     }

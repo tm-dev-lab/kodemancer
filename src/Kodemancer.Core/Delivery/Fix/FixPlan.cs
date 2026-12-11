@@ -135,6 +135,14 @@ public sealed record FixContext(IReadOnlyList<FinalCriterion> Unmet, IReadOnlyLi
 public sealed record FixTaskFields(string Title, string Objective, IReadOnlyList<string> Criteria, IReadOnlyList<string> Scope,
     IReadOnlyList<string> Proof, TaskTier Tier, IReadOnlyList<string> Covers)
 {
+    /// <summary>
+    /// M3-22a (review F-01): the fix task's setup and its inputs, written into the file so approving the fix approves them under
+    /// the same file hash (DLV-005, LTP-074 a). The tool fills them from the feature's tasks when the planner gives none.
+    /// </summary>
+    public IReadOnlyList<string> Setup { get; init; } = [];
+
+    public IReadOnlyList<string> SetupInputs { get; init; } = [];
+
     /// <summary>JSON strings are YAML double-quoted scalars; the relaxed encoder keeps the file readable (apostrophes, accents).</summary>
     private static readonly JsonSerializerOptions Quoted = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -151,6 +159,10 @@ public sealed record FixTaskFields(string Title, string Objective, IReadOnlyList
         b.Append("tier: ").Append(TaskDocument.TierCode(Tier)).Append('\n');
         b.Append("skills: []\n");
         b.Append("proof: ").Append(L(Proof)).Append('\n');
+        if (Setup.Count > 0)
+            b.Append("setup: ").Append(L(Setup)).Append('\n');
+        if (SetupInputs.Count > 0)
+            b.Append("setup_inputs: ").Append(L(SetupInputs)).Append('\n');
         b.Append("covers: ").Append(L(Covers)).Append('\n');
         b.Append("---\n## Objective\n").Append(Objective.Trim()).Append("\n## Acceptance Criteria\n");
         for (var i = 0; i < Criteria.Count; i++)

@@ -47,7 +47,7 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
         {
             case WaitKind.Stuck:
                 Title = NeedsYouText.Stuck(NeedsYouList.Rejected(facts));
-                Body = finding?.Description ?? string.Empty; // M3-35: the engine's own detail is behind Show details only
+                Body = finding?.Description ?? NeedsYouText.StuckBecause(facts?.BlockCode) ?? string.Empty; // M3-35: the engine's own detail is behind Show details only
                 Primary = Offer(offered, "retry", NeedsYouText.TryAgainWithNote, note: true);
                 Secondary = Offer(offered, "revise_task", NeedsYouText.ChangeTheTask, note: false);
                 // M3-36: no "stronger AI" choice: the app already tried once more, on a stronger model where one is configured.

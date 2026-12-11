@@ -152,44 +152,98 @@ public static class AutonomyCodes
     public const string ReviewerApproved = "reviewer_approved";
     public const string MostCarefulOption = "most_careful_option";
     public const string NoOptions = "no_options";
+
+    /// <summary>M3-22a: every option of the question was out of reach (permissions, the policy or the mode), so none was chosen.</summary>
+    public const string OptionsOutOfReach = "options_out_of_reach";
     public const string ReviewerJudgesScope = "reviewer_judges_scope";
     public const string WeakenedChecks = "weakened_checks";
 }
 
 /// <summary>
-/// (4) The most careful answer to an agent's question, defined per kind of ask (no text matching):
+/// (4) The most careful answer to an agent's question, defined per kind of ask:
 /// <list type="bullet">
-/// <item>a <c>question</c> with options: the first option, because the executor's contract asks for the most careful option first
-/// (<see cref="ExecutorPrompt"/>, <see cref="SubmitResultTool"/>);</item>
-/// <item>a <c>question</c> without options: no choice is invented; the agent is told no one answers and takes the path that
-/// changes least within the task (the existing default of an unanswered agent, recorded);</item>
+/// <item>a <c>question</c> with options: the first option the app can carry out, because the executor's contract asks for the
+/// most careful option first (<see cref="ExecutorPrompt"/>, <see cref="SubmitResultTool"/>). M3-22a (owner, 2026-12-11): an option
+/// that asks to change permissions, the command policy or the run's mode is out of reach (no one can do it during the run), so it is
+/// never chosen (<see cref="OutOfReach"/>);</item>
+/// <item>a <c>question</c> without options, or whose options are all out of reach: no choice is invented; the agent is told no one
+/// answers and takes the path that changes least within the task (the existing default of an unanswered agent, recorded);</item>
 /// <item><c>needs_scope</c>: the agent goes on; files outside the scope integrate only if the reviewer approves them (point 2).</item>
 /// </list>
+/// A question that follows commands denied in the same session is not answered at all: the runner stops the task with a plain
+/// block that names them (<see cref="CommandNeeded"/>, M3-22a).
 /// </summary>
 public static class CarefulAnswer
 {
     public const string NoOneAnswers = "Autonomous mode: no one answers questions while this feature runs.";
 
+    /// <summary>
+    /// M3-22a: word stems (compared without case or accents) of an option that asks to change permissions, the command policy or the
+    /// run's mode. The agent's question may be in the person's language, so the stems cover the words of the languages the owner's
+    /// runs used; the executor's prompt also tells the agent never to offer such an option. An option that matches none is in reach.
+    /// </summary>
+    private static readonly string[] OutOfReachStems =
+    [
+        "permission", "permiss", "policy", "politic", "allowlist", "allow list", "allowed list", "whitelist", "lista de permit",
+        "autonomous mode", "modo autonomo", "outside autonomous", "fora do modo", "fuera del modo", "change the settings",
+        "approve the command", "aprovar o comando", "liberar o comando", "liberar na", "release the command",
+    ];
+
+    /// <summary>M3-22a: the option asks for something no one can do during an Autonomous run (permissions, policy or the mode).</summary>
+    public static bool OutOfReach(string option)
+    {
+        ArgumentNullException.ThrowIfNull(option);
+        var plain = Fold(option);
+        return OutOfReachStems.Any(s => plain.Contains(s, StringComparison.Ordinal));
+    }
+
+    private static string Fold(string text)
+    {
+        var decomposed = text.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+        return new string(decomposed.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
+    }
+
     /// <summary>The decision to record and the note for the next session's brief.</summary>
     public static (AloneDecision Decision, string Note) For(ExecutorResult asked, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(asked);
-        if (asked.Question is { Options.Count: > 0 } q)
+        if (asked.Question is { Options.Count: > 0 } q && q.Options.FirstOrDefault(o => !OutOfReach(o)) is { } chosen)
         {
-            var chosen = q.Options[0];
             return (AloneDecision.Of(DecisionKind.QuestionAnswered, AutonomyCodes.MostCarefulOption, at,
-                    [q.Text, "chosen: " + chosen, .. q.Options.Skip(1).Select(o => "not taken: " + o)]),
+                    [q.Text, "chosen: " + chosen, .. q.Options.Where(o => !ReferenceEquals(o, chosen)).Select(o => "not taken: " + o)]),
                 $"{NoOneAnswers} Your question \"{q.Text}\" is answered with the most careful option: {chosen}. Go on with it.");
         }
         if (asked.Question is { } open)
         {
-            return (AloneDecision.Of(DecisionKind.QuestionAnswered, AutonomyCodes.NoOptions, at, [open.Text]),
-                $"{NoOneAnswers} Your question \"{open.Text}\" had no options: take the path that changes the least while still meeting "
-                + "the criteria, and say what you chose in warnings.");
+            var unreachable = open.Options.Count > 0;
+            return (AloneDecision.Of(DecisionKind.QuestionAnswered, unreachable ? AutonomyCodes.OptionsOutOfReach : AutonomyCodes.NoOptions, at,
+                    [open.Text, .. open.Options.Select(o => "not taken: " + o)]),
+                $"{NoOneAnswers} Your question \"{open.Text}\" "
+                + (unreachable ? "only had options no one can carry out during this run (permissions, the command policy and the mode do not change): " : "had no options: ")
+                + "take the path that changes the least while still meeting the criteria, and say what you chose in warnings.");
         }
         var scope = asked.NeedsScope!;
         return (AloneDecision.Of(DecisionKind.ScopeRequested, AutonomyCodes.ReviewerJudgesScope, at, [scope.Reason, .. scope.Paths]),
             $"{NoOneAnswers} You may change the paths you asked for ({string.Join(", ", scope.Paths)}); keep them to what the task needs: "
             + "the reviewer judges every file outside the task's scope.");
+    }
+
+    /// <summary>
+    /// M3-22a (3): the agent asked a question after commands were denied in its session: it is blocked by a command it needs, which
+    /// Autonomous mode will not run. The task stops with a plain block naming each command and why (Environmental: no question
+    /// answered alone, no rewrite, no loop). Null when nothing was denied.
+    /// </summary>
+    public static BlockInfo? CommandNeeded(ExecutorResult asked, IReadOnlyList<AloneDecision> sessionDecisions)
+    {
+        ArgumentNullException.ThrowIfNull(asked);
+        ArgumentNullException.ThrowIfNull(sessionDecisions);
+        var denied = sessionDecisions.Where(d => d.Kind == DecisionKind.CommandDenied && d.Details.Count > 0).ToList();
+        if (asked.Question is null || denied.Count == 0)
+            return null;
+        var lines = denied.Select(d => d.Details.Count > 1 ? $"`{d.Details[0]}`: {d.Details[1]}" : $"`{d.Details[0]}`")
+            .Distinct(StringComparer.Ordinal).Take(5);
+        return new BlockInfo(Setup.SetupCodes.CommandNeeded, BlockClass.Environmental,
+            "the task stopped on commands Autonomous mode does not run: " + string.Join("; ", lines)
+            + $". The agent asked: {asked.Question.Text}");
     }
 }

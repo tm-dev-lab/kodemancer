@@ -312,6 +312,12 @@ public sealed record TaskState
     /// Written in the same save as the answer; kept through retries and reworks; empty in files written before it.
     /// </summary>
     public IReadOnlyList<ScopeGrant> ScopeGrants { get; init; } = [];
+
+    /// <summary>
+    /// M3-22a: the last run of the project's setup commands in this task's workspace (facts for the brief, the block and the
+    /// rewrite). Null before any run and in files written before it.
+    /// </summary>
+    public Setup.SetupResult? LastSetup { get; init; }
 }
 
 public sealed record AttemptRecord(int Number, TaskTier Tier, string? Model, DateTimeOffset StartedAt);

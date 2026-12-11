@@ -38,6 +38,9 @@ public static class ApprovalCodes
     public const string OpenQuestion = "open_question";
     public const string ThresholdExceeded = "threshold_exceeded";
     public const string ProofNotAllowed = "proof_not_allowed";
+
+    /// <summary>M3-22a: a setup command would not be allowed by the project's policy, so a human approves the plan first (like a proof).</summary>
+    public const string SetupNotAllowed = "setup_not_allowed";
     public const string PlanHasErrors = "plan_has_errors";
     public const string SpecFolderExists = "spec_folder_exists";
     public const string BranchDiffers = "integration_branch_differs";
@@ -51,7 +54,7 @@ public static class PlanApproval
     /// Pure. Errors refuse in every mode. Guided waits for <c>approve</c>. Autonomous self-approves unless
     /// the planner left an open question, the caller's size or cost threshold is exceeded, or a proof entry would not be
     /// Allow under the project's command <paramref name="policy"/> (keyed by the main repository): a proof the executor
-    /// would have to ask for needs a human first. Every reason is reported, not only the first.
+    /// would have to ask for needs a human first. M3-22a: setup commands are judged the same way. Every reason is reported, not only the first.
     /// </summary>
     public static PlanApprovalDecision Decide(AutonomyMode mode, PlanReport report, TaskSet tasks, CommandPolicy policy,
         bool openQuestion, bool thresholdExceeded, bool windows)
@@ -72,6 +75,8 @@ public static class PlanApproval
         {
             foreach (var entry in task.Proof.Where(p => !WouldAllow(p, policy, windows)))
                 reasons.Add(new(ApprovalCodes.ProofNotAllowed, $"{task.Id} proof `{entry}` is not on the allowed list (§4.1)", task.Id));
+            foreach (var entry in task.Setup.Where(p => !WouldAllow(p, policy, windows)))
+                reasons.Add(new(ApprovalCodes.SetupNotAllowed, $"{task.Id} setup `{entry}` is not on the allowed list (§4.1)", task.Id));
         }
         return reasons.Count == 0 ? new(ApprovalKind.SelfApprove, []) : new(ApprovalKind.WaitForApprove, reasons);
     }

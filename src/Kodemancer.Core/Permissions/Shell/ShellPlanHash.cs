@@ -14,7 +14,7 @@ namespace Kodemancer.Core.Permissions.Shell;
 public static class ShellPlanHash
 {
     /// <summary>Bumped when the encoding changes; an app and a helper of different encodings never agree.</summary>
-    public const string Version = "km-shell-plan-v1";
+    public const string Version = "km-shell-plan-v2"; // M3-22a: control flow and comma lists
 
     public static string Compute(ShellPlan plan)
     {
@@ -23,7 +23,7 @@ public static class ShellPlanHash
         w.Text(Version).Text(plan.Text).Count(plan.Statements.Count);
         foreach (var statement in plan.Statements)
         {
-            w.Count(statement.Links.Count);
+            w.Optional(statement.ControlFlow).Count(statement.Links.Count);
             foreach (var link in statement.Links)
             {
                 w.Enum(link.Operator).Count(link.Pipeline.Parts.Count);
@@ -61,7 +61,11 @@ public static class ShellPlanHash
         w.Count(part.Arguments.Count);
         foreach (var a in part.Arguments)
         {
-            w.Text(a.Value).Text(a.Raw).Optional(a.Parameter).Optional(a.Attached).Flag(a.Quoted);
+            w.Text(a.Value).Text(a.Raw).Optional(a.Parameter).Optional(a.Attached).Flag(a.Quoted).Count(a.Items?.Count ?? -1);
+            foreach (var item in a.Items ?? [])
+            {
+                w.Text(item);
+            }
         }
         w.Count(part.Redirects.Count);
         foreach (var r in part.Redirects)

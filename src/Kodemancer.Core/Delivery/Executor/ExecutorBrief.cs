@@ -24,6 +24,9 @@ public sealed record BriefInput(
 {
     /// <summary>M3-34: the exact paths the person allowed for this task beyond its scope (<see cref="ScopeGrants.Granted"/>).</summary>
     public IReadOnlyList<string> Granted { get; init; } = [];
+
+    /// <summary>M3-22a: an Autonomous run, where no one approves a command: the brief says which commands run.</summary>
+    public bool Autonomous { get; init; }
 }
 
 /// <summary>The executor's first user message (RPL-003, RPL-022), pure. Dynamic data lives here, not in the system prompt (RPL-060).</summary>
@@ -57,6 +60,19 @@ public static class ExecutorBrief
         }
         sb.Append("\n## Proof (the app runs each entry exactly as written on your final code)\n");
         Lines(sb, t.Proof.Select(p => $"`{R(p)}`"));
+        if (t.Setup.Count > 0)
+        {
+            // M3-22a: the app installs the project's dependencies itself; the agent is told plainly.
+            sb.Append("\n## Setup (the app runs these itself to install the project's dependencies, before your session and again before the proof when ")
+                .Append(t.SetupInputs.Count > 0 ? "one of " + string.Join(", ", t.SetupInputs.Select(i => $"`{R(i)}`")) + " changes" : "the workspace is new")
+                .Append(")\n");
+            Lines(sb, t.Setup.Select(p => $"`{R(p)}`"));
+            sb.Append("Files the setup writes and Git does not ignore (a lock file) are committed with the task; keep folders of installed dependencies ignored.\n");
+        }
+        sb.Append("\n## Commands\n").Append(t.Setup.Count > 0 ? "You may run the setup and proof commands above, each exactly as written and alone in one call. " : "You may run the proof commands above, each exactly as written and alone in one call. ")
+            .Append(input.Autonomous
+                ? "This run is autonomous: no one approves other commands, and any other command that runs code (a script, an interpreter, a package manager, a build tool) may be denied. A denial is final for this run: never ask for a permission, an allowlist or a policy change, since no one can give it.\n"
+                : "Other commands may need the human's approval.\n");
         foreach (var skill in input.Skills)
         {
             sb.Append("\n## Skill: ").Append(R(skill.Name)).Append(" (guidance)\n").Append(Cut(R(skill.Text), SkillBytes)).Append('\n');

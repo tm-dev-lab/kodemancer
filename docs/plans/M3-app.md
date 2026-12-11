@@ -457,7 +457,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   effort) stopped at 0 of 6. Owner decisions: one batch for everything (2026-12-11); the project's setup
   commands come approved with the plan (below); the same model on several tiers is intended, never warned
   about. Broken into:
-  - [ ] **M3-22a** Setup and commands in Autonomous (blocker). Root cause: with Node from winget, `npm`
+  - [x] **M3-22a** Setup and commands in Autonomous (blocker). Root cause: with Node from winget, `npm`
     resolves to `npm.ps1` beside `npm.cmd`, a never-auto part (LTP-070), so in Autonomous every npm line was
     denied, and the proofs ran on a checkout with no dependencies ("'tsc' is not recognized"). (1) The plan
     carries the project's setup commands (e.g. `npm ci` / `npm install`, `dotnet restore`) next to the proofs;
@@ -2212,7 +2212,39 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   hand checks for the Git name and email form, a held feature with Plan the fix, the same-file question with Restore,
   the keyboard, text size and reduced motion.
 
+- 2026-12-11 (M3-22a, not ticked): setup and commands in Autonomous, from the owner's Node run. (1) Task front matter
+  gains `setup` (commands that install dependencies in a fresh copy) and `setup_inputs` (the files they read); the plan
+  check judges each setup entry like a proof entry and each input as a plain relative path; approving the task approves
+  them (same file hash, LTP-074 a); Autonomous self-approval waits on a setup line the policy would not allow, like a proof
+  (`setup_not_allowed`). The planner prompt describes both without naming a tool; the plan pane lists them first under
+  "Tests the app runs" ("Prepares first: ..."). (2) The app runs setup itself through the proof runner (direct spawn, Job
+  Object limits, timeouts, redaction) before the session and before the proof, again when an input's bytes change, and in
+  the scratch checkouts of the integration and the final check (`TaskSetup`, `TaskRun.Setup.cs`). Skipped while no input
+  exists (an empty repository whose first task writes the manifest). A failure is an Environmental block with the real
+  output tail (`setup_failed`); a missing program before the session tells the agent to ask for a host setup (M3-11),
+  before the proof it blocks (`setup_missing_program`). Files the setup writes before the proof that Git does not ignore (the
+  lock file of the first install, in the owner's empty repository) are committed by the app like the session's leftovers
+  (DLV-022), so the proof tests a commit; only a failed commit blocks (`setup_changed_files`).
+  Setup lines are in the gate's proof-line grant, so `npm install` runs in the session even with `npm.ps1` beside the program.
+  The brief gains "Setup" and "Commands" sections; in Autonomous it says other commands may be denied, a denial is final,
+  and never to ask for a permission or policy change. (3) The careful answer never picks an option that asks to change
+  permissions, the policy or the mode (`CarefulAnswer.OutOfReach`); with every option out of reach none is invented
+  (`options_out_of_reach`). A question after a command denied in the same session stops the task with an Environmental
+  block naming each command and why (`command_needed`), with no answer taken and no rewrite. Tests use the owner's exact
+  Portuguese questions. (4) The rewrite brief gets "Environment facts": distinct denied commands and the last setup (or
+  that none ran); the prompt says not to blame the code for them. (5) Command output is decoded per line: valid UTF-8 as
+  UTF-8, otherwise the console's OEM code page on Windows (`ConsoleText`); tested with cp850 bytes of "não é reconhecido".
+  (6) `Select-Object Name, Length`, `if (Test-Path x) { Get-Content x }` (reads only) are judged as reads; `Format-Table
+  -AutoSize` and `Out-String -Width N` already were; a denied line now names only its denied parts and says the rest are
+  allowed (the owner's `npm -v` line). Shell plan hash bumped to v2. Rulebook notes on LTP-067, LTP-070, LTP-074. The stuck
+  panel's existing body says in plain words why for the four new codes (codes behind Show details). (7) End-to-end
+  regression `OwnerNodeRunTests`: Autonomous, no manifest, `npm` plus `npm.ps1` on a fake PATH, real gate, real proof
+  runner over a fake process runner, LLM simulation: the app installs then proves, `npm -v` denied and recorded, no
+  question, one session, integrated. Not run here: Windows-only behaviour (the real `npm.cmd` spawn through cmd under the
+  Job Object, `GetOEMCP`) needs a `ci/M3-22a` run.
+
 ## Decision Log
+- 2026-12-11: M3-22a done. Setup lines (`setup`, `setup_inputs`) come with each task and are approved with the plan; the app runs them before the session and the proof (and in integration, final check and fix tasks, which inherit the feature's setup), commits what they write within .gitignore; CarefulAnswer never picks out-of-reach options and a question after a denial blocks as `command_needed`; the rewrite sees environment facts; output decoded per line (UTF-8, else the OEM code page); pure-read PowerShell idioms allowed. Owner to confirm the TO CONFIRM items. Windows CI ci/M3-22a and ci/M3-22ab green.
 - 2026-12-11: M3-22e done. The zip root holds README.txt and `Open Kodemancer.cmd` (starts `app\Kodemancer.App.exe`); the app stays in `app\`, the CLI moves to `cli\` with its shell helper; evals and docs stay at the root. Package run on pkg/M3-22e green.
 
 - 2026-12-11 (owner, M3-22d): planning questions get a last option "Other: write your own answer"; picked, a text box opens under it (focused) and the text is the answer, no option forced; the optional note is hidden for that question. Owner: simple enough to build without a mockup, in the existing question-card style.
@@ -3091,6 +3123,35 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   contrast), the same-dictionary pattern every brush there uses. The access-key gate is one static question set by the
   window (`ViewModel.IsModalOpen`), consulted by each access-keyed element's AccessKeyInvoked (a test checks none is
   missing) and by Alt's display mode; an access-key scope toggled per dialog would have hidden the dialogs' own keys too.
+
+- 2026-12-11 (M3-22a, TO CONFIRM with the owner): setup is per task (`setup`, `setup_inputs` in the task file), not per
+  project. Principle 8 forbids a stack list, so the app does not detect setup from manifests: the planner writes it from
+  the repository's own files (and chooses a locked install when a lock file exists), and the app validates it (one command
+  per entry, the proof checks; inputs plain relative paths outside `.kodemancer/` and `.git/`).
+- 2026-12-11 (M3-22a, TO CONFIRM): the "already prepared" key lives in memory only, so a resumed run prepares once more
+  (harmless, idempotent installs). A setup failure is a block (Environmental), never a test cycle or a rewrite. Files the
+  setup writes before the proof are committed by the app (`chore(<spec>): <task> - files the setup wrote`), respecting
+  `.gitignore`, the same rule as the session's leftovers commit: blocking instead would stop the owner's run at T01 (the
+  first install writes the lock file). Risk: a dependency folder the project does not ignore would be committed; the brief
+  asks the agent to keep it ignored, and the reviewer sees the commit.
+- 2026-12-11 (M3-22a, TO CONFIRM): a missing setup program before the session is not a block: the session is told to call
+  request_host_setup (the M3-11 flow). Before the proof it blocks. An unavailable final check after a setup failure is
+  retried once, like any unavailable final check.
+- 2026-12-11 (M3-22a, TO CONFIRM): `command_needed` stops on a question asked after any command denial in that session,
+  even if the question is about something else; the reasoning is that the denial is the likely cause and no answer can
+  lift it. The out-of-reach test is word-stem matching (English, Portuguese and Spanish stems, accent-folded), backed by
+  the executor prompt telling the agent never to offer such options. Text matching can miss wording; it never widens access.
+- 2026-12-11 (M3-22a, TO CONFIRM): the Autonomous brief says other commands "may be denied", not "are denied": the
+  policy's own allowed list and Full auto still run commands that are not setup or proof lines.
+- 2026-12-11 (M3-22a, review F-01): fix tasks (M3-33) carry `setup`/`setup_inputs` too. `write_fix` takes them as optional
+  fields; when the fix planner gives none, the app writes the feature's own (the distinct union of its tasks', as the final
+  check runs it) into the rendered task file, so approving the fix approves them under the same hash. The plan check judges
+  them like any task's; fixes are always approved by the person, so there is no self-approval rule to extend. The fix pane
+  shows them after the proof. A worktree status that cannot be read after the setup now blocks instead of passing silently.
+- 2026-12-11 (M3-22a, conservative, left denied): `if` with `-not`, `-and` or any expression condition, nested statements,
+  natives or writers inside; comma lists of anything but bare names, on natives or on path parameters; `Out-String`/
+  `Format-*` were already reads. These stay unknown fragments or asks. Setup plan errors reuse the `proof_*` codes and
+  sentences ("setup" in the detail) rather than new codes.
 
 ## Surprises
 

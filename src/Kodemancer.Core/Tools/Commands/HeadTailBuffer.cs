@@ -61,7 +61,7 @@ public sealed class HeadTailBuffer
 
     /// <summary>
     /// The capture as text: the whole stream when it fit, otherwise head, a
-    /// <c>[… N bytes omitted …]</c> line and tail, cut on UTF-8 boundaries and decoded lossily.
+    /// <c>[… N bytes omitted …]</c> line and tail, cut on UTF-8 boundaries and decoded line by line (M3-22a, <see cref="ConsoleText"/>).
     /// </summary>
     public string ToText() => Capture().Text;
 
@@ -82,7 +82,7 @@ public sealed class HeadTailBuffer
             var all = new byte[_headCount + _tailCount];
             _head.AsSpan(0, _headCount).CopyTo(all);
             tail.CopyTo(all, _headCount);
-            return (Encoding.UTF8.GetString(all), null);
+            return (ConsoleText.Decode(all), null);
         }
         var head = _head.AsSpan(0, _headCount).ToArray();
         var headEnd = CompletePrefix(head);
@@ -92,9 +92,9 @@ public sealed class HeadTailBuffer
             tailStart++;
         }
         var omitted = total - headEnd - (tail.Length - tailStart);
-        var headText = Encoding.UTF8.GetString(head, 0, headEnd);
+        var headText = ConsoleText.Decode(head.AsSpan(0, headEnd));
         var marker = OmittedLine(omitted);
-        var text = headText + marker + Encoding.UTF8.GetString(tail, tailStart, tail.Length - tailStart);
+        var text = headText + marker + ConsoleText.Decode(tail.AsSpan(tailStart));
         return (text, new OutputCut(headText.Length, headText.Length + marker.Length));
     }
 

@@ -59,11 +59,15 @@ internal sealed partial class TaskRun
 
     /// <summary>
     /// (4) and (2): the agent asked a question or for scope. No one answers in Autonomous mode: the most careful answer is
-    /// taken (<see cref="CarefulAnswer"/>), recorded, and a new session of the same attempt gets it as a note. Asks in a row are
+    /// taken (<see cref="CarefulAnswer"/>), recorded, and a new session of the same attempt gets it as a note. M3-22a: a question
+    /// after commands denied in the same session stops the task instead (<see cref="CarefulAnswer.CommandNeeded"/>). Asks in a row are
     /// bounded like interrupted sessions (RPL-022), so an agent that keeps asking ends BLOCKED (then rewritten once).
     /// </summary>
-    private RunReport? AnswerAlone(TaskState after, ExecutorResult asked, string code)
+    private RunReport? AnswerAlone(TaskState after, ExecutorResult asked, string code, IReadOnlyList<AloneDecision> sessionDecisions)
     {
+        // M3-22a (3): a question after denied commands is the agent blocked on a command it needs: a plain stop, not a question.
+        if (CarefulAnswer.CommandNeeded(asked, sessionDecisions) is { } needed)
+            return Block(needed, after);
         if (after.Interruptions + 1 >= _o.MaxInterruptions)
             return Block(new(RunnerCodes.Interrupted, BlockClass.Quality, $"{after.Interruptions + 1} sessions in a row ended with a {code} in Autonomous mode"), after);
         var (decision, note) = CarefulAnswer.For(asked, _o.Clock());

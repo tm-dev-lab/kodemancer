@@ -123,7 +123,7 @@ public sealed record ExecutorOutcome(ExecutorEnd End, string Code)
 
 /// <summary>
 /// M2-07: a thin session over the agent loop. The sandbox root is the worktree; command settings come from the main
-/// repository; writes pass the scope gate; the task's proof commands run without a prompt (LTP-074 a); the RPL-020 gate
+/// repository; writes pass the scope gate; the task's proof and setup commands run without a prompt (LTP-074 a, M3-22a); the RPL-020 gate
 /// re-asks at most twice; afterwards the app commits leftovers (DLV-022), whatever the ending.
 /// </summary>
 public sealed class ExecutorSession(ExecutorHost host)
@@ -147,7 +147,7 @@ public sealed class ExecutorSession(ExecutorHost host)
         var runId = Guid.NewGuid().ToString("N")[..12];
         var store = host.PolicyFor(request.MainRepo);
         var gate = new PolicyCommandGate(store, broker, host.Events,
-            () => new ApprovalContext(request.MainRepo, runId, AgentRole.Developer, task.Id) { ProofCommands = task.Proof })
+            () => new ApprovalContext(request.MainRepo, runId, AgentRole.Developer, task.Id) { ProofCommands = [.. task.Proof, .. task.Setup] }) // M3-22a: setup lines like proof lines (LTP-074 a)
         {
             ShellParser = host.Shell,
             RunOpaqueDoubts = request.Autonomous, // M3-24 F-04/F-07: interpreters and build tools run unattended unless a target is computed
