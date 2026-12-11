@@ -389,9 +389,44 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   app explains why in plain words and directs the person: a primary "Plan the fix" on the held Delivery panel, the
   Final check page and the Needs-you item opens Conversation seeded with the unmet goals and the reviewer's reason;
   the AI explains and proposes a fix task the person approves; it builds, the final check runs again, and a proven
-  feature is delivered. For `held_not_checked` the primary is Check again. The manual Git command moves behind Show
-  details. Also fixes the held page's empty "Run it in" folder and its green success icon. Mockups: gap3
-  HeldPlanFix frames (awaiting owner approval). Tier complex. Deps M3-13, M3-14.
+  feature is delivered. For `held_not_checked` the primary is Check again. The manual Git command is removed
+  entirely (owner, 2026-12-11). Also fixes the held page's empty "Run it in" folder and its green success icon.
+  Mockups: gap3 HeldPlanFix frames, approved by the owner on 2026-12-11. Tier complex. Deps M3-13, M3-14.
+- [ ] **M3-35** Plain words and no estimates (owner, 2026-12-11; Presentation + App + Hosting, Linux + Win CI):
+  from the simplicity audit (owner direction: show only what was spent, never estimate; the app abstracts Git and
+  the terminal away). (a) No estimate anywhere: the intake offer's time and cost, the large-project part costs, the
+  "Usually under 5 seconds" line, "about to pass its limit"; a large project is decided by file count; the intake's
+  $2.00 cap goes (no limit by default); the Decision Log entry that allowed planner estimates is revoked and the
+  mockups' Estimate tiles are void. (b) No codes, paths, ids or engine detail on the main path: every snake_case
+  code, "Feature 012", state-file paths and parser errors, rule ids, PATH and "allowlist" move behind Show details
+  or go; the screen shows only dictionary text. (c) Plain words: no hard-coded "main" (say "your project"), no
+  "your usual Git tool"; (d) fewer first-layer choices: a command request shows Allow / Don't allow ("Always" in
+  details); the intake result is one confirmation; host setup states the need in plain words with the commands
+  folded. Tier complex. Deps M3-34.
+- [ ] **M3-36** The app resolves it itself (owner, 2026-12-11; Core + Hosting + Presentation, Linux + Win CI): work
+  that weakens checks is always rejected and redone (Guided too; "Accept anyway" goes); a stuck task and a plan with
+  problems get one automatic retry (and a stronger model where configured) before the person is asked; the final
+  check that could not run retries by itself; a moved or diverged base is re-integrated locally and checked again
+  (no push, no rewrite); damaged or partly integrated state is rebuilt from Git; damaged settings are copied aside
+  and reset. What reaches the person is the audit's six questions: the plan; something risky (Guided only); could
+  not finish (Plan the fix / Try again with a note / Leave it); you and the AI changed the same file (M3-39); needs
+  you outside the app (computer setup, Git name, AI service refused); the spending limit (only if set). Tier
+  complex. Deps M3-33.
+- [ ] **M3-37** Guided and Autonomous only (owner, 2026-12-11; Core + Presentation + App): the Supervised mode
+  leaves v1 with its screens (acceptance, final-fix inset, Supervised bar on Review); existing projects set to
+  Supervised read as Guided. Tier normal. Deps M3-36.
+- [ ] **M3-38** Git name and email form (owner, 2026-12-11; mockup first; Hosting + App): when Git has no name or
+  email, the app asks once per computer with two fields and Save, and writes the global Git setting only after the
+  click (never silently); replaces the `git config` command shown today. Tier normal. Deps M3-35.
+- [ ] **M3-39** You and the AI changed the same file (owner, 2026-12-11; mockup first; Core + Hosting +
+  Presentation + App, Linux + Win CI): at delivery, asked only when the person changed a file the AI also changed
+  (a file only the person changed is left alone; ignored files never count). One card: "You changed README.md
+  while I was working, and I changed it too." Join both (recommended; the AI combines them) / Keep mine / Keep
+  the AI's; "See the differences" behind details; one choice for all files, per file behind Show details. Nothing
+  is ever lost: the version not kept goes to a backup with Restore. Join or Keep mine changes what was proven, so
+  the final check runs again before delivery; a goal no longer met goes to Plan the fix. In Autonomous the app
+  joins by itself and says so afterwards. Replaces the "files in the way" and "uncommitted changes" stops. Tier
+  complex. Deps M3-36.
 - [ ] **M3-34** Allow extra files for one task (owner, 2026-12-11; Core + Presentation, Linux + Win CI): when the
   AI asks to change files outside a task's scope, the primary answer is the approved mockup's "Allow these N files"
   (replacing M3-10's "Go on without them"): the engine grants those exact paths to that task only, recorded with the
@@ -2447,6 +2482,13 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   closes on the view-model eval, the real-app run is M3-32; (3) the scope panel gets a real grant, "Allow these N
   files" (M3-34). Still to confirm: the final-fix words, the Supervised bar on Review and on the final check, the
   no-price "partly" rule, the report path, dismissing a held item, and what "Proven" means with no goals.
+
+- 2026-12-11 (owner, after the simplicity audit): show only what was spent, never an estimate; the app must
+  abstract Git and the terminal away, with as few exceptions and human actions as possible. Decisions: Supervised
+  leaves v1 and "Accept anyway" goes (M3-37); Git name and email through a form, written only after the click
+  (M3-38); the same file changed by the person and the AI is resolved with Join both / Keep mine / Keep the AI's,
+  nothing lost, final check again (M3-39); the M3-33 mockups are approved without the Git command. This revokes
+  the earlier allowance for planner estimates. The intake's $2.00 cap goes with the estimates (no limit by default).
 
 ## Surprises
 
