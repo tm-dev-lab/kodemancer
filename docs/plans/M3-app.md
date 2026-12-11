@@ -2214,6 +2214,8 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 
 ## Decision Log
 
+- 2026-12-11 (owner, M3-22d): planning questions get a last option "Other: write your own answer"; picked, a text box opens under it (focused) and the text is the answer, no option forced; the optional note is hidden for that question. Owner: simple enough to build without a mockup, in the existing question-card style.
+
 - 2026-12-11 (owner, M3-22d): the gap4 mockups (`docs/design/mockups/gap4/`) are approved as drawn, including "Proof: <name>" on Ready cards and In line beside Ideas when both are empty. The stuck panel shows a plain sentence first and then the real failure line in a quiet block (main path, that panel only). Narrow windows are supported (below 1024 px): the expanded sidebar overlay gets its own background and shadow. Orchestrator calls on the designer's open points: a model's display name comes from the catalog (models.dev name), falling back to the id; the planner writes a short plain name for each task's proof.
 
 - 2026-12-11 — **Done: M3-19** (plan and docs sync). AGENTS.md map (all projects, both solutions, CI jobs); BLUEPRINT, rulebook, README and TESTING-WINDOWS free of Supervised, estimates, a default spending limit and Accept anyway; TESTING-WINDOWS section 10 covers the Git name form, Plan the fix, the same-file question, the keyboard, text size and reduced motion; old mockup notes marked superseded. Gate at 6d0aceb. Follow-ups: the dead open_question/threshold reasons in PlanApproval; the Autonomous row of BLUEPRINT §4.1 omits proof_not_allowed and missing consent (pre-existing).
