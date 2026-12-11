@@ -37,14 +37,14 @@ The WinUI app and its UI tests build and run only on `windows-latest` (the XAML 
 | --- | --- | --- |
 | `ci.yml` | push to `main` and `ci/**`, pull requests; Ubuntu and Windows | Release build of `Kodemancer.slnx`, then `scripts/test.sh` (all cross-platform tests); size report on Linux. |
 | `app.yml` (jobs `app`, `admin-terminal`) | Windows; push to `main` and `ci/M3-*`, or manual | `app`: builds `Kodemancer.Windows.slnx` for x64 (ARM64 non-blocking), runs the UI tests (scenes, screenshots, Tab walk) and the accessibility passes (text size, reduced motion, high contrast; non-blocking). `admin-terminal`: the M3-01b spike tests. |
-| `package.yml` | Windows; push to `main` and `pkg/**`, or manual | Publishes the self-contained CLI and app, smoke-tests both (the app starts, shows its shell, closes), uploads the `kodemancer-win-x64` zip. |
+| `package.yml` | Windows; push to `main` and `pkg/**`, or manual | Publishes the self-contained CLI (`cli\`) and app (`app\`), smoke-tests both (the app starts, shows its shell, closes), uploads the `kodemancer-win-x64` zip. |
 | `prune-ci-branches.yml` | push to `main`, or manual | Deletes `ci/<task>`, `wip/<task>` and `pkg/<task>` branches once the task's `feat(...)` commit is on `main`. |
 
 ## Commands
 
 - Build: `dotnet build Kodemancer.slnx` (cross-platform); on Windows the app: `dotnet build Kodemancer.Windows.slnx -p:Platform=x64`
 - Tests: `scripts/test.sh` (all) or `scripts/test.sh --filter "FullyQualifiedName~Providers"`
-- Windows test package: `.github/workflows/package.yml` (push to `main`/`pkg/**`, or manual) publishes the self-contained CLI, smoke-tests it and uploads the `kodemancer-win-x64` zip (14 days); guide in `docs/TESTING-WINDOWS.md`.
+- Windows test package: `.github/workflows/package.yml` (push to `main`/`pkg/**`, or manual) publishes the self-contained CLI (`cli\`) and app (`app\`), smoke-tests them and uploads the `kodemancer-win-x64` zip (14 days); guide in `docs/TESTING-WINDOWS.md`.
 - Size report: `scripts/loc.sh` (raw and code lines per `src/` project; `--tests` adds `tests/`).
 - Never call `dotnet test` directly: tests create temp folders and the script cleans them.
 

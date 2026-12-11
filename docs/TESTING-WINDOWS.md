@@ -7,15 +7,16 @@ real work.
 ## 1. Unzip
 
 Unzip `kodemancer-win-x64-<sha>.zip` anywhere (for example `C:\tools`). It holds a `kodemancer` folder with
-`kodemancer.exe`, the `shell\` helper (keep it next to the exe), the `app\` folder (the desktop app, see section 8),
-`config.sample.json` and `evals\`.
+`README.txt`, `Open Kodemancer.cmd`, the `app\` folder (the desktop app: open `app\Kodemancer.App.exe`, see section 8),
+the `cli\` folder (`kodemancer.exe` and its `shell\` helper, keep them together), `config.sample.json` and `evals\`.
+Double-clicking `cli\kodemancer.exe` only flashes a terminal: the CLI is for a terminal.
 
 These steps use PowerShell (the default Windows 11 terminal). Open it in the `kodemancer` folder and write
-`.\kodemancer.exe` wherever this guide writes `kodemancer` (unless the folder is on your PATH).
+`.\cli\kodemancer.exe` wherever this guide writes `kodemancer` (unless the `cli` folder is on your PATH, section 9).
 
 ```
-.\kodemancer.exe --help
-.\kodemancer.exe --version
+.\cli\kodemancer.exe --help
+.\cli\kodemancer.exe --version
 ```
 
 ## 2. Config
@@ -105,7 +106,7 @@ request is denied.
 
 ## 5. Eval (optional)
 
-Runs the scenarios in `evals\` (found next to the exe) with the real loop against the configured model. It
+Runs the scenarios in `evals\` (found in the `evals\` folder at the top of the unzipped folder, above `cli\`) with the real loop against the configured model. It
 spends real money on your key. A scenario whose needed tool is missing is skipped.
 
 ```
@@ -160,7 +161,7 @@ The same zip holds the app in the `app\` folder, unpackaged and self-contained (
 1. Download the `kodemancer-win-x64` artifact from the `package` run on GitHub (Actions, then the run, then Artifacts)
    and unzip the `kodemancer-win-x64-<sha>.zip` inside it. Unzip with right-click, "Extract All", or
    `Expand-Archive`.
-2. Open `kodemancer\app\` and double-click `Kodemancer.App.exe`. To open a project directly, run it from PowerShell
+2. Open `kodemancer\app\` and double-click `Kodemancer.App.exe` (or double-click `Open Kodemancer.cmd` at the top). To open a project directly, run it from PowerShell
    with the folder: `.\app\Kodemancer.App.exe C:\path\to\a\scratch\repo`.
 3. The build is not signed, so on first run Windows SmartScreen may say "Windows protected your PC". That is the
    build having no publisher signature, not a sign of a problem. Choose "More info", then "Run anyway". If you
@@ -173,10 +174,11 @@ The same zip holds the app in the `app\` folder, unpackaged and self-contained (
 
 Some app screens show commands such as `kodemancer deliver` that you paste into a terminal; they assume `kodemancer` is
 on your PATH. This changes only your user's PATH, not the whole PC, and needs no administrator rights. Run in
-PowerShell, with the unzipped `kodemancer` folder in place (replace the example path):
+PowerShell, with the unzipped `kodemancer` folder in place. The folder to add is its `cli` subfolder, the one that holds
+`kodemancer.exe` (replace the example path):
 
 ```
-$dir = 'C:\tools\kodemancer'
+$dir = 'C:\tools\kodemancer\cli'
 $path = "$([Environment]::GetEnvironmentVariable('Path', 'User'))"
 if (($path -split ';') -notcontains $dir) {
     [Environment]::SetEnvironmentVariable('Path', ($path.TrimEnd(';') + ';' + $dir), 'User')
@@ -192,7 +194,7 @@ undo and redo this with the new path.
 To undo it:
 
 ```
-$dir = 'C:\tools\kodemancer'
+$dir = 'C:\tools\kodemancer\cli'
 $path = "$([Environment]::GetEnvironmentVariable('Path', 'User'))"
 $kept = ($path -split ';' | Where-Object { $_ -and $_ -ne $dir }) -join ';'
 [Environment]::SetEnvironmentVariable('Path', $kept, 'User')

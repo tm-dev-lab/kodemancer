@@ -1,6 +1,6 @@
 name: package
 
-# M1-21 / M3-17: a Windows test package (zip) for hand-testing the headless CLI and the app (out\kodemancer\app\).
+# M1-21 / M3-17: a Windows test package (zip) for hand-testing the headless CLI and the app (out\kodemancer\app\, the CLI in out\kodemancer\cli\).
 # Nothing is installed system-wide; no installer, no signing (M4).
 on:
   workflow_dispatch:
@@ -20,27 +20,27 @@ jobs:
           global-json-file: global.json
 
       # Self-contained, ReadyToRun, never trimmed (trimming breaks the PowerShell engine).
-      # The Cli project publishes the shell helper into out\kodemancer\shell\ (ShellHelper.targets).
+      # The Cli project publishes the shell helper into out\kodemancer\cli\shell\ (ShellHelper.targets).
       # ReadyToRun comes from the Cli project (M3-31), never a command-line property: a global property flows to the
       # Cli's references but not through the helper's reference, and the two builds raced on one obj/ folder.
       - name: Publish
         shell: pwsh
         run: |
-          dotnet publish src/Kodemancer.Cli -r win-x64 -c Release --self-contained true -o out/kodemancer
+          dotnet publish src/Kodemancer.Cli -r win-x64 -c Release --self-contained true -o out/kodemancer/cli
           if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited $LASTEXITCODE" }
 
       - name: Smoke - helper present
         shell: pwsh
         run: |
-          if (-not (Test-Path out\kodemancer\shell\Kodemancer.Shell.exe)) { throw 'shell\Kodemancer.Shell.exe is missing from the publish output' }
-          if (-not (Test-Path out\kodemancer\shell\Modules)) { throw 'shell\Modules is missing from the publish output' }
+          if (-not (Test-Path out\kodemancer\cli\shell\Kodemancer.Shell.exe)) { throw 'cli\shell\Kodemancer.Shell.exe is missing from the publish output' }
+          if (-not (Test-Path out\kodemancer\cli\shell\Modules)) { throw 'cli\shell\Modules is missing from the publish output' }
 
       # The app is self-contained, so the helper must be too (a PC without .NET 10 must still run run_command).
       - name: Smoke - helper is self-contained
         shell: pwsh
         run: |
           foreach ($f in 'hostfxr.dll', 'coreclr.dll') {
-            if (-not (Test-Path "out\kodemancer\shell\$f")) { throw "shell\$f is missing: the helper is not self-contained" }
+            if (-not (Test-Path "out\kodemancer\cli\shell\$f")) { throw "cli\shell\$f is missing: the helper is not self-contained" }
           }
 
       # No arguments is a bad request: the helper refuses with its reserved exit code and its stderr marker.
@@ -48,7 +48,7 @@ jobs:
       - name: Smoke - helper starts
         shell: pwsh
         run: |
-          $err = & out\kodemancer\shell\Kodemancer.Shell.exe 2>&1 | Out-String
+          $err = & out\kodemancer\cli\shell\Kodemancer.Shell.exe 2>&1 | Out-String
           $code = $LASTEXITCODE
           Write-Host $err
           Write-Host "exit code: $code"
@@ -59,7 +59,7 @@ jobs:
       - name: Smoke - --help
         shell: pwsh
         run: |
-          out\kodemancer\kodemancer.exe --help
+          out\kodemancer\cli\kodemancer.exe --help
           if ($LASTEXITCODE -ne 0) { throw "--help exited $LASTEXITCODE" }
 
       # Without keys the check reports the missing keys and exits 2 (usage/config error). Any other code fails
@@ -83,7 +83,7 @@ jobs:
           $env:LOCALAPPDATA = $local
           $cfg = Join-Path $env:RUNNER_TEMP 'config.sample.json'
           Copy-Item docs\config.sample.json $cfg
-          $out = & out\kodemancer\kodemancer.exe config check --config $cfg 2>&1 | Out-String
+          $out = & out\kodemancer\cli\kodemancer.exe config check --config $cfg 2>&1 | Out-String
           $code = $LASTEXITCODE
           Write-Host $out
           Write-Host "exit code: $code"
@@ -97,7 +97,7 @@ jobs:
       # No end-to-end run_command check: the CLI has no fake-provider or eval mode that runs without a real key
       # (the fake backend is a test-only hook); the helper itself is exercised by the test suite in ci.yml.
 
-      # M3-17: the app, unpackaged and self-contained (never trimmed), published beside the CLI. Its own folder keeps its
+      # M3-17 / M3-22e: the app, unpackaged and self-contained (never trimmed), published beside the CLI (app\ and cli\). Its own folder keeps its
       # runtime files apart from the CLI's.
       - name: Publish the app
         timeout-minutes: 15
@@ -133,6 +133,8 @@ jobs:
         run: |
           Copy-Item docs\config.sample.json out\kodemancer\
           Copy-Item docs\TESTING-WINDOWS.md out\kodemancer\
+          Copy-Item docs\package-README.txt out\kodemancer\README.txt
+          Copy-Item docs\package-launcher.cmd "out\kodemancer\Open Kodemancer.cmd"
           New-Item -ItemType Directory out\kodemancer\evals | Out-Null
           Copy-Item -Recurse evals\scenarios out\kodemancer\evals\scenarios
           $sha = "${env:GITHUB_SHA}".Substring(0, 7)

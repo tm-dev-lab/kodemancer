@@ -480,7 +480,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
     took, the real failure line, and Open the log / Copy details; tries show model and effort ("Haiku 5.5 ·
     high effort"); the expanded sidebar overlay has its own background; the plan shows "Prepare the project";
     the "what Done when means" copy bug. Tier per part.
-  - [ ] **M3-22e** Package layout: the app is the obvious thing to open in the zip (the CLI sits in its own
+  - [x] **M3-22e** Package layout: the app is the obvious thing to open in the zip (the CLI sits in its own
     folder). Tier mechanical.
 
 - [x] **M3-23** Project intake for existing codebases (owner, 2026-12-10): on the first open of a
@@ -2213,6 +2213,7 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   the keyboard, text size and reduced motion.
 
 ## Decision Log
+- 2026-12-11: M3-22e done. The zip root holds README.txt and `Open Kodemancer.cmd` (starts `app\Kodemancer.App.exe`); the app stays in `app\`, the CLI moves to `cli\` with its shell helper; evals and docs stay at the root. Package run on pkg/M3-22e green.
 
 - 2026-12-11 (owner, M3-22d): planning questions get a last option "Other: write your own answer"; picked, a text box opens under it (focused) and the text is the answer, no option forced; the optional note is hidden for that question. Owner: simple enough to build without a mockup, in the existing question-card style.
 
