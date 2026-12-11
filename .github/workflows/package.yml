@@ -1,6 +1,7 @@
 name: package
 
-# M1-21: a Windows test package (zip) for hand-testing the headless CLI. Nothing is installed system-wide; no signing.
+# M1-21 / M3-17: a Windows test package (zip) for hand-testing the headless CLI and the app (out\kodemancer\app\).
+# Nothing is installed system-wide; no installer, no signing (M4).
 on:
   workflow_dispatch:
   push:
@@ -94,6 +95,37 @@ jobs:
       # No end-to-end run_command check: the CLI has no fake-provider or eval mode that runs without a real key
       # (the fake backend is a test-only hook); the helper itself is exercised by the test suite in ci.yml.
 
+      # M3-17: the app, unpackaged and self-contained (never trimmed), published beside the CLI. Its own folder keeps its
+      # runtime files apart from the CLI's.
+      - name: Publish the app
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          dotnet publish src/Kodemancer.App/Kodemancer.App.csproj -r win-x64 -c Release -p:Platform=x64 --self-contained true -o out/kodemancer/app
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish (app) exited $LASTEXITCODE" }
+          if (-not (Test-Path out\kodemancer\app\Kodemancer.App.exe)) { throw 'app\Kodemancer.App.exe is missing from the publish output' }
+          # The app publishes the shell helper into app\shell\ (ShellHelper.targets), self-contained like the app.
+          if (-not (Test-Path out\kodemancer\app\shell\Kodemancer.Shell.exe)) { throw 'app\shell\Kodemancer.Shell.exe is missing: the app cannot run commands' }
+          if (-not (Test-Path out\kodemancer\app\shell\Modules)) { throw 'app\shell\Modules is missing from the publish output' }
+          foreach ($f in 'hostfxr.dll', 'coreclr.dll') {
+            if (-not (Test-Path "out\kodemancer\app\shell\$f")) { throw "app\shell\$f is missing: the app's helper is not self-contained" }
+          }
+
+      # The window appears, UI Automation finds the shell, the window closes and the process exits 0 (the runner has an
+      # interactive session, as the app job's UI tests rely on). The data folder is fresh and under RUNNER_TEMP.
+      - name: Smoke - app launches
+        timeout-minutes: 5
+        shell: powershell
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP 'kodemancer-app-smoke'
+          & tests\Kodemancer.App.UiTests\smoke-app.ps1 -Exe (Resolve-Path out\kodemancer\app\Kodemancer.App.exe).Path -DataDir $data
+          if (-not $?) { throw 'app smoke failed' }
+
+      - name: Stop a leftover app
+        if: always()
+        shell: pwsh
+        run: Get-Process Kodemancer.App -ErrorAction SilentlyContinue | Stop-Process -Force
+
       - name: Assemble package
         shell: pwsh
         run: |
@@ -107,6 +139,7 @@ jobs:
           "ZIP_NAME=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           $mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
           Write-Host "Package: $zip, $mb MB"
+          "Package ``$zip``: $mb MB zipped" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - uses: actions/upload-artifact@v4
         with:

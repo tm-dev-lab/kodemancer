@@ -40,6 +40,10 @@
     <ProjectReference Include="..\Kodemancer.Presentation\Kodemancer.Presentation.csproj" />
   </ItemGroup>
 
+  <!-- M3-17: the shell helper in `shell\` next to Kodemancer.App.exe (build and publish), where ShellHelperLocator
+       looks for it; without it the app cannot run commands. -->
+  <Import Project="..\Kodemancer.Shell\ShellHelper.targets" />
+
   <!-- Fonts (SIL OFL 1.1; the licence travels next to each font, notices for M4 in docs/brand/FONTS.md) and icons. -->
   <ItemGroup>
     <Content Include="Assets\Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" />

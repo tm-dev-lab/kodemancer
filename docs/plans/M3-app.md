@@ -354,13 +354,18 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   full-motion checks try enabling animations in the job, else they are the owner's); fixes go to the owning
   screen's code. Tier complex,
   Win CI. Deps M3-10..M3-15. Est. 250.
-- [ ] **M3-17** Windows test package with the app (Win CI): `package.yml` also publishes
+- [x] **M3-17** Windows test package with the app (Win CI): `package.yml` also publishes
   `Kodemancer.App` unpackaged and self-contained for win-x64 into the zip, smoke-launches it
   (window appears, UIA finds the shell, exits clean; the M3-01 spike's app alone published to 234 MB unzipped for x64 (252 MB for arm64),
   untrimmed); `docs/TESTING-WINDOWS.md` gains the app
   section and the owner's hand-check list (Mica, 150/200% scale, Narrator, high contrast, the UAC
   terminal, close while running). No installer or signing (M4). Tier mechanical, Win CI. Deps
   M3-05, M3-11. Est. 120 (YAML and docs).
+  Done 2026-12-11 (2 review rounds). The app publish now carries the PowerShell helper (`app\shell\`,
+  self-contained; the package step fails if it is missing). Package run green: the smoke found the Board and the app
+  closed with exit code 0; the zip is 344.7 MB (268.3 MB before the helper was added). Follow-ups: `smoke-app.ps1`
+  deletes the data folder it is given, so refuse a path outside `TEMP`/`RUNNER_TEMP` before someone runs it by hand;
+  the "Platform is removed too" comment in `ShellHelper.targets` belongs next to the ProjectReference.
 - [ ] **M3-18** Scripted app exit eval (CI, Linux and Win): with the keyed fake backend (M2-14), drive
   the Presentation layer end to end: plan (questions answered), approve, deliver a 5-task feature
   with one command approval answered Allow once, one rejection, one host-setup resume; a second
@@ -1731,6 +1736,8 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   snapshot pokes a read; no price is named per (connection, model) that actually spent (`SpendSummary.Bindings`); crossing
   80% is announced by one region (an Autonomous feature's notice, else a Guided feature's lane spend text; the chip never);
   the Decision Log's crash-cut wording is corrected.
+- 2026-12-11: M3-17 written on its branch (not yet run on Windows; box left unticked). `package.yml` publishes `Kodemancer.App` (win-x64, unpackaged, self-contained, untrimmed) into `out\kodemancer\app\`, smoke-launches it with `tests/Kodemancer.App.UiTests/smoke-app.ps1` (Windows PowerShell UIA: window "Kodemancer", element "Board", close, exit 0; empty `--data-dir` under RUNNER_TEMP) and writes the zip size to the job summary; retention stays 14 days. `docs/TESTING-WINDOWS.md` gains the app, the user-PATH steps (with undo, for the `kodemancer deliver` commands, M3-14 follow-up a) and the owner's hand-check list (section 7 linked, not copied). To confirm on the first Windows run: the smoke passes on the runner, the zip size.
+- 2026-12-11: M3-17 first Windows run green (`package` on `pkg/M3-17`): the smoke found the window and "Board", clean exit 0; zip 268.3 MB. Review round 1 (F-01): the package lacked `app\shell\` (only the Cli imported `ShellHelper.targets`), so the app could not run commands; `Kodemancer.App.csproj` now imports it (Platform removed from the helper's global properties) and `package.yml` checks `app\shell\Kodemancer.Shell.exe`, `Modules`, `hostfxr.dll` and `coreclr.dll`. Zip size to re-measure.
 
 ## Decision Log
 

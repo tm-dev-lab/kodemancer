@@ -1,13 +1,14 @@
 # Testing Kodemancer on Windows 11
 
-This is the headless CLI only: no UI yet. Nothing is installed system-wide and the build is unsigned, so
+This covers the headless CLI (sections 1 to 6) and the desktop app (sections 7 to 10). Nothing is installed system-wide and the build is unsigned, so
 Windows SmartScreen may warn on first run ("More info", then "Run anyway"). Use a scratch repository, not
 real work.
 
 ## 1. Unzip
 
 Unzip `kodemancer-win-x64-<sha>.zip` anywhere (for example `C:\tools`). It holds a `kodemancer` folder with
-`kodemancer.exe`, the `shell\` helper (keep it next to the exe), `config.sample.json` and `evals\`.
+`kodemancer.exe`, the `shell\` helper (keep it next to the exe), the `app\` folder (the desktop app, see section 8),
+`config.sample.json` and `evals\`.
 
 These steps use PowerShell (the default Windows 11 terminal). Open it in the `kodemancer` folder and write
 `.\kodemancer.exe` wherever this guide writes `kodemancer` (unless the folder is on your PATH).
@@ -151,19 +152,90 @@ from `main` and a project where a task waits for a host setup (`kodemancer deliv
 
 Record the results in `docs/plans/M3-app.md` (M3-11 Progress).
 
+## 8. The desktop app
+
+The same zip holds the app in the `app\` folder, unpackaged and self-contained (no installer, nothing to install, no
+.NET needed).
+
+1. Download the `kodemancer-win-x64` artifact from the `package` run on GitHub (Actions, then the run, then Artifacts)
+   and unzip the `kodemancer-win-x64-<sha>.zip` inside it. Unzip with right-click, "Extract All", or
+   `Expand-Archive`.
+2. Open `kodemancer\app\` and double-click `Kodemancer.App.exe`. To open a project directly, run it from PowerShell
+   with the folder: `.\app\Kodemancer.App.exe C:\path\to\a\scratch\repo`.
+3. The build is not signed, so on first run Windows SmartScreen may say "Windows protected your PC". That is the
+   build having no publisher signature, not a sign of a problem. Choose "More info", then "Run anyway". If you
+   downloaded the zip in a browser, you can right-click the zip, "Properties", tick "Unblock" and Apply before
+   unzipping, which avoids the warning for every file.
+4. The app keeps its keys in Windows Credential Manager and its settings under `%APPDATA%\Kodemancer`, the same places
+   the CLI uses (section 3), and its own data (window state, crash report) under `%LOCALAPPDATA%\Kodemancer\app`.
+
+## 9. Put `kodemancer` on your PATH (current user only)
+
+Some app screens show commands such as `kodemancer deliver` that you paste into a terminal; they assume `kodemancer` is
+on your PATH. This changes only your user's PATH, not the whole PC, and needs no administrator rights. Run in
+PowerShell, with the unzipped `kodemancer` folder in place (replace the example path):
+
+```
+$dir = 'C:\tools\kodemancer'
+$path = "$([Environment]::GetEnvironmentVariable('Path', 'User'))"
+if (($path -split ';') -notcontains $dir) {
+    [Environment]::SetEnvironmentVariable('Path', ($path.TrimEnd(';') + ';' + $dir), 'User')
+}
+```
+
+The quotes make an empty string when your user has no PATH yet. This writes the user PATH as a plain string
+(REG_SZ), so entries such as `%USERPROFILE%\bin` in it are no longer expanded; if you rely on one, write it out in full.
+
+Close all terminal windows, then open one (open windows keep their old PATH), then check: `kodemancer --version`. If you move the folder,
+undo and redo this with the new path.
+
+To undo it:
+
+```
+$dir = 'C:\tools\kodemancer'
+$path = "$([Environment]::GetEnvironmentVariable('Path', 'User'))"
+$kept = ($path -split ';' | Where-Object { $_ -and $_ -ne $dir }) -join ';'
+[Environment]::SetEnvironmentVariable('Path', $kept, 'User')
+```
+
+To see what your user PATH holds before or after: `[Environment]::GetEnvironmentVariable('Path', 'User') -split ';'`.
+
+## 10. Owner hand check: the app
+
+CI proves that the app starts, shows its shell and closes (the `package` job) and runs the scripted screens (the `app`
+job). These need a person, once, on Windows 11 with the app from `main`:
+
+- **Mica:** the window's background shows a soft tint of your wallpaper, in Dark and in Light (Settings, Theme). With
+  Windows' "Transparency effects" off, the window falls back to a plain solid background and stays readable.
+- **150% and 200% scale:** in Windows Settings, System, Display, set Scale to 150%, then 200% (sign out and in if
+  Windows asks). At each: text is sharp, nothing is cut off or overlaps, the Board, Conversation, Settings and the
+  Needs you panel fit at the smallest window size, and clicking lands on what you aim at.
+- **Narrator:** press Win+Ctrl+Enter. Tab through the title bar, the sidebar and each screen: every control is read with
+  a sensible name and role; the cost chip and "Needs you" count are read; a new approval or a finished task is
+  announced without moving focus.
+- **High contrast:** Settings, Accessibility, Contrast themes, "Night sky" and "Desert". Every screen stays readable:
+  text, borders, focus rings and selected states are visible, and no information relies on colour alone.
+- **Administrator terminal and UAC:** follow section 7 (not repeated here).
+- **Close while running:** start a feature so a task is running, then close the window with the X and with Alt+F4. The
+  app asks first. "Keep working" (the default) changes nothing and the run goes on. "Close when safe" shows "Finishing
+  the current step" and the window closes by itself once the run stopped at a safe point; no `Kodemancer.App.exe` is
+  left in Task Manager. Reopen the project: the board shows where it stopped.
+
+Write what you see (and the Windows version, scale and monitor) in `docs/plans/M3-app.md` under M3-17.
+
 ## Known limits
 
-- Headless CLI only; there is no UI yet.
+- The app is a test build: no installer, no auto-update, x64 only (arm64 is built in CI but never run).
 - Windows only (x64).
 - Prices and limits come from models.dev (refreshed daily; after a failed refresh the next automatic try waits up to
   1 h, `kodemancer catalog refresh` tries at once). The hand-written, unverified snapshot is used when models.dev was
   never reached (`config check` and `models` warn about it) and, even with a fresh copy, for a configured model
   models.dev no longer lists (a retired id such as `claude-sonnet-4-5`): `config check`, `run`, `deliver`, `plan` and
   `--max-usd` then say `price_unverified` for that model. Treat `--max-usd` as approximate and watch your provider's own usage page.
-- Unsigned, self-contained build (about 350 MB unzipped).
+- Unsigned, self-contained build (the CLI plus the app, several hundred MB unzipped; the job summary of the `package` run shows the zip size).
 
 ## Remove everything
 
 1. `kodemancer key remove <connection>` for each key you set (before deleting the folder).
-2. Delete the unzipped folder.
-3. Delete `%APPDATA%\Kodemancer` (config and project settings) and `%LOCALAPPDATA%\Kodemancer` (session logs).
+2. Undo the PATH change if you made it (section 9), then delete the unzipped folder.
+3. Delete `%APPDATA%\Kodemancer` (config and project settings) and `%LOCALAPPDATA%\Kodemancer` (session logs and the app's data).
