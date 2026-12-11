@@ -31,6 +31,8 @@ public enum ThemeChoice
 /// of <see cref="Session.SimulatedRuns"/>, which holds every call (never a provider, never Credential Manager); M3-10's <c>ask</c> and
 /// <c>ask-composite</c> have it ask for one command first (nothing runs). Null is the real
 /// run, except in screenshot mode, where it is <c>off</c>, so no scene can start a real one.</param>
+/// <param name="IntakeScript">M3-23 scenes: <c>hold</c> or <c>none</c> puts a <see cref="Intake.ScriptedIntake"/> behind the Board's
+/// project analysis (a fixed price list, never a model). Null is the real one, except in screenshot mode, where it is <c>hold</c>.</param>
 public sealed record LaunchOptions(
     string? Path,
     ThemeChoice? Theme,
@@ -44,8 +46,12 @@ public sealed record LaunchOptions(
     decimal? SpendCapUsd,
     string? PlannerScript = null,
     string? SettingsScene = null,
-    string? Runs = null)
+    string? Runs = null,
+    string? IntakeScript = null)
 {
+    /// <summary>The intake in force: <see cref="IntakeScript"/>, or <c>hold</c> in screenshot mode; null is the real one.</summary>
+    public string? IntakeInForce => IntakeScript ?? (Screenshot ? Intake.ScriptedIntake.Hold : null);
+
     /// <summary>The run hosting in force: <see cref="Runs"/>, or <c>off</c> in screenshot mode when none was given; null is the real one.</summary>
     public string? RunsInForce => Runs ?? (Screenshot ? Session.SimulatedRuns.Off : null);
 
@@ -120,6 +126,12 @@ public sealed record LaunchOptions(
                         return Bad("expected off, hold, ask or ask-composite");
                     o = o with { Runs = runs };
                     break;
+                case "--intake":
+                    var intake = Next();
+                    if (!Intake.ScriptedIntake.IsKnown(intake))
+                        return Bad("expected hold or none");
+                    o = o with { IntakeScript = intake };
+                    break;
                 default:
                     if (a.StartsWith("--", StringComparison.Ordinal))
                         return Bad("unknown option");
@@ -139,6 +151,7 @@ public sealed record LaunchOptions(
         Session.SimulatedRuns.IsSimulated(o.Runs) ? "--runs " + o.Runs
         : o.PlannerScript is not null ? "--planner"
         : o.SettingsScene is not null ? "--settings-scene"
+        : o.IntakeScript is not null ? "--intake"
         : null;
 
     private static (int, int)? ParseSize(string? text)

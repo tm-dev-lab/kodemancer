@@ -28,6 +28,7 @@ public sealed partial class ShellWindow : Window
     private int _needsCount;
     private readonly ReviewView _review;
     private readonly HostSetupView _hostSetup;
+    private readonly ProfilePage _profile;
     private bool _syncingNav;
     private readonly MotionGate _motion;
     private string? _chipName;
@@ -68,12 +69,17 @@ public sealed partial class ShellWindow : Window
             // M3-11: the elevated Windows PowerShell through UAC; a screenshot or scene run opens nothing (a runner cannot answer UAC).
             AdminTerminal = options.Screenshot || Simulated(options) ? new SceneAdminTerminal()
                 : new AdminTerminal(() => WinRT.Interop.WindowNative.GetWindowHandle(this)),
+            // M3-23: the project analysis in-process (the Deep model, read-only, capped); a scene's --intake word (every screenshot
+            // run by default) scripts it with a fixed price list, so no scene calls a model.
+            Intake = options.IntakeInForce is { } intake
+                ? new Presentation.Intake.ScriptedIntake(intake)
+                : new Presentation.Intake.HostedIntake(HostContext.System(), catalog: settings.Catalog.Prime, projectCap: Presentation.Intake.HostedIntake.ProjectLimit(settings.Host)),
         };
         ViewModel = new ShellViewModel(services, options, AppPreferences.Load(dataDir));
         InitializeComponent();
 
         _start = new StartView(ViewModel.Start);
-        _board = new BoardView(ViewModel.Board, ViewModel.NewFeature, ViewModel.Waits.Lane, _motion);
+        _board = new BoardView(ViewModel.Board, ViewModel.NewFeature, ViewModel.Waits.Lane, ViewModel.Intake, _motion);
         _conversation = new ConversationView(ViewModel.Conversation, _motion);
         _dialog = new CreateGitDialog(ViewModel.Start);
         _closeDialog = new CloseRunningDialog(ViewModel.CloseRunning);
@@ -81,6 +87,7 @@ public sealed partial class ShellWindow : Window
         _needsYou = new NeedsYouView(ViewModel.Waits, _motion);
         _review = new ReviewView(ViewModel.Review, _motion);
         _hostSetup = new HostSetupView(ViewModel, _motion);
+        _profile = new ProfilePage(ViewModel.Profile, _motion); // M3-23
         _pages = new()
         {
             [ShellPage.Start] = _start,
@@ -90,6 +97,7 @@ public sealed partial class ShellWindow : Window
             [ShellPage.Settings] = _settings,
             [ShellPage.NeedsYou] = _needsYou,
             [ShellPage.HostSetup] = _hostSetup, // M3-11
+            [ShellPage.Profile] = _profile, // M3-23
         };
         AddFinishPages();
 
@@ -212,7 +220,8 @@ public sealed partial class ShellWindow : Window
         Nav.SelectedItem = page switch
         {
             ShellPage.Conversation => ConversationItem,
-            ShellPage.Board or ShellPage.HostSetup => BoardItem, // M3-11: the step belongs to the Board's work (gap1/HostSetupCopy)
+            // M3-11: the step belongs to the Board's work (gap1/HostSetupCopy); M3-23: so does the project summary.
+            ShellPage.Board or ShellPage.HostSetup or ShellPage.Profile => BoardItem,
             ShellPage.Review => ReviewItem,
             ShellPage.Settings => SettingsItem,
             _ => null, // M3-13: the finish pages select no item (ShellWindow.Finish.cs)
@@ -236,7 +245,7 @@ public sealed partial class ShellWindow : Window
     {
         if (args.InvokedItemContainer == NeedsYouRailItem)
             ViewModel.GoToNeedsYouCommand.Execute(null);
-        else if (args.InvokedItemContainer == BoardItem && ViewModel.Page == ShellPage.HostSetup)
+        else if (args.InvokedItemContainer == BoardItem && ViewModel.Page is ShellPage.HostSetup or ShellPage.Profile)
             ViewModel.Navigate(ShellPage.Board); // M3-11: Board is drawn selected on the step's page, so selection does not change
     }
 
@@ -302,6 +311,8 @@ public sealed partial class ShellWindow : Window
             _review.FocusPrimary();
         else if (ViewModel.Page == ShellPage.HostSetup)
             _hostSetup.FocusPrimary();
+        else if (ViewModel.Page == ShellPage.Profile)
+            _profile.FocusPrimary();
         else
             FocusFinish(ViewModel.Page);
     });

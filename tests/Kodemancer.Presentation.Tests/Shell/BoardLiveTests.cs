@@ -130,11 +130,10 @@ public sealed class BoardLiveTests : IDisposable
     [Fact]
     public async Task Open_NewProject_ShowsNoContent()
     {
-        using var repo = AppFixtures.Base();
-        Directory.Delete(Path.Combine(repo.Root, ".kodemancer"), recursive: true);
+        using var repo = AppFixtures.Ledgerly();
         using var shell = await OpenLive(repo);
 
-        Assert.Equal("board:new-project", shell.SceneState);
+        Assert.Equal("board:intake-no-service", shell.SceneState); // M3-23: the code gets the analysis offer
         Assert.Equal((false, false, false), (shell.Board.Lane.HasLane, shell.Board.ShowNoFeature, shell.Board.ShowLists));
     }
 

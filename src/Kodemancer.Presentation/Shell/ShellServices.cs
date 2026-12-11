@@ -69,6 +69,12 @@ public sealed record ShellServices(
     /// <summary>M3-11: Setup done (Hosting's <c>setup-done</c>; tests: a fake that runs no command).</summary>
     public CheckSetup CheckSetup { get; init; } = HostSetupChecks.SetupDone;
 
+    /// <summary>
+    /// M3-23: the project intake (the offer, the analysis, the rebuild from Git, the command list). The app's is
+    /// <see cref="Intake.HostedIntake"/>; by default none is connected (the offer says an AI service is needed).
+    /// </summary>
+    public Intake.IIntake Intake { get; init; } = new Intake.ScriptedIntake(Kodemancer.Presentation.Intake.ScriptedIntake.None);
+
     /// <summary>The real feed: <see cref="ProjectSnapshotReader"/> and the file system, debounced (M3-04).</summary>
     public static BoardFeed RealFeed(string root, SnapshotOptions options) => BoardFeed.ForProject(root, options);
 }

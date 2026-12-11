@@ -91,12 +91,8 @@ public sealed partial class Scenes
     [InlineData("dark")]
     [InlineData("light")]
     public void Board_NewProject(string theme) =>
-        Run("board", "new-project", new Launch(theme, 1440, 900), "board:new-project", world =>
-        {
-            var path = world.Project("invoicer", "invoicer");
-            Directory.Delete(Path.Combine(path, ".kodemancer"), recursive: true);
-            return new Launch(theme, 1440, 900) { Path = path };
-        });
+        Run("board", "new-project", new Launch(theme, 1440, 900), "board:new-project",
+            world => new Launch(theme, 1440, 900) { Path = world.EmptyProject("invoicer") }); // M3-23: no code yet, nothing to analyze
 
     [Fact]
     public void Board_Loading() =>
@@ -278,10 +274,8 @@ public sealed partial class Scenes
         Run("conversation", "empty", Dark, "conversation:empty", world =>
         {
             world.Connections(1);
-            var path = world.Project("invoicer", "invoicer");
-            Directory.Delete(Path.Combine(path, ".kodemancer"), recursive: true);
-            return Dark with { Path = path, Planner = "hold" };
-        }, app => app.Navigate("Conversation"), before: "board:new-project");
+            return Dark with { Path = world.CheckedOut("ledgerly", "ledgerly"), Planner = "hold" }; // M3-23: code, no feature yet
+        }, app => app.Navigate("Conversation"), before: "board:intake-offer");
 
     /// <summary>M3-14 (gap2/NewFeature): the Board's New feature flyout.</summary>
     [Theory]

@@ -148,17 +148,21 @@ public sealed partial class BoardHostViewModel : ObservableObject
 
     public bool HasQueue => Queue.Count > 0;
 
+    /// <summary>M3-23: the header line when the intake panel appears or goes between reloads (the read ends later).</summary>
+    public void UseSubtitle(string subtitle) => Subtitle = subtitle;
+
     public bool HasIdeas => Ideas.Count > 0;
 
     /// <param name="needsYou">The shell's Needs-you count, so the header says what the badge says (M3-10).</param>
-    public void Apply(ProjectView? project, bool skeleton, DateTimeOffset now, int? needsYou = null)
+    /// <param name="subtitle">M3-23: the intake panel's header ("ledgerly · new to Kodemancer") in place of the Board's own.</param>
+    public void Apply(ProjectView? project, bool skeleton, DateTimeOffset now, int? needsYou = null, string? subtitle = null)
     {
         if (project is null)
             return;
         ProjectName = project.Name;
         _root = project.Root;
         ApplyRun(project);
-        Subtitle = BoardHeader.Subtitle(project, needsYou);
+        Subtitle = subtitle ?? BoardHeader.Subtitle(project, needsYou);
         State = project.Phase switch
         {
             ProjectPhase.Opening => BoardHostState.Opening,

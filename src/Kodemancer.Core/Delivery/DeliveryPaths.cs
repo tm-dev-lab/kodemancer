@@ -60,6 +60,18 @@ public sealed class DeliveryPaths
     /// </summary>
     public string QueueFile => Path.Combine(StateDir, "project.queue.json");
 
+    /// <summary>
+    /// M3-23: the project profile the analysis writes (<c>.kodemancer/project.md</c>): readable, not ignored, never committed
+    /// by the app (the user decides). The planner reads it for every feature.
+    /// </summary>
+    public string ProfileFile => Path.Combine(Root, "project.md");
+
+    /// <summary>M3-23: the analysis' own progress (dotted like <see cref="QueueFile"/>, so no spec id can be it).</summary>
+    public string IntakeFile => Path.Combine(StateDir, "project.intake.json");
+
+    /// <summary>M3-23: what the analysis spent, one line per model call (the spend log format).</summary>
+    public string IntakeSpendFile => Path.Combine(StateDir, "project.intake.spend.jsonl");
+
     public string LockFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".lock");
 
     /// <summary>

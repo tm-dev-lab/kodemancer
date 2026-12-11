@@ -22,6 +22,7 @@ public sealed partial class ShellViewModel
         ShellPage.Start => Start.RecentLoaded ? "start" : "start:reading",
         ShellPage.Board when Board.ConsentScene is { } consent => "board:" + consent,
         ShellPage.Board when NewFeature.IsOpen => "board:new-feature",
+        ShellPage.Board when Board.State is BoardHostState.NewProject or BoardHostState.Content && Intake.Word is { } intake => "board:" + intake,
         ShellPage.Board => Board.State switch
         {
             BoardHostState.Opening => Board.ShowSkeleton ? "board:loading" : "board:opening",
@@ -36,6 +37,7 @@ public sealed partial class ShellViewModel
         ShellPage.HostSetup => "host-setup:" + (HostSetup?.Word ?? "none"), // M3-11
         ShellPage.Review => Review.SceneWord, // M3-12
         ShellPage.FinalCheck or ShellPage.Delivery or ShellPage.Report => FinishScene, // M3-13
+        ShellPage.Profile => "profile:" + Profile.Word, // M3-23
         _ => Page.ToString().ToLowerInvariant(),
     };
 
@@ -80,6 +82,9 @@ public sealed partial class ShellViewModel
             _history.Push(Page);
         Page = page;
         if (page == ShellPage.Board)
+        {
             SyncPlanning(); // an AI service may have been set up in Settings
+            _intake?.Refresh(); // M3-23: and the analysis offer follows it
+        }
     }
 }

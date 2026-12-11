@@ -1,0 +1,34 @@
+{
+  "name": "ledgerly",
+  "head": "main",
+  "commits": [
+    {
+      "branch": "main",
+      "message": "Initial commit\n",
+      "files": {
+        "README.md": "# ledgerly\n\nSend invoices and track payments for a small business.\n",
+        "package.json": "{\n  \"name\": \"ledgerly\",\n  \"private\": true,\n  \"workspaces\": [\"api\", \"web\"],\n  \"scripts\": { \"test\": \"yarn workspaces run test\", \"lint\": \"yarn workspaces run lint\" }\n}\n",
+        "yarn.lock": "# yarn lockfile v1\n",
+        "package-lock.json": "{ \"lockfileVersion\": 3 }\n",
+        "AGENTS.md": "# Notes for AI tools\n\nRun `yarn test` before you finish. Server errors use the shared error format in api/src/errors.ts.\n",
+        "CLAUDE.md": "Use yarn, never npm. Keep React components small.\n",
+        ".cursor/rules/style.mdc": "Small function components.\n",
+        ".cursor/rules/api.mdc": "Every route returns the shared error format.\n",
+        ".cursor/rules/tests.mdc": "Database tests live next to the route they prove.\n",
+        ".github/copilot-instructions.md": "Commit messages: imperative mood, one line.\n",
+        "api/package.json": "{ \"name\": \"api\", \"scripts\": { \"test\": \"vitest run\", \"test:db\": \"vitest run --dir db\", \"lint\": \"eslint src\" } }\n",
+        "api/src/server.ts": "export {};\n",
+        "api/src/errors.ts": "export {};\n",
+        "api/src/routes/invoices.ts": "export {};\n",
+        "api/src/routes/payments.ts": "export {};\n",
+        "api/src/db.ts": "export {};\n",
+        "api/test/invoices.test.ts": "export {};\n",
+        "web/package.json": "{ \"name\": \"web\", \"scripts\": { \"test\": \"vitest run\", \"lint\": \"eslint src\" } }\n",
+        "web/src/App.tsx": "export {};\n",
+        "web/src/InvoiceList.tsx": "export {};\n",
+        "web/src/PaymentForm.tsx": "export {};\n",
+        "docker-compose.yml": "services: {}\n"
+      }
+    }
+  ]
+}

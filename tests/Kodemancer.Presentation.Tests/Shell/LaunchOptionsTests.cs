@@ -58,6 +58,7 @@ public sealed class LaunchOptionsTests
     [InlineData("--unknown", "x")]
     [InlineData("--settings-scene", "maybe")]
     [InlineData("--runs", "real")]
+    [InlineData("--intake", "real")]
     public void Parse_BadOption_IsInvalidArgument(string option, string value)
     {
         var parsed = LaunchOptions.Parse([option, value]);
@@ -73,6 +74,8 @@ public sealed class LaunchOptionsTests
     [InlineData("--runs", "ask-composite")]
     [InlineData("--planner", "hold")]
     [InlineData("--settings-scene", "ok")]
+    [InlineData("--intake", "hold")]
+    [InlineData("--intake", "none")]
     public void Parse_SceneSwitch_WithoutScreenshotOrDataDir_IsInvalidArgument(string option, string value)
     {
         Assert.Equal(LaunchCodes.InvalidArgument, LaunchOptions.Parse([option, value]).Error.Code);
@@ -82,6 +85,15 @@ public sealed class LaunchOptionsTests
 
     [Fact]
     public void Parse_RunsOff_Alone_IsAccepted() => Assert.Equal("off", LaunchOptions.Parse(["--runs", "off"]).Value.RunsInForce);
+
+    /// <summary>M3-23: no scene can start a real analysis; the app itself uses the real one.</summary>
+    [Fact]
+    public void IntakeInForce_ScreenshotWithoutChoice_IsTheHeldScript()
+    {
+        Assert.Equal("hold", LaunchOptions.Parse(["--screenshot"]).Value.IntakeInForce);
+        Assert.Equal("none", LaunchOptions.Parse(["--screenshot", "--intake", "none"]).Value.IntakeInForce);
+        Assert.Null(LaunchOptions.Default.IntakeInForce);
+    }
 
     [Fact]
     public void Parse_OptionWithoutValue_IsInvalidArgument() =>

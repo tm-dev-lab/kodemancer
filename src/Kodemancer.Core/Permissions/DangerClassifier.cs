@@ -34,6 +34,9 @@ public static partial class DangerClassifier
         "setx", "netsh", "set-executionpolicy", "icacls", "takeown", "sc", "new-service", "set-itemproperty", "new-itemproperty",
     };
 
+    /// <summary>The package and build tools whose subcommand decides what runs (publishing, installing, running code).</summary>
+    public static IReadOnlySet<string> PackageCliNames => PackageClis;
+
     /// <summary>Protected folders: repository metadata and the app's own settings (LTP-082, LTP-041).</summary>
     public static IReadOnlySet<string> ProtectedFolders => PathFacts.ProtectedFolders;
 

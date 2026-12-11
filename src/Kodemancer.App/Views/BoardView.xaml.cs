@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Kodemancer.App.Platform;
+using Kodemancer.Presentation.Intake;
 using Kodemancer.Presentation.Shell;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -23,12 +24,14 @@ public sealed partial class BoardView : UserControl
     private readonly NewFeatureViewModel _newFeature;
     private readonly NewFeaturePanel _newFeaturePanel;
     private readonly Flyout _newFeatureFlyout;
+    private readonly IntakePanel _intake;
     private int _consentGeneration;
 
-    internal BoardView(BoardHostViewModel viewModel, NewFeatureViewModel newFeature, WaitPanelViewModel lanePanel, MotionGate motion)
+    internal BoardView(BoardHostViewModel viewModel, NewFeatureViewModel newFeature, WaitPanelViewModel lanePanel, IntakeViewModel intake, MotionGate motion)
     {
         ArgumentNullException.ThrowIfNull(lanePanel);
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        Intake = intake ?? throw new ArgumentNullException(nameof(intake));
         _newFeature = newFeature ?? throw new ArgumentNullException(nameof(newFeature));
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
         InitializeComponent();
@@ -58,6 +61,8 @@ public sealed partial class BoardView : UserControl
         viewModel.Consent.PropertyChanged += OnConsentChanged;
         ConsentLayer.SizeChanged += (_, _) => PlaceConsent();
         ListsHost.Children.Add(new BoardListsView(viewModel));
+        _intake = new IntakePanel(intake, motion); // M3-23
+        IntakeHost.Children.Add(_intake);
         // Inline text (named Runs) is set here, not with x:Bind on Run (M3-05).
         ReadingRun.Text = ShellText.Reading;
         ReadingRestRun.Text = ShellText.ReadingRest;
@@ -76,6 +81,9 @@ public sealed partial class BoardView : UserControl
     }
 
     public BoardHostViewModel ViewModel { get; }
+
+    /// <summary>M3-23: the project intake panel's view model (the empty states give way to it).</summary>
+    public IntakeViewModel Intake { get; }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -179,6 +187,8 @@ public sealed partial class BoardView : UserControl
     /// <summary>Where keyboard focus starts on this page.</summary>
     public void FocusPrimary()
     {
+        if (Intake.IsVisible && _intake.FocusPrimary())
+            return;
         if (ViewModel.State == BoardHostState.NewProject)
             NewFeatureButton.Focus(FocusState.Programmatic);
     }

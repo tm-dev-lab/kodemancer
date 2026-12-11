@@ -7,6 +7,21 @@ namespace Kodemancer.Presentation.Tests.Board;
 /// <summary>The mockups' project ("invoicer") from <c>tests/fixtures/app/</c>: the base layer plus a frame's layer.</summary>
 internal static class AppFixtures
 {
+    /// <summary>
+    /// M3-23 (gap2/Intake): "ledgerly", a project with code and notes for other AI tools that has never used Kodemancer
+    /// (no <c>.kodemancer</c>, no integration branch), checked out so its Git state is clean.
+    /// </summary>
+    public static FixtureRepo Ledgerly() => FixtureRepo.BuildCheckedOut(Layer("ledgerly"));
+
+    /// <summary>M3-23 (gap2/IntakeResult): ledgerly after its analysis: <c>.kodemancer/project.md</c>, not checked yet.</summary>
+    public static FixtureRepo LedgerlyProfile() => FixtureRepo.BuildCheckedOut(Layer("ledgerly"), Layer("ledgerly-profile"));
+
+    /// <summary>
+    /// M3-23 (gap2/IntakeEdges A): invoicer as cloned on another computer: 010 delivered (its spec in the checkout), 012's
+    /// plan commit with its five tasks and two of them integrated, and no local state.
+    /// </summary>
+    public static FixtureRepo Clone() => FixtureRepo.Build(Layer("invoicer-clone"));
+
     /// <summary>Frame 2: 012 running, T03 waits on a command approval.</summary>
     public static FixtureRepo Live() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-live"));
 

@@ -25,6 +25,9 @@ internal sealed record Launch(string Theme, int Width, int Height)
     /// <summary>M3-28: <c>hold</c> builds with the simulated model; null is <c>off</c> (screenshot runs host no run).</summary>
     public string? Runs { get; init; }
 
+    /// <summary>M3-23: the scripted project analysis (<c>hold</c> or <c>none</c>); screenshot runs default to <c>hold</c>.</summary>
+    public string? Intake { get; init; }
+
     public string Size => $"{Width}x{Height}";
 }
 
@@ -123,6 +126,11 @@ internal sealed class AppSession : IDisposable
         {
             yield return "--runs";
             yield return runs;
+        }
+        if (launch.Intake is { } intake)
+        {
+            yield return "--intake";
+            yield return intake;
         }
         if (launch.Path is { } path)
             yield return path;

@@ -49,6 +49,8 @@ public sealed partial class AppXamlTests
         ["CommandsPage.xaml"] = typeof(CommandsViewModel),
         ["CloseRunningDialog.xaml"] = typeof(CloseRunningViewModel),
         ["ApprovalPanel.xaml"] = typeof(ApprovalPanelViewModel),
+        ["IntakePanel.xaml"] = typeof(Kodemancer.Presentation.Intake.IntakeViewModel), // M3-23
+        ["ProfilePage.xaml"] = typeof(Kodemancer.Presentation.Intake.ProfileViewModel),
         ["DecisionPanel.xaml"] = typeof(DecisionPanelViewModel),
         ["BudgetPanel.xaml"] = typeof(BudgetPanelViewModel),
         ["WaitPanelView.xaml"] = typeof(WaitPanelViewModel),
@@ -83,6 +85,8 @@ public sealed partial class AppXamlTests
         ["FinishText"] = typeof(Kodemancer.Presentation.Finish.FinishText),
         ["SpendText"] = typeof(SpendText),
         ["HostSetupText"] = typeof(HostSetupText), // M3-11
+        ["IntakeText"] = typeof(Kodemancer.Presentation.Intake.IntakeText), // M3-23
+        ["ProfileText"] = typeof(Kodemancer.Presentation.Intake.ProfileText),
     };
 
     [Fact]
@@ -173,6 +177,23 @@ public sealed partial class AppXamlTests
     }
 
     /// <summary>M3-11: the host-setup page's own helpers (<c>local:SetupUi.Details(…)</c>) exist in <c>SetupUi.cs</c>.</summary>
+    /// <summary>M3-23: the intake panel's own helpers (<c>local:IntakeUi.NewProject(…)</c>) exist in <c>IntakeUi.cs</c>.</summary>
+    [Fact]
+    public void Bindings_IntakeUiFunctionsExist()
+    {
+        var helpers = File.ReadAllText(Path.Combine(AppDir, "Views", "IntakeUi.cs"));
+        var calls = 0;
+        foreach (var file in XamlFiles())
+        {
+            foreach (Match m in IntakeUiCall().Matches(File.ReadAllText(file)))
+            {
+                Assert.Matches(new Regex(@"public static \w+\?? " + m.Groups[1].Value + @"\("), helpers);
+                calls++;
+            }
+        }
+        Assert.True(calls > 0, "the Board and the intake panel bind their helpers");
+    }
+
     [Fact]
     public void Bindings_SetupUiFunctionsExist()
     {
@@ -235,6 +256,7 @@ public sealed partial class AppXamlTests
                 var space = dataType?.StartsWith("shell:", StringComparison.Ordinal) == true ? "Shell"
                     : dataType?.StartsWith("settings:", StringComparison.Ordinal) == true ? "Settings"
                     : dataType?.StartsWith("review:", StringComparison.Ordinal) == true ? "Review" // M3-12
+                    : dataType?.StartsWith("intake:", StringComparison.Ordinal) == true ? "Intake" // M3-23
                     : dataType?.StartsWith("finish:", StringComparison.Ordinal) == true ? "Finish" : null; // M3-13
                 if (dataType is null || space is null)
                     continue;
@@ -321,7 +343,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"(?:shell|settings|review|finish):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|NeedsYouText|ReviewText|HostSetupText|FinishText)\.(\w+)")]
+    [GeneratedRegex(@"(?:shell|settings|review|intake|finish):(IntakeText|ProfileText|ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|NeedsYouText|ReviewText|HostSetupText|FinishText)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]
@@ -329,6 +351,9 @@ public sealed partial class AppXamlTests
 
     [GeneratedRegex(@"(?:local|views):SetupUi\.(\w+)\(")]
     private static partial Regex SetupUiCall();
+
+    [GeneratedRegex(@"(?:local|views):IntakeUi\.(\w+)\(")]
+    private static partial Regex IntakeUiCall();
 
     [GeneratedRegex(@"\bViewModel\.([A-Za-z][\w.]*)")]
     private static partial Regex ViewModelPath();

@@ -16,6 +16,8 @@ internal sealed class SceneWorld : IDisposable
     private readonly List<string> _placed = [];
     private readonly List<RunLock> _locks = [];
 
+    private static readonly LibGit2Sharp.Signature Sig = new("Fixture", "fixture@example.invalid", new DateTimeOffset(2026, 12, 10, 12, 0, 0, TimeSpan.Zero));
+
     public SceneWorld(string scene)
     {
         _root = Environment.GetEnvironmentVariable("KODEMANCER_UI_PROJECTS") is { Length: > 0 } projects
@@ -39,10 +41,67 @@ internal sealed class SceneWorld : IDisposable
     public string Project(string name, params string[] layers)
     {
         using var repo = FixtureRepo.Build(layers.Select(Layer).ToArray());
+        return Place(name, repo.Root);
+    }
+
+    private string Place(string name, string built)
+    {
         var target = Path.Combine(_root, name);
         Remove(target);
-        Copy(repo.Root, target);
+        Copy(built, target);
         _placed.Add(target);
+        return target;
+    }
+
+    private string Fresh(string name)
+    {
+        var target = Path.Combine(_root, name);
+        Remove(target);
+        Directory.CreateDirectory(target);
+        _placed.Add(target);
+        return target;
+    }
+
+    /// <summary>M3-23: as <see cref="Project"/>, with HEAD checked out, so Git reads a clean working folder (the intake offer).</summary>
+    public string CheckedOut(string name, params string[] layers)
+    {
+        using var repo = FixtureRepo.BuildCheckedOut(layers.Select(Layer).ToArray());
+        return Place(name, repo.Root);
+    }
+
+    /// <summary>M3-23 (S4): a repository whose only commit is empty: nothing to analyze, the new-project board.</summary>
+    public string EmptyProject(string name)
+    {
+        var target = Fresh(name);
+        LibGit2Sharp.Repository.Init(target);
+        using var git = new LibGit2Sharp.Repository(target);
+        git.Commit("Initial commit\n", Sig, Sig, new LibGit2Sharp.CommitOptions { AllowEmptyCommit = true });
+        return target;
+    }
+
+    /// <summary>
+    /// M3-23 (gap2/IntakeEdges B): a monorepo too big to read at once: 14,900 files in 9 top folders, as the frame shows it. Built in
+    /// place and committed as one change; the files are tiny and alike (only the count matters to the estimate).
+    /// </summary>
+    public string LargeProject(string name)
+    {
+        var target = Fresh(name);
+        LibGit2Sharp.Repository.Init(target);
+        File.WriteAllText(Path.Combine(target, "README.md"), "# " + name + "\n");
+        foreach (var (folder, count) in new[]
+                 {
+                     ("billing-api", 2140), ("web-app", 3310), ("jobs", 2600), ("mobile", 2400), ("admin", 1800), ("docs", 1200),
+                     ("shared", 900), ("infra", 350), ("scripts", 200),
+                 })
+        {
+            var dir = Path.Combine(target, folder, "src");
+            Directory.CreateDirectory(dir);
+            for (var i = 0; i < count; i++)
+                File.WriteAllText(Path.Combine(dir, $"part{i:D4}.txt"), $"{folder} {i}\n");
+        }
+        using var git = new LibGit2Sharp.Repository(target);
+        LibGit2Sharp.Commands.Stage(git, "*");
+        git.Commit("Initial commit\n", Sig, Sig, new LibGit2Sharp.CommitOptions());
         return target;
     }
 

@@ -103,6 +103,7 @@ public static class PlannerSnapshot
         b.Append("- Questions: ").Append(state.Questions.Count == 0 ? "none asked" : $"{state.Questions.Count} asked, answered below").Append('\n');
         if (checkErrors.Count > 0)
             b.Append("- The draft fails the app's plan check:\n").AppendJoin("", checkErrors.Select(e => $"  - {e.Code}: {e.Detail}\n"));
+        b.Append(Intake.ProfileBrief.Render(repoRoot)); // M3-23: the profile, for every feature, with its stale flag
         b.Append("\n## Request\n").Append(state.Request).Append('\n');
         if (state.Answers.Count > 0)
         {

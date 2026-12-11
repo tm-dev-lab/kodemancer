@@ -5,7 +5,8 @@
   read-only content in its two hosts: the lane (LaneView) and In line with Ideas (BoardListsView). M3-24: the modal layer
   of the Autonomous consent dialog covers the page; the scrim leaves the lane's header band lit (gap2/AutonomousConsent),
   and a transparent shield under it keeps that band from being clicked while the dialog is open. M3-24 UI part B (gap3): the
-  paused banner above the lane (PausedBanner) and "Stopped, waits for you" between the lane and In line (StoppedView). M3-28: a run that could not start, above
+  paused banner above the lane (PausedBanner) and "Stopped, waits for you" between the lane and In line (StoppedView). M3-23: the
+  project intake (IntakePanel) above everything, in place of the empty states while it shows. M3-28: a run that could not start, above
   the lane, with its code and Try again. M3-14: New
   feature opens its flyout under the header's button.
 -->
@@ -131,8 +132,11 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- S4: a repository without .kodemancer. -->
-                <StackPanel Spacing="16" Visibility="{x:Bind local:Ui.NewProject(ViewModel.State), Mode=OneWay}">
+                <!-- M3-23: the project intake (gap2/Intake, IntakeEdges), in place of the empty Board while it shows. -->
+                <Grid x:Name="IntakeHost" Visibility="{x:Bind local:Ui.Show(Intake.IsVisible), Mode=OneWay}" />
+
+                <!-- S4: a repository without .kodemancer (and nothing to analyze). -->
+                <StackPanel Spacing="16" Visibility="{x:Bind local:IntakeUi.NewProject(ViewModel.State, Intake.HidesEmptyStates), Mode=OneWay}">
                     <Border Background="{ThemeResource KmInfoSubtleBrush}" CornerRadius="6" Padding="14,10,14,10">
                         <Grid ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
@@ -278,9 +282,9 @@
                     </Border>
                     <Border Width="3" HorizontalAlignment="Left" CornerRadius="6,0,0,6" Background="{ThemeResource KmErrorBrush}" IsHitTestVisible="False" />
                 </Grid>
-                <Grid x:Name="LaneHost" Visibility="{x:Bind local:Ui.LaneArea(ViewModel.Lane.HasLane, ViewModel.ShowNoFeature), Mode=OneWay}" />
+                <Grid x:Name="LaneHost" Visibility="{x:Bind local:IntakeUi.LaneArea(ViewModel.Lane.HasLane, ViewModel.ShowNoFeature, Intake.HidesEmptyStates), Mode=OneWay}" />
                 <Grid x:Name="StoppedHost" Visibility="{x:Bind local:Ui.Show(ViewModel.HasParked), Mode=OneWay}" />
-                <Grid x:Name="ListsHost" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowLists), Mode=OneWay}" />
+                <Grid x:Name="ListsHost" Visibility="{x:Bind local:IntakeUi.Unless(ViewModel.ShowLists, Intake.HidesLists), Mode=OneWay}" />
 
                 <!-- Nothing could be read (no frame: the code and the reader's words). -->
                 <Border Style="{StaticResource KmCardStyle}" BorderBrush="{ThemeResource KmErrorBrush}" Padding="16"

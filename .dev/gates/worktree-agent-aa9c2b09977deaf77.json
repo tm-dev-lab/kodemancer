@@ -1,0 +1,9 @@
+{
+  "branch": "worktree-agent-aa9c2b09977deaf77",
+  "reviewed_sha": "30f3e2fa8a9497c29cb1dce345b65449e5a6c1ba",
+  "verdict": "APPROVED",
+  "reviewer": "reviewer-opus",
+  "tests": "pass",
+  "test_summary": "Passed!  - Failed:     0, Passed:    14, Skipped:     0, Total:    14, Duration: 232 ms - Kodemancer.Shell.Tests.dll (net10.0) Passed!  - Failed:     0, Passed:   187, Skipped:     0, Total:   187, Duration: 5 s - Kodemancer.Hosting.Tests.dll (net10.0) Passed!  - Failed:     0, Passed:    83, Skipped:     0, Total:    83, Duration: 10 s - Kodemancer.Testing.Tests.dll (net10.0) Passed!  - Failed:     0, Passed:  3129, Skipped:     0, Total:  3129, Duration: 32 s - Kodemancer.Core.Tests.dll (net10.0) Passed!  - Failed:     0, Passed:   970, Skipped:     0, Total:   970, Duration: 14 s - Kodemancer.Presentation.Tests.dll (net10.0) Passed!  - Failed:     0, Passed:   179, Skipped:     0, Total:   179, Duration: 34 s - Kodemancer.Cli.Tests.dll (net10.0) ",
+  "recorded_at": "2026-12-11T08:48:56Z"
+}

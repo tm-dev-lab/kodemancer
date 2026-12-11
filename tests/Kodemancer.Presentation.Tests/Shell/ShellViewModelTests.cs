@@ -71,16 +71,16 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task OpenPath_NoDeliveryFolder_IsTheNewProjectBoard()
+    public async Task OpenPath_NoDeliveryFolderWithCode_OffersTheAnalysis()
     {
-        using var repo = AppFixtures.Base();
-        Directory.Delete(repo.PathOf(".kodemancer"), recursive: true);
+        using var repo = AppFixtures.Ledgerly();
         using var shell = _h.Shell();
 
         await shell.OpenPathAsync(repo.Root);
 
-        Assert.Equal("board:new-project", shell.SceneState);
-        Assert.Equal("invoicer · no feature yet", shell.Board.Subtitle);
+        // M3-23: a repository with code and no feature gets the offer; without an AI service it says one is needed.
+        Assert.Equal("board:intake-no-service", shell.SceneState);
+        Assert.Equal("ledgerly · new to Kodemancer", shell.Board.Subtitle);
         Assert.True(shell.Board.NewFeatureCommand.CanExecute(null));
     }
 

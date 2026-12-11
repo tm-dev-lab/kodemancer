@@ -1,0 +1,41 @@
+{
+  "name": "invoicer",
+  "head": "main",
+  "commits": [
+    {
+      "branch": "main",
+      "message": "Initial commit\n",
+      "files": {
+        "README.md": "# invoicer\n",
+        "src/invoices/repo.ts": "export {};\n"
+      }
+    },
+    {
+      "branch": "kodemancer/012",
+      "from": "main",
+      "message": "plan(012): approved spec and tasks\n",
+      "files": {
+        ".kodemancer/specs/012/spec.md": "---\nid: \"012\"\ntitle: Export invoices as CSV\nstatus: DRAFT\n---\n\n## Context\nAccountants need every invoice of an account as one CSV file.\n\n## Approach\nA serializer, an export endpoint that streams in pages, a button on the invoice list and a README section.\n\n## Assumptions\n- The existing invoice store is the source of truth.\n\n## Global Acceptance Criteria\n1. GET /invoices/export returns every invoice of the account as CSV.\n2. 80,000 invoices export in under 150 MB of memory.\n3. The invoice list's Export button downloads the file from the endpoint.\n",
+        ".kodemancer/specs/012/tasks/T01.md": "---\nid: T01\ntitle: \"CSV serializer\"\ndepends_on: []\nscope: [\"src/export/csv.*\"]\ntier: normal\nskills: []\nproof: [\"npm test -- src/export/csv.test.ts\"]\ncovers: [\"G1\"]\n---\n\n## Objective\nTurn an invoice into one CSV row with a fixed header.\n\n## Acceptance Criteria\n1. Fields with commas or quotes are escaped.\n2. The header lists every column once.\n",
+        ".kodemancer/specs/012/tasks/T02.md": "---\nid: T02\ntitle: \"Export endpoint\"\ndepends_on: [\"T01\"]\nscope: [\"src/routes/export.*\"]\ntier: normal\nskills: []\nproof: [\"npm test -- src/routes/export.test.ts\"]\ncovers: [\"G1\"]\n---\n\n## Objective\nServe GET /invoices/export for the signed-in account.\n\n## Acceptance Criteria\n1. The response is text/csv with every invoice of the account.\n",
+        ".kodemancer/specs/012/tasks/T03.md": "---\nid: T03\ntitle: \"Stream large exports in pages of 1,000\"\ndepends_on: [\"T02\"]\nscope: [\"src/export/stream.*\", \"src/routes/export.*\"]\ntier: normal\nskills: []\nproof: [\"npm test -- src/export/stream.test.ts\", \"npm run typecheck\"]\ncovers: [\"G2\"]\n---\n\n## Objective\nRead invoices in pages and stream the rows instead of building the whole file.\n\n## Acceptance Criteria\n1. Reads invoices in pages of 1,000.\n2. 80,000 invoices stay under 150 MB.\n",
+        ".kodemancer/specs/012/tasks/T04.md": "---\nid: T04\ntitle: \"Add an Export button to the invoice list\"\ndepends_on: [\"T02\"]\nscope: [\"web/src/InvoiceList.*\"]\ntier: normal\nskills: []\nproof: [\"npm test -- web/src/InvoiceList.test.tsx\"]\ncovers: [\"G3\"]\n---\n\n## Objective\nAdd an Export button that downloads the CSV from GET /invoices/export.\n\n## Acceptance Criteria\n1. The button calls the endpoint, not the visible page.\n",
+        ".kodemancer/specs/012/tasks/T05.md": "---\nid: T05\ntitle: \"README section\"\ndepends_on: [\"T04\"]\nscope: [\"README.md\"]\ntier: simple\nskills: []\nproof: [\"npm run docs:check\"]\ncovers: [\"G3\"]\n---\n\n## Objective\nDocument the export in the README.\n\n## Acceptance Criteria\n1. The README explains how to export invoices.\n"
+      }
+    },
+    {
+      "branch": "kodemancer/012",
+      "message": "feat(012): T01 - CSV serializer\n",
+      "files": {
+        "src/export/csv.ts": "export const CSV_HEADER = \"id,date,total\";\n"
+      }
+    },
+    {
+      "branch": "kodemancer/012",
+      "message": "feat(012): T02 - Export endpoint\n",
+      "files": {
+        "src/routes/export.ts": "export {};\n"
+      }
+    }
+  ]
+}

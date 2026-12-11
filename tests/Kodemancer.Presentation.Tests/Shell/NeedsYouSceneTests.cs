@@ -20,6 +20,13 @@ public sealed class NeedsYouSceneTests : IAsyncLifetime, IDisposable
 {
     private readonly QueuedDispatcher _ui = new();
     private readonly ManualWatch _watch = new();
+
+    /// <summary>
+    /// The shell's clock (M3-23 review round 3, Windows CI): the answered panel keeps its place for
+    /// <see cref="NeedsYouViewModel.ResolvedLinger"/>; on the real clock a slow runner passed it before the assertions read the
+    /// panel. The board feed's debounce keeps the real clock.
+    /// </summary>
+    private readonly Kodemancer.Testing.Fakes.ManualTimeProvider _time = new(DateTimeOffset.UnixEpoch);
     private readonly string _outside = Directory.CreateTempSubdirectory("km-scene-needs-").FullName;
     private readonly List<BoardFeed> _feeds = [];
     private readonly FixtureRepo _repo = SceneProject();
@@ -54,7 +61,7 @@ public sealed class NeedsYouSceneTests : IAsyncLifetime, IDisposable
         var host = SimulatedRuns.Host(Env, Data, word);
         var catalog = new AppCatalog(new CatalogService(Path.Combine(Data, "catalog"), () => new SettingsServices.RefusingHandler()));
         var services = new ShellServices(_ui, new FakePicker(), new FakeClipboard(), new FakeLauncher(), new FakeConnections(1),
-            new RecordingRunner(), TimeProvider.System, Data, Feed)
+            new RecordingRunner(), _time, Data, Feed)
         {
             SpendFeeds = (root, time) => new LiveSpendFeed(root, _watch, time) { Background = work => work() }, // M3-09: the manual watch, not the file system's; reads inline
             Runs = host,

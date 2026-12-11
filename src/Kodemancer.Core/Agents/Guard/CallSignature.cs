@@ -19,7 +19,7 @@ public static class ToolKinds
     {
         "read_file" or "list_dir" or "search" or "search_code" or "diff_file" or "view_screenshot" => ToolKind.Explore,
         "write_file" or "apply_patch" or "str_replace" or "generate_image" => ToolKind.Edit,
-        "run_command" or "run_browser_tests" or "write_plan" => ToolKind.Act,
+        "run_command" or "run_browser_tests" or "write_plan" or "write_profile" => ToolKind.Act,
         _ => ToolKind.Other,
     };
 }

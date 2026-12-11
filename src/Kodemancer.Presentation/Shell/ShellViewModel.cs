@@ -26,6 +26,9 @@ public enum ShellPage
 
     /// <summary>M3-11: one host-setup step (gap1/HostSetupCopy), from its Needs-you panel or a stopped feature's row.</summary>
     HostSetup,
+
+    /// <summary>M3-23: the project summary to check (gap2/IntakeResult); the navigation shows the Board as current.</summary>
+    Profile,
 }
 
 /// <summary>
@@ -206,6 +209,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }), null, MotionCatalog.SkeletonDelay, Timeout.InfiniteTimeSpan);
         if (_options.HoldLoading)
             return;
+        await RebuildAsync(root, generation).ConfigureAwait(true); // M3-23 edge A: a clone without local state, before the first read
+        if (generation != _openGeneration)
+            return;
         var feed = _services.Feeds(root, Caps.Snapshot(root)); // M3-28: the same cap source as the hosted run
         _feed = feed;
         OpenSpend(root, generation); // M3-09: the live spend, apart from the Board's full reread
@@ -218,6 +224,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         await StartSpendAsync(generation).ConfigureAwait(true);
         if (generation == _openGeneration)
             await _runs.OpenAsync(root).ConfigureAwait(true); // M3-28: the session; nothing starts (owner), Continue offers it
+        await Intake.Settled.ConfigureAwait(true); // M3-23: the open ends once the Board knows whether to offer the analysis
     }
 
     private void Apply(string name, string root, BoardState state)
@@ -239,7 +246,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Chip = TitleChip.For(project);
         Waits.Apply(project, _runs.Approvals);
         NeedsYou = NeedsYouSummary.For(project, Waits.Items); // M3-10: one list for the badge, the card and the header
-        Board.Apply(project, _skeleton, _services.Time.GetLocalNow(), Waits.Count);
+        FollowIntake(project); // M3-23: before the Board, whose header it may set
+        Board.Apply(project, _skeleton, _services.Time.GetLocalNow(), Waits.Count, IntakeHeader());
         Conversation.Follow(project?.Root, project?.Snapshot, project?.Phase == ProjectPhase.Opening, _skeleton);
         Review.Follow(project?.Root, project?.Snapshot); // M3-12
         Finish.Follow(project?.Root, project?.Snapshot); // M3-13
@@ -273,6 +281,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _review?.Dispose();
         Finish.Dispose();
         HostSetup?.Dispose(); // M3-11: a check in flight is cancelled
+        _intake?.Dispose(); // M3-23: an analysis in flight is stopped
+        _profile?.Dispose();
         _ = _runs.DisposeAsync().AsTask(); // nothing live: the window closes only after the run stopped (RequestWindowClose)
         _feed?.Dispose();
         CloseSpend();

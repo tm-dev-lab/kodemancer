@@ -51,7 +51,7 @@ public sealed record PlanResult(PlannerOutcome Outcome, string? SpecDir, PlanApp
 public static class PlanService
 {
     /// <summary>M3-25: the repository has no commit yet, so there is no code to plan against.</summary>
-    public const string NoCommits = "repo_no_commits";
+    public const string NoCommits = Core.Git.GitHealthCodes.NoCommits;
 
     public static async Task<Result<PlanResult, HostingError>> RunAsync(HostContext host, PlanRequest request, Func<ModelCatalog> catalog,
         Action<LoopEvent>? onEvent, CancellationToken ct)

@@ -391,7 +391,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
 - [ ] **M3-22** Edge-state hardening from M3-20 (owner findings), each with its mockup first if it
   changes visuals. Tier per finding. Deps M3-20. Est. per finding.
 
-- [ ] **M3-23** Project intake for existing codebases (owner, 2026-12-10): on the first open of a
+- [x] **M3-23** Project intake for existing codebases (owner, 2026-12-10): on the first open of a
   repository with code and no `.kodemancer`, the app offers "Analyze project" with a cost estimate
   first; a read-only agent (Deep tier, no writes outside `.kodemancer`) reads the repository and
   writes `.kodemancer/project.md`: what the project is, its layout, how it builds and proves itself
@@ -413,6 +413,17 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   plan the first feature. Nothing is locked: a project opens and its Board reads without a model;
   "Analyze project" and planning are disabled with the reason and a "Connect a model" action until
   a connection tests green. The intake mockups (M3-00b) draw this, including the disabled state.
+  Done 2026-12-11 (4 review rounds; the third rejection's root cause is in the Decision Log, TO CONFIRM WITH THE
+  OWNER). Proposed commands pass one shared Core check (`ProposedCommands`) both when the analysis writes them and
+  when Looks right saves them; notes files are read inside the repository only, bounded; an unpriced run never says
+  $0; a cloned project's delivered features are found from the checked-out history and saved Completed.
+  Follow-ups: (a) an allowlisted command is allowed before the dangerous-command classifier runs in Guided mode, so
+  `cargo build *` can still carry options it would question (gate-level task, predates M3-23); (b) a
+  `partly_integrated` problem shows on every open until the history is fixed (owner: once?); (c) skipped linked notes
+  are named only to the model, not under Show details; (d) `GitIntegrationRefs.FindReachable` has no commit cap;
+  (e) quiet errors: a failed offer read or survey hides the panel with no code, `spending.Error` is never shown;
+  (f) `IntakePanel.xaml` is about 530 lines, split per card; (g) a `.kodemancer` folder that is itself a link sends
+  writes outside the repository (older code: `AtomicFile`, `DeliveryPaths`).
 - [x] **M3-24** Autonomous is autonomous (owner, 2026-12-10; Core + Hosting + Presentation, Linux; the
   consent dialog with its M3-00b mockup on Win CI). In Autonomous mode nothing waits for a person; every
   decision taken alone is recorded in the task's receipt and shown on its card:
@@ -1736,6 +1747,40 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   snapshot pokes a read; no price is named per (connection, model) that actually spent (`SpendSummary.Bindings`); crossing
   80% is announced by one region (an Autonomous feature's notice, else a Guided feature's lane spend text; the chip never);
   the Decision Log's crash-cut wording is corrected.
+- 2026-12-11: M3-23 implemented on its branch, not yet reviewed (box unticked). Core: `.kodemancer/project.md`
+  (`ProjectProfile`, `ProfileFormat`), the read-only analysis session (`IntakeSession`: read/list/search plus
+  `write_profile`, its only write), the estimate (`IntakeEstimate`), Git states (`GitHealth`), the other AI tools' notes
+  (`AgentNotes`, read and listed, never changed) and the planner's profile brief with a stale flag (`IntakeMemory`,
+  `ProfileDrift`). Hosting: `IntakeService` (offer, run, spend log) and `ProjectRebuild` (a clone's state rebuilt from its
+  integration branches through the reconciler). Presentation: `IntakeViewModel` (offer, large repo, Git states, run, end,
+  review, rebuilt) and `ProfileViewModel` (Looks right, the answer, the commands, Ask for changes). App: `IntakePanel` on
+  the Board, `ProfilePage`; scenes `Scenes.Intake.cs` (dark and light, 1440x900). The App compiles and the scenes run only
+  in Windows CI.
+- 2026-12-11: M3-23 review round 1 (CHANGES_REQUESTED, box still unticked). F-01: one Core check for proposed commands
+  (`ProposedCommands`, codes `command_*`) used by `write_profile` and by the summary page (on load and again at the save):
+  a package or subcommand-driven tool with a wildcard subcommand (`npm *`, `git *`, `npm p*`), a code runner with a wildcard
+  (`npm exec *`, `uv run *`), a delete or network program, a privilege program, or fixed words the classifier excludes
+  (`npm publish *`) are refused; the page lists what it does not offer with the reason and code (a committed profile meets
+  the same check); the notes and the current profile sit in the opening between lines carrying a per-run marker absent from
+  that text. F-02: `AgentNotes.Scan` resolves each note through `PathSandbox` (a link out of the repository is skipped and
+  named in the opening; a linked folder is never walked) and reads at most 8 KiB per file through a bounded stream, cut at a
+  character boundary. F-03: an unpriced analysis writes `usd: unknown`, the summary says the cost is not known, the end line
+  uses M3-27's "No price found" sentence, and an unexpected end says the spend is not known (with the least reported).
+  F-04: opening another project resets the change conversation; a late result of the old request changes nothing. F-05: a
+  COMPLETED spec with its branch is counted once; a branch whose tasks are all integrated and whose tip the checked-out branch
+  holds is delivered and not rebuilt; any other is saved in progress and the card says "every task done, not delivered yet";
+  the base branch is left unknown. Windows CI: the intake test compares the notes file byte for byte with its checkout
+  (Git converts line ends there); `project.md` stays LF.
+- 2026-12-11: M3-23 review round 2. F-06: a feature delivered elsewhere (every task integrated, its tip on the checked-out
+  branch) is saved COMPLETED from Git (tasks DONE by the reconciler, approval "rebuilt from Git", base branch unknown, no
+  branch made), so its DRAFT spec folder is neither queued for approval nor started. `ProposedCommands` also refuses deploy,
+  infrastructure and cloud tools told to deploy, apply or delete (`firebase deploy`, `terraform apply`, `kubectl delete *`,
+  `aws s3 rm …`; code `command_deploys`), exact or with a wildcard.
+- 2026-12-11: M3-23 review round 3. F-07: a spec folder with no local state and no integration ref is checked against the
+  checked-out branch: its `plan(<id>): ` commit and every task's `feat(<id>): <task> - ` commit reachable from HEAD (reverts
+  honoured) save it COMPLETED as a delivered branch is; the plan without every task saves nothing and is a coded problem
+  (`partly_integrated`); no plan commit on HEAD leaves a plain plan waiting for approval. Windows CI: the Needs-you scene test
+  runs the shell on a manual clock, so the answered panel's 1.5 s linger cannot pass before the assertions read it.
 - 2026-12-11: M3-17 written on its branch (not yet run on Windows; box left unticked). `package.yml` publishes `Kodemancer.App` (win-x64, unpackaged, self-contained, untrimmed) into `out\kodemancer\app\`, smoke-launches it with `tests/Kodemancer.App.UiTests/smoke-app.ps1` (Windows PowerShell UIA: window "Kodemancer", element "Board", close, exit 0; empty `--data-dir` under RUNNER_TEMP) and writes the zip size to the job summary; retention stays 14 days. `docs/TESTING-WINDOWS.md` gains the app, the user-PATH steps (with undo, for the `kodemancer deliver` commands, M3-14 follow-up a) and the owner's hand-check list (section 7 linked, not copied). To confirm on the first Windows run: the smoke passes on the runner, the zip size.
 - 2026-12-11: M3-17 first Windows run green (`package` on `pkg/M3-17`): the smoke found the window and "Board", clean exit 0; zip 268.3 MB. Review round 1 (F-01): the package lacked `app\shell\` (only the Cli imported `ShellHelper.targets`), so the app could not run commands; `Kodemancer.App.csproj` now imports it (Platform removed from the helper's global properties) and `package.yml` checks `app\shell\Kodemancer.Shell.exe`, `Modules`, `hostfxr.dll` and `coreclr.dll`. Zip size to re-measure.
 
@@ -2247,6 +2292,58 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-11 (M3-11): Setup done uses `HostContext.System()` and Hosting's `SetupDoneService`, as the CLI does, under the
   feature's run lock; while the app's own run holds that lock the check does not run and the page says "The check did not
   run. Press Setup done again in a moment." (the code behind Show details). The UI scenes never press it.
+- 2026-12-11 (M3-23): market check, generic descriptions only. Comparable agent tools initialise a project in one of
+  three ways: an explicit command that has a model read the repository and write an instructions file at the root, which
+  the user then edits by hand; a convention file the user writes and the agent reads on every turn; or a background index
+  (embeddings or a symbol map ranked per request) that the user never reads. The tools looked at mostly start the analysis
+  without a price or a cap shown first, and some read other tools' instruction files as context while others ignore them. Kodemancer follows the first way (one explicit
+  analysis, a readable file), adds the estimate and the cap before the click (an open project never spends), keeps the
+  other tools' files unchanged and listed, and changes the profile only through the conversation (Q4), not by hand edits.
+- 2026-12-11 (M3-23): the estimate is input = 120,000 tokens plus 100 per tracked file, output 12,000 tokens, at the Deep
+  model's catalog price; minutes = 1 + files / 1,000. An unpriced model shows the price as unknown (M3-27). The cap is
+  $2.00 (gap2/Intake), lowered to the project's limit per feature when that is smaller. A repository is large when the
+  whole would cost more than the cap (unpriced: over 5,000 files); its parts are its top folders with 20 files or more,
+  biggest first, up to eight, and "Everything" shows a range up to 1.6 times the estimate.
+- 2026-12-11 (M3-23): Ask for changes is a chat panel on the summary page (a run of the same read-only analysis with the
+  request and, for a part, its folder); the profile is never edited as text in the app.
+- 2026-12-11 (M3-23): the notes line groups files by folder: "AGENTS.md, CLAUDE.md and 3 rule files in .cursor/rules";
+  the line names the files found (a list of known instruction-file paths, as the plan entry lists them), never a tool.
+- 2026-12-11 (M3-23): staleness reaches the planner only (the brief says so; the planner may suggest analysing again).
+  No mockup shows it on screen, so the app draws nothing for it. `no_upstream` is coded and read, but never shown: a
+  project without an upstream is normal and needs no step (the mockups show none).
+- 2026-12-11 (M3-23): a rebuilt clone gets a local `kodemancer/<id>` branch at the remote-tracking tip when it has none;
+  only local state is written, nothing runs. A part is a top folder (the analysis gets it as its focus); choosing a
+  subfolder as the project is opening that folder.
+- 2026-12-11 (M3-23): `write_profile` refuses broad commands back to the model (LTP-072): a program with `*`, `*` with a
+  wrapper or interpreter, and privilege programs; the summary page offers only the commands the allowlist would accept,
+  so Looks right never dead-ends.
+- 2026-12-11 (M3-23): `project.md` is written to the checkout and not committed by the analysis; the offer is keyed on
+  the profile and the intake state, so the Board shows the offer again only while neither exists, and the review card
+  while the profile is unchecked (also when features exist).
+- 2026-12-11 (M3-23): left open for the owner: once checked, the summary has no entry point (a later change through the
+  conversation is reachable only by analysing again); Skip opens New feature, and once a feature exists the offer is gone (the project is no longer new); the "from the project
+  analysis" label of added commands is not stored with the commands.
+- 2026-12-11 (M3-23): `IntakePanel.xaml` is about 530 lines (every card of three mockups in one panel); kept whole like
+  `ConversationView.xaml`, split later if it grows.
+- 2026-12-11 (M3-23 round 1): a proposed command need not be one of the profile's own steps (an exact `git status` is a fair
+  proposal and a committed profile controls its steps anyway); wildcards are bounded by the shared check instead. Exact
+  commands pass unless they delete, reach the network, need administrator rights or hit an exclusion. Settings' own Add keeps
+  its earlier rules (the person types those). Left for the owner: in Guided mode an allowlisted command is allowed before the
+  dangerous-command classifier runs, so a wildcard after a fixed subcommand (`cargo build *`) can still carry options the
+  classifier would question; a gate-level check of allowlisted commands is a separate change.
+- 2026-12-11 (M3-23 round 1): with a wildcard, a package or subcommand-driven tool needs its subcommand written right after
+  the program (`npm -w api *` and `yarn workspace api *` are refused: the wildcard would name the subcommand), and install
+  verbs with a wildcard (`npm install *`, `pip install *`) are refused as running any code (install scripts). The opening is
+  redacted piece by piece before the fence, so a redaction spanning a line end cannot remove a marker line.
+- 2026-12-11 (M3-23, orchestrator, third review rejection): root cause — the clone rebuild was designed around integration
+  branches, which Kodemancer never pushes, and the test fixtures modelled a clone that has them; each round fixed the layer the
+  reviewer pointed at (no state saved; then delivered features with a branch) instead of the real clone. Fix: the checked-out
+  history itself (plan commit and every task's integration commit reachable from HEAD) is the delivery evidence. The
+  orchestrator went on overnight with the reviewer's recommendation: TO CONFIRM WITH THE OWNER.
+- 2026-12-11 (M3-23 round 3): residual risk: a feature squash-merged into the base by hand has no reachable `feat(...)`
+  commits and stays awaiting approval; Git cannot tell it from a plain plan.
+- 2026-12-11 (M3-23 round 1): "delivered" for a rebuilt feature is read from the checked-out branch holding the integration
+  tip (with every task integrated); that is evidence only and is never saved as the base branch.
 
 ## Surprises
 
