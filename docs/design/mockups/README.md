@@ -100,7 +100,7 @@ corrections are in the M3 plan's Decision Log (2026-12-10, "Simple first frames"
   AI services (Settings) and their states, project intake, its result and edge states, empty/loading/error
   variants of frames 1, 3, 4, 6, 7 and 8.
 
-## Held: plan the fix (owner decision 2026-12-11), awaiting owner approval
+## Held: plan the fix (owner decision 2026-12-11), approved by the owner on 2026-12-11
 
 When the final check fails or cannot run, main does not move and the feature is on hold. These frames show
 the plain-words reason and the next step. They are in the artifact under the title "Held: plan the fix (owner,
@@ -113,13 +113,38 @@ the plain-words reason and the next step. They are in the artifact under the tit
 
 | PNG | Frame | Status |
 | --- | --- | --- |
-| `gap3/HeldPlanFix-1-dark.png` | H1 · Delivery, on hold, one goal not met: Plan the fix (primary), Open the report | Awaiting owner approval |
-| `gap3/HeldPlanFix-1-light.png` | H1 in the light theme | Awaiting owner approval |
-| `gap3/HeldPlanFix-2-dark.png` | H2 · Final check, still not met: the same two actions | Awaiting owner approval |
-| `gap3/HeldPlanFix-3-dark.png` | H3 · Conversation opened from Plan the fix: the context card, the AI's explanation, the proposed fix with Approve fix | Awaiting owner approval |
-| `gap3/HeldPlanFix-4-dark.png` | H4 · Needs you: a feature on hold, with Plan the fix | Awaiting owner approval |
-| `gap3/HeldPlanFix-5-dark.png` | H5 · Delivery, on hold, the check could not run: Check again (primary), no Plan the fix | Awaiting owner approval |
+| `gap3/HeldPlanFix-1-dark.png` | H1 · Delivery, on hold, one goal not met: Plan the fix (primary), Open the report | Approved |
+| `gap3/HeldPlanFix-1-light.png` | H1 in the light theme | Approved |
+| `gap3/HeldPlanFix-2-dark.png` | H2 · Final check, still not met: the same two actions | Approved |
+| `gap3/HeldPlanFix-3-dark.png` | H3 · Conversation opened from Plan the fix: the context card, the AI's explanation, the proposed fix with Approve fix | Approved |
+| `gap3/HeldPlanFix-4-dark.png` | H4 · Needs you: a feature on hold, with Plan the fix | Approved |
+| `gap3/HeldPlanFix-5-dark.png` | H5 · Delivery, on hold, the check could not run: Check again (primary), no Plan the fix | Approved |
 
 They supersede the manual command in the held Delivery panel. With the command gone, the "Run it in" row
 that showed no folder goes too. They also correct the held title icon: an amber hold mark, not the green
 success seal.
+
+## Simplicity (owner, 2026-12-11), awaiting owner approval
+
+Frames for M3-38 (name and email) and M3-39 (you and the AI changed the same file). They are in the artifact
+under the title "Simplicity (owner, 2026-12-11)", with a note under each frame. The PNGs are in `gap3/` and the
+canvas HTML is in `gap3/src/` (1440 x 900, Playwright and Chromium at deviceScaleFactor 1). The owner's rules
+apply:
+- no estimates;
+- no Git or terminal text and no codes;
+- plain words and the fewest choices, with one primary action per view.
+
+| PNG | Frame | Status |
+| --- | --- | --- |
+| `gap3/GitName-1-dark.png` | G1 · Name and email form, shown once per computer before the first delivery that needs them | Awaiting owner approval |
+| `gap3/GitName-1-light.png` | G1 in the light theme | Awaiting owner approval |
+| `gap3/GitName-2-dark.png` | G2 · The email is not valid | Awaiting owner approval |
+| `gap3/GitName-3-dark.png` | G3 · Saved: a short confirmation, and the delivery goes on | Awaiting owner approval |
+| `gap3/SameFile-1-dark.png` | F1 · Same file changed: the question on Delivery (Join both, Keep mine, Keep the AI's) | Awaiting owner approval |
+| `gap3/SameFile-1-light.png` | F1 in the light theme | Awaiting owner approval |
+| `gap3/SameFile-2-dark.png` | F2 · See the differences, open: your change and the AI's change, side by side | Awaiting owner approval |
+| `gap3/SameFile-3-dark.png` | F3 · Three files: one choice for all | Awaiting owner approval |
+| `gap3/SameFile-4-dark.png` | F4 · Three files: a choice for each file, behind Show details | Awaiting owner approval |
+| `gap3/SameFile-5-dark.png` | F5 · Joining both, then checking every goal again | Awaiting owner approval |
+| `gap3/SameFile-6-dark.png` | F6 · Delivered, with "Your version of README.md is saved in a backup — Restore" | Awaiting owner approval |
+| `gap3/SameFile-7-dark.png` | F7 · Autonomous: the feature waits in Needs you; the title bar says it is waiting for you | Awaiting owner approval |
