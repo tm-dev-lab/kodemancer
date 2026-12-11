@@ -178,7 +178,8 @@ public sealed class FinalVerificationTests : IDisposable
     [Fact]
     public async Task Run_ReviewerUnavailable_CompletesHeldWithNotice()
     {
-        FinalAnswers(r => FakeReviewer.Result(ReviewSessionStatus.Failed, r, null));
+        // M3-36: it tries once more by itself first, so both tries fail here.
+        FinalAnswers(r => FakeReviewer.Result(ReviewSessionStatus.Failed, r, null), r => FakeReviewer.Result(ReviewSessionStatus.Failed, r, null));
 
         var report = await Run();
 

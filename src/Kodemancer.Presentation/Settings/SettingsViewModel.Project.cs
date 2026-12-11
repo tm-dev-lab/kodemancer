@@ -65,7 +65,19 @@ public sealed partial class SettingsViewModel
 
     /// <summary>The project's settings file is damaged: limits and Supervised are shown off and nothing is saved over it.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsLimitsNotice), nameof(LimitsNoticeTitle), nameof(LimitsNoticeBody))]
     public partial bool LimitsDamaged { get; private set; }
+
+    /// <summary>M3-36 review F-01: the damaged file was copied aside and a limit could not be read back: no run starts until the limits are saved.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsLimitsNotice), nameof(LimitsNoticeTitle), nameof(LimitsNoticeBody))]
+    public partial bool LimitsWasReset { get; private set; }
+
+    public bool ShowsLimitsNotice => LimitsDamaged || LimitsWasReset;
+
+    public string LimitsNoticeTitle => SettingsText.LimitsNoticeTitle(!LimitsDamaged && LimitsWasReset);
+
+    public string LimitsNoticeBody => SettingsText.LimitsNoticeBody(!LimitsDamaged && LimitsWasReset);
 
     [ObservableProperty]
     public partial bool Supervised { get; set; }
@@ -128,6 +140,7 @@ public sealed partial class SettingsViewModel
     private void ShowProject(Result<LoadedProjectSettings, BindingError>? settings, AutonomyConsent? consent)
     {
         _showing = true;
+        LimitsWasReset = settings is { } read && read.TryGetValue(out var lost) && lost.Settings.LimitsLost; // M3-36 review F-01
         IsAutonomous = consent is not null;
         ModeError = null;
         LimitsDamaged = settings is { IsSuccess: false };
@@ -170,9 +183,9 @@ public sealed partial class SettingsViewModel
     {
         var (limit, error) = AutonomyConsentViewModel.ParseLimit(TaskLimitText, 0m);
         TaskLimitError = error;
-        if (error is not null || limit == _saved.TaskLimitUsd)
+        if (error is not null || (limit == _saved.TaskLimitUsd && !_saved.TaskLimitLost))
             return;
-        TaskLimitError = Save(_saved with { TaskLimitUsd = limit });
+        TaskLimitError = Save(_saved with { TaskLimitUsd = limit, TaskLimitLost = false });
         if (TaskLimitError is null)
         {
             TaskLimitText = Amount(limit);
@@ -186,9 +199,9 @@ public sealed partial class SettingsViewModel
     {
         var (limit, error) = AutonomyConsentViewModel.ParseLimit(FeatureLimitText, 0m);
         FeatureLimitError = error;
-        if (error is not null || limit == _saved.FeatureLimitUsd)
+        if (error is not null || (limit == _saved.FeatureLimitUsd && !_saved.FeatureLimitLost))
             return;
-        FeatureLimitError = Save(_saved with { FeatureLimitUsd = limit });
+        FeatureLimitError = Save(_saved with { FeatureLimitUsd = limit, FeatureLimitLost = false });
         if (FeatureLimitError is null)
         {
             FeatureLimitText = Amount(limit);
@@ -205,6 +218,7 @@ public sealed partial class SettingsViewModel
         if (!saved.TryGetValue(out var hash))
             return saved.Error.Code == ProjectSettingsStore.Changed ? SettingsText.ChangedElsewhere : SettingsText.NotSavedConfig;
         (_saved, _hash) = (next, hash);
+        LimitsWasReset = next.LimitsLost; // M3-36 review F-01: each lost limit saved (even "No limit" again) ends the line; the mode alone does not
         ProjectSettingsSaved?.Invoke();
         return null;
     }

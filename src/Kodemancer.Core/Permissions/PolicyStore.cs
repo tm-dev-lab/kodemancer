@@ -11,6 +11,12 @@ namespace Kodemancer.Core.Permissions;
 public sealed record PolicyLoad(CommandPolicy Policy, string? Warning = null)
 {
     public string? Notice { get; init; }
+
+    /// <summary>
+    /// M3-36: the lists were rebuilt from a damaged file (<see cref="FilePolicyStore.ResetField"/>): readable and editable, but
+    /// with a <see cref="Warning"/>, so no mode override turns Full auto on until the person changes a list.
+    /// </summary>
+    public bool ResetAfterDamage { get; init; }
 }
 
 /// <summary>
@@ -98,6 +104,14 @@ public sealed class FilePolicyStore : IPolicyStore
             {
                 return new(CommandPolicy.Empty with { Mode = PermissionMode.Ask }, $"command settings have an unknown mode `{modeText}`; Full auto is off");
             }
+            if (read[ResetField] is JsonValue reset && reset.TryGetValue<bool>(out var wasReset) && wasReset)
+            {
+                // M3-36: rebuilt from a damaged file: the lists apply, Full auto stays off (in every mode) until a list is changed.
+                return new(new CommandPolicy(Strings(read, "allowed_commands"), Strings(read, "denied_commands"))
+                    { Mode = mode == PermissionMode.FullAuto ? PermissionMode.Allowlist : mode.Value },
+                    "command settings were rebuilt from a damaged file; Full auto is off until the lists are changed in Settings")
+                { ResetAfterDamage = true };
+            }
             return new(new CommandPolicy(Strings(read, "allowed_commands"), Strings(read, "denied_commands")) { Mode = mode.Value })
             {
                 Notice = read.ContainsKey("test_command")
@@ -118,6 +132,9 @@ public sealed class FilePolicyStore : IPolicyStore
 
     /// <summary>The settings field of "Never allowed".</summary>
     public const string DeniedField = "denied_commands";
+
+    /// <summary>M3-36: set when the lists were rebuilt from a damaged file; removed by the person's next change.</summary>
+    public const string ResetField = "reset_after_damage";
 
     /// <summary>
     /// M3-15, the allowlist editor (written by the human only, LTP-080): adds <paramref name="pattern"/> to
@@ -186,6 +203,7 @@ public sealed class FilePolicyStore : IPolicyStore
                     list.Remove(node);
                 }
             }
+            obj.Remove(ResetField); // M3-36: the person changed a list, so the rebuilt lists are theirs again
             return WriteAtomically(obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }
     }

@@ -157,22 +157,37 @@ public sealed class PlannerSessionTests : IDisposable
     }
 
     [Fact]
-    public async Task RunAsync_ErrorsAfterTheCorrection_PlanHasErrorsWithoutASecondCorrection_RPL030()
+    public async Task RunAsync_ErrorsAfterTheCorrectionAndTheRetry_PlanHasErrorsWithoutAThirdCorrection_RPL030()
     {
-        var (session, backend) = Session(Done(), Done(), Done());
+        var (session, backend) = Session(Done(), Done(), Done(), Done());
         var r = await session.RunAsync(Request(), default);
 
+        // RPL-030's correction plus M3-36's one automatic retry, then the person is told.
         Assert.Equal(PlannerEnd.PlanHasErrors, r.End);
         Assert.Equal(PlannerCodes.PlanMissing, Assert.Single(r.Errors).Code);
-        Assert.Equal(2, backend.TurnsPlayed);
+        Assert.Equal(3, backend.TurnsPlayed);
         Assert.Equal(PlannerPhase.Planning, State()!.Phase);
+    }
+
+    [Fact]
+    public async Task RunAsync_ErrorsAfterTheCorrection_RetriedOnceAloneThenPlanned_M3_36()
+    {
+        var cycle = new[] { WritePlanToolTests.Task("T01", "[T02]"), WritePlanToolTests.Task("T02", "[T01]") };
+        var (session, backend) = Session(WritePlan(cycle), Done(), WritePlan(cycle), Done(), WritePlan(WritePlanToolTests.Task()), Done());
+        var r = await session.RunAsync(Request(), default);
+
+        // M3-36: the person never sees the problems the automatic retry fixed.
+        Assert.Equal(PlannerEnd.Planned, r.End);
+        Assert.Empty(r.Errors);
+        Assert.Contains(PlanCodes.DependencyCycle, backend.Requests[4].Messages[^1].Text, StringComparison.Ordinal);
+        Assert.Equal(3, State()!.Turns);
     }
 
     [Fact]
     public async Task RunAsync_AgainAfterPlanHasErrors_SnapshotListsTheErrorsAndAFreshCorrectionIsAllowed_RPL030()
     {
         var cycle = new[] { WritePlanToolTests.Task("T01", "[T02]"), WritePlanToolTests.Task("T02", "[T01]") };
-        var (first, _) = Session(WritePlan(cycle), Done(), Done());
+        var (first, _) = Session(WritePlan(cycle), Done(), Done(), Done());
         Assert.Equal(PlannerEnd.PlanHasErrors, (await first.RunAsync(Request(), default)).End);
 
         var (second, backend) = Session(Done(), WritePlan(WritePlanToolTests.Task()), Done());

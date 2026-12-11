@@ -50,15 +50,15 @@
                     <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind settings:CommandsText.NeedsProject}" Visibility="{x:Bind local:Ui.Hide(ViewModel.HasProject), Mode=OneWay}" />
 
                     <!-- gap2/StatesA: the file is damaged; the AI asks before every command until it is fixed. -->
-                    <Border Background="{ThemeResource KmErrorSubtleBrush}" CornerRadius="6" Padding="14,12,14,12" Visibility="{x:Bind local:Ui.Show(ViewModel.IsDamaged), Mode=OneWay}">
+                    <Border Background="{ThemeResource KmErrorSubtleBrush}" CornerRadius="6" Padding="14,12,14,12" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowsNotice), Mode=OneWay}">
                         <StackPanel Spacing="6">
-                            <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" Text="{x:Bind settings:CommandsText.DamagedTitle}" />
-                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind settings:CommandsText.DamagedBody}" />
+                            <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" Text="{x:Bind ViewModel.NoticeTitle, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.NoticeBody, Mode=OneWay}" />
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind settings:CommandsText.OpenTheFile}" Click="OnOpenFileClick"
                                         AutomationProperties.Name="{x:Bind settings:CommandsText.OpenTheFile}" />
                             </StackPanel>
-                            <Expander Header="{x:Bind settings:SettingsText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            <Expander Visibility="{x:Bind local:Ui.Show(ViewModel.IsDamaged), Mode=OneWay}" Header="{x:Bind settings:SettingsText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                       AutomationProperties.Name="{x:Bind settings:SettingsText.ShowDetails}">
                                 <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind hosting:ProjectSettingsStore.Unreadable}" />
                             </Expander>

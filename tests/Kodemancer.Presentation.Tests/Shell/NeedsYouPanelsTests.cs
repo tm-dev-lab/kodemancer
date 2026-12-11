@@ -118,6 +118,25 @@ public sealed class NeedsYouPanelsTests
         Assert.Equal((NeedsYouText.PartsSavedForTry, true), (panel.Outcome, panel.Allowed));
     }
 
+    /// <summary>
+    /// M3-36 (M3-35 follow-up, audit B6): the engine's own reason (rule ids, PATH, the script it found) may sit behind Show details,
+    /// but never on the main path: the title, the body, the buttons and the Always note are dictionary words only.
+    /// </summary>
+    [Fact]
+    public void Approval_EngineReason_OnlyBehindDetails_NeverOnTheMainPath()
+    {
+        var engine = "`npx` runs the PowerShell script `C:\\Program Files\\nodejs\\npx.ps1` next to the program on PATH; not on the allowlist (LTP-070)";
+        var approval = NeedsYouListTests.Approval("r9", At, "npx eslint .", parts: [new PendingPart("npx eslint .", engine, false, false, "arbitrary", false)]);
+        approval = approval with { Request = approval.Request with { Reason = engine } };
+
+        var panel = new ApprovalPanelViewModel(approval, "Add an Export button", (_, d) => Task.FromResult(new ResolveResult(ResolveStatus.Resolved, d)), _clipboard, At);
+
+        var main = string.Join(' ', panel.Title, panel.Body, panel.AllowText, panel.AlwaysNote);
+        foreach (var engineWord in new[] { "LTP-", "PATH", "allowlist", "npx.ps1" })
+            Assert.DoesNotContain(engineWord, main, StringComparison.Ordinal);
+        Assert.Equal(engine, panel.Reason); // behind Show details, as the engine said it
+    }
+
     [Fact]
     public async Task Approval_ResolveThrows_NotBusy_SaysSo_CodeBehindDetails_CanAnswerAgain()
     {
@@ -224,9 +243,9 @@ public sealed class NeedsYouPanelsTests
         Assert.Equal(NeedsYouText.Answered, panel.Outcome);
     }
 
-    /// <summary>Below Deep the runner offers a stronger try: it sits in the primary's menu and sends the note too.</summary>
+    /// <summary>M3-36: the app already tried once more on a stronger model, so the stuck panel offers no "stronger AI" choice.</summary>
     [Fact]
-    public async Task Stuck_StrongerTryOffered_ItIsTheThirdChoice_WithTheNote()
+    public void Stuck_StrongerTryOffered_NotShown_TheAppAlreadyTriedIt()
     {
         List<Core.Delivery.Runner.UnblockOption> options = [new("retry", default, "retry"), new("retry_higher_tier", default, "up"), new("revise_task", default, "revise")];
         var facts = new WaitFacts("Add an Export button", null, null, TaskTier.Normal) { Options = options, Rejections = 3, BlockCode = "rejections" };
@@ -235,14 +254,9 @@ public sealed class NeedsYouPanelsTests
             Item = new NeedsYouItem("012", "T04", null, "rejections") { Facts = facts },
         };
         var panel = new DecisionPanelViewModel(item, Path.GetTempPath(), Answer, _launcher);
-        Assert.Equal(("retry_higher_tier", NeedsYouText.TryStronger), (panel.Third!.Option, panel.ThirdText));
 
-        await panel.ThirdActionCommand.ExecuteAsync(null);
-        Assert.True(panel.NoteOpen);
-        panel.Note = "Use the streaming API.";
-        await panel.SendCommand.ExecuteAsync(null);
-
-        Assert.Equal([("012", "T04", "retry_higher_tier", (string?)"Use the streaming API.")], _answers);
+        Assert.Equal(("retry", "revise_task"), (panel.Primary!.Option, panel.Secondary!.Option));
+        Assert.Null(panel.Third);
     }
 
     /// <summary>M3-13 review round 2: a held feature's panel answers nothing; its two buttons open the report and the final check.</summary>
@@ -381,18 +395,18 @@ public sealed class NeedsYouPanelsTests
         Assert.Equal([("012", "T03", "continue", (string?)"Inside the Export menu.")], _answers);
     }
 
+    /// <summary>M3-36: weakened checks are never accepted; a wait saved by an earlier version only sends the work back.</summary>
     [Fact]
-    public async Task Weakened_AcceptAnyway_Accepts_AFailedAnswerKeepsItsCode()
+    public async Task Weakened_OldWait_NoAcceptAnyway_OnlySendsBack()
     {
-        var failing = Decision(AppFixtures.Weakened, (_, _, _, _, _, _) => new DeliveryError("run_live", "a run holds the feature"));
         var panel = Decision(AppFixtures.Weakened);
-        Assert.Equal((NeedsYouText.SendBackWithNote, NeedsYouText.AcceptAnyway), (panel.PrimaryText, panel.SecondaryText));
+        Assert.Equal(NeedsYouText.SendBackWithNote, panel.PrimaryText);
+        Assert.Null(panel.Secondary);
 
-        await failing.SecondaryActionCommand.ExecuteAsync(null);
-        await panel.SecondaryActionCommand.ExecuteAsync(null);
+        panel.Note = "Keep the old test.";
+        await panel.PrimaryActionCommand.ExecuteAsync(null);
 
-        Assert.Equal(("run_live", NeedsYouText.NotAnswered, (string?)null), (failing.Problem!.Code, failing.ProblemText, failing.Outcome));
-        Assert.Equal([("012", "T03", "accept", (string?)null)], _answers);
+        Assert.Equal([("012", "T03", "retry", (string?)"Keep the old test.")], _answers);
     }
 
     [Fact]

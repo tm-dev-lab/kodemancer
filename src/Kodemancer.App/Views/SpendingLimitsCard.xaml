@@ -20,13 +20,13 @@
                 <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind settings:SettingsText.SpendingLimitsIntro}" />
             </StackPanel>
 
-            <!-- The project's settings file is damaged: nothing is saved over it. -->
+            <!-- The project's settings file is damaged: nothing is saved over it. M3-36: or it was set aside and reset. -->
             <Border Background="{ThemeResource KmErrorSubtleBrush}" CornerRadius="6" Padding="12,10,12,10"
-                    Visibility="{x:Bind local:Ui.Show(ViewModel.LimitsDamaged), Mode=OneWay}">
+                    Visibility="{x:Bind local:Ui.Show(ViewModel.ShowsLimitsNotice), Mode=OneWay}">
                 <StackPanel Spacing="4">
-                    <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind settings:SettingsText.LimitsDamagedTitle}" />
-                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind settings:SettingsText.LimitsDamagedBody}" />
-                    <Expander Header="{x:Bind settings:SettingsText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind ViewModel.LimitsNoticeTitle, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.LimitsNoticeBody, Mode=OneWay}" />
+                    <Expander Visibility="{x:Bind local:Ui.Show(ViewModel.LimitsDamaged), Mode=OneWay}" Header="{x:Bind settings:SettingsText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                               AutomationProperties.Name="{x:Bind settings:SettingsText.ShowDetails}">
                         <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind hosting:ProjectSettingsStore.Unreadable}" />
                     </Expander>

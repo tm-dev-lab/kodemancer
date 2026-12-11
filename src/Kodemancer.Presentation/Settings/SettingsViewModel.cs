@@ -118,10 +118,21 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>The AI services file exists but cannot be read: shown, never written over.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ConfigDamaged), nameof(ShowsFirstRun))]
+    [NotifyPropertyChangedFor(nameof(ConfigDamaged), nameof(ShowsFirstRun), nameof(ShowsConfigNotice), nameof(ConfigNoticeTitle), nameof(ConfigNoticeBody))]
     public partial string? ConfigProblemCode { get; private set; }
 
     public bool ConfigDamaged => ConfigProblemCode is not null;
+
+    /// <summary>M3-36: the damaged AI services file was copied aside and started again (until a service is saved again).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsConfigNotice), nameof(ConfigNoticeTitle), nameof(ConfigNoticeBody))]
+    public partial bool ConfigWasReset { get; private set; }
+
+    public bool ShowsConfigNotice => ConfigDamaged || ConfigWasReset;
+
+    public string ConfigNoticeTitle => SettingsText.ConfigNoticeTitle(!ConfigDamaged && ConfigWasReset);
+
+    public string ConfigNoticeBody => SettingsText.ConfigNoticeBody(!ConfigDamaged && ConfigWasReset);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProject), nameof(Subtitle))]
@@ -193,7 +204,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void Read(int generation, string? root, HostContext host)
     {
         _deps.Services.Catalog.Prime(); // review F-03: prices and model lists from disk before any fetch
+        Intake.IntakeRebuild.Guard("settings repair", () => SettingsRepair.Repair(host, _deps.Services.ConfigPath, root, _deps.Time.GetUtcNow())); // M3-36
         _config.Load();
+        var configReset = SettingsRepair.WasReset(_config.Path ?? SettingsRepair.ConfigFile(host, _deps.Services.ConfigPath));
+
         var states = Connections.ReadStates();
         var commands = CommandsViewModel.Read(host, root);
         Result<LoadedProjectSettings, Core.Binding.BindingError>? settings = root is null ? null : (Result<LoadedProjectSettings, Core.Binding.BindingError>?)ProjectSettingsStore.Load(host, root);
@@ -203,6 +217,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             if (generation != _generation)
                 return;
             ConfigProblemCode = _config.Problem?.Code;
+            ConfigWasReset = configReset;
             Connections.Show(states);
             Tiers.Load();
             Commands.Show(root, commands.File, commands.Load);
@@ -280,8 +295,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string SceneWord => IsLoading ? "settings:loading"
         : Consent.IsOpen ? "settings:consent"
         : Subpage == SettingsSubpage.Models ? "settings:models"
-        : Subpage == SettingsSubpage.Commands ? (Commands.IsDamaged ? "settings:commands-damaged" : "settings:commands")
-        : ConfigDamaged ? "settings:damaged"
+        : Subpage == SettingsSubpage.Commands ? (Commands.ShowsNotice ? "settings:commands-damaged" : "settings:commands")
+        : ShowsConfigNotice ? "settings:damaged"
         : Connections.Add.IsOpen ? "settings:add-" + Connections.Add.Stage.ToString().ToLowerInvariant()
         : Connections.Rows.Count == 0 ? "settings:empty"
         : "settings";

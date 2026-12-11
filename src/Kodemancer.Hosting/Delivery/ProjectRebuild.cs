@@ -114,7 +114,8 @@ public static partial class ProjectRebuild
     /// spec.md, which stays DRAFT through approval, so without local state the Board would offer to approve it again); no
     /// branch is created for it.
     /// </summary>
-    private static Result<RebuiltFeature, DeliveryError> Feature(GitRepository main, DeliveryPaths paths, IntegrationRef branch, DateTimeOffset now)
+    private static Result<RebuiltFeature, DeliveryError> Feature(GitRepository main, DeliveryPaths paths, IntegrationRef branch, DateTimeOffset now,
+        string? baseBranch = null, string? replacing = null)
     {
         var spec = branch.SpecId;
         var plan = GitIntegrationRefs.FindFirstParent(main, branch.Tip, $"plan({spec}): ");
@@ -141,7 +142,7 @@ public static partial class ProjectRebuild
         var loaded = SpecFolder.Load(paths, spec);
         if (!loaded.TryGetValue(out var folder))
             return loaded.Error;
-        return SaveState(main, paths, spec, folder, planCommit, branch.Tip, branch.RefName, delivered, now);
+        return SaveState(main, paths, spec, folder, planCommit, branch.Tip, branch.RefName, delivered, now, baseBranch, replacing);
     }
 
     /// <summary>
@@ -149,10 +150,18 @@ public static partial class ProjectRebuild
     /// (<see cref="Reconciler.Plan"/>, DLV-001); <paramref name="delivered"/> saves it COMPLETED (round 2 F-06, round 3 F-07).
     /// </summary>
     private static Result<RebuiltFeature, DeliveryError> SaveState(GitRepository main, DeliveryPaths paths, string spec, SpecFolder folder, string planCommit,
-        string tipSha, string refName, bool delivered, DateTimeOffset now)
+        string tipSha, string refName, bool delivered, DateTimeOffset now, string? baseBranch = null, string? replacing = null)
     {
         var baseSha = GitBranches.FirstParent(main, planCommit).TryGetValue(out var parent) ? parent : null;
-        var tasks = folder.Tasks.Tasks.Select(t => new TaskState { TaskId = t.Id, ApprovalHash = folder.Hash(t.Id) }).ToList();
+        // Review F-03: the approval is the plan commit's, never the files on disk: a task file edited after approval (or added
+        // since: no hash) waits for approval as usual (DLV-005).
+        var specDir = $"{DeliveryPaths.FolderName}/specs/{spec}/";
+        var tasks = folder.Tasks.Tasks.Select(t => new TaskState
+        {
+            TaskId = t.Id,
+            ApprovalHash = ApprovedHash(main, ApprovingCommit(main, spec, planCommit, tipSha, specDir + "tasks/" + t.Id + ".md"),
+                specDir + "tasks/" + t.Id + ".md", folder.TaskFiles.First(f => f.FileName == t.Id + ".md").Content),
+        }).ToList();
         var view = new GitView(tipSha, folder.Tasks.Tasks.Select(t => new TaskGitView(t.Id,
             GitHistory.FindIntegrationCommit(main, refName, spec, t.Id).TryGetValue(out var c) ? c : null,
             GitRefs.Tip(main, "refs/heads/" + WorktreeLayout.TaskBranch(spec, t.Id)).TryGetValue(out var tip) ? tip : null,
@@ -166,13 +175,62 @@ public static partial class ProjectRebuild
             SpecId = spec,
             Status = delivered ? SpecStatus.Completed : SpecStatus.InProgress,
             Delivering = done > 0,
-            BaseBranch = null, // review F-05: not known in a clone; BaseHandoff says so (BaseUnknown) instead of guessing
+            // Review F-05: not known in a clone; BaseHandoff says so (BaseUnknown) instead of guessing. M3-36: a damaged state's
+            // own bytes can still name it (RepairDamaged), and only a branch that holds the approval point is kept.
+            BaseBranch = delivered || baseSha is null || baseBranch is null
+                || !GitRefs.Tip(main, "refs/heads/" + baseBranch).TryGetValue(out var baseTip) || baseTip is null
+                || GitBranches.IsAncestor(main, baseSha, baseTip) is not { IsSuccess: true, Value: true } ? null : baseBranch,
             BaseSha = baseSha,
-            Approval = new SpecApproval(now, "rebuilt from Git", AtomicFile.Hash(folder.SpecBytes)),
+            Approval = new SpecApproval(now, "rebuilt from Git", ApprovedHash(main, planCommit, specDir + "spec.md", folder.SpecBytes) ?? AtomicFile.Hash([])),
             Tasks = tasks,
         };
-        var saved = new StateStore(paths).Save(state, null);
+        // M3-36: a damaged file is replaced in one atomic write from the hash it was judged by (never deleted first).
+        var saved = new StateStore(paths).Save(state, replacing);
         return saved.IsSuccess ? new RebuiltFeature(spec, folder.Spec.Title, done, tasks.Count) { Delivered = delivered } : saved.Error;
+    }
+
+    /// <summary>
+    /// Review F-03: the hash approval holds for <paramref name="path"/>: its plan commit blob's, or null when the plan commit has no
+    /// such file. A checkout that differs from the blob only in line endings (Git's own conversion on another computer) is the
+    /// approved text, so its bytes' hash is kept (else every task of a clone would wait for approval again).
+    /// </summary>
+    private static string? ApprovedHash(GitRepository main, string? planCommit, string path, byte[] onDisk)
+    {
+        if (planCommit is null || !GitTreeReader.ReadFile(main, planCommit, path).TryGetValue(out var approved) || approved is null)
+            return null;
+        return SameText(approved, onDisk) ? AtomicFile.Hash(onDisk) : AtomicFile.Hash(approved);
+    }
+
+    /// <summary>
+    /// The commit whose approval covers <paramref name="path"/>: the plan commit when it holds the file, else the latest approved
+    /// fix round (<c>fix(&lt;spec&gt;): </c>, its tasks added by Plan the fix) on the first-parent line of <paramref name="tipSha"/>
+    /// that holds it; null (never approved: waits for approval) otherwise.
+    /// </summary>
+    private static string? ApprovingCommit(GitRepository main, string spec, string planCommit, string tipSha, string path)
+    {
+        if (GitTreeReader.ReadFile(main, planCommit, path) is { IsSuccess: true, Value: not null })
+            return planCommit;
+        for (var at = tipSha; at is not null && at != planCommit;)
+        {
+            if (!GitIntegrationRefs.FindFirstParent(main, at, $"fix({spec}): ").TryGetValue(out var fix) || fix is null)
+                return null;
+            if (GitTreeReader.ReadFile(main, fix, path) is { IsSuccess: true, Value: not null })
+                return fix;
+            at = GitBranches.FirstParent(main, fix).TryGetValue(out var parent) ? parent : null;
+        }
+        return null;
+    }
+
+    private static bool SameText(byte[] a, byte[] b) =>
+        a.AsSpan().SequenceEqual(b) || (b.Length >= a.Length && Lf(a).AsSpan().SequenceEqual(Lf(b)));
+
+    private static byte[] Lf(byte[] bytes)
+    {
+        var list = new List<byte>(bytes.Length);
+        for (var i = 0; i < bytes.Length; i++)
+            if (!(bytes[i] == (byte)'\r' && i + 1 < bytes.Length && bytes[i + 1] == (byte)'\n'))
+                list.Add(bytes[i]);
+        return [.. list];
     }
 
     /// <summary>How many of the plan commit's tasks have an integration commit on <paramref name="refName"/> (nothing written).</summary>

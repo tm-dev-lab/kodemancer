@@ -50,7 +50,7 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
                 Body = finding?.Description ?? string.Empty; // M3-35: the engine's own detail is behind Show details only
                 Primary = Offer(offered, "retry", NeedsYouText.TryAgainWithNote, note: true);
                 Secondary = Offer(offered, "revise_task", NeedsYouText.ChangeTheTask, note: false);
-                Third = Offer(offered, "retry_higher_tier", NeedsYouText.TryStronger, note: true);
+                // M3-36: no "stronger AI" choice: the app already tried once more, on a stronger model where one is configured.
                 Aside = NeedsYouText.EverythingKept;
                 NoteLabel = NeedsYouText.YourNote;
                 NoteHint = NeedsYouText.NewTryNote;
@@ -82,8 +82,9 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
             case WaitKind.WeakenedChecks:
                 Title = NeedsYouText.WeakenedChecks;
                 Body = NeedsYouText.NothingGoesToMain;
+                // M3-36: weakened checks are never accepted (no "Accept anyway"); only a wait saved by an earlier version shows
+                // here, and the next run redoes it by itself.
                 Primary = Offer(offered, "retry", NeedsYouText.SendBackWithNote, note: true);
-                Secondary = Offer(offered, "accept", NeedsYouText.AcceptAnyway, note: false);
                 NoteLabel = NeedsYouText.WhatShouldItDo;
                 break;
             case WaitKind.HostSetup:

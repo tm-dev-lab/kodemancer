@@ -86,9 +86,24 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task OpenPath_DamagedState_ShowsTheCardAndOpensItsFolder()
+    public async Task OpenPath_DamagedState_RebuiltFromGitOnOpen_CopyKept_M3_36()
     {
         using var repo = ShellStatusTests.Damaged();
+        var damaged = File.ReadAllText(repo.PathOf(".kodemancer/state/012.json"));
+        using var shell = _h.Shell();
+
+        await shell.OpenPathAsync(repo.Root);
+
+        Assert.NotEqual("board:error", shell.SceneState);
+        Assert.NotEqual(ChipKind.Error, shell.Chip.Kind);
+        var copy = Assert.Single(Directory.GetFiles(repo.PathOf(".kodemancer/state"), "012.json.damaged-*"));
+        Assert.Equal(damaged, File.ReadAllText(copy));
+    }
+
+    [Fact]
+    public async Task OpenPath_StateFromANewerApp_ShowsTheCardAndOpensItsFolder()
+    {
+        using var repo = ShellStatusTests.Newer();
         using var shell = _h.Shell();
 
         await shell.OpenPathAsync(repo.Root);

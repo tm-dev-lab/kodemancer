@@ -25,7 +25,8 @@ public static partial class ProjectRebuild
     }
 
     /// <summary>The feature saved completed from HEAD's history; null when HEAD holds no plan commit of it (a plain plan).</summary>
-    private static Result<RebuiltFeature?, DeliveryError> FromHistory(GitRepository main, DeliveryPaths paths, string spec, DateTimeOffset now)
+    private static Result<RebuiltFeature?, DeliveryError> FromHistory(GitRepository main, DeliveryPaths paths, string spec, DateTimeOffset now,
+        string? replacing = null)
     {
         if (!GitBranches.HeadRef(main).TryGetValue(out var headRef) || headRef is null || !GitTreeReader.Head(main).TryGetValue(out var headSha))
             return (RebuiltFeature?)null; // detached or unborn: no branch to read the delivery from
@@ -42,7 +43,7 @@ public static partial class ProjectRebuild
         if (folder.Tasks.Tasks.Count == 0 || missing.Count > 0)
             return new DeliveryError(RebuildCodes.PartlyIntegrated,
                 $"`{spec}`: {headRef} holds its plan commit {planCommit[..8]} but no integration commit of {(missing.Count == 0 ? "any task" : string.Join(", ", missing))}");
-        var saved = SaveState(main, paths, spec, folder, planCommit, headSha, headRef, delivered: true, now);
+        var saved = SaveState(main, paths, spec, folder, planCommit, headSha, headRef, delivered: true, now, replacing: replacing);
         return saved.TryGetValue(out var feature) ? feature : saved.Error;
     }
 }

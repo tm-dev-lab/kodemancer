@@ -92,7 +92,14 @@ public sealed class HostedIntake(HostContext host, string? configPath = null, Fu
         }
     }
 
-    public Task<RebuildReport> RebuildAsync(string root, DateTimeOffset now) => IntakeRebuild.RunAsync(root, now);
+    /// <summary>M3-36: on every open, damaged settings files are set aside and reset first (Settings says so), then M3-23's rebuild.</summary>
+    public async Task<RebuildReport> RebuildAsync(string root, DateTimeOffset now)
+    {
+        // Review (Windows CI hang): the repair never stops the project opening. It runs off the UI thread, starts no
+        // process (files only), and anything it throws is traced and skipped: the rebuild and the Board still come.
+        await Task.Run(() => IntakeRebuild.Guard("settings repair", () => SettingsRepair.Repair(host, configPath, root, now))).ConfigureAwait(false);
+        return await IntakeRebuild.RunAsync(root, now).ConfigureAwait(false);
+    }
 
     public IPolicyStore Commands(string root) => ProjectPolicy.StoreFor(host, root);
 
@@ -161,16 +168,39 @@ public sealed class ScriptedIntake(string script) : IIntake
 }
 
 /// <summary>
-/// M3-23 edge A, as both intakes run it on every open: a folder that cannot be read or written becomes a coded problem on the
+/// M3-23 edge A, as both intakes run it on every open (M3-36: then damaged state files, rebuilt from Git the same way, without
+/// the card): a folder that cannot be read or written becomes a coded problem on the
 /// rebuilt card, never an exception that stops the project opening.
 /// </summary>
 public static class IntakeRebuild
 {
+    /// <summary>M3-36: a repair on open that fails is traced and skipped (default result), never thrown into the open path.</summary>
+    public static T? Guard<T>(string what, Func<T> repair)
+    {
+        ArgumentNullException.ThrowIfNull(repair);
+        try
+        {
+            return repair();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            System.Diagnostics.Trace.TraceWarning($"{what} skipped: {ex.GetType().Name} {ex.Message}");
+            return default;
+        }
+    }
+
     public static Task<RebuildReport> RunAsync(string root, DateTimeOffset now) => Task.Run(() =>
     {
         try
         {
-            return ProjectRebuild.Needed(root) ? ProjectRebuild.Run(root, now) : RebuildReport.None;
+            var cloned = ProjectRebuild.Needed(root) ? ProjectRebuild.Run(root, now) : RebuildReport.None;
+            // M3-36: a damaged state file is rebuilt from Git too. Not the clone's card ("set up on another computer" would be
+            // untrue): the feature simply shows again on the Board; what Git cannot rebuild stays as the Board shows it today.
+            // In-process Git only (no git process, no prompt); guarded so the clone's report is returned whatever happens here.
+            var repaired = Guard("state repair", () => ProjectRebuild.RepairDamaged(root, now));
+            foreach (var problem in repaired?.Problems ?? [])
+                System.Diagnostics.Trace.TraceWarning($"damaged state not rebuilt: {problem.Code} {problem.Detail}");
+            return cloned;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

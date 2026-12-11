@@ -117,9 +117,9 @@ public sealed class BoardLiveTests : IDisposable
     }
 
     [Fact]
-    public async Task Open_DamagedState_KeepsTheListsAndLeavesTheLaneOut()
+    public async Task Open_UnreadableState_KeepsTheListsAndLeavesTheLaneOut()
     {
-        using var repo = ShellStatusTests.Damaged();
+        using var repo = ShellStatusTests.Newer(); // M3-36: a damaged one is rebuilt on open; a newer app's file is not
         using var shell = await OpenLive(repo);
 
         Assert.Equal("board:error", shell.SceneState);

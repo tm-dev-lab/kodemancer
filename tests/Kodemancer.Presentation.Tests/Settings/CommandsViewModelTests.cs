@@ -112,7 +112,7 @@ public sealed class CommandsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task DamagedFile_ShownNeverWrittenOver()
+    public async Task DamagedFile_CopiedAsideAndStartedAgain_LineUntilAdded_M3_36()
     {
         var file = ProjectPolicy.FileFor(_h.Host, _h.Repo)!;
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
@@ -120,13 +120,20 @@ public sealed class CommandsViewModelTests : IDisposable
 
         var vm = await _h.OpenAsync();
         vm.OpenCommandsCommand.Execute(null);
-        vm.Commands.Entry = "npm test";
 
-        Assert.True(vm.Commands.IsDamaged);
-        Assert.False(vm.Commands.AddCommand.CanExecute(null));
+        Assert.False(vm.Commands.IsDamaged);
+        Assert.True(vm.Commands.ShowsNotice);
+        Assert.Equal((CommandsText.ResetTitle, CommandsText.ResetBody), (vm.Commands.NoticeTitle, vm.Commands.NoticeBody));
         Assert.Equal("settings:commands-damaged", vm.SceneWord);
         vm.OpenCommandsFolderCommand.Execute(null);
         Assert.Equal(Path.GetDirectoryName(file), _h.Launcher.Opened.Single());
-        Assert.Equal("{ broken", File.ReadAllText(file));
+        var copy = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(file)!, Path.GetFileName(file) + SettingsRepair.CopyMarker + "*"));
+        Assert.Equal("{ broken", File.ReadAllText(copy));
+        File.SetLastWriteTimeUtc(copy, DateTime.UtcNow.AddMinutes(-1)); // clear of the file system's clock resolution
+
+        vm.Commands.Entry = "npm test";
+        vm.Commands.AddCommand.Execute(null);
+
+        Assert.False(vm.Commands.ShowsNotice);
     }
 }

@@ -74,7 +74,12 @@ public sealed partial class DeliveryRunner
                     ?? await RunTasksAsync(state, order, tasks.ToDictionary(t => t.Task.Id, StringComparer.Ordinal), warnings, ct).ConfigureAwait(false);
                 report = report with { Warnings = warnings };
                 if (report.End == RunEnd.Completed && _parts.Options.FinalVerification && spec is { GlobalCriteria.Count: > 0 })
+                {
+                    // M3-36: the person's branch moved on: brought into the feature first, so the check runs on what will land.
+                    if (!autoConfirmed && BaseCatchUp.Run(_parts, state) is { } caughtUp)
+                        report = report with { Warnings = warnings = [.. report.Warnings, caughtUp] };
                     report = await new FinalVerification(_parts, state, spec, tasks, order, ct).RunAsync(report).ConfigureAwait(false);
+                }
                 if (autoConfirmed || report.Code != RunnerCodes.FinalFixProposed || _parts.Options.Mode == AutonomyMode.Supervised)
                     break;
                 warnings = [.. report.Warnings];

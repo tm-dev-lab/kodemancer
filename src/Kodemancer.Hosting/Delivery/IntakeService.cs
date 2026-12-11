@@ -101,6 +101,9 @@ public static class IntakeService
         string root;
         using (main)
             root = main.WorkingDirectory ?? main.OpenedPath;
+        // M3-36 review F-01: a limit lost with a damaged settings file is never read as "no limit".
+        if (ProjectSettingsStore.LostLimits(host, root) is { } lost)
+            return lost;
         var loaded = ConfigFile.Load(host, call.ConfigPath, root);
         if (!loaded.TryGetValue(out var file))
             return HostingError.Of(loaded.Error);

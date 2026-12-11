@@ -403,7 +403,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   "your usual Git tool"; (d) fewer first-layer choices: a command request shows Allow / Don't allow ("Always" in
   details); the intake result is one confirmation; host setup states the need in plain words with the commands
   folded. Tier complex. Deps M3-34.
-- [ ] **M3-36** The app resolves it itself (owner, 2026-12-11; Core + Hosting + Presentation, Linux + Win CI): work
+- [x] **M3-36** The app resolves it itself (owner, 2026-12-11; Core + Hosting + Presentation, Linux + Win CI): work
   that weakens checks is always rejected and redone (Guided too; "Accept anyway" goes); a stuck task and a plan with
   problems get one automatic retry (and a stronger model where configured) before the person is asked; the final
   check that could not run retries by itself; a moved or diverged base is re-integrated locally and checked again
@@ -1963,6 +1963,32 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   `git config` lines in the create-repository dialog (Save writes, then creates) and in the Autonomous dialog (Save only).
   The CLI printed no Git command and is unchanged (DLV-084's fallback). Linux tests: Core, Hosting, Presentation; Windows
   scenes added (form dark/light, email error, saved), not run here.
+- 2026-12-11: M3-36 implemented on its worktree branch (not ticked). Core: work that weakens checks is rejected and redone
+  in Guided as in Autonomous (`TaskRun.RejectWeakened`, WC finding); an old NeedsYou WeakenedChecks wait is reopened as a
+  rejection on the next run, and "accept" is no longer offered for it. A task blocked on quality gets one automatic retry
+  (`TaskState.AutoRetried`, saved before the retry, crash point `after_auto_retry_marked`) on the first higher tier whose
+  model differs (`TierFloor`), with its open findings; Autonomous rewrites the task first (M3-24), Guided keeps the
+  approved task. The retry honours the spending limit (a reached limit parks on Budget with the Blocked resume status); a
+  person's retry clears the marker; Supervised keeps today's behaviour. The planner gets a second correction round in the
+  same budget (`PlannerSession.Corrections = 2`). A final check that could not run tries once more in the same run
+  (`final_verification_retried`), not after a cancel, a reached limit or a cause a retry cannot change; then M3-33's held
+  "not checked" applies. A project that moved on is brought into `kodemancer/<spec>` before the final check
+  (`BaseCatchUp`, `GitMerge`: a merge commit in the object database, first parent the feature, second the project;
+  nothing pushed, the person's branch never touched until the passing check fast-forwards it): only when the final check
+  runs and its verdict is none, passed or could-not-run; a passed verdict is re-armed to could-not-run before the ref
+  moves (crash points `before_base_brought_in` / `after_base_brought_in`); never when the project's history was
+  rewritten, the merge conflicts, or the project changed a file the feature changed (`base_same_file`, left for M3-39).
+  Check again on `base_moved` / `not_fast_forward` decides the hand-off again, and if the project is still ahead and the
+  feature has a final check, runs the feature again (as for `held_not_checked`). A delivered feature is never caught up. Hosting: a damaged
+  feature state (not JSON, or JSON the store refuses; not a newer version, not an IO error) is copied aside and rebuilt
+  from Git under its run lock (`ProjectRebuild.RepairDamaged`, on every project open, without the clone card): from the
+  integration branch, else from HEAD's history; partly integrated on HEAD makes `kodemancer/<spec>` at HEAD so the rest
+  runs; the rebuilt state replaces the damaged file in one atomic write (never deleted first); the base branch is kept only
+  when the damaged bytes still name a branch that holds the approval point; with nothing in Git the file is left as it was. Damaged settings files (AI services, spending limits, command lists) are copied aside (`<file>.damaged-<time>`)
+  and reset (`SettingsRepair`, on Settings open and project open); the existing damaged banners say so in plain words
+  until the file is saved again. Presentation: the Stuck panel no longer offers the stronger-model try (the app already
+  made it); no "Accept anyway"; CheckoutDirty, BaseUnknown, held and failed-hand-off words without Git terms; engine
+  reasons (LTP ids, PATH) only behind Show details (test).
 
 - 2026-12-11 (M3-40, not ticked): steady tests on Windows CI. Root causes read from the CI logs (jobs 149936506062,
   149949995418, 149962039869, 149967673028, 149986531294 and earlier saved runs): (1) CheckEvaluator: every failure was
@@ -1980,9 +2006,65 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 
 ## Decision Log
 
+- 2026-12-11 — **M3-36 Done** (gate at 78c188c, review approved after 2 rounds; ci/M3-36b green on both OSes incl. the Intake_Large scene that hung once in ci/M3-36 — root cause not found, repairs on open now guarded and off the UI thread). Owner decisions taken by the orchestrator (TO CONFIRM WITH THE OWNER): a damaged spending-limits file keeps every limit that still reads; a limit that cannot be recovered stops every model call with a plain line until it is set again; a damaged command list keeps the patterns that still read and never turns Full auto on until the lists are changed. Follow-ups: clear the commands `reset_after_damage` marker only from the Settings editor, not from "Always allow" during a run; a stuck task's "Plan the fix / Leave it" panel needs engine support and a mockup; check the PolicyCommandGate rebuilt-settings notice shows only behind Show details; `Partly()` reads the machine's global Git config in StateRepairTests (same follow-up as M3-38); Check again on a skipped catch-up starts a run that ends at the same stop (M3-39 replaces the same-file case).
+
 - 2026-12-11 — **M3-40 Done** (gate at eac2ffe, review approved first round; ci/M3-40 and ci/M3-40b both green on both OSes). Follow-ups: WindowsCommandRunner memory test only instrumented (stage markers) — read them on the next failure; CheckEvaluator's Process.Kill(entireProcessTree) can miss a child started during the kill (the app's runner uses a Job Object); the Scenes re-capture would hide a first frame blank for up to 15 s.
 
 - 2026-12-11 — **M3-38 Done** (gate at 07d0f77 after merging M3-35 and M3-33; review approved after 4 rounds plus a merge check; ci/M3-38h green on both OSes). Follow-ups: hosted test runs still sign via LibGit2Sharp GitIdentity.Resolve, which reads the machine's global config (point its global search path at a temp folder for test assemblies); FinishDeps.HostedCheck still reads identity through the system git (give it the shell's runner before a shell-level Check again test is added); git-program vs LibGit2Sharp read mismatch in unusual setups (consider a warning when UsesFallback); one shared overlay slot for all dialogs; codes on the Delivery LeftAsIs card shown without Show details (M3-13/M3-35).
+
+- 2026-12-11 (M3-36): the six questions, as built. Removed from the person: Accept anyway on weakened checks (in every
+  mode, Supervised included: accepted in review as groundwork for M3-37, which removes Supervised); the stronger-model choice on a stuck task (the app tries it once alone); a plan
+  with problems after one correction (one more round alone); a final check that could not run once; a project that moved
+  on (brought in and checked again); a damaged feature state that Git can rebuild; damaged settings files. Still asked:
+  (1) the plan; (2) something risky in Guided (unchanged); (3) could not finish: a task still stuck after the retry
+  (the Stuck panel: try again with a note / change the task), a final check still not run (Check again), a goal not met
+  (Plan the fix); (4) the same file changed by both sides (`base_same_file`, kept as today's base_moved hand-off until
+  M3-39); (5) needs you outside the app (host setup, AI service refused; the Git name form is M3-38's); (6) the spending
+  limit, only when one is set. Also still a stop: base_unknown (see below), files in the way, the project checked out
+  elsewhere, uncommitted changes in the folder (M3-39 turns it into one question).
+- 2026-12-11 (M3-36, review F-01..F-03, coordinator's decisions): (F-01) a damaged spending-limits file is copied aside and
+  rebuilt from every limit that still reads (a positive number or null after its key); when a limit cannot be read back the
+  rebuilt file marks each limit that could not be read back (`task_limit_lost`, `feature_limit_lost`), and every model
+  call of the project (delivery, plan, Plan the fix, project reading) is refused with `settings_limits_lost` until each
+  lost limit is saved in Settings: "Your spending limits file was damaged. Set your limits again in Settings to go on."
+  (code behind Show details), and Settings shows its line. Saving that limit, "No limit" again included, clears its mark;
+  a mode change or the other limit does not. (F-02) a damaged command-lists file is rebuilt with the allowed and denied patterns
+  that still read and the marker `reset_after_damage`: while it is there the store reports a warning, so Full auto is off
+  in every mode (Autonomous's override included) and a denied pattern stays denied; changing a list clears it. (F-03) a
+  rebuilt feature's approval hashes are the approving commit's blobs, not the files on disk (repair and clone alike): the
+  plan commit, or for a task added by Plan the fix the latest `fix(<spec>): ` commit holding it; a task file edited after
+  approval waits for approval (DLV-005), and one no approval commit holds has no hash (waits too, fail closed). TO CONFIRM:
+  a checkout that differs from the blob only in line endings (Git's conversion on another computer) keeps its own hash. A salvaged base branch never names a `kodemancer/` branch. The catch-up's line no longer promises to bring
+  work in (it may be skipped). Windows CI hang in `Scenes.Intake_Large` (ci/M3-36 at b897637): for that project (no
+  `.kodemancer` folder, small settings files) the repair on open returns at once and starts no process (LibGit2Sharp in
+  process, files only, a process probe for the run lock); no deadlock was found in the code, and it was not reproduced on
+  Linux. The scene's own waits are bounded (launch 60 s, scene word 30 s), so an app that stalled on open would fail an
+  assert, not go silent: the 5 minutes of silence point at code in the test process (the in-process stage and commit of
+  about 15,000 files, or a UI Automation walk while the app's UI thread is busy); the hang dump's stack decides. The
+  repairs on open are now guarded (traced and skipped, never thrown into the open path) and run off the UI thread. Needs a
+  new CI run (main's M3-40 steadiness fixes are now merged in).
+  Also TO CONFIRM: (a) "Plan the fix / Try again with a note / Leave it" for a stuck task
+  is not built: the engine has no task-level Plan the fix or Leave it, and the Stuck panel kept its two answers (try again
+  with a note, change the task); a new panel needs a mockup. (b) Command lists rebuilt from the damaged file keep what reads;
+  the AI asks before any other command until the person changes a list. (c) base_unknown ("Kodemancer does not know
+  where to add it") still needs the person. A repaired feature state keeps the base branch its damaged bytes still name,
+  only when that branch exists and holds the approval point: this reads the person's own damaged file, which M3-23's
+  F-05 ("never guessed") did not consider. (d) The plan's automatic retry does not pick a stronger model: the planner already runs on the Deep tier. (e) In
+  Guided the retry keeps the approved task (no rewrite) and records no "Decided alone" chip; Autonomous does both.
+  (f) `RunnerOptions.AutoRetry` (on in every host) exists so the M2 block-mechanics tests keep their meaning. (g) The
+  held and hand-off wording changed inside the approved panels without a new mockup. (h) A repaired feature state shows
+  no card (the clone card would say "set up on another computer"); the feature simply shows again. The Board's
+  "can't read" card stays for what is not repaired (a newer app's state, a file that cannot be read, a feature Git holds
+  nothing of); its Windows scene `board/state-damaged` now opens the `invoicer-newer` layer (the truncated
+  `invoicer-damaged` state is rebuilt on open), so its picture names a newer app's file.
+- 2026-12-11 (M3-36): the catch-up merges, never rebases, so nothing of the person's is rewritten and the hand-off stays
+  a fast-forward. It runs before the final check, not at the hand-off, so the check proves the work as it will land; with
+  the final check off or no global criteria nothing would check the merge, so the hand-off stays as before.
+  Check again on base_moved / not_fast_forward first decides the hand-off again (as before); only if the project is still
+  ahead and the feature has a final check does it start the run that brings the work in. Known gap: where the catch-up is
+  skipped (the same file changed on both sides, the project's history rewritten or its branch recreated), Check again
+  keeps starting a run that ends at the same stop; no model is called (the earlier verdict stands), and M3-39's question
+  replaces the same-file case. A delivered feature, or a project that already holds the feature, is never caught up again.
 
 - 2026-12-11 — **M3-33 Done** (gate at 90231e9 after merging M3-35; review approved after 2 rounds plus a merge check; ci/M3-33c and ci/M3-33d green on both OSes, one known CheckEvaluator flake rerun). Follow-ups: no test for `fix_spend_unknown`; a hand-placed task file with no task state is now removed at the next fix approval without being named — name removed files in the round; `CodeOpen` not reset on a new message; `NeedsYouText.Held/HeldBody(branch)` still name the branch (unreachable today) — remove; frame-3 elapsed time and the "fix still failed" / Check again row have no mockup (TO CONFIRM WITH THE OWNER at the full test); CLI `HeldLine` still prints a Git command.
 

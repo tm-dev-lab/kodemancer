@@ -123,17 +123,17 @@
                 <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" Text="{x:Bind settings:SettingsText.CheckingKeys}" />
             </StackPanel>
 
-            <!-- The AI services file is damaged: shown with its code; never written over. -->
-            <Border Background="{ThemeResource KmErrorSubtleBrush}" CornerRadius="6" Padding="14,12,14,12" Visibility="{x:Bind local:Ui.Show(ViewModel.ConfigDamaged), Mode=OneWay}">
+            <!-- The AI services file is damaged: shown with its code; never written over. M3-36: or it was set aside and reset. -->
+            <Border Background="{ThemeResource KmErrorSubtleBrush}" CornerRadius="6" Padding="14,12,14,12" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowsConfigNotice), Mode=OneWay}">
                 <StackPanel Spacing="6">
-                    <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" Text="{x:Bind settings:SettingsText.ConfigDamagedTitle}" />
-                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind settings:SettingsText.ConfigDamagedBody}" />
+                    <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" Text="{x:Bind ViewModel.ConfigNoticeTitle, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.ConfigNoticeBody, Mode=OneWay}" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind settings:SettingsText.OpenTheFile}" Command="{x:Bind ViewModel.OpenConfigFolderCommand}"
                                 AutomationProperties.Name="{x:Bind settings:SettingsText.OpenTheFile}" />
                     </StackPanel>
                     <!-- M3-35: the code behind Show details. -->
-                    <Expander Header="{x:Bind settings:SettingsText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    <Expander Visibility="{x:Bind local:Ui.Show(ViewModel.ConfigDamaged), Mode=OneWay}" Header="{x:Bind settings:SettingsText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                               AutomationProperties.Name="{x:Bind settings:SettingsText.ShowDetails}">
                         <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Text(ViewModel.ConfigProblemCode), Mode=OneWay}" />
                     </Expander>

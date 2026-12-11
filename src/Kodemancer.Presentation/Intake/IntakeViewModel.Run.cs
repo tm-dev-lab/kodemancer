@@ -130,6 +130,7 @@ public sealed partial class IntakeViewModel
             IntakeEnd.LimitReached => (IntakeText.LimitTitle, IntakeText.LimitBody),
             // M3-35: it ended without the summary (its steps ran out); a project with parts can be read one part at a time.
             IntakeEnd.Failed when result.Code == IntakeCodes.ProfileNotWritten && _offer is { Parts.Count: > 0 } => (IntakeText.FailedTitle, IntakeText.OutOfStepsBody),
+            IntakeEnd.Failed when result.Code == Hosting.ProjectSettingsStore.LimitsLostCode => (IntakeText.FailedTitle, Shell.RunText.LimitsLost), // M3-36 F-01
             _ => (IntakeText.FailedTitle, IntakeText.FailedBody),
         };
         var unpriced = result.Unpriced || _offer is { Priced: false, Model: not null };

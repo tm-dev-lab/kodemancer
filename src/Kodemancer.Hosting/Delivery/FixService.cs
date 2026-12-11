@@ -32,6 +32,8 @@ public static class FixService
         using (main)
         {
             var root = main.WorkingDirectory ?? main.OpenedPath;
+            if (ProjectSettingsStore.LostLimits(host, root) is { } lost) // M3-36 review F-01
+                return lost;
             var loaded = ConfigFile.Load(host, configPath, root);
             if (!loaded.TryGetValue(out var file))
                 return HostingError.Of(loaded.Error);

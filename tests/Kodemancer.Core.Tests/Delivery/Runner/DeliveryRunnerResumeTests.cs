@@ -80,11 +80,12 @@ public sealed class DeliveryRunnerResumeTests : IDisposable
     {
         _fx.ProofFake.Script.Enqueue(ProofStatus.Failed);
         _fx.ProofFake.Script.Enqueue(ProofStatus.Failed);
-        await Run();
+        var manual = new RunnerOptions { AutoRetry = false }; // M3-36: the M2 block itself
+        await Run(manual);
         _fx.ProofFake.Script.Enqueue(ProofStatus.Failed);
 
         Assert.True(_fx.Runner().Unblock(RunnerFixture.Spec, T1, "retry", null).IsSuccess);
-        var report = await Run();
+        var report = await Run(manual);
 
         // DLV-036: the signature survives the human's choice, so one repeat returns to the human.
         Assert.Equal(ProofCodes.TestsFailed, report.Code);
@@ -107,22 +108,26 @@ public sealed class DeliveryRunnerResumeTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_WeakenedChecksKilledAfterTheReview_StillWaitsInGuided()
+    public async Task Run_WeakenedChecksKilledAfterTheReview_RejectedAndRedoneInGuided()
     {
         _fx.Reviewer.Script.Enqueue(FakeReviewer.ApproveWeakened);
         var options = new RunnerOptions { CrashPoint = CrashOnceAt(RunnerCrashPoints.AfterReviewPersisted) };
         await Assert.ThrowsAsync<InvalidOperationException>(() => Run(options));
 
+        // M3-36: the rejection and its finding were one write; nothing weakened is integrated and no one is asked.
+        var t = _fx.TaskState("T1");
+        Assert.Equal(DeliveryTaskStatus.ChangesRequested, t.Status);
+        Assert.Equal("WC-1", Assert.Single(t.Findings, f => f.Status == FindingStatus.Open).Id);
+        Assert.Empty(t.NeedsYou);
+        Assert.Empty(t.DecidedAlone); // Guided: the finding is the record, no "decided alone" chip
+        Assert.Null(_fx.IntegrationCommit("T1"));
+
         var report = await Run(options);
 
-        // F-01: the approval and the escalation were one write; Guided never integrates it unseen (BLUEPRINT §4.1).
-        Assert.Equal(RunEnd.NeedsYou, report.End);
-        Assert.Null(_fx.IntegrationCommit("T1"));
-        Assert.Equal(NeedsYouKind.WeakenedChecks, Assert.Single(_fx.TaskState("T1").NeedsYou).Kind);
-        Assert.True(_fx.Runner().Unblock(RunnerFixture.Spec, T1, "accept", null).IsSuccess);
-        Assert.Equal(RunEnd.Completed, (await Run(options)).End);
-        Assert.NotNull(_fx.IntegrationCommit("T1"));
-        Assert.Single(_fx.Reviewer.Calls);
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.Equal(2, _fx.Executor.Calls.Count);
+        Assert.Equal("WC-1", Assert.Single(_fx.Executor.Calls[1].Request.Brief.OpenFindings).Id);
+        Assert.NotEqual(_fx.Reviewer.Calls[0].Evidence.TestedSha, _fx.TaskState("T1").ReviewedSha);
     }
 
     [Fact]

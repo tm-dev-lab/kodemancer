@@ -111,7 +111,10 @@ public sealed class FakeExecutor : ITaskExecutor
 
     public List<(ExecutorRequest Request, TaskTier Tier)> Calls { get; } = [];
 
-    public string ModelFor(TaskTier tier) => "model-" + tier.ToString().ToLowerInvariant();
+    /// <summary>The model each tier binds to; by default a different one per tier (M3-36 tests bind two tiers to one model).</summary>
+    public Func<TaskTier, string> Models { get; set; } = tier => "model-" + tier.ToString().ToLowerInvariant();
+
+    public string ModelFor(TaskTier tier) => Models(tier);
 
     public Task<ExecutorOutcome> RunAsync(ExecutorRequest request, TaskTier tier, CancellationToken ct)
     {

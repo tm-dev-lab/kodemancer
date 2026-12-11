@@ -15,6 +15,10 @@ public sealed class ShellStatusTests
     public static FixtureRepo Damaged() => FixtureRepo.Build(
         FixtureRepo.SourcePath("tests/fixtures/app/invoicer"), FixtureRepo.SourcePath("tests/fixtures/app/invoicer-damaged"));
 
+    /// <summary>M3-36: a state a newer Kodemancer wrote (not damage, never repaired): the Board still says it can't read it.</summary>
+    public static FixtureRepo Newer() => FixtureRepo.Build(
+        FixtureRepo.SourcePath("tests/fixtures/app/invoicer"), FixtureRepo.SourcePath("tests/fixtures/app/invoicer-newer"));
+
     [Fact]
     public void Chip_NoProject_IsHidden() => Assert.Equal(ChipKind.Hidden, TitleChip.For(null).Kind);
 

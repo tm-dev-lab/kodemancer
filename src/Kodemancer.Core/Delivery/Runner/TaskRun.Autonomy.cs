@@ -19,60 +19,11 @@ internal sealed partial class TaskRun
 {
     private bool Autonomous => _o.Mode == AutonomyMode.Autonomous;
 
-    private bool _rewriteTried;
-
     /// <summary>
     /// Review F-01: the planner's rewrite while it still applies: made from the approval the task still has and the file still
     /// matches. Re-approving an edited task (Hosting clears it too) or a human reopen (<see cref="Runner.Unblock"/>) ends it.
     /// </summary>
     private TaskRewrite? ActiveRewrite => Task.Rewrite is { } r && r.AppliesTo(Task.ApprovalHash, input.FileHash) ? r : null;
-
-    /// <summary>
-    /// (3) BLOCKED on quality in Autonomous mode, no rewrite in force, the task file still the approved one (the DLV-005 check is
-    /// skipped for a BLOCKED task, F-01), a rewriter wired and not yet tried in this run.
-    /// </summary>
-    private bool CanRewrite =>
-        Autonomous && !_rewriteTried && _o.Rewriter is not null && ActiveRewrite is null
-        && string.Equals(Task.ApprovalHash, input.FileHash, StringComparison.OrdinalIgnoreCase)
-        && Task is { Status: DTS.Blocked, Block.Class: BlockClass.Quality };
-
-    /// <summary>
-    /// (3) A stuck task (a Quality block: the last rejection, the same failure twice, stalled reviews or sessions) is rewritten
-    /// once by the planner with the findings and gets exactly one more attempt. An environmental block, a second block after
-    /// the rewrite, a rewrite that fails or no rewriter: the task stays BLOCKED and the run parks the feature (7).
-    /// </summary>
-    private async Task<RunReport?> BlockedAsync()
-    {
-        var t = Task;
-        var block = t.Block;
-        if (!CanRewrite || block is null || _o.Rewriter is not { } rewriter)
-            return Report(RunEnd.Blocked, block?.Code ?? "blocked", block?.Detail ?? "");
-        _rewriteTried = true; // once per run: a refused or failed rewrite parks; the next run (after the human) may try again
-        var request = new RewriteRequest(parts.Main.WorkingDirectory!, state.SpecId, input.Task, t.Findings, block, t.LastFailureTail) { SpendAppended = Spent };
-        var rewritten = await rewriter.RewriteAsync(request, ct).ConfigureAwait(false);
-        var checkedRewrite = rewritten.TryGetValue(out var rewrite) ? rewrite.Check(input.Task) : rewritten.Error;
-        if (checkedRewrite is { } refused)
-        {
-            warnings.Add(new DeliveryWarning(refused.Code, $"{input.Task.Id} was not rewritten: {refused.Detail}"));
-            return Report(RunEnd.Blocked, block.Code, block.Detail);
-        }
-        var decision = AloneDecision.Of(DecisionKind.TaskRewritten, block.Code, _o.Clock(),
-            [$"objective: {rewrite!.Objective}", .. rewrite.Criteria.Skip(input.Task.Criteria.Count).Select(c => "added criterion: " + c),
-                .. rewrite.Scope.Except(input.Task.Scope, StringComparer.Ordinal).Select(s => "scope added: " + s),
-                $"tier: {TaskDocument.TierCode(rewrite.Tier)}"]);
-        // DLV-075 like a reopen (branch, findings and history kept), but only one more rejection is allowed (DLV-070).
-        var reopened = Runner.Unblock.Apply(t, input.Task.Tier, "retry", null);
-        if (!reopened.TryGetValue(out var next))
-            return Report(RunEnd.Blocked, block.Code, block.Detail);
-        next = next with
-        {
-            Rewrite = rewrite with { FromHash = t.ApprovalHash }, // F-01: bound to the approval it was made from
-            Attempts = Math.Max(0, _o.MaxAttempts - 1),
-            TierFloor = Runner.Unblock.LastTier(t, input.Task.Tier),
-            DecidedAlone = [.. t.DecidedAlone, decision],
-        };
-        return Save(next); // null: the loop goes on with the new attempt
-    }
 
     /// <summary>
     /// Review F-02: a command denied alone inside the session is saved at once (the broker calls this one at a time). The
@@ -119,23 +70,10 @@ internal sealed partial class TaskRun
         return Save(after with { Interruptions = after.Interruptions + 1, Note = note, DecidedAlone = [.. after.DecidedAlone, decision] });
     }
 
-    /// <summary>
-    /// (5) Weakened checks become an automatic rejection with a finding the next review must close, so nothing weakened is
-    /// ever integrated. (2) Otherwise the approval accepts the files outside the scope, listed in the same write.
-    /// </summary>
+    /// <summary>(2) The approval accepts the files outside the scope, listed in the same write (weakened checks never get here, M3-36).</summary>
     private RunReport? ApproveAlone(TaskState t, ReviewOutcome outcome, TaskState approved)
     {
         var now = _o.Clock();
-        if (outcome.EscalateWeakenedChecks)
-        {
-            var id = NextId(outcome.UpdatedFindings, "WC-");
-            var finding = new Finding(id, FindingSeverity.High, "existing tests and checks",
-                "The reviewer says the work removes or weakens existing tests or checks; in Autonomous mode this is rejected automatically.",
-                "Every existing test and check kept at least as strict as before.",
-                "Redo the work without removing or weakening any test or check; make the code meet them instead.", FindingStatus.Open);
-            var decision = AloneDecision.Of(DecisionKind.WeakenedChecksRejected, AutonomyCodes.WeakenedChecks, now, [id]);
-            return Reject(t, outcome with { UpdatedFindings = [.. outcome.UpdatedFindings, finding] }, decision);
-        }
         var outside = OutsideScope(t);
         if (outside.Count > 0)
             approved = approved with { DecidedAlone = [.. approved.DecidedAlone, AloneDecision.Of(DecisionKind.ScopeAccepted, AutonomyCodes.ReviewerApproved, now, outside)] };

@@ -92,6 +92,14 @@ public static class SettingsText
     public const string ConfigDamagedBody = "Kodemancer could not read it, so nothing is saved over it. Fix the file or move it away, then open Settings again.";
     public const string OpenTheFile = "Open the file";
 
+    // M3-36: a damaged file is set aside and started again; this line stays until the file is saved again.
+    public const string ConfigResetTitle = "Your AI services file was damaged";
+    public const string ConfigResetBody = "Kodemancer kept a copy of it in the same folder and started again with no AI service. Add your AI service again to plan and build.";
+
+    public static string ConfigNoticeTitle(bool reset) => reset ? ConfigResetTitle : ConfigDamagedTitle;
+
+    public static string ConfigNoticeBody(bool reset) => reset ? ConfigResetBody : ConfigDamagedBody;
+
     // Add an AI service (gap2/SettingsConnection).
     public const string Cancel = "Cancel";
     public const string WhichService = "1 · Which service?";
@@ -185,6 +193,12 @@ public static class SettingsText
     public const string ChangedElsewhere = "These settings were changed in another window, so nothing was saved. Open Settings again to see them.";
     public const string LimitsDamagedTitle = "This project's settings file is damaged";
     public const string LimitsDamagedBody = "Until it is fixed, nothing is saved over it and the limits in it are not used.";
+    public const string LimitsResetTitle = "This project's settings file was damaged";
+    public const string LimitsResetBody = "Kodemancer kept a copy of it in the same folder and kept the limits it could still read. Some could not be read, so nothing is built until you set your limits again here.";
+
+    public static string LimitsNoticeTitle(bool reset) => reset ? LimitsResetTitle : LimitsDamagedTitle;
+
+    public static string LimitsNoticeBody(bool reset) => reset ? LimitsResetBody : LimitsDamagedBody;
 
     public const string LimitsNeedProject = "Limits are kept per project. Open a project to set them.";
 

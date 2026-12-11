@@ -252,6 +252,7 @@ public static class ConversationText
         (_, PlannerCodes.PlannerUnavailable) => (NoServiceReadyTitle, NoServiceReadyBody),
         (_, PlannerCodes.PlannerStopped) => (ServiceStoppedTitle, ServiceStoppedBody),
         (_, PlanService.NoCommits) => (NoCommitsTitle, NoCommitsBody),
+        (_, Hosting.ProjectSettingsStore.LimitsLostCode) => (CouldNotGoOnTitle, RunText.LimitsLost), // M3-36 review F-01
         (_, PlannerCallCodes.InternalError) => (UnexpectedTitle, UnexpectedBody),
         _ => (CouldNotGoOnTitle, CouldNotGoOnBody),
     };

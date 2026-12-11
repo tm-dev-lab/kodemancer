@@ -97,7 +97,7 @@ public sealed class DeliveryEventsTests : IDisposable
     {
         _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
 
-        var report = await Run(new RunnerOptions { MaxAttempts = 1 });
+        var report = await Run(new RunnerOptions { MaxAttempts = 1, AutoRetry = false });
 
         Assert.Equal(RunEnd.Blocked, report.End);
         // The block write raises its own events; the verdict follows that write; the spec status comes last.

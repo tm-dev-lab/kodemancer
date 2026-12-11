@@ -15,7 +15,8 @@ public sealed record HandoffReason(string Title, string Body, string Action, boo
 /// </summary>
 public static class HandoffText
 {
-    public static HandoffReason Reason(HandoffState handoff, string branch)
+    /// <param name="catchUp">M3-36: the feature has a final check, so Check again can bring the project's new work in.</param>
+    public static HandoffReason Reason(HandoffState handoff, string branch, bool catchUp = false)
     {
         ArgumentNullException.ThrowIfNull(handoff);
         ArgumentNullException.ThrowIfNull(branch);
@@ -25,28 +26,33 @@ public static class HandoffText
         var bringIn = hasCommand
             ? "Bring the finished work in yourself with the command in the details, or check again."
             : "Bring the finished work in yourself (the details say where it is), or check again.";
+        // M3-36: Check again brings the project's new work into the feature and checks it again (never pushed, never forced).
+        var moved = catchUp ? "Check again: Kodemancer brings your latest work into the feature, checks it again and adds it if the check passes. "
+            + "If you and the AI changed the same file, it waits for you." : bringIn;
         var inTheWay = Math.Max(handoff.InTheWayCount, handoff.InTheWay.Count);
         return handoff.Code switch
         {
-            HandoffCodes.HeldNotProven or HandoffCodes.HeldNotChecked => new(FinishText.HeldTitle(branch),
-                FinishText.HeldBody(branch, handoff.Code == HandoffCodes.HeldNotChecked), FinishText.HeldAction(branch, hasCommand), true),
+            HandoffCodes.HeldNotProven or HandoffCodes.HeldNotChecked => new(FinishText.HeldTitle,
+                FinishText.HeldBody(handoff.Code == HandoffCodes.HeldNotChecked), FinishText.HeldAction(handoff.Code == HandoffCodes.HeldNotChecked), true),
             HandoffCodes.FilesInTheWay => new(LeftAsItWas, InTheWayBody(inTheWay), MoveThem(inTheWay, handoff.InTheWay.Count), safe),
+            // M3-36 (M3-35 follow-up): plain words, no Git ("committed", "stash"); M3-39 turns this stop into one question.
             HandoffCodes.CheckoutDirty => new(LeftAsItWas,
-                "Your project folder has changes that are not committed yet. Kodemancer does not overwrite your changes.",
-                "Commit or set aside your changes, then check again.", safe),
+                "Files in your project folder were changed while the AI was working. Kodemancer does not overwrite your changes.",
+                "Finish or undo your own changes in the project folder, then check again.", safe),
             HandoffCodes.BaseMoved when handoff.FilesApplied => new(ProjectChanged,
                 "Your files already show the finished work, but someone added work to your project meanwhile, so it was not finished. Nothing of yours was overwritten.",
                 bringIn, false),
             HandoffCodes.BaseMoved => new(ProjectChanged,
-                "Someone added work to your project meanwhile, so the feature was not added. The finished work is kept safe.", bringIn, safe),
+                "Someone added work to your project meanwhile, so the feature was not added. The finished work is kept safe.", moved, safe),
             HandoffCodes.NotFastForward => new("Your project and the finished work went separate ways",
-                "Your project has work the feature did not start from, so Kodemancer did not add it. The finished work is kept safe.", bringIn, safe),
+                "Your project has work the feature did not start from, so Kodemancer did not add it. The finished work is kept safe.", moved, safe),
             HandoffCodes.BaseCheckedOut => new(LeftAsItWas,
                 "Your project is busy in another working folder, so Kodemancer left it as it was.",
                 "Finish what is going on there, then check again.", safe),
-            HandoffCodes.BaseUnknown => new("Kodemancer does not know which branch to put it on",
-                "No branch was checked out when the plan was approved. The finished work is kept safe on its own branch.",
-                "Bring it into the branch you want; the branch name is in the details.", safe),
+            // M3-36: plain words (no "branch"); what to do about it is TO CONFIRM WITH THE OWNER (Decision Log).
+            HandoffCodes.BaseUnknown => new("Kodemancer does not know where to add it",
+                "When the plan was approved, your project folder was not on a named line of work, so Kodemancer cannot tell where the feature belongs. The finished work is kept safe.",
+                "The details say where the finished work is kept.", safe),
             HandoffCodes.CheckoutFailed => new(LeftAsItWas,
                 "Updating your files stopped part-way, so the feature was not added. Nothing of yours was overwritten, but some files may already show the new work.",
                 "Look at your project folder, then check again.", false),
@@ -54,7 +60,7 @@ public static class HandoffText
                 "Your files already show the finished work, but it could not be finished. Nothing of yours was overwritten.",
                 "Look at your project folder, then check again; the details say what went wrong.", false),
             _ => new(LeftAsItWas, "It could not be added. The finished work is kept safe.",
-                "Check again in a moment; the details say what Git reported.", safe),
+                "Check again in a moment; the details say what went wrong.", safe),
         };
     }
 

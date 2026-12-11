@@ -240,7 +240,6 @@ public static class NeedsYouText
         : string.Join(", ", files) + " can't be allowed here, so they stay as they are.";
     public const string WhatShouldItDo = "What should it do instead?";
     public const string SendBackWithNote = "Send back with this note";
-    public const string AcceptAnyway = "Accept anyway";
     public const string NothingGoesToMain = "The reviewer flagged it. Nothing is added to your project until you decide.";
     public const string SendAnswer = "Send answer";
     public const string AnswerKept = "The answer goes to the AI with the task.";

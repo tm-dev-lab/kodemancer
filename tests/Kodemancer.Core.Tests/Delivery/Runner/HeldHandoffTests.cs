@@ -150,7 +150,8 @@ public sealed class HeldHandoffTests : IDisposable
     [Fact]
     public async Task Run_Unavailable_HeldNotChecked_ThenTheNextRunChecksAgainAndDelivers()
     {
-        FinalAnswers(r => FakeReviewer.Result(ReviewSessionStatus.Failed, r, null));
+        // M3-36: it tries once more by itself first, so both tries fail here.
+        FinalAnswers(r => FakeReviewer.Result(ReviewSessionStatus.Failed, r, null), r => FakeReviewer.Result(ReviewSessionStatus.Failed, r, null));
 
         var held = await Run(Mode(AutonomyMode.Guided));
 
@@ -163,6 +164,38 @@ public sealed class HeldHandoffTests : IDisposable
         Assert.Equal(RunnerCodes.FinalPassed, report.Code);
         Assert.Equal(HandoffCodes.Delivered, report.Handoff?.Code);
         Assert.Equal(GitRefs.Tip(_fx.Main, RunnerFixture.BaseRef).Value, TrunkTip);
+    }
+
+    [Fact]
+    public async Task Run_FinalCheckCouldNotRunOnce_TriesAgainByItselfInTheSameRun_AndDelivers()
+    {
+        FinalAnswers(r => FakeReviewer.Result(ReviewSessionStatus.Failed, r, null));
+
+        var report = await Run(Mode(AutonomyMode.Guided));
+
+        // M3-36: one more try alone, before the feature is held as not checked; the second verdict is the one kept.
+        Assert.Equal(RunnerCodes.FinalPassed, report.Code);
+        Assert.Contains(report.Warnings, w => w.Code == RunnerCodes.FinalRetried);
+        Assert.Equal(2, FinalCalls);
+        Assert.Equal(HandoffCodes.Delivered, report.Handoff?.Code);
+        Assert.Equal(FinalVerificationStatus.Passed, _fx.State().Final!.Status);
+    }
+
+    [Fact]
+    public async Task Run_FinalCheckWithTheLimitReached_NotTriedAgain()
+    {
+        FinalAnswers(r =>
+        {
+            Assert.True(SpendLog.Append(_fx.SpendFile, new SpendEntry(DateTimeOffset.UnixEpoch, RunnerFixture.Spec, null, "final_verification", "", "m", 1, 1, 5m)).IsSuccess);
+            return FakeReviewer.Result(ReviewSessionStatus.Failed, r, null);
+        });
+
+        var report = await Run(Mode(AutonomyMode.Guided) with { SpecBudget = new Kodemancer.Core.Agents.RunBudget(MaxUsd: 5m) });
+
+        // The retry reads the spend again: at the person's limit it waits on the limit instead of spending more.
+        Assert.Equal((RunEnd.NeedsYou, NeedsYouKind.Budget), (report.End, report.Wait));
+        Assert.Equal(1, FinalCalls);
+        Assert.Equal(_start, TrunkTip);
     }
 
     [Fact]

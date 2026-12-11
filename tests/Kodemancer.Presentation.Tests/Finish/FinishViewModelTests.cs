@@ -356,6 +356,65 @@ public sealed class FinishViewModelTests
         Assert.Equal((outcome, code), (vm.CheckOutcome, vm.CheckCode));
     }
 
+    /// <summary>M3-36: the project moved on: Check again decides the hand-off again, then runs the feature to bring the new work in.</summary>
+    [Theory]
+    [InlineData("base_moved")]
+    [InlineData("not_fast_forward")]
+    public async Task CheckAgain_ProjectMovedOn_RunsTheFeatureAgainToBringItIn_M3_36(string code)
+    {
+        using var repo = AppFixtures.FinalFallback();
+        var state = repo.PathOf(".kodemancer/state/012.json");
+        repo.Write(".kodemancer/state/012.json", File.ReadAllText(state).Replace("checkout_files_in_the_way", code, StringComparison.Ordinal));
+        using var ui = new QueuedDispatcher();
+        var checks = 0;
+        var h = new Harness
+        {
+            Check = (_, _) =>
+            {
+                checks++;
+                return new HandoffState(code, "d", null, DateTimeOffset.UnixEpoch); // still moved on
+            },
+        };
+        using var vm = await Shown(h, ui, repo, FinishPageKind.Delivery);
+        var started = new List<string>();
+        vm.CheckFinalAgain = spec =>
+        {
+            started.Add(spec);
+            return null;
+        };
+
+        Assert.True(vm.Delivery!.CanCatchUp);
+        Assert.Equal(HandoffText.Reason(new HandoffState(code, "d", null, DateTimeOffset.UnixEpoch), "main", catchUp: true).Action, vm.Delivery.Reason!.Action);
+        await ui.DrainUntil(vm.CheckAgainCommand.ExecuteAsync(null), "the check and the run");
+
+        Assert.Equal(["012"], started);
+        Assert.Equal(1, checks);
+        Assert.Equal((FinishText.CatchUpStarted, string.Empty), (vm.CheckOutcome, vm.CheckCode));
+    }
+
+    /// <summary>M3-36: Check again where the hand-off now goes through (or another stop): no run is started.</summary>
+    [Fact]
+    public async Task CheckAgain_ProjectMovedOnButNowDelivers_NoRunStarted_M3_36()
+    {
+        using var repo = AppFixtures.FinalFallback();
+        var state = repo.PathOf(".kodemancer/state/012.json");
+        repo.Write(".kodemancer/state/012.json", File.ReadAllText(state).Replace("checkout_files_in_the_way", "base_moved", StringComparison.Ordinal));
+        using var ui = new QueuedDispatcher();
+        var h = new Harness { Check = (_, _) => new HandoffState(HandoffCodes.CheckoutDirty, "d", null, DateTimeOffset.UnixEpoch) };
+        using var vm = await Shown(h, ui, repo, FinishPageKind.Delivery);
+        var started = new List<string>();
+        vm.CheckFinalAgain = spec =>
+        {
+            started.Add(spec);
+            return null;
+        };
+
+        await ui.DrainUntil(vm.CheckAgainCommand.ExecuteAsync(null), "the check");
+
+        Assert.Empty(started);
+        Assert.Equal(FinishText.StillInTheWay, vm.CheckOutcome);
+    }
+
     /// <summary>M3-38 review F-04: Check again waiting for the name and email says nothing yet; a cancelled form says it did not start.</summary>
     [Fact]
     public async Task CheckAgain_WaitingForIdentity_NeverSaysRunning_CancelSaysNotStarted()

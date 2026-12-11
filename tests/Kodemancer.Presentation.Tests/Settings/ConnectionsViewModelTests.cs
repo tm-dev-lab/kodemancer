@@ -186,16 +186,21 @@ public sealed class ConnectionsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Open_DamagedConfig_ShownAndNeverWrittenOver()
+    public async Task Open_DamagedConfig_CopiedAsideAndStartedAgain_M3_36()
     {
         _h.WriteConfig("{ not json");
 
         var vm = await _h.OpenAsync();
 
-        Assert.True(vm.ConfigDamaged);
+        Assert.False(vm.ConfigDamaged);
+        Assert.True(vm.ShowsConfigNotice);
+        Assert.True(vm.ShowsFirstRun); // started again with no AI service
+        Assert.Equal((SettingsText.ConfigResetTitle, SettingsText.ConfigResetBody), (vm.ConfigNoticeTitle, vm.ConfigNoticeBody));
         Assert.Equal("settings:damaged", vm.SceneWord);
         vm.OpenConfigFolderCommand.Execute(null);
         Assert.Equal(Path.GetDirectoryName(_h.ConfigPath), _h.Launcher.Opened.Single());
-        Assert.Equal("{ not json", File.ReadAllText(_h.ConfigPath));
+        Assert.False(File.Exists(_h.ConfigPath));
+        var copy = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(_h.ConfigPath)!, "config.json" + SettingsRepair.CopyMarker + "*"));
+        Assert.Equal("{ not json", File.ReadAllText(copy));
     }
 }

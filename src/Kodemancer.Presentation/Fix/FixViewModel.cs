@@ -263,6 +263,7 @@ public sealed partial class FixViewModel : ObservableObject
                 var message = service ? FixText.NoService
                     : result.End == PlannerEnd.BudgetExceeded ? FixText.OverLimit
                     : result.Code == Core.Delivery.Fix.FixCodes.SpendUnknown ? FixText.SpendUnknown
+                    : result.Code == Hosting.ProjectSettingsStore.LimitsLostCode ? Shell.RunText.LimitsLost // M3-36 review F-01
                     : result.End == PlannerEnd.Cancelled ? FixText.NotStarted : FixText.NoFix;
                 Fail(message, result.Code, service);
             }

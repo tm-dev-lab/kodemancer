@@ -15,7 +15,7 @@ namespace Kodemancer.Core.Delivery.Runner;
 /// scratch worktree (always removed), then one reviewer pass judges only the spec's global criteria with the evidence check
 /// (DLV-055). A first failure proposes one <c>final_fix</c> task, which Guided and Autonomous confirm themselves and Supervised leaves to the human (M2-26/M2-30); a failure after it completes the
 /// spec with the failure reported, never a loop. A verification that cannot run lets completion go ahead with a notice, and the
-/// next run tries it again. M3-13: either way the base branch is not moved (<see cref="HeldHandoff"/>).
+/// next run tries it again (M3-36: after one more try in the same run). M3-13: either way the base branch is not moved (<see cref="HeldHandoff"/>).
 /// Spend is logged against the spec. Results, never exceptions.
 /// </summary>
 internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecDocument spec, IReadOnlyList<RunTask> tasks, IReadOnlyList<string> order,
@@ -56,6 +56,8 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
             or { Status: FinalVerificationStatus.Unavailable, Fix: not null, ConfirmedBy: not null }
             || state.State.Fixes.Count > 0;
         var (verdict, budget) = await VerifyAsync().ConfigureAwait(false);
+        if (RetryAlone(verdict, budget))
+            (verdict, budget) = await VerifyAsync().ConfigureAwait(false);
         if (_cancelled || ct.IsCancellationRequested)
         {
             Verdict(RunnerCodes.Cancelled);
@@ -69,6 +71,30 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         Verdict(DeliveryEventCodes.Of(next.Status));
         return next.Status == FinalVerificationStatus.FixProposed ? NeedsFix(next, completed) : Report(completed, next);
     }
+
+    /// <summary>
+    /// M3-36 (owner, 2026-12-11): a final check that could not run tries once more by itself, in the same run, before the feature
+    /// is held as not checked (M3-13/M3-33 then apply). Never after a cancel, a spending limit reached (the budget is read again
+    /// before the second try, so a retry never passes the person's limit) or a cause a second try cannot change. What the first
+    /// try gathered is dropped, and its review pass, if it started, gets its coded end first.
+    /// </summary>
+    private bool RetryAlone(FinalVerificationState verdict, RunReport? budget)
+    {
+        if (_cancelled || ct.IsCancellationRequested || budget is not null || verdict.Status != FinalVerificationStatus.Unavailable
+            || _lastUnavailable is Integration.IntegrationCodes.ScratchIdTaken or Integration.IntegrationCodes.BaseMissing || _retried)
+            return false;
+        _retried = true;
+        Verdict(DeliveryEventCodes.Of(FinalVerificationStatus.Unavailable));
+        _reviewed = false;
+        (_proofs, _criteria) = ([], []);
+        _warnings.Add(new DeliveryWarning(RunnerCodes.FinalRetried, "the final check could not run (" + verdict.Detail + "); trying once more"));
+        return true;
+    }
+
+    private bool _retried;
+
+    /// <summary>The code of the last "could not run" verdict (M3-36: some causes are not tried again).</summary>
+    private string? _lastUnavailable;
 
     /// <summary>Q12-style options for the waiting fix task: confirm it, or complete with the failure reported.</summary>
     public static readonly IReadOnlyList<UnblockOption> FixOptions =
@@ -250,7 +276,11 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
     /// <summary>DLV-048: every stored or reported text (reviewer findings, proof commands) is redacted fail-closed.</summary>
     private static string Redact(string text) => ProofRunner.RedactOrWithhold(Permissions.SecretRedactor.Redact, text);
 
-    private FinalVerificationState Unavailable(string code, string detail) => Result(FinalVerificationStatus.Unavailable, $"{code}: {detail}", [], []);
+    private FinalVerificationState Unavailable(string code, string detail)
+    {
+        _lastUnavailable = code;
+        return Result(FinalVerificationStatus.Unavailable, $"{code}: {detail}", [], []);
+    }
 
     private FinalVerificationState Result(FinalVerificationStatus status, string detail, IReadOnlyList<string> unmet, IReadOnlyList<string> pending) =>
         new(status, Redact(detail), unmet.Select(Redact).ToList(), pending.Select(Redact).ToList(), parts.Options.Clock())

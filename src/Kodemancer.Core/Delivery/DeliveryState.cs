@@ -71,7 +71,10 @@ public enum NeedsYouKind
     /// <summary>The task or spec budget cap is reached (BLUEPRINT §4.1).</summary>
     Budget,
 
-    /// <summary>The reviewer says the work removes or weakens existing tests or checks (BLUEPRINT §4.1).</summary>
+    /// <summary>
+    /// The reviewer says the work removes or weakens existing tests or checks (BLUEPRINT §4.1). M3-36: no longer raised (such work
+    /// is always rejected and redone); kept so states written before still load, and a run redoes such a task.
+    /// </summary>
     WeakenedChecks,
 }
 
@@ -286,6 +289,12 @@ public sealed record TaskState
 
     /// <summary>M3-24 (3): the planner's one rewrite of the stuck task; the next attempts use it in place of the file's text.</summary>
     public TaskRewrite? Rewrite { get; init; }
+
+    /// <summary>
+    /// M3-36: the stuck task's one automatic retry was tried (saved before anything was spent on it); the person's own answer
+    /// clears it. False in files written before it.
+    /// </summary>
+    public bool AutoRetried { get; init; }
 
     /// <summary>
     /// M3-34: the exact paths the person allowed for this task beyond its scope ("Allow these files"), each answer with its time.

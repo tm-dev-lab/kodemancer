@@ -4,7 +4,7 @@
   (its menu holds the stronger try when the runner offers one), "Change the task" opens the task file. Change outside the plan
   (gap1/Escalations B, M3-34): the files listed, "Allow these N files" (the engine's grant to this task), "Don't allow", and
   "Change the task" behind More choices. Question (C): the AI's words quoted, the
-  answer box and "Send answer". Weakened checks (D): what it should do instead, "Send back with this note" and "Accept anyway".
+  answer box and "Send answer". Weakened checks (D): what it should do instead, "Send back with this note" (M3-36: never "Accept anyway").
   Every button is one of the runner's options; one primary; ids, tiers and models behind Show details. The frame is
   WaitPanelView's.
   M3-33 (gap3/HeldPlanFix 4): a feature on hold. The crumb, the goal and what the reviewer saw (HoldPanelView without its

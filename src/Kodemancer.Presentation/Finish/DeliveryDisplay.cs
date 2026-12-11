@@ -77,6 +77,16 @@ public sealed record DeliveryPage(
     /// <summary>Held because the final check could not run: Check again runs the final check once more (through the app's run).</summary>
     public bool CanCheckFinalAgain => Stage == DeliveryStage.Held && HeldNotChecked && !Running;
 
+    /// <summary>
+    /// M3-36: the person's project moved on (or went another way) while the feature was built, and the feature has a final check.
+    /// Check again decides the hand-off again first; still moved on, it runs the feature once more, which brings the project's new
+    /// work into it, checks it again and adds it only if that passes.
+    /// </summary>
+    public bool CanCatchUp => Stage == DeliveryStage.LeftAsIs && !Running && BaseMovedOn && !NoFinalCheck;
+
+    /// <summary>The hand-off stopped because the project moved on (<c>base_moved</c>) or went another way (<c>not_fast_forward</c>).</summary>
+    public bool BaseMovedOn { get; init; }
+
     public bool HeldNotChecked { get; init; }
 
     /// <summary>The feature's run is live (Check again's own run, among others): nothing to start meanwhile.</summary>
@@ -144,7 +154,7 @@ public static class DeliveryDisplay
         // M3-33: a held feature shows no command, no folder and no code: Plan the fix replaces "do it yourself".
         var left = stage == DeliveryStage.LeftAsIs;
         var hold = stage == DeliveryStage.Held ? facts.Hold : null;
-        var reason = left ? HandoffText.Reason(handoff!, branch) : null;
+        var reason = left ? HandoffText.Reason(handoff!, branch, catchUp: !facts.NoFinalCheck) : null;
         var integration = WorktreeLayout.IntegrationBranch(facts.SpecId);
         var (title, body) = stage switch
         {
@@ -164,6 +174,7 @@ public static class DeliveryDisplay
             UnpricedDetails = UnpricedDetailsOf(facts),
             NoFinalCheck = facts.NoFinalCheck,
             HeldNotChecked = handoff?.Code == Core.Delivery.Runner.HandoffCodes.HeldNotChecked,
+            BaseMovedOn = handoff?.Code is Core.Delivery.Runner.HandoffCodes.BaseMoved or Core.Delivery.Runner.HandoffCodes.NotFastForward,
             Running = facts.Running,
             WaitingForIdentity = handoff is { IsWaitingForIdentity: true },
             Hold = hold is null ? null : HoldDisplay.Panel(hold, HoldPlace.Delivery, facts.Title),

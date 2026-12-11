@@ -103,7 +103,8 @@ public sealed partial class Scenes
     [InlineData("light")]
     public void Board_DamagedState(string theme) =>
         Run("board", "state-damaged", new Launch(theme, 1440, 900), "board:error",
-            world => new Launch(theme, 1440, 900) { Path = world.Project("invoicer", "invoicer", "invoicer-damaged") });
+            // M3-36: a damaged state is rebuilt from Git on open; one written by a newer Kodemancer still shows the card.
+            world => new Launch(theme, 1440, 900) { Path = world.Project("invoicer", "invoicer", "invoicer-newer") });
 
     /// <summary>1024 x 640 is below the 1280 px threshold: the navigation is the 48 px rail (S9).</summary>
     [Theory]

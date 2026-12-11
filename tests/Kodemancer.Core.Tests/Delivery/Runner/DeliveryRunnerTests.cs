@@ -24,6 +24,9 @@ public sealed class DeliveryRunnerTests : IDisposable
 
     public void Dispose() => _fx.Dispose();
 
+    /// <summary>M3-36: Guided without the one automatic retry, for the tests of the M2 block itself.</summary>
+    private static readonly RunnerOptions Manual = new() { AutoRetry = false };
+
     private Task<RunReport> Run(RunnerOptions? options = null, params RunTask[] tasks) =>
         _fx.Runner(options).RunAsync(RunnerFixture.Spec, tasks.Length == 0 ? Both : tasks, CancellationToken.None);
 
@@ -121,7 +124,7 @@ public sealed class DeliveryRunnerTests : IDisposable
         _fx.ProofFake.Script.Enqueue(ProofStatus.Failed);
         _fx.ProofFake.Script.Enqueue(ProofStatus.Failed);
 
-        var report = await Run();
+        var report = await Run(Manual);
 
         // DLV-035 then DLV-013: T2 never starts.
         Assert.Equal(RunEnd.Blocked, report.End);
@@ -172,7 +175,7 @@ public sealed class DeliveryRunnerTests : IDisposable
         _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
         _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
         _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
-        Assert.Equal(RunnerCodes.Rejections, (await Run(null, RunnerFixture.Task(T1))).Code);
+        Assert.Equal(RunnerCodes.Rejections, (await Run(Manual, RunnerFixture.Task(T1))).Code);
         Assert.Equal(TaskTier.Complex, _fx.Executor.Calls[^1].Tier);
 
         var applied = _fx.Runner().Unblock(RunnerFixture.Spec, T1, "retry", null);
@@ -188,7 +191,7 @@ public sealed class DeliveryRunnerTests : IDisposable
     {
         _fx.Reviewer.Default = _fx.Reviewer.Reject;
 
-        var report = await Run(null, RunnerFixture.Task(T1));
+        var report = await Run(Manual, RunnerFixture.Task(T1));
 
         Assert.Equal(RunEnd.Blocked, report.End);
         Assert.Equal(RunnerCodes.Rejections, report.Code);
@@ -206,7 +209,7 @@ public sealed class DeliveryRunnerTests : IDisposable
         _fx.Executor.Script.Enqueue(_fx.Executor.Work);
         _fx.Executor.Script.Enqueue(_ => new ExecutorOutcome(ExecutorEnd.Submitted, "submitted") { Result = RunnerFixture.Result() });
 
-        var report = await Run(null, RunnerFixture.Task(T1));
+        var report = await Run(Manual, RunnerFixture.Task(T1));
 
         // DLV-057: nothing new since the last rejection.
         Assert.Equal(RunnerCodes.StalledReview, report.Code);
@@ -235,7 +238,7 @@ public sealed class DeliveryRunnerTests : IDisposable
         for (var i = 0; i < 3; i++)
             _fx.Executor.Script.Enqueue(_ => new ExecutorOutcome(ExecutorEnd.Interrupted, "loop_guard"));
 
-        var report = await Run(null, RunnerFixture.Task(T1));
+        var report = await Run(Manual, RunnerFixture.Task(T1));
 
         Assert.Equal(RunnerCodes.Interrupted, report.Code);
         Assert.Equal(3, _fx.Executor.Calls.Count);
@@ -260,7 +263,7 @@ public sealed class DeliveryRunnerTests : IDisposable
     {
         _fx.Reviewer.Default = FakeReviewer.Unverified;
 
-        var report = await Run(null, RunnerFixture.Task(T1));
+        var report = await Run(Manual, RunnerFixture.Task(T1));
 
         Assert.Equal(RunnerCodes.ReviewUnverified, report.Code);
         Assert.Equal(3, _fx.Reviewer.Calls.Count);
@@ -326,7 +329,7 @@ public sealed class DeliveryRunnerTests : IDisposable
         _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
         _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
         _fx.Reviewer.Script.Enqueue(_fx.Reviewer.Reject);
-        var never = new RunnerOptions { Escalation = TierEscalation.Never };
+        var never = new RunnerOptions { Escalation = TierEscalation.Never, AutoRetry = false };
         Assert.Equal(RunnerCodes.Rejections, (await Run(never, RunnerFixture.Task(T1))).Code);
 
         var applied = _fx.Runner(never).Unblock(RunnerFixture.Spec, T1, "retry_higher_tier", "try harder");

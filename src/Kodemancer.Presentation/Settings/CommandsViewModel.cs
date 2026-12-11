@@ -38,6 +38,14 @@ public static class CommandsText
     public const string DamagedBody = "Until it is fixed, the AI asks before every command and nothing is saved over the file.";
     public const string OpenTheFile = "Open the file";
 
+    // M3-36: the damaged file was set aside and the lists started again.
+    public const string ResetTitle = "This project's command list was damaged";
+    public const string ResetBody = "Kodemancer kept a copy of it in the same folder and kept the commands it could still read. Until you change the list, the AI asks before any command that is not on it, whatever the mode.";
+
+    public static string NoticeTitle(bool reset) => reset ? ResetTitle : DamagedTitle;
+
+    public static string NoticeBody(bool reset) => reset ? ResetBody : DamagedBody;
+
     public static string RemoveName(string command) => Remove + " " + command;
 }
 
@@ -74,12 +82,23 @@ public sealed partial class CommandsViewModel : ObservableObject
     public partial IReadOnlyList<string> Denied { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsLists))]
+    [NotifyPropertyChangedFor(nameof(ShowsLists), nameof(ShowsNotice), nameof(NoticeTitle), nameof(NoticeBody))]
     public partial bool IsDamaged { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsLists))]
     public partial bool HasProject { get; private set; }
+
+    /// <summary>M3-36: the damaged file was copied aside and the lists started again (until the list is saved again).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsNotice), nameof(NoticeTitle), nameof(NoticeBody))]
+    public partial bool WasReset { get; private set; }
+
+    public bool ShowsNotice => IsDamaged || WasReset;
+
+    public string NoticeTitle => CommandsText.NoticeTitle(!IsDamaged && WasReset);
+
+    public string NoticeBody => CommandsText.NoticeBody(!IsDamaged && WasReset);
 
     /// <summary>The tabs, the field and the rows: a project whose file can be read.</summary>
     public bool ShowsLists => HasProject && !IsDamaged;
@@ -117,7 +136,8 @@ public sealed partial class CommandsViewModel : ObservableObject
         HasProject = root is not null;
         File = file;
         _store = file is null ? null : new FilePolicyStore(file);
-        IsDamaged = load?.Warning is not null;
+        WasReset = load?.ResetAfterDamage == true;
+        IsDamaged = load?.Warning is not null && !WasReset;
         Allowed = IsDamaged ? [] : load?.Policy.Allowed.ToList() ?? [];
         Denied = IsDamaged ? [] : load?.Policy.Denied.ToList() ?? [];
         (Entry, EntryError) = (string.Empty, null);
@@ -192,6 +212,7 @@ public sealed partial class CommandsViewModel : ObservableObject
         }
         var load = _store.Load();
         (Allowed, Denied) = (load.Policy.Allowed.ToList(), load.Policy.Denied.ToList());
+        WasReset = load.ResetAfterDamage;
         if (add)
             Entry = string.Empty;
         EntryError = null;

@@ -105,19 +105,103 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task DamagedSettingsFile_ShownNotWrittenOver()
+    public async Task DamagedSettingsFile_CopiedAsideAndReset_LineUntilSavedAgain_M3_36()
     {
         var file = ProjectSettingsStore.FileFor(_h.Host, _h.Repo)!;
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, "{ broken");
 
         var vm = await _h.OpenAsync();
+
+        Assert.False(vm.LimitsDamaged);
+        Assert.True(vm.CanEditProject);
+        Assert.True(vm.ShowsLimitsNotice);
+        Assert.Equal((SettingsText.LimitsResetTitle, SettingsText.LimitsResetBody), (vm.LimitsNoticeTitle, vm.LimitsNoticeBody));
+        Assert.Equal(string.Empty, vm.FeatureLimitText); // no limit now, said in the line
+        var copy = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(file)!, Path.GetFileName(file) + SettingsRepair.CopyMarker + "*"));
+        Assert.Equal("{ broken", File.ReadAllText(copy));
+
+        vm.FeatureLimitText = "20";
+        vm.CommitFeatureLimit();
+        Assert.True(vm.ShowsLimitsNotice); // review F-01: the task limit was lost too
+        vm.CommitTaskLimit(); // "No limit" for each task, saved on purpose
+
+        Assert.False(vm.ShowsLimitsNotice);
+        Assert.Equal(20m, SavedSettings().FeatureLimitUsd);
+    }
+
+    [Fact]
+    public async Task OpenProject_DamagedLimits_SetAsideBeforeAnyRun_M3_36()
+    {
+        var file = ProjectSettingsStore.FileFor(_h.Host, _h.Repo)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "[]");
+
+        await new Kodemancer.Presentation.Intake.HostedIntake(_h.Host, _h.ConfigPath).RebuildAsync(_h.Repo, DateTimeOffset.UnixEpoch);
+
+        // Review F-01: the limit could not be read back, so no run starts (the Board says why) until a limit is saved.
+        Assert.True(ProjectSettingsStore.Load(_h.Host, _h.Repo).Value.Settings.LimitsLost);
+        Assert.Equal(ProjectSettingsStore.LimitsLostCode,
+            ProjectSettingsStore.Apply(_h.Host, _h.Repo, new Kodemancer.Hosting.Delivery.DeliverySettings("012")).Error.Code);
+        Assert.Equal(RunText.LimitsLost, RunText.NotStarted(ProjectSettingsStore.LimitsLostCode));
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(file)!, Path.GetFileName(file) + SettingsRepair.CopyMarker + "*"));
+    }
+
+    [Fact]
+    public async Task LimitsLost_NoLimitSavedAgainOnPurpose_RunsAgain_M3_36()
+    {
+        var file = ProjectSettingsStore.FileFor(_h.Host, _h.Repo)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "{ broken");
+        var vm = await _h.OpenAsync();
+        Assert.True(vm.ShowsLimitsNotice);
+
+        vm.FeatureLimitText = string.Empty; // "No limit", as before the damage: still a decision the person makes
+        vm.CommitFeatureLimit();
+        vm.CommitTaskLimit();
+
+        Assert.False(vm.ShowsLimitsNotice);
+        Assert.False(ProjectSettingsStore.Load(_h.Host, _h.Repo).Value.Settings.LimitsLost);
+        Assert.True(ProjectSettingsStore.Apply(_h.Host, _h.Repo, new Kodemancer.Hosting.Delivery.DeliverySettings("012")).IsSuccess);
+    }
+
+    /// <summary>Review F-01: only the limit that was lost ends the stop; leaving the recovered field unchanged does not.</summary>
+    [Fact]
+    public async Task FeatureLimitLost_TaskFieldCommittedUnchanged_StillRefused_M3_36()
+    {
+        var file = ProjectSettingsStore.FileFor(_h.Host, _h.Repo)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "{\n  \"task_limit_usd\": 3,\n  \"feature_limit_usd\": 2O\n}");
+        var vm = await _h.OpenAsync();
+        Assert.True(vm.ShowsLimitsNotice);
+
+        vm.CommitTaskLimit(); // focus passes through the recovered field
+        vm.TaskLimitText = "4";
+        vm.CommitTaskLimit(); // and even a new task limit
+
+        Assert.True(vm.ShowsLimitsNotice);
+        Assert.Equal(ProjectSettingsStore.LimitsLostCode,
+            ProjectSettingsStore.Apply(_h.Host, _h.Repo, new Kodemancer.Hosting.Delivery.DeliverySettings("012")).Error.Code);
+
         vm.FeatureLimitText = "20";
         vm.CommitFeatureLimit();
 
-        Assert.True(vm.LimitsDamaged);
-        Assert.False(vm.CanEditProject);
-        Assert.Equal("{ broken", File.ReadAllText(file));
+        Assert.False(vm.ShowsLimitsNotice);
+        var saved = ProjectSettingsStore.Load(_h.Host, _h.Repo).Value.Settings;
+        Assert.Equal((4m, 20m, false), (saved.TaskLimitUsd, saved.FeatureLimitUsd, saved.LimitsLost));
+    }
+
+    [Fact]
+    public async Task LimitsPartlyDamaged_ValuesKept_NoLine_M3_36()
+    {
+        var file = ProjectSettingsStore.FileFor(_h.Host, _h.Repo)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "{\n  \"task_limit_usd\": 3,\n  \"feature_limit_usd\": 20,\n  oops");
+
+        var vm = await _h.OpenAsync();
+
+        Assert.False(vm.ShowsLimitsNotice);
+        Assert.Equal(("$3.00", "$20.00"), (vm.TaskLimitText, vm.FeatureLimitText));
     }
 
     [Fact]

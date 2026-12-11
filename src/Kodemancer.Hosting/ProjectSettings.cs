@@ -17,6 +17,18 @@ namespace Kodemancer.Hosting;
 public sealed record ProjectSettings(decimal? TaskLimitUsd, decimal? FeatureLimitUsd, bool Supervised)
 {
     public static ProjectSettings Default { get; } = new(null, null, false);
+
+    /// <summary>
+    /// M3-36: the file was damaged and a limit in it could not be read back, so no run starts until the person sets the limits
+    /// again (<see cref="ProjectSettingsStore.Apply"/>). Saving each lost limit in Settings clears it (a mode change, or another limit, keeps it).
+    /// </summary>
+    public bool LimitsLost => TaskLimitLost || FeatureLimitLost;
+
+    /// <summary>M3-36 review F-01: the task limit could not be read back from a damaged file; saving that limit clears it.</summary>
+    public bool TaskLimitLost { get; init; }
+
+    /// <summary>M3-36 review F-01: the feature limit could not be read back from a damaged file; saving that limit clears it.</summary>
+    public bool FeatureLimitLost { get; init; }
 }
 
 /// <summary>A loaded settings file: the values and the hash a save compares against (null when there is no file yet).</summary>
@@ -43,7 +55,10 @@ public static class ProjectSettingsStore
 
     public const string LimitInvalid = AutonomyCodes.LimitInvalid;
 
-    private sealed record FileShape(decimal? TaskLimitUsd, decimal? FeatureLimitUsd, bool Supervised);
+    /// <summary>M3-36: the file was damaged and a limit could not be recovered; runs wait until the limits are set again.</summary>
+    public const string LimitsLostCode = "settings_limits_lost";
+
+    private sealed record FileShape(decimal? TaskLimitUsd, decimal? FeatureLimitUsd, bool Supervised, bool TaskLimitLost = false, bool FeatureLimitLost = false);
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -68,7 +83,8 @@ public static class ProjectSettingsStore
         try
         {
             if (JsonSerializer.Deserialize<FileShape>(snapshot.Bytes, Json) is { } shape && Valid(shape.TaskLimitUsd) && Valid(shape.FeatureLimitUsd))
-                return new LoadedProjectSettings(new ProjectSettings(shape.TaskLimitUsd, shape.FeatureLimitUsd, shape.Supervised), snapshot.Hash);
+                return new LoadedProjectSettings(new ProjectSettings(shape.TaskLimitUsd, shape.FeatureLimitUsd, shape.Supervised) { TaskLimitLost = shape.TaskLimitLost, FeatureLimitLost = shape.FeatureLimitLost },
+                    snapshot.Hash);
         }
         catch (JsonException)
         {
@@ -76,6 +92,56 @@ public static class ProjectSettingsStore
         }
         return new BindingError(Unreadable, file);
     }
+
+    /// <summary>M3-36: whether <paramref name="bytes"/> are a settings file this store reads (shape and limits), for <see cref="SettingsRepair"/>.</summary>
+    public static bool Parses(byte[] bytes)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<FileShape>(bytes, Json) is { } shape && Valid(shape.TaskLimitUsd) && Valid(shape.FeatureLimitUsd);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// M3-36: a settings file rebuilt from damaged bytes: every value that still reads correctly is kept (a limit is a positive
+    /// number or an explicit null, as Save writes it); a limit that cannot be read marks the file <see cref="ProjectSettings.LimitsLost"/>,
+    /// so a person who set a limit never runs without one, and one whose values were all recovered is never stopped.
+    /// </summary>
+    public static (byte[] Bytes, bool LimitsLost) Salvage(byte[] damaged)
+    {
+        ArgumentNullException.ThrowIfNull(damaged);
+        var text = System.Text.Encoding.UTF8.GetString(damaged);
+        var (task, taskOk) = Limit(text, "task_limit_usd");
+        var (feature, featureOk) = Limit(text, "feature_limit_usd");
+        var supervised = System.Text.RegularExpressions.Regex.IsMatch(text, "\"supervised\"\\s*:\\s*true", System.Text.RegularExpressions.RegexOptions.None,
+            TimeSpan.FromSeconds(1));
+        return (JsonSerializer.SerializeToUtf8Bytes(new FileShape(task, feature, supervised, !taskOk, !featureOk), Json), !taskOk || !featureOk);
+    }
+
+    private static (decimal? Value, bool Ok) Limit(string text, string field)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(text, "\"" + field + "\"\\s*:\\s*(?<v>null|-?[0-9]+(\\.[0-9]+)?)(?=\\s*[,}\\r\\n])",
+            System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
+        if (!match.Success)
+            return (null, false);
+        var v = match.Groups["v"].Value;
+        if (v == "null")
+            return (null, true);
+        return decimal.TryParse(v, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var d) && d > 0 ? (d, true) : (null, false);
+    }
+
+    /// <summary>
+    /// M3-36 review F-01: the refusal every model call of the project starts with while a limit lost with a damaged settings
+    /// file is not set again (delivery, plan, fix plan, project reading); null otherwise. Never read as "no limit".
+    /// </summary>
+    public static HostingError? LostLimits(HostContext host, string repo) =>
+        Load(host, repo).TryGetValue(out var loaded) && loaded.Settings.LimitsLost
+            ? new HostingError(LimitsLostCode, "the project's spending limits file was damaged and a limit could not be read back; set the limits again in Settings")
+            : null;
 
     /// <summary>Writes <paramref name="settings"/> when the file still has <paramref name="expectedHash"/>; the new hash.</summary>
     public static Result<string, BindingError> Save(HostContext host, string repo, ProjectSettings settings, string? expectedHash)
@@ -93,7 +159,7 @@ public static class ProjectSettingsStore
         {
             return new BindingError(WriteFailed, file);
         }
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(new FileShape(settings.TaskLimitUsd, settings.FeatureLimitUsd, settings.Supervised), Json);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new FileShape(settings.TaskLimitUsd, settings.FeatureLimitUsd, settings.Supervised, settings.TaskLimitLost, settings.FeatureLimitLost), Json);
         var written = AtomicFile.Write(file, bytes, expectedHash);
         return written.TryGetValue(out var hash) ? hash
             : new BindingError(written.Error.Code == DeliveryCodes.ExternalEdit ? Changed : WriteFailed, file);
@@ -111,6 +177,8 @@ public static class ProjectSettingsStore
         if (!loaded.TryGetValue(out var file))
             return new HostingError(Unreadable, $"the project's settings file {loaded.Error.Subject} cannot be read; fix or remove it in Settings");
         var s = file.Settings;
+        if (s.LimitsLost) // M3-36: a limit the person set was lost with a damaged file: never run without it
+            return new HostingError(LimitsLostCode, "the project's spending limits file was damaged and a limit could not be read back; set the limits again in Settings");
         return settings with
         {
             MaxUsd = Min(settings.MaxUsd, s.FeatureLimitUsd),

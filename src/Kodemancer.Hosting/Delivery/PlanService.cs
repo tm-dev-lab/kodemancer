@@ -67,6 +67,8 @@ public static class PlanService
             if (main.IsHeadUnborn().TryGetValue(out var unborn) && unborn)
                 return new HostingError(NoCommits, "This repository has no commits yet. Commit your code first, then plan.");
             var repo = main.WorkingDirectory ?? main.OpenedPath;
+            if (ProjectSettingsStore.LostLimits(host, repo) is { } lost) // M3-36 review F-01
+                return lost;
             var loaded = ConfigFile.Load(host, request.ConfigPath, repo);
             if (!loaded.TryGetValue(out var file))
                 return HostingError.Of(loaded.Error);

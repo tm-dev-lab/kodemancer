@@ -54,10 +54,10 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
                 DTS.InReview => await ReviewAsync().ConfigureAwait(false),
                 DTS.Approved or DTS.Integrating => await IntegrateAsync(skipAcceptance: false).ConfigureAwait(false),
                 DTS.Blocked => await BlockedAsync().ConfigureAwait(false),
-                DTS.NeedsYou => StillWaiting(),
+                DTS.NeedsYou => Waiting(),
                 _ => Finished,
             };
-            if (step is not null && !(step.End == RunEnd.Blocked && CanRewrite)) // M3-24 (3): a stuck task gets its one rewrite now
+            if (step is not null && !(step.End == RunEnd.Blocked && CanRetryAlone)) // M3-36: a stuck task gets its one automatic retry now
                 return step;
         }
     }
@@ -241,18 +241,12 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
             Status = DTS.Approved, ReviewedSha = t.TestedSha, RejectedShas = [], Findings = outcome.UpdatedFindings, ReviewerModel = model,
             ReviewRetries = 0,
         };
+        // M3-36 (owner, 2026-12-11): work that removes or weakens checks is always rejected and redone, in every mode; nothing
+        // weakened is ever integrated and no one is asked to accept it. The rejection and its finding are one write.
+        if (outcome.EscalateWeakenedChecks)
+            return RejectWeakened(t, outcome);
         if (Autonomous)
             return ApproveAlone(t, outcome, approved);
-        // BLUEPRINT §4.1: removing or weakening checks escalates in Supervised and Guided; the approval and the wait are one write, so no
-        // crash can leave an APPROVED task that integrates without the human. With a rejection the finding goes back to the executor.
-        if (outcome.EscalateWeakenedChecks && approved.AcceptedSha != approved.ReviewedSha)
-        {
-            var parked = Park(NeedsYouKind.WeakenedChecks, RunnerCodes.WeakenedChecks, "the reviewer says the work removes or weakens existing tests or checks",
-                DTS.Approved, approved);
-            if (parked.End == RunEnd.NeedsYou)
-                Crash(RunnerCrashPoints.AfterReviewPersisted);
-            return parked;
-        }
         if (Save(approved) is { } notSaved)
             return notSaved;
         Crash(RunnerCrashPoints.AfterReviewPersisted);

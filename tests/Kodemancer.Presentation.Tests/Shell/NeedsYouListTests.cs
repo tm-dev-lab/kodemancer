@@ -67,7 +67,7 @@ public sealed class NeedsYouListTests
         Assert.Equal(["allow_files", "continue", "revise_task"], s.Item!.Facts!.Options.Select(o => o.Id)); // M3-34
         Assert.Equal((WaitKind.Question, NeedsYouText.HasQuestion), (q.Kind, q.Title));
         Assert.Equal((WaitKind.WeakenedChecks, NeedsYouText.WeakenedChecks), (w.Kind, w.Title));
-        Assert.Equal(["accept", "retry"], w.Item!.Facts!.Options.Select(o => o.Id));
+        Assert.Equal(["retry"], w.Item!.Facts!.Options.Select(o => o.Id)); // M3-36: never "accept"
     }
 
     [Fact]

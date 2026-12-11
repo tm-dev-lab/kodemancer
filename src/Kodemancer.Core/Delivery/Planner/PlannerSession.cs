@@ -266,9 +266,12 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
         if (Stopped(loop) is { } stopped)
             return Saved(store, state, stopped, turn, spending);
         var report = Check(paths, state.SpecId);
-        if (!report.CanApprove)
+        // RPL-030: one correction per planning call; M3-36 (owner, 2026-12-11): a plan still with problems gets one automatic retry
+        // before the person sees them. Both run in the same conversation and within the same budget (the turn carries what is
+        // left); the planner is already on Deep, the strongest tier, so the retry has no stronger model to move to. A later call
+        // starts from the snapshot, which lists what still fails.
+        for (var round = 0; round < Corrections && !report.CanApprove; round++)
         {
-            // RPL-030: one correction per planning call; a later call starts from the snapshot, which lists what still fails.
             if (store.Save(state) is { } error)
                 return Failed(error.Code, error.Detail);
             loop = await turn.RunAsync(Redact(Correction(report.Errors)), ct).ConfigureAwait(false);
@@ -289,6 +292,9 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
         var review = await reviewer.RunAsync(paths, state.SpecId, model.Tier, _options.Clock, ct).ConfigureAwait(false);
         return saved with { Review = review, SpendError = saved.SpendError ?? review.SpendError, Usage = saved.Usage + review.Usage, Cost = saved.Cost + review.Cost };
     }
+
+    /// <summary>RPL-030's in-turn correction plus M3-36's one automatic retry, before a plan with problems reaches the person.</summary>
+    internal const int Corrections = 2;
 
     /// <summary>The plan on disk through the M2-05 checks; a missing or unreadable spec is a <c>plan_missing</c> error.</summary>
     internal static PlanReport Check(DeliveryPaths paths, string specId)

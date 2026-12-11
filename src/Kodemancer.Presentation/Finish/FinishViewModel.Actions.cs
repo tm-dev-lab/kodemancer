@@ -140,6 +140,7 @@ public sealed partial class FinishViewModel
             CheckFinal(specId);
             return;
         }
+        var catchUp = Delivery is { CanCatchUp: true };
         var showing = _showing;
         IsChecking = true;
         (CheckOutcome, CheckCode) = (string.Empty, string.Empty);
@@ -161,6 +162,13 @@ public sealed partial class FinishViewModel
             IsChecking = false;
             if (!result.TryGetValue(out var handoff))
                 (CheckOutcome, CheckCode) = (FinishText.CheckFailed, FinishText.Code(result.Error.Code));
+            else if (catchUp && handoff.Code is HandoffCodes.BaseMoved or HandoffCodes.NotFastForward)
+            {
+                // M3-36: still moved on after the hand-off was decided again: the run brings the project's new work in and checks it.
+                CheckFinal(specId, catchUp: true);
+                reread = LoadAsync(quiet: true);
+                return;
+            }
             else if (!handoff.IsDelivered)
                 (CheckOutcome, CheckCode) = (FinishText.StillInTheWay, FinishText.Code(handoff.Code));
             Announcement = CheckOutcome;
@@ -174,12 +182,16 @@ public sealed partial class FinishViewModel
     /// Review round 2: the final check could not run, so Check again runs the feature once more through the app's run, which
     /// checks again and hands off only if it passes. Refused (a run is live, the project is paused): said, with its code.
     /// </summary>
-    private void CheckFinal(string specId)
+    private void CheckFinal(string specId, bool catchUp = false)
     {
         var refused = CheckFinalAgain is { } start ? start(specId) : new PresentationError(NoRunCode, "this window hosts no run");
+        _catchingUp = catchUp;
         if (!ReferenceEquals(refused, FinalAgainPending))
             ReportFinalAgain(refused);
     }
+
+    /// <summary>M3-36: this Check again brings the project's new work in (base_moved / not_fast_forward), so its outcome says so.</summary>
+    private bool _catchingUp;
 
     /// <summary>Check again waits for the Git name and email: the outcome is reported later (M3-38 review F-04).</summary>
     public static readonly PresentationError FinalAgainPending = new("final_again_pending", "waiting for the Git name and email");
@@ -194,7 +206,9 @@ public sealed partial class FinishViewModel
     /// <summary>What starting the final check again did: started (null), or why not (M3-38: reported once the name and email are in).</summary>
     public void ReportFinalAgain(PresentationError? refused)
     {
-        (CheckOutcome, CheckCode) = refused is { } e ? (FinishText.FinalAgainRefused, FinishText.Code(e.Code)) : (FinishText.FinalAgainStarted, string.Empty);
+        (CheckOutcome, CheckCode) = refused is { } e
+            ? (_catchingUp ? FinishText.CatchUpRefused : FinishText.FinalAgainRefused, FinishText.Code(e.Code))
+            : (_catchingUp ? FinishText.CatchUpStarted : FinishText.FinalAgainStarted, string.Empty);
         Announcement = CheckOutcome;
     }
 

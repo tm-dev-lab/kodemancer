@@ -280,6 +280,9 @@ public sealed class FinishDisplayTests
         Assert.DoesNotContain("stash", words, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(handoff.Detail, words, StringComparison.Ordinal);
         Assert.NotEmpty(reason.Title);
+        // M3-36: no Git words on the main path (the command and the branch stay behind Show details).
+        foreach (var jargon in new[] { "commit", "git ", "branch", "merge", "checkout", "fast-forward" })
+            Assert.DoesNotContain(jargon, words, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

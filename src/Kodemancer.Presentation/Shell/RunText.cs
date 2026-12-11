@@ -41,8 +41,12 @@ public static class RunText
         SessionCodes.Faulted => "Something went wrong in Kodemancer while building. The work so far is kept; try again.",
         DeliveryCodes.IoError => "Building could not start: a project file could not be read or written. Try again.",
         Hosting.ProjectSettingsStore.Unreadable => "Building could not start: this project's settings could not be read. Open Settings to fix them.",
+        Hosting.ProjectSettingsStore.LimitsLostCode => LimitsLost,
         _ => "Building could not start. The work so far is kept; try again.",
     };
+
+    /// <summary>M3-36 review F-01: the spending-limit question when a damaged limits file lost a limit (code behind the details).</summary>
+    public const string LimitsLost = "Your spending limits file was damaged. Set your limits again in Settings to go on.";
 
     /// <summary>Whether a stopped run's code is the command line (or another window) holding the project, not a failure.</summary>
     public static bool IsElsewhere(string code) => SessionCodes.IsRefusal(code);

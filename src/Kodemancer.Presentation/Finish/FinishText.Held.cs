@@ -57,15 +57,14 @@ public static partial class FinishText
     // Held: the final check did not prove the feature (or could not run), so the user's branch was not changed.
     public static string NotOnYourBranch(string feature, string branch) => $"{feature} was not put on your {branch} branch";
 
-    public static string HeldTitle(string branch) => $"Your {branch} branch was not changed";
+    // M3-36: plain words on the main path: no branch name and no "bring it in yourself" (the branch stays behind Show details).
+    public const string HeldTitle = "The feature was not added to your project";
 
-    public static string HeldBody(string branch, bool notChecked) => notChecked
-        ? $"The final check could not run, so Kodemancer did not put the feature on {branch}. The work is kept on its own branch; Check again runs the final check once more."
-        : $"The final check did not prove the feature, so Kodemancer did not put it on {branch}. The work is kept on its own branch.";
+    public static string HeldBody(bool notChecked) => notChecked
+        ? "The final check could not run, so Kodemancer did not add the feature to your project. The finished work is kept safe; Check again runs the final check once more."
+        : "The final check did not prove the feature, so Kodemancer did not add it to your project. The finished work is kept safe.";
 
-    public static string HeldAction(string branch, bool hasCommand) => hasCommand
-        ? $"If you want it on {branch} anyway, the command to do it yourself is in the details."
-        : $"If you want it on {branch} anyway, bring it in yourself; the branch name is in the details.";
+    public static string HeldAction(bool notChecked) => notChecked ? "Check again." : "Plan the fix to finish it.";
 
     /// <summary>M3-33: the report's event, in the held frames' words ("On hold: not added to your main code").</summary>
     public const string HeldEvent = "On hold: not added to your main code";
@@ -115,4 +114,9 @@ public static partial class FinishText
 
     public const string FinalAgainNotStarted = "The final check did not start. Add your name and email first: Check again asks for them.";
     public const string FinalAgainRefused = "The final check could not start again. Nothing was changed.";
+
+    // M3-36: Check again after the project moved on: the app brings the project's new work in and checks again.
+    public const string CatchUpStarted = "Kodemancer is checking the feature again. It is added to your project only if the check passes.";
+
+    public const string CatchUpRefused = "Kodemancer could not start again. Nothing was changed.";
 }
