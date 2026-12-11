@@ -6,15 +6,57 @@
     projects that run real commands. Windows only: off Windows there is no helper (run_command reports
     shell_unavailable). The helper's output path comes from MSBuild (Debug or Release, any RID), never a fixed bin path.
   -->
+  <!--
+    One project instance per helper (M3-30). MSBuild builds a project once per distinct set of global properties, and
+    global properties flow on to the helper's own references (Kodemancer.PowerShell, Kodemancer.Core). Two sets mean two
+    instances compiling into the same obj/ folder in parallel (CS2012 on Windows, MSB4018 on Linux). So the reference
+    passes the importer's Configuration and Platform through unchanged and adds nothing, except in two cases:
+    - the importer's Platform is not AnyCPU (the app builds x64/ARM64, M3-17): the helper, which is AnyCPU (its RID picks
+      the architecture), gets Platform=AnyCPU. Never removed: RemoveProperties wins over SetPlatform/Properties, and a
+      removed Platform split the helper from Kodemancer.slnx's own build of it;
+    - a solution that does not list the helper (Kodemancer.Windows.slnx): AssignProjectConfiguration then adds
+      Configuration;Platform to the reference's GlobalPropertiesToRemove (ShouldUnsetParentConfigurationAndPlatform), so
+      the helper built Debug while KmCopyShellHelper read the Release path. KmPinShellHelperReference puts the importer's
+      Configuration back (and the Platform rule above).
+    KmCopyShellHelper asks the same instance for its path. Guarded by ShellHelperTargetsTests.
+  -->
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)Kodemancer.Shell.csproj"
                       ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true"
-                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishReadyToRun;Platform" />
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishReadyToRun">
+      <SetPlatform Condition="'$(Platform)' != '' and '$(Platform)' != 'AnyCPU'">Platform=AnyCPU</SetPlatform>
+    </ProjectReference>
   </ItemGroup>
 
+  <Target Name="KmPinShellHelperReference" AfterTargets="AssignProjectConfiguration">
+    <PropertyGroup>
+      <_KmShellUnset>@(ProjectReferenceWithConfiguration->WithMetadataValue('Filename', 'Kodemancer.Shell')->'%(GlobalPropertiesToRemove)')</_KmShellUnset>
+      <_KmShellPinConfiguration Condition="$(_KmShellUnset.Contains('Configuration'))">true</_KmShellPinConfiguration>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_KmShellPinConfiguration)' == 'true'">
+      <ProjectReferenceWithConfiguration Condition="'%(Filename)%(Extension)' == 'Kodemancer.Shell.csproj'">
+        <SetConfiguration>Configuration=$(Configuration)</SetConfiguration>
+        <GlobalPropertiesToRemove>RuntimeIdentifier;SelfContained;PublishReadyToRun</GlobalPropertiesToRemove>
+      </ProjectReferenceWithConfiguration>
+      <_ProjectReferenceWithConfiguration Condition="'%(Filename)%(Extension)' == 'Kodemancer.Shell.csproj'">
+        <SetConfiguration>Configuration=$(Configuration)</SetConfiguration>
+        <GlobalPropertiesToRemove>RuntimeIdentifier;SelfContained;PublishReadyToRun</GlobalPropertiesToRemove>
+      </_ProjectReferenceWithConfiguration>
+    </ItemGroup>
+  </Target>
+
+  <PropertyGroup>
+    <!-- What the reference adds to the importer's global properties; the copy and publish calls add the same. -->
+    <_KmShellPlatformPin Condition="'$(Platform)' != '' and '$(Platform)' != 'AnyCPU'">Platform=AnyCPU</_KmShellPlatformPin>
+  </PropertyGroup>
+
   <Target Name="KmCopyShellHelper" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <PropertyGroup>
+      <_KmShellCopyProps>$(_KmShellPlatformPin)</_KmShellCopyProps>
+      <_KmShellCopyProps Condition="'$(_KmShellPinConfiguration)' == 'true'">Configuration=$(Configuration);$(_KmShellPlatformPin)</_KmShellCopyProps>
+    </PropertyGroup>
     <MSBuild Projects="$(MSBuildThisFileDirectory)Kodemancer.Shell.csproj" Targets="GetTargetPath"
-             Properties="Configuration=$(Configuration)" RemoveProperties="RuntimeIdentifier;SelfContained;PublishReadyToRun;Platform">
+             Properties="$(_KmShellCopyProps)" RemoveProperties="RuntimeIdentifier;SelfContained;PublishReadyToRun">
       <Output TaskParameter="TargetOutputs" ItemName="_KmShellTarget" />
     </MSBuild>
     <PropertyGroup>
@@ -27,7 +69,6 @@
           SkipUnchangedFiles="true" />
   </Target>
 
-  <!-- Platform (the app builds x64/ARM64) is removed too: the helper is AnyCPU and its RID picks the architecture. -->
   <!-- Publish (Windows targets): the helper is published win-x64 (or the app's RID), ReadyToRun; framework-dependent unless the app is self-contained (M1-21). -->
   <Target Name="KmPublishShellHelper" AfterTargets="Publish"
           Condition="('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows'))) or $(RuntimeIdentifier.StartsWith('win'))">
@@ -40,12 +81,12 @@
       <_KmShellSelfContained Condition="'$(SelfContained)' == 'true'">true</_KmShellSelfContained>
     </PropertyGroup>
     <PropertyGroup>
-      <_KmShellPublishProps>Configuration=$(Configuration);RuntimeIdentifier=$(_KmShellRid);SelfContained=$(_KmShellSelfContained);PublishReadyToRun=true;PublishTrimmed=false</_KmShellPublishProps>
+      <_KmShellPublishProps>Configuration=$(Configuration);$(_KmShellPlatformPin);RuntimeIdentifier=$(_KmShellRid);SelfContained=$(_KmShellSelfContained);PublishReadyToRun=true;PublishTrimmed=false</_KmShellPublishProps>
     </PropertyGroup>
     <!-- Restore in its own evaluation (the ReadyToRun compiler pack is a restore-time download), then publish. -->
-    <MSBuild Projects="$(MSBuildThisFileDirectory)Kodemancer.Shell.csproj" Targets="Restore" RemoveProperties="Platform"
+    <MSBuild Projects="$(MSBuildThisFileDirectory)Kodemancer.Shell.csproj" Targets="Restore"
              Properties="$(_KmShellPublishProps);_KmShellRestore=true" />
-    <MSBuild Projects="$(MSBuildThisFileDirectory)Kodemancer.Shell.csproj" Targets="Publish" RemoveProperties="Platform"
+    <MSBuild Projects="$(MSBuildThisFileDirectory)Kodemancer.Shell.csproj" Targets="Publish"
              Properties="$(_KmShellPublishProps);PublishDir=$([System.IO.Path]::GetFullPath('$(PublishDir)'))shell\" />
   </Target>
 

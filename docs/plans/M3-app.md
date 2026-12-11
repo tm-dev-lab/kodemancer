@@ -525,6 +525,22 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   base reset); (b) `DropDoneBranches` drops the branch of a DONE task whose unregistered folder reconcile kept, so a
   later `git worktree repair` points at a missing branch: skip the drop while the folder exists; (c) a DONE task kept
   dirty reports `worktree_kept` and `branch_kept` on every Completed run (noisy, harmless).
+- [x] **M3-30** CI build race on the PowerShell helper (orchestrator, 2026-12-11; build + test support, Linux + Win CI):
+  since M3-17 the `ci` build of `Kodemancer.slnx` intermittently failed on both OSes (Windows CS2012 on
+  `Kodemancer.Shell.dll`, Linux MSB4018 in `GenerateRuntimeConfigurationFiles`): `Kodemancer.Shell` was built by two
+  project instances into one `obj/` (Decision Log). `ShellHelper.targets` now passes the importer's Configuration and
+  Platform through and adds nothing, except `Platform=AnyCPU` for a non-AnyCPU importer (the x64/ARM64 app, M3-17) and,
+  in a solution that does not list the helper (`Kodemancer.Windows.slnx`), the importer's Configuration put back after
+  `AssignProjectConfiguration` unset it (`KmPinShellHelperReference`); the copy and publish calls add the same.
+  `ShellHelperTargetsTests` guards it. Also two CI flakes: `Evaluate_ArgumentsJustUnderTokenCap_InspectedWellUnderOneSecond`
+  takes the best of 3 timed runs after a warm-up of the same work (bound stays 1 s), and `TempTree.Delete` retries a
+  sharing violation briefly (10 x 100 ms) and clears read-only attributes. Review round 1 (F-01): an always-on
+  Platform/Configuration pin added globals that flowed to the helper's references in single-project builds and moved the
+  race to Kodemancer.PowerShell and Kodemancer.Core; now conditional. Follow-ups (pre-existing, not fixed here): (a)
+  `package.yml`'s Cli publish still builds PowerShell and Core twice (with and without `PublishReadyToRun=true`, the
+  reference removes it), same `obj/`, since M1-18c; (b) in `app.yml`'s `Kodemancer.Windows.slnx -c Release` build the
+  app's other references (Presentation, Hosting, Core, PowerShell) build Debug through the same
+  `ShouldUnsetParentConfigurationAndPlatform`. Tier mechanical. Est. 60.
 
 ## Open decisions (owner)
 
@@ -2344,6 +2360,32 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   commits and stays awaiting approval; Git cannot tell it from a plain plan.
 - 2026-12-11 (M3-23 round 1): "delivered" for a rebuilt feature is read from the checked-out branch holding the integration
   tip (with every task integrated); that is evidence only and is never saved as the base branch.
+- 2026-12-11 (M3-30): cause of the CI build race, confirmed from a binlog of `dotnet build Kodemancer.slnx -c Release`:
+  the solution builds `Kodemancer.Shell` with `Configuration=Release; Platform=AnyCPU` (plus the solution's own
+  properties), while the `ShellHelper.targets` reference (Cli, Cli.Tests, Shell.Tests, Testing.Tests) reached it with
+  the same set minus `Platform`, because M3-17 added Platform to `GlobalPropertiesToRemove` and removal wins over the
+  `SetPlatform=Platform=AnyCPU` the solution assigns. Two global-property sets = two project instances (24 and 34 in the
+  log), and `CoreCompile` ran in both into the same `obj/Release/net10.0[/win-x64]`. Fix: never remove Platform (when it is
+  pinned: next entry; an x64/ARM64 app still gets the AnyCPU helper, M3-17's goal); Shell stays in the
+  solution, since a reference to a project outside the solution has Configuration and Platform removed
+  (`ShouldUnsetParentConfigurationAndPlatform`). After the fix: one instance, one `CoreCompile`, in 3 `-m
+  --no-incremental` builds; RuntimeIdentifier/SelfContained were never global in `ci` and stay removed.
+- 2026-12-11 (M3-30, configuration and review round 1): MSBuild builds a project once per distinct set of global
+  properties, and those flow on to its references, so the helper's reference must add nothing the importer's direct
+  references do not have. An always-on `SetPlatform`/`SetConfiguration` (round 0) gave Shell `Platform=AnyCPU`
+  (and `Configuration=Debug` without `-c`) in single-project builds, so Shell's PowerShell and Core became second
+  instances beside the importer's own (`dotnet build tests/Kodemancer.Shell.Tests`: 2 sets each). Now: Platform pinned
+  only when the importer's is not AnyCPU; Configuration put back only when `AssignProjectConfiguration` unset it (a
+  solution that does not list the helper, `ShouldUnsetParentConfigurationAndPlatform`; removal beats `SetConfiguration`,
+  and `ShouldUnsetParentConfigurationAndPlatform=false` would change every reference of the importer). Binlog evidence,
+  one global-property set and one `CoreCompile` each for Shell, PowerShell and Core: `Kodemancer.slnx -c Release -m`;
+  `tests/Kodemancer.Shell.Tests` with and without `-c Release`; a throwaway solution holding only the Cli (Shell
+  Release/AnyCPU, its children follow the unset like the Cli's own, the copy step's GetTargetPath is the same instance
+  and copies the Release helper). Still two sets, not a race: Cli with `-p:Platform=x64` builds PowerShell/Core at
+  x64 (`obj/x64/`) and, through the AnyCPU helper, at AnyCPU (`obj/`), the cost of M3-17's AnyCPU helper. Still a race,
+  pre-existing: `dotnet publish src/Kodemancer.Cli -r win-x64 -c Release --self-contained true -p:PublishReadyToRun=true`
+  builds PowerShell and Core with and without `PublishReadyToRun=true` (the reference removes it) into one `obj/`; the
+  same binlog shape with the targets before M3-17. Not fixed here (Shell needs PublishReadyToRun off at build time).
 
 ## Surprises
 
