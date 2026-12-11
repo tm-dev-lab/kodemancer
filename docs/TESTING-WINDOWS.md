@@ -127,6 +127,30 @@ Each run writes one JSONL session log (secrets redacted) under `%LOCALAPPDATA%\K
 is printed at the end of the run. Per-project command settings ("always" decisions) are kept under
 `%APPDATA%\Kodemancer\projects\`.
 
+## 7. Owner hand check: the administrator terminal (app, M3-11)
+
+CI cannot answer Windows' administrator prompt (UAC), so this is checked by hand once on Windows 11, with the app built
+from `main` and a project where a task waits for a host setup (`kodemancer deliver` ended with exit 10, or the
+`invoicer-host-setup` fixture from `tests/fixtures/app/`).
+
+1. Open the project in the app. Needs you lists "A step on your computer needs you"; its panel and the stopped feature's
+   row both offer "Set up your computer", which opens the step's page: the commands, each with its own Copy, and
+   "How to do it".
+2. Press "Open administrator terminal". Windows asks; answer **No**. Nothing opens and the app says nothing (a quiet
+   no-op).
+3. Press it again and answer **Yes**. A window titled "Administrator: Windows PowerShell" (5.1, not `pwsh`) shows one
+   guidance line ("… Nothing has run. Copy one command in Kodemancer, paste it here with Ctrl+V …") and an empty
+   prompt. Nothing ran, and nothing is typed at the prompt.
+4. In the app press Copy on one command, then Ctrl+V in that window: the exact text appears at the prompt without
+   running (quotes and line breaks kept). Press Enter to run it only if you mean to.
+5. Paste a two-line text with a right-click instead: record whether a line runs before Enter (the reason the page warns
+   to paste with Ctrl+V).
+6. Back in the app press "Setup done": a passing check marks every command Done and the task goes on where it stopped
+   (nothing counted); a failing one shows "Not done yet" and what the check printed.
+7. Task Manager (Details, "Elevated" column): `Kodemancer.App.exe` is **No** the whole time; only `powershell.exe` is Yes.
+
+Record the results in `docs/plans/M3-app.md` (M3-11 Progress).
+
 ## Known limits
 
 - Headless CLI only; there is no UI yet.

@@ -18,6 +18,9 @@ public enum ShellPage
 
     /// <summary>M3-10: everything that waits for the human (gap1/NeedsYou), Ctrl+4 and the navigation's card.</summary>
     NeedsYou,
+
+    /// <summary>M3-11: one host-setup step (gap1/HostSetupCopy), from its Needs-you panel or a stopped feature's row.</summary>
+    HostSetup,
 }
 
 /// <summary>
@@ -87,6 +90,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         };
         SetUpRuns();
         SetUpNeedsYou();
+        SetUpHostSetup(); // M3-11
         SyncPlanning();
         Chip = TitleChip.None;
         NeedsYou = NeedsYouSummary.Nothing;
@@ -174,12 +178,13 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         ShellPage.Conversation => "conversation:" + Conversation.Scene,
         ShellPage.Settings => SettingsScene,
         ShellPage.NeedsYou => "needs-you:" + Waits.Word,
+        ShellPage.HostSetup => "host-setup:" + (HostSetup?.Word ?? "none"), // M3-11
         ShellPage.Review => Review.SceneWord, // M3-12
         _ => Page.ToString().ToLowerInvariant(),
     };
 
     /// <summary>Whether a navigation item can be chosen: the project pages need an open project (S1 draws them disabled).</summary>
-    public bool CanNavigate(ShellPage page) => page is ShellPage.Settings or ShellPage.Start || HasProject;
+    public bool CanNavigate(ShellPage page) => page is ShellPage.Settings or ShellPage.Start || (HasProject && (page != ShellPage.HostSetup || HostSetup is not null));
 
     /// <summary>Opens the start screen, or <see cref="LaunchOptions.Path"/> when the app was started with a folder.</summary>
     public Task InitializeAsync() => _options.Path is { } path ? OpenPathAsync(path) : Start.RefreshAsync();
@@ -267,6 +272,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Board.Apply(project, _skeleton, _services.Time.GetLocalNow(), Waits.Count);
         Conversation.Follow(project?.Root, project?.Snapshot, project?.Phase == ProjectPhase.Opening, _skeleton);
         Review.Follow(project?.Root, project?.Snapshot); // M3-12
+        FollowHostSetup(); // M3-11
         if (project is null)
             NewFeature.Close();
         OnPropertyChanged(nameof(SceneState));
@@ -382,6 +388,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Conversation.Dispose();
         Waits.Dispose();
         _review?.Dispose();
+        HostSetup?.Dispose(); // M3-11: a check in flight is cancelled
         _ = _runs.DisposeAsync().AsTask(); // nothing live: the window closes only after the run stopped (RequestWindowClose)
         _feed?.Dispose();
         CloseSpend();

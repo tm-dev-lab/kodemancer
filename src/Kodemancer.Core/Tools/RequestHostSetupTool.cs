@@ -60,7 +60,8 @@ public sealed class RequestHostSetupTool(Func<CommandPolicy>? policy = null) : I
         ToolName,
         "Ask the user to make a host change you cannot make without administrator rights (for example a machine-wide "
         + "install). Try a per-user install first. This ends your session; the user runs the commands, the app runs the "
-        + "verify command without elevation and the task resumes. It is not a failure.",
+        + "verify command without elevation and the task resumes. It is not a failure. "
+        + "Write the commands for Windows PowerShell 5.1: the user pastes and runs them there, one at a time, as administrator.",
         ToolArgs.Schema("""
         {"type":"object","additionalProperties":false,"required":["what","why","origin","commands","scope","verify_command"],"properties":{
           "what":{"type":"string","description":"What is needed, in a short phrase."},

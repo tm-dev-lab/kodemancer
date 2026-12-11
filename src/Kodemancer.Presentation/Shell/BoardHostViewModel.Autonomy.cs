@@ -116,11 +116,18 @@ public sealed partial class BoardHostViewModel
     /// <summary>M3-10: Needs you, on the first item of a feature (a stopped row's "See what's stuck"); set by the shell.</summary>
     public Action<string>? OpenNeedsYou { get; set; }
 
-    /// <summary>M3-10: a stopped row's "See what's stuck": the feature's item in Needs you.</summary>
+    /// <summary>M3-11: the host-setup page of a feature's waiting step; set by the shell.</summary>
+    public Action<string>? OpenHostSetup { get; set; }
+
+    /// <summary>M3-10: a stopped row's "See what's stuck": the feature's item in Needs you; (M3-11) "Set up your computer": its page.</summary>
     [RelayCommand]
     private void SeeStuck(ParkedRow? row)
     {
-        if (row is { ActionEnabled: true, Tone: not ParkedTone.Budget })
+        if (row is not { ActionEnabled: true, Tone: not ParkedTone.Budget })
+            return;
+        if (row.OpensSetup)
+            OpenHostSetup?.Invoke(row.Key);
+        else
             OpenNeedsYou?.Invoke(row.Key);
     }
 

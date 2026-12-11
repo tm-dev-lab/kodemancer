@@ -270,7 +270,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   deny countdown. Mockup correction (owner Q1): frame 2's "no answer in 10:00 means deny" is
   dropped; the screenshot review treats its absence as intended. Premium bar 1-9. Tier complex, Win CI.
   Deps M3-00b, M3-06, M3-07. Est. 650.
-- [ ] **M3-11** Host setup and the administrator terminal (frame 6; Win CI): the screen (what,
+- [x] **M3-11** Host setup and the administrator terminal (frame 6; Win CI): the screen (what,
   why, where the need came from with the failing proof output, the exact commands, scope, the four
   steps, attempt paused, nothing counted); a request with several commands as in M3-00b;
   the commands stay visible in the app with a Copy button (owner option c, M3-01b): "Open
@@ -289,6 +289,12 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   Appears; the four steps resolve with the Confirm stagger as the check runs; a still-failing check
   brings its output in with Appear. Premium bar 1-9; UAC itself is an owner hand check in
   `docs/TESTING-WINDOWS.md`. Tier complex, Win CI. Deps M3-00b, M3-01b, M3-10. Est. 450.
+  Done 2026-12-11 (the owner's UAC hand check, `docs/TESTING-WINDOWS.md` section 7, still open). Follow-ups:
+  (a) `OpenTerminal` calls ShellExecuteEx on the UI thread (the window does not repaint behind UAC; confirm in the hand
+  check); (b) guard an empty Windows folder path into `AdminTerminalResult.Failed` instead of an exception;
+  (c) "Press Setup done again in a moment" while the app's own run holds the lock can mean minutes: key the words on
+  `lock_held` ("when the current work pauses"); (d) Gone is sticky if an item returns under the same key; (e) the
+  failed check line can announce twice at a minute boundary.
 - [x] **M3-12** Review: task view, diff and proof (frame 3; Win CI): header with status words as
   drawn, reviewer verdict summary (reviewer and builder model and lab), attempts timeline with
   findings, the Delivered line; the native diff view (Presentation diff model from LibGit2Sharp:
@@ -1595,6 +1601,38 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     proposed final fix offers its own options ("Run the final fix", "Finish with the failure reported", DLV-095). The stuck
     headline is "A task is stuck: the reviewer turned it down 3 times" on the panel too (gap1/NeedsYou's row; the crumb names
     the task). The panels' outcome, problem and "task file opened" lines are announced through M3-12's `LiveAnnouncer`.
+- 2026-12-11: M3-11 written (Core one line, Hosting, Presentation, App; not yet reviewed; Win CI and the owner's UAC hand
+  check open; the M3-11 box stays unticked).
+  - `request_host_setup`'s description gains one line: the commands are written for Windows PowerShell 5.1, pasted and run
+    there one at a time as administrator (409 characters in all, pinned under 520 by `HostSetupTests`).
+  - Hosting `AdminTerminalBootstrap`: `PowerShellPath(systemRoot)` (`System32\WindowsPowerShell\v1.0\powershell.exe`, never
+    `pwsh`), `Arguments()` (`-NoLogo -NoProfile -NoExit -EncodedCommand` + UTF-16LE Base64; it takes no input, so no command
+    can travel), `Script()` (`& { Write-Host '<guidance>' }`). Linux tests: ASCII, guidance only, no `'`, `$`, backtick, `;`
+    or newline in the guidance. The M3-01b spike project now references Hosting and proves this builder (its own copy removed).
+  - App `Platform/AdminTerminal`: `ShellExecuteExW` with `runas`, the window as owner, `SEE_MASK_FLAG_NO_UI`; error 1223
+    (`ERROR_CANCELLED`) is a quiet no-op, any other failure is `admin_terminal_failed` in plain words. No exception for control
+    flow. Screenshot and simulated-run launches get `SceneAdminTerminal` (opens nothing, asks nothing).
+  - Presentation: `WaitFacts` carries the stored `HostSetupRequest`, the last failed check's time and output (read from the
+    `host_setup_verify_failed: …` record `HostSetupResume` appends) and the waiting try; a host-setup wait's age starts at the
+    request, not at the last failed check. `HostSetupViewModel` (page), `SetupCommandRow` (one Copy per command: the stored
+    text, unchanged), `HostSetupText`, `ShellViewModel.HostSetup.cs` (`ShellPage.HostSetup`, scene words `host-setup:waiting`,
+    `checking`, `still-failing`, `done`, `cannot-check`, `gone`). Setup done runs Hosting's `setup-done` off the UI thread
+    (`CheckSetup` seam): a pass marks every command Done, starts what can run and rereads; `host_setup_verify_failed` keeps
+    it waiting and the reread brings the output; `host_setup_verify_withheld` leaves only the two ways out; a step answered
+    elsewhere shows as gone. Ways out are the runner's own (Q12): "Change the task instead" opens the task file and the note
+    card, "Try again with a note" sends `retry` with the note (both a new try).
+  - Wiring: the host-setup Needs-you panel (page and under the lane) now says what is needed and offers "Set up your
+    computer", which opens the page; M3-24's stopped row's "Set up your computer" is enabled and opens the same page (the
+    test that pinned it disabled now pins it enabled).
+  - Motion via the catalog: `HostSetupAppears` (the request card, Reveal 180 ms), `HostSetupStepResolves` (each command's
+    Done, Confirm 240 ms, 40 ms apart, as the check passes), `HostSetupOutputAppears` (a still-failing check's output, Appear
+    180 ms). Screenshot runs settle at once. Narrator: the check line, the outcome, the opened line and a problem are live
+    regions raised once per real change.
+  - Scenes (dark and light, 1440x900): host-setup-needs-you-row, host-setup-one-command, host-setup-several-commands,
+    host-setup-still-failing. Fixture layers `invoicer-host-setup` (one command), `-several` (four, the gap1 frame's) and
+    `-failing` (four, after a failed check at 14:31). No scene presses Copy, Setup done or the terminal button.
+  - `docs/TESTING-WINDOWS.md` section 7: the owner's UAC hand check (No is a quiet no-op, Yes opens the guidance-only
+    window, Ctrl+V pastes without running, right-click paste behaviour recorded, the app process never elevated).
 - 2026-12-11: M3-09 written (Presentation + App, Linux; Win CI for the chip, the lane details and the scenes; not yet
   reviewed). `Watch/SpendTail`: incremental reader of `<spec>.spend.jsonl` (consumes only appended bytes; a last line
   without its newline is held, neither counted nor skipped; an unparsable line is counted in `SkippedLines`; a shorter
@@ -2058,6 +2096,31 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   `SpendLog.Read` (the Board's full read) counts it as skipped. While the tail reads, its figures replace the full read's,
   so a crash-cut last line shows as skipped only after the next append (which ends the cut line with a newline, so the
   tail counts it as a bad line); it is never lost. (Corrected in review round 1: it used to say "after the next full read".)
+- 2026-12-11 (M3-11): gap1/HostSetupCopy governs frame 6 (README). The engine stores one `HostSetupRequest` per wait: a
+  `what`, bare command strings and one verify command. So the page draws numbered commands without per-command titles
+  ("Install Node.js 22"), no per-command Done before the check and no "3 of 4 done" chip; the chip reads "Waiting for you",
+  "Checking…", "Not done yet" or "Done", and a pass marks every command Done at once (one check proves the whole request).
+  No tool schema change (decided simply, as M3-10 did with frame text that has no engine source).
+- 2026-12-11 (M3-11): "the four steps" of the plan entry are frame 6's "What happens after Setup done" list, which gap1
+  replaced with three "How to do it" steps. The page follows gap1; frame 6's facts (the environment is refreshed, the
+  verify command, the same try resumes and nothing is counted) sit behind Show details and in the step texts, and the
+  Confirm stagger runs on the commands' Done as the check passes.
+- 2026-12-11 (M3-11): the plan says a still-failing check shows its output; gap1 puts the raw output behind Show details.
+  The plan wins: the output is shown under "Checked again at 14:31: the change is still missing…", in mono, with Appear.
+- 2026-12-11 (M3-11): several commands get one Copy each and no Copy all (owner, M3-00b), and the page warns to paste with
+  Ctrl+V, not a right-click (M3-01b's multi-line paste risk). Copy puts the stored text unchanged; the stored request was
+  redacted when saved (M2-15 F-03), so "exact" means the stored text. The terminal's guidance says "Copy one command … paste
+  it here with Ctrl+V (not a right-click)".
+- 2026-12-11 (M3-11): the BlockedEditTask sheet ("What you changed" from the task's sections, "Checked again: the task still
+  fits the plan") is not built: both lines need engine work the app does not have (a diff of the task's sections against
+  the approved copy, a plan check on demand). "Change the task instead" keeps M3-10's behaviour (opens the task file) and
+  then opens the note card; "Try again with a note" applies the runner's `retry` (the changed file is checked before it
+  runs, DLV-005). The sheet stays open for a later task.
+- 2026-12-11 (M3-11): the page's navigation shows Board selected (gap1 frame); pressing Board there goes to the Board
+  (selection does not change, so the window handles the item's invoke). The page has no shortcut of its own.
+- 2026-12-11 (M3-11): Setup done uses `HostContext.System()` and Hosting's `SetupDoneService`, as the CLI does, under the
+  feature's run lock; while the app's own run holds that lock the check does not run and the page says "The check did not
+  run. Press Setup done again in a moment." (the code behind Show details). The UI scenes never press it.
 
 ## Surprises
 

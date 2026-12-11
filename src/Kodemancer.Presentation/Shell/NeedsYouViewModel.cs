@@ -89,6 +89,9 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
     /// <summary>"Answer" on a planner's questions: the feature's plan in Conversation; set by the shell.</summary>
     public Action<string>? OpenQuestions { get; set; }
 
+    /// <summary>M3-11: "Set up your computer" on a host-setup panel: the item's own page; set by the shell.</summary>
+    public Action<string>? OpenHostSetup { get; set; }
+
     /// <summary>The harness's word for the page: <c>empty</c> or the selected panel's kind.</summary>
     public string Word => IsEmpty ? "empty" : Page.Word.Length > 0 ? Page.Word : "list";
 
@@ -232,7 +235,7 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
             WaitKind.Command or WaitKind.ProtectedFile when item.Approval is { } live =>
                 Hook(new ApprovalPanelViewModel(live, TaskTitle(item), _services.Resolve, _services.Clipboard, _services.Time.GetUtcNow())),
             WaitKind.Budget => Hook(new BudgetPanelViewModel(item, root, new RaiseLimitViewModel(_services.Time, _services.Continue))),
-            _ => Hook(new DecisionPanelViewModel(item, root, _services.Answer, _services.Launcher)),
+            _ => Hook(new DecisionPanelViewModel(item, root, _services.Answer, _services.Launcher) { OpenSetup = key => OpenHostSetup?.Invoke(key) }),
         };
         _panels[item.Key] = made;
         return made;

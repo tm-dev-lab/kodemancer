@@ -56,6 +56,8 @@ public sealed partial class AppXamlTests
         ["ReviewView.xaml"] = typeof(ReviewViewModel),
         ["DiffView.xaml"] = typeof(ReviewViewModel),
         ["ProofPanel.xaml"] = typeof(ReviewViewModel),
+        ["HostSetupPage.xaml"] = typeof(HostSetupViewModel), // M3-11
+        ["SetupCommandRowView.xaml"] = typeof(SetupCommandRow),
     };
 
     /// <summary>The static classes whose members the XAML binds (<c>shell:ShellText.Board</c>).</summary>
@@ -76,6 +78,7 @@ public sealed partial class AppXamlTests
         ["NeedsYouText"] = typeof(NeedsYouText),
         ["ReviewText"] = typeof(ReviewText),
         ["SpendText"] = typeof(SpendText),
+        ["HostSetupText"] = typeof(HostSetupText), // M3-11
     };
 
     [Fact]
@@ -163,6 +166,23 @@ public sealed partial class AppXamlTests
             foreach (Match m in UiCall().Matches(File.ReadAllText(file)))
                 Assert.Matches(new Regex(@"public static \w+\?? " + m.Groups[1].Value + @"\("), ui);
         }
+    }
+
+    /// <summary>M3-11: the host-setup page's own helpers (<c>local:SetupUi.Details(…)</c>) exist in <c>SetupUi.cs</c>.</summary>
+    [Fact]
+    public void Bindings_SetupUiFunctionsExist()
+    {
+        var helpers = File.ReadAllText(Path.Combine(AppDir, "Views", "SetupUi.cs"));
+        var calls = 0;
+        foreach (var file in XamlFiles())
+        {
+            foreach (Match m in SetupUiCall().Matches(File.ReadAllText(file)))
+            {
+                Assert.Matches(new Regex(@"public static \w+\?? " + m.Groups[1].Value + @"\("), helpers);
+                calls++;
+            }
+        }
+        Assert.True(calls > 0, "the host-setup page binds its helpers");
     }
 
     [Fact]
@@ -296,11 +316,14 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"(?:shell|settings|review):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|NeedsYouText|ReviewText)\.(\w+)")]
+    [GeneratedRegex(@"(?:shell|settings|review):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|NeedsYouText|ReviewText|HostSetupText)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]
     private static partial Regex UiCall();
+
+    [GeneratedRegex(@"(?:local|views):SetupUi\.(\w+)\(")]
+    private static partial Regex SetupUiCall();
 
     [GeneratedRegex(@"\bViewModel\.([A-Za-z][\w.]*)")]
     private static partial Regex ViewModelPath();

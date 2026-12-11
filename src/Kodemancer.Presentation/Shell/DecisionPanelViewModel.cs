@@ -78,8 +78,10 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
                 NoteLabel = NeedsYouText.WhatShouldItDo;
                 break;
             case WaitKind.HostSetup:
+                // M3-11: the step has its own page (gap1/HostSetupCopy); the panel says what is needed and opens it.
                 Title = item.Title;
-                Body = NeedsYouText.SetUpLater;
+                Body = facts?.HostSetup is { } setup ? HostSetupText.NeedLine(setup.What) : facts?.Detail ?? string.Empty;
+                Primary = new WaitChoice(OpenSetupOption, HostSetupText.PageTitle, false);
                 break;
             default:
                 Title = item.Title;
@@ -231,6 +233,11 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
     {
         if (choice is null || !CanAct())
             return Task.CompletedTask;
+        if (choice.Option == OpenSetupOption)
+        {
+            OpenSetup?.Invoke(Key); // M3-11: not one of the runner's options; the page answers the wait
+            return Task.CompletedTask;
+        }
         if (choice.Option == "revise_task")
         {
             // The task file is the user's to edit (gap1/BlockedEditTask); the changed file is checked again before it runs (DLV-005).
@@ -286,6 +293,12 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
         Outcome = NeedsYouText.Answered;
         Answered?.Invoke(this);
     }
+
+    /// <summary>M3-11: "Set up your computer" opens the host-setup page (not a runner option).</summary>
+    public const string OpenSetupOption = "open_setup";
+
+    /// <summary>M3-11: opens the host-setup page of the item with this key; set by the list.</summary>
+    public Action<string>? OpenSetup { get; init; }
 
     /// <summary>The code of an answer whose seam threw (an <c>unblock</c> that failed returns its own code).</summary>
     public const string AnswerFailedCode = "answer_failed";

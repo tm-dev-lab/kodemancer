@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Kodemancer.Hosting;
 
 namespace Kodemancer.AdminTerminal.Spike;
 
@@ -12,6 +13,10 @@ namespace Kodemancer.AdminTerminal.Spike;
 /// </summary>
 public sealed class AdminTerminalSpikeTests
 {
+    // M3-11: the builder moved into Hosting (AdminTerminalBootstrap); this job keeps proving the app's own line on Windows.
+    private static readonly string PowerShellExe =
+        AdminTerminalBootstrap.PowerShellPath(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly string Out = Environment.GetEnvironmentVariable("KODEMANCER_SPIKE_OUT") ?? Path.GetTempPath();
 
@@ -39,7 +44,7 @@ public sealed class AdminTerminalSpikeTests
         {
             var marker = Path.Combine(Path.GetTempPath(), $"m3-01b-guidance-{i}.marker");
             var sw = Stopwatch.StartNew();
-            var p = Process.Start(new ProcessStartInfo(AdminTerminalBootstrap.PowerShellExe, AdminTerminalBootstrap.Arguments()) { UseShellExecute = true })!;
+            var p = Process.Start(new ProcessStartInfo(PowerShellExe, AdminTerminalBootstrap.Arguments()) { UseShellExecute = true })!;
             string[] screen = [];
             bool guidance = false, prompt = false, aliveAtPrompt = false, exitedAfterKill = false;
             try
@@ -92,7 +97,7 @@ public sealed class AdminTerminalSpikeTests
 
     private static void RunNonInteractive(string text)
     {
-        using var p = Process.Start(new ProcessStartInfo(AdminTerminalBootstrap.PowerShellExe,
+        using var p = Process.Start(new ProcessStartInfo(PowerShellExe,
             "-NoProfile -NonInteractive -EncodedCommand " + AdminTerminalBootstrap.Encode(text)) { UseShellExecute = true })!;
         try { p.WaitForExit(30_000); }
         finally { if (!p.HasExited) p.Kill(entireProcessTree: true); }

@@ -20,7 +20,7 @@ public sealed partial class StoppedView : UserControl
 
     /// <summary>
     /// A row's one action: "Raise the limit" opens the shared flyout; (M3-10) "See what's stuck" opens the item in Needs you.
-    /// "Set up your computer" stays disabled until M3-11's page.
+    /// (M3-11) "Set up your computer" opens the step's page.
     /// </summary>
     private void OnAction(object sender, RoutedEventArgs e)
     {

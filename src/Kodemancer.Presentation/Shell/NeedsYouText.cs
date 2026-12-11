@@ -208,7 +208,6 @@ public static class NeedsYouText
     public const string AnswerKept = "The answer goes to the AI with the task.";
     public const string YourAnswer = "Your answer";
     public const string StaysWaiting = "It stays here until you decide.";
-    public const string SetUpLater = "Set it up from the step's own page (coming next).";
 
     /// <summary>The note sent with "Go on without them" (the engine has no scope grant; the AI is told to stay inside the task).</summary>
     public static string WithoutFilesNote(string files) => "Do not change " + files + ". Finish the task with the files it already allows.";

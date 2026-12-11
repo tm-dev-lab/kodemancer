@@ -198,9 +198,9 @@ public sealed class AutonomyStatesTests
 
     [Theory]
     [InlineData(null, "A task is still stuck after the AI rewrote it · 2 of 5 delivered", "See what's stuck", true, ParkedTone.Stuck)]
-    [InlineData(NeedsYouKind.HostSetup, "A step on your computer needs you · 2 of 5 delivered", "Set up your computer", false, ParkedTone.Waiting)]
+    [InlineData(NeedsYouKind.HostSetup, "A step on your computer needs you · 2 of 5 delivered", "Set up your computer", true, ParkedTone.Waiting)]
     [InlineData(NeedsYouKind.Question, "Waiting for you: a question · 2 of 5 delivered", "See what's stuck", true, ParkedTone.Waiting)]
-    public void Parked_OtherWays_SeeWhatsStuckActs_SetupWaitsForItsPage_M3_10(NeedsYouKind? wait, string reason, string action, bool enabled, ParkedTone tone)
+    public void Parked_OtherWays_SeeWhatsStuckActs_SetupOpensItsPage_M3_10_M3_11(NeedsYouKind? wait, string reason, string action, bool enabled, ParkedTone tone)
     {
         using var repo = AppFixtures.Parked();
         var parked = Read(repo).Snapshot.Parked[0];
@@ -208,6 +208,7 @@ public sealed class AutonomyStatesTests
         var row = AutonomyDisplay.Row(parked with { Wait = wait, Park = parked.Park with { Code = "rejections" } });
 
         Assert.Equal((reason, action, enabled, tone), (row.Reason, row.Action, row.ActionEnabled, row.Tone));
+        Assert.Equal(wait == NeedsYouKind.HostSetup, row.OpensSetup);
     }
 
     [Fact]

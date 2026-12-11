@@ -92,6 +92,15 @@ public enum MotionMoment
 
     /// <summary>M3-12: details, the changes and an answer's result Appear (fade in with a 6 px rise, 180 ms).</summary>
     ReviewAppear,
+
+    /// <summary>M3-11: the host-setup request card Appears (clip reveal, fade, 6 px rise, 180 ms decelerate), as a Needs-you panel.</summary>
+    HostSetupAppears,
+
+    /// <summary>M3-11: as the check passes, each command's status resolves with Confirm (muted → success, 240 ms decelerate), 40 ms apart.</summary>
+    HostSetupStepResolves,
+
+    /// <summary>M3-11: a still-failing check brings its output in with Appear (fade in with a 6 px rise, 180 ms).</summary>
+    HostSetupOutputAppears,
 }
 
 public enum MotionKind
@@ -169,7 +178,8 @@ public static class MotionCatalog
         return moment switch
         {
             MotionMoment.PageNavigation or MotionMoment.FirstRunAppear or MotionMoment.EmptyOrErrorState or MotionMoment.DialogEnters
-                or MotionMoment.PlannerMessage or MotionMoment.PlanRowFills or MotionMoment.SettingsAppear or MotionMoment.ReviewAppear =>
+                or MotionMoment.PlannerMessage or MotionMoment.PlanRowFills or MotionMoment.SettingsAppear or MotionMoment.ReviewAppear
+                or MotionMoment.HostSetupOutputAppears =>
                 new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx),
             MotionMoment.LoadingToContent => new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx, SkeletonDelay),
             MotionMoment.NavigationSelection => new MotionSpec(MotionKind.Slide, ms180, MotionEasing.Decelerate),
@@ -177,10 +187,11 @@ public static class MotionCatalog
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),
             MotionMoment.CardChangesColumn or MotionMoment.ReviewOpensFromCard => new MotionSpec(MotionKind.Slide, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
             MotionMoment.ProofMoment => new MotionSpec(MotionKind.Slide, ProofMomentLength, MotionEasing.Decelerate),
-            MotionMoment.CardReachesDelivered or MotionMoment.AnswerResolves or MotionMoment.SettingSaved or MotionMoment.AttemptResolves =>
+            MotionMoment.CardReachesDelivered or MotionMoment.AnswerResolves or MotionMoment.SettingSaved or MotionMoment.AttemptResolves
+                or MotionMoment.HostSetupStepResolves =>
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
             MotionMoment.DialogLeaves or MotionMoment.NeedsYouLeaves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Accelerate),
-            MotionMoment.NeedsYouAppears => new MotionSpec(MotionKind.Reveal, ms180, MotionEasing.Decelerate, RisePx),
+            MotionMoment.NeedsYouAppears or MotionMoment.HostSetupAppears => new MotionSpec(MotionKind.Reveal, ms180, MotionEasing.Decelerate, RisePx),
             MotionMoment.NeedsYouResolves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
             MotionMoment.NeedsYouCount => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),
             _ => throw new ArgumentOutOfRangeException(nameof(moment), moment, null),

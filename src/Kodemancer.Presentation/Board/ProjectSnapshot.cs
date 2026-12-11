@@ -1,5 +1,6 @@
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Models;
 
 namespace Kodemancer.Presentation.Board;
 
@@ -204,6 +205,18 @@ public sealed record WaitFacts(string TaskTitle, string? Detail, DateTimeOffset?
 
     /// <summary>A proposed final fix: the fix task's id, which its answer names (DLV-095; the item itself has no task).</summary>
     public string? FixTaskId { get; init; }
+
+    /// <summary>M3-11: the host setup the task waits for, as stored (redacted, M2-15 F-03); null for any other wait.</summary>
+    public HostSetupRequest? HostSetup { get; init; }
+
+    /// <summary>M3-11: the last time <c>setup-done</c>'s check ran and did not pass; null while it never failed.</summary>
+    public DateTimeOffset? CheckFailedAt { get; init; }
+
+    /// <summary>M3-11: what that check printed or why it could not run (the engine's redacted words).</summary>
+    public string? CheckOutput { get; init; }
+
+    /// <summary>M3-11: the attempt that waits (it resumes, nothing counted); 0 before the first attempt started.</summary>
+    public int Attempt { get; init; }
 }
 
 /// <summary>A file or source that could not be read, with its stable code (DLV-008).</summary>

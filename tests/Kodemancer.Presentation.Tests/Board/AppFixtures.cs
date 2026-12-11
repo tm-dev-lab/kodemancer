@@ -44,8 +44,14 @@ internal static class AppFixtures
     /// <summary>M3-10 (gap1/Escalations C): 012 stopped, T03 asks a question.</summary>
     public static FixtureRepo Question() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-question"));
 
+    /// <summary>M3-11 (gap1/HostSetupCopy): 012's T03 waits for a host setup: one command, several, or several after a failed check.</summary>
+    public static FixtureRepo HostSetup(string? over = null) => over is null
+        ? FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-host-setup"))
+        : FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-host-setup"), Layer("invoicer-host-setup-" + over));
+
     /// <summary>M3-10 (gap1/Escalations D): 012 stopped, the reviewer says T03 weakened existing checks (approved otherwise).</summary>
     public static FixtureRepo Weakened() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-weakened"));
+
     /// <summary>M3-12 (main/Review): 012 not running, T03 delivered on its second try, with its receipt in the integration commit.</summary>
     public static FixtureRepo Review() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-review"));
 

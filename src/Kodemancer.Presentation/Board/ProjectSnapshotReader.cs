@@ -216,13 +216,40 @@ public static class ProjectSnapshotReader
         return items;
     }
 
+    /// <summary>
+    /// M3-11: the output of a failed <c>setup-done</c> check, from its record's detail (<c>host_setup_verify_failed: …</c>, as
+    /// <see cref="HostSetupResume"/> writes it); null for the request's own record.
+    /// </summary>
+    internal static string? FailedCheck(string? detail)
+    {
+        const string prefix = RunnerCodes.HostSetupVerifyFailed + ": ";
+        return detail is not null && detail.StartsWith(prefix, StringComparison.Ordinal) ? detail[prefix.Length..] : null;
+    }
+
+    /// <summary>The index of the first record of the trailing run of host-setup records (the current wait).</summary>
+    private static int SetupStart(IReadOnlyList<NeedsYouRecord> records)
+    {
+        var start = records.Count - 1;
+        while (start > 0 && records[start - 1].Kind == NeedsYouKind.HostSetup)
+            start--;
+        return start;
+    }
+
     /// <summary>M3-10: what the panels show about a waiting task; the options are the runner's own (Q12), from the planned tier.</summary>
     private static WaitFacts Facts(DeliveryPaths paths, SpecRead spec, TaskState task)
     {
         var doc = spec.Folder?.Tasks.Tasks.FirstOrDefault(d => d.Id == task.TaskId);
         var last = task.Status == DeliveryTaskStatus.NeedsYou && task.NeedsYou.Count > 0 ? task.NeedsYou[^1] : null;
-        return new WaitFacts(doc?.Title ?? task.TaskId, last?.Detail ?? task.Block?.Detail, last?.At, doc?.Tier)
+        var setup = last is { Kind: NeedsYouKind.HostSetup } ? task.HostSetup : null;
+        var failed = setup is null ? null : FailedCheck(last!.Detail);
+        // M3-11: a failed check adds a record; the wait began with the first record of this host-setup wait, not the last.
+        var since = setup is null ? last?.At : task.NeedsYou.Skip(SetupStart(task.NeedsYou)).First().At;
+        return new WaitFacts(doc?.Title ?? task.TaskId, last?.Detail ?? task.Block?.Detail, since, doc?.Tier)
         {
+            HostSetup = setup,
+            CheckFailedAt = failed is null ? null : last!.At,
+            CheckOutput = failed,
+            Attempt = task.AttemptLog.Count,
             OpenFindings = task.Findings.Where(f => f.Status == FindingStatus.Open).ToList(),
             Tries = task.AttemptLog,
             Options = doc is null ? [] : Unblock.OptionsFor(task, doc.Tier),

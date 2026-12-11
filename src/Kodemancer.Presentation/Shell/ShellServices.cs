@@ -60,6 +60,12 @@ public sealed record ShellServices(
     /// <summary>M3-12: answers a Supervised acceptance wait (accept, retry with a note); tests: a fake.</summary>
     public Review.ReviewAnswer ReviewAnswer { get; init; } = Kodemancer.Presentation.Review.ReviewDeps.HostedAnswer;
 
+    /// <summary>M3-11: "Open administrator terminal" (the app's elevated Windows PowerShell; tests and scenes: a fake that opens nothing).</summary>
+    public IAdminTerminal AdminTerminal { get; init; } = NoAdminTerminal.Instance;
+
+    /// <summary>M3-11: Setup done (Hosting's <c>setup-done</c>; tests: a fake that runs no command).</summary>
+    public CheckSetup CheckSetup { get; init; } = HostSetupChecks.SetupDone;
+
     /// <summary>The real feed: <see cref="ProjectSnapshotReader"/> and the file system, debounced (M3-04).</summary>
     public static BoardFeed RealFeed(string root, SnapshotOptions options) => BoardFeed.ForProject(root, options);
 }

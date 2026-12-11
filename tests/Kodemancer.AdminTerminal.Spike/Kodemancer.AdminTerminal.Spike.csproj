@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- M3-11: the bootstrap builder now lives in Hosting; the spike proves the app's own line. -->
+    <ProjectReference Include="../../src/Kodemancer.Hosting/Kodemancer.Hosting.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 

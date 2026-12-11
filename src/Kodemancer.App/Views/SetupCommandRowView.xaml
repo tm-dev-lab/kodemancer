@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-11 (gap1/HostSetupCopy): one command of a host-setup request. Its number in a circle, the exact text in mono (selectable,
+  wrapped, never changed) with its own Copy, and once the check passes a Done tick that resolves with Confirm (the page staggers
+  the rows 40 ms apart). No Copy all (owner, M3-00b).
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.SetupCommandRowView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:shell="using:Kodemancer.Presentation.Shell">
+
+    <Border Padding="12,10,12,10" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource KmStepNumberStyle}" Margin="0,5,0,0" AutomationProperties.AccessibilityView="Raw">
+                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Text="{x:Bind local:Ui.Count(ViewModel.Number)}" />
+            </Border>
+            <Grid Grid.Column="1" Padding="12,8,8,8" CornerRadius="6" ColumnSpacing="10" Background="{ThemeResource KmSurfaceRaisedBrush}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" VerticalAlignment="Center"
+                           Text="{x:Bind ViewModel.Text}" AutomationProperties.Name="{x:Bind ViewModel.Name}" AutomationProperties.HelpText="{x:Bind ViewModel.Text}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <StackPanel x:Name="DoneMark" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Visibility="{x:Bind local:Ui.Show(ViewModel.IsDone), Mode=OneWay}">
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" Foreground="{ThemeResource KmSuccessBrush}" Text="{x:Bind shell:HostSetupText.Done}" />
+                    </StackPanel>
+                    <Button Style="{StaticResource KmSubtleButtonStyle}" Padding="8,4,8,4" MinHeight="0" Command="{x:Bind ViewModel.CopyCommand}"
+                            AutomationProperties.Name="{x:Bind ViewModel.CopyName}" AutomationProperties.HelpText="{x:Bind ViewModel.CopyText, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="{x:Bind local:SetupUi.CopyGlyph(ViewModel.Copied), Mode=OneWay}" />
+                            <TextBlock FontSize="12.5" Text="{x:Bind ViewModel.CopyText, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

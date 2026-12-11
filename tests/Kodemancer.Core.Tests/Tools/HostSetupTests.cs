@@ -113,6 +113,19 @@ public sealed class HostSetupTests
         Assert.Equal(new LoopOutcome.Final("done"), result.Outcome);
     }
 
+    /// <summary>
+    /// M3-11 (owner Q5): the commands are written for the administrator terminal the app opens, Windows PowerShell 5.1, in one
+    /// line of tool text; the whole description stays short (it is sent with every executor turn).
+    /// </summary>
+    [Fact]
+    public void Definition_NamesWindowsPowerShell51_AndStaysShort_M311()
+    {
+        var description = new RequestHostSetupTool().Definition.Description;
+        Assert.Contains("Windows PowerShell 5.1", description, StringComparison.Ordinal);
+        Assert.Equal(2, description.Split("PowerShell").Length); // named once
+        Assert.InRange(description.Length, 1, 520);
+    }
+
     [Fact]
     public void ForRole_OnlyDeveloperGetsTheTool_LTP039()
     {

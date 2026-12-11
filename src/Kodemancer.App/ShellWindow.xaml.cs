@@ -27,6 +27,7 @@ public sealed partial class ShellWindow : Window
     private readonly NeedsYouView _needsYou;
     private int _needsCount;
     private readonly ReviewView _review;
+    private readonly HostSetupView _hostSetup;
     private bool _syncingNav;
     private readonly MotionGate _motion;
     private string? _chipName;
@@ -64,6 +65,9 @@ public sealed partial class ShellWindow : Window
             // M3-28: the project's run in the app; --runs off (every screenshot run by default) hosts none, --runs hold the held model.
             Runs = runs,
             FileOpener = new ShellFileOpener(), // M3-12: Open in editor
+            // M3-11: the elevated Windows PowerShell through UAC; a screenshot or scene run opens nothing (a runner cannot answer UAC).
+            AdminTerminal = options.Screenshot || Simulated(options) ? new SceneAdminTerminal()
+                : new AdminTerminal(() => WinRT.Interop.WindowNative.GetWindowHandle(this)),
         };
         ViewModel = new ShellViewModel(services, options, AppPreferences.Load(dataDir));
         InitializeComponent();
@@ -76,6 +80,7 @@ public sealed partial class ShellWindow : Window
         _settings = new SettingsView(ViewModel.Settings, _motion);
         _needsYou = new NeedsYouView(ViewModel.Waits, _motion);
         _review = new ReviewView(ViewModel.Review, _motion);
+        _hostSetup = new HostSetupView(ViewModel, _motion);
         _pages = new()
         {
             [ShellPage.Start] = _start,
@@ -84,6 +89,7 @@ public sealed partial class ShellWindow : Window
             [ShellPage.Review] = _review,
             [ShellPage.Settings] = _settings,
             [ShellPage.NeedsYou] = _needsYou,
+            [ShellPage.HostSetup] = _hostSetup, // M3-11
         };
 
         SetUpChrome();
@@ -205,7 +211,7 @@ public sealed partial class ShellWindow : Window
         Nav.SelectedItem = page switch
         {
             ShellPage.Conversation => ConversationItem,
-            ShellPage.Board => BoardItem,
+            ShellPage.Board or ShellPage.HostSetup => BoardItem, // M3-11: the step belongs to the Board's work (gap1/HostSetupCopy)
             ShellPage.Review => ReviewItem,
             ShellPage.Settings => SettingsItem,
             _ => null,
@@ -229,6 +235,8 @@ public sealed partial class ShellWindow : Window
     {
         if (args.InvokedItemContainer == NeedsYouRailItem)
             ViewModel.GoToNeedsYouCommand.Execute(null);
+        else if (args.InvokedItemContainer == BoardItem && ViewModel.Page == ShellPage.HostSetup)
+            ViewModel.Navigate(ShellPage.Board); // M3-11: Board is drawn selected on the step's page, so selection does not change
     }
 
     /// <summary>The selected item is semibold (frame 2); NavigationView has no setting for it.</summary>
@@ -291,6 +299,8 @@ public sealed partial class ShellWindow : Window
             _needsYou.FocusInitial();
         else if (ViewModel.Page == ShellPage.Review)
             _review.FocusPrimary();
+        else if (ViewModel.Page == ShellPage.HostSetup)
+            _hostSetup.FocusPrimary();
     });
 
     /// <summary>

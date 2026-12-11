@@ -55,6 +55,9 @@ public sealed record ParkedRow(string Key, string Title, string Reason, ParkedTo
 
     /// <summary>The task the spending limit stopped, whose wait "Raise to $X and continue" answers; null otherwise.</summary>
     public string? WaitingTask { get; init; }
+
+    /// <summary>M3-11: the action is "Set up your computer", which opens the host-setup page.</summary>
+    public bool OpensSetup { get; init; }
 }
 
 /// <summary>M3-24 UI part B: the 80% notice and the stopped features as display records. Pure, tested on Linux.</summary>
@@ -163,11 +166,11 @@ public static class AutonomyDisplay
         }
         return parked.Wait switch
         {
-            // M3-10: "See what's stuck" opens the item in Needs you; "Set up your computer" waits for M3-11's page.
+            // M3-10: "See what's stuck" opens the item in Needs you; (M3-11) "Set up your computer" opens the step's page.
             null => new ParkedRow(lane.SpecId, lane.Title, ShellText.Join([AutonomyText.StillStuck, delivered]), ParkedTone.Stuck,
                 AutonomyText.SeeWhatsStuck, true),
             NeedsYouKind.HostSetup => new ParkedRow(lane.SpecId, lane.Title, ShellText.Join([AutonomyText.NeedsComputerStep, delivered]),
-                ParkedTone.Waiting, AutonomyText.SetUpComputer, false),
+                ParkedTone.Waiting, AutonomyText.SetUpComputer, true) { OpensSetup = true }, // M3-11: the step's own page
             { } wait => new ParkedRow(lane.SpecId, lane.Title, ShellText.Join([BoardText.WaitingFor(BoardText.WaitingWhat(wait)), delivered]),
                 ParkedTone.Waiting, AutonomyText.SeeWhatsStuck, true),
         };
