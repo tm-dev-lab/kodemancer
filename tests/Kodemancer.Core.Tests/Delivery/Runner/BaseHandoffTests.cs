@@ -266,6 +266,8 @@ public sealed class BaseHandoffTests : IDisposable
         var h = Run();
         Assert.Equal(HandoffCodes.FilesInTheWay, h.Code);
         Assert.Contains("p.md", h.Detail, StringComparison.Ordinal);
+        Assert.Equal(["p.md"], h.InTheWay); // M3-13: the app names the files, it never parses the detail
+        Assert.Equal(1, h.InTheWayCount);
         Assert.Equal(Cmd(fastForward: true), h.Command);
         Assert.Equal(_start.Sha, MainTip());
         Assert.Equal("my edit\n", File.ReadAllText(Path.Combine(Path0, "p.md")));

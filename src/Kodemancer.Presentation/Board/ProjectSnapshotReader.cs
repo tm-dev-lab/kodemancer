@@ -4,6 +4,7 @@ using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Planner;
 using Kodemancer.Core.Delivery.Runner;
 using Kodemancer.Core.Git;
+using Kodemancer.Core.Git.Worktrees;
 using Kodemancer.Core.Models;
 using Kodemancer.Hosting.Delivery;
 
@@ -86,11 +87,25 @@ public static class ProjectSnapshotReader
         if (persisted.Problem is { } qp)
             problems.Add(new SpecProblem("", paths.QueueFile, qp.Code, qp.Detail));
         var queue = Queue(specs, actives.Count > 0 ? actives[0].Spec.SpecId : null, persisted.Order);
-        return new ProjectSnapshot(name, branch, true, lane, queue, ideas, NeedsYou(paths, specs), problems)
+        return new ProjectSnapshot(name, branch, true, lane, queue, ideas, NeedsYou(git, paths, specs), problems)
         {
             Paused = ProjectPause.IsPaused(paths),
             Parked = Parked(git, paths, specs, cap),
+            LastDelivered = LastDelivered(paths, specs), // M3-13
         };
+    }
+
+    /// <summary>M3-13: the completed feature whose hand-off (else final check, else approval) is the latest; null when none is completed.</summary>
+    private static DeliveredFeature? LastDelivered(DeliveryPaths paths, IReadOnlyList<SpecRead> specs)
+    {
+        var last = specs.Where(s => s.Folder is not null && s.State is { Status: SpecStatus.Completed })
+            .Select(s => (Spec: s, At: s.State!.Handoff?.At ?? s.State.Final?.At ?? s.State.Approval?.ApprovedAt))
+            .OrderBy(x => x.At).ThenBy(x => x.Spec.SpecId, StringComparer.Ordinal).LastOrDefault();
+        if (last.Spec is not { } spec)
+            return null;
+        var spend = SpendLog.Read(paths.SpendFile(spec.SpecId));
+        return new DeliveredFeature(spec.SpecId, spec.Folder!.Spec.Title, spec.State!.Tasks.Count(t => t.Status == DeliveryTaskStatus.Done),
+            spend.IsSuccess ? spend.Value.Spec.Usd : null, spec.State.Handoff, last.At) { BaseBranch = spec.State.BaseBranch };
     }
 
     /// <summary>M3-24 (7): the parked features, in spec order, each with its lane (a parked feature is never running).</summary>
@@ -185,8 +200,11 @@ public static class ProjectSnapshotReader
         return items;
     }
 
-    /// <summary>NEEDS_YOU and BLOCKED tasks and proposed final fixes of every feature not completed, in spec then task order.</summary>
-    private static List<NeedsYouItem> NeedsYou(DeliveryPaths paths, IReadOnlyList<SpecRead> specs)
+    /// <summary>
+    /// NEEDS_YOU and BLOCKED tasks and proposed final fixes of every feature not completed, in spec then task order; then
+    /// (M3-13 review round 2) the completed features held off their base branch.
+    /// </summary>
+    private static List<NeedsYouItem> NeedsYou(GitRepository git, DeliveryPaths paths, IReadOnlyList<SpecRead> specs)
     {
         var items = new List<NeedsYouItem>();
         foreach (var s in specs.Where(s => s.State is { Status: not SpecStatus.Completed }))
@@ -213,7 +231,28 @@ public static class ProjectSnapshotReader
                         : null,
                 });
         }
+        // M3-13 review round 2 (orchestrator, to confirm with the owner): held work never stalls silently. The queue goes on, and
+        // the held feature is listed until its work is on the base branch (brought in by hand) or its branch is deleted.
+        foreach (var s in specs.Where(s => s.Folder is not null && s.State is { Status: SpecStatus.Completed, Handoff: { IsHeld: true } }))
+        {
+            var state = s.State!;
+            if (StillHeld(git, s.SpecId, state.BaseBranch))
+                items.Add(new NeedsYouItem(s.SpecId, null, null, state.Handoff!.Code)
+                {
+                    Facts = new WaitFacts(s.Folder!.Spec.Title, state.Handoff.Detail, state.Handoff.At, null) { BaseBranch = state.BaseBranch },
+                });
+        }
         return items;
+    }
+
+    /// <summary>The feature's branch still exists and its tip is not on the base branch (an unreadable base counts as held).</summary>
+    private static bool StillHeld(GitRepository git, string specId, string? baseBranch)
+    {
+        if (!GitRefs.Tip(git, "refs/heads/" + WorktreeLayout.IntegrationBranch(specId)).TryGetValue(out var tip) || tip is null)
+            return false;
+        if (baseBranch is null || !GitRefs.Tip(git, "refs/heads/" + baseBranch).TryGetValue(out var on) || on is null)
+            return true;
+        return !(GitBranches.IsAncestor(git, tip, on).TryGetValue(out var contained) && contained);
     }
 
     /// <summary>

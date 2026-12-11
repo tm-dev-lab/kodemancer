@@ -14,7 +14,8 @@ namespace Kodemancer.Core.Delivery.Runner;
 /// M2-18 (O5, DLV-095, RPL-045): once every task is DONE, every task's proof reruns on the integration tip in an app-owned
 /// scratch worktree (always removed), then one reviewer pass judges only the spec's global criteria with the evidence check
 /// (DLV-055). A first failure proposes one <c>final_fix</c> task, which Guided and Autonomous confirm themselves and Supervised leaves to the human (M2-26/M2-30); a failure after it completes the
-/// spec with the failure reported, never a loop. A verification that cannot run lets completion go ahead with a notice.
+/// spec with the failure reported, never a loop. A verification that cannot run lets completion go ahead with a notice, and the
+/// next run tries it again. M3-13: either way the base branch is not moved (<see cref="HeldHandoff"/>).
 /// Spend is logged against the spec. Results, never exceptions.
 /// </summary>
 internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecDocument spec, IReadOnlyList<RunTask> tasks, IReadOnlyList<string> order,
@@ -34,15 +35,22 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
     /// <summary>M3-03: the review pass started, so its end is raised (ReviewVerdictGiven, task id null).</summary>
     private bool _reviewed;
 
+    /// <summary>M3-13: the proof as rerun on the tip (the last run of each entry), kept with the verdict.</summary>
+    private IReadOnlyList<ProofRun> _proofs = [];
+
+    /// <summary>M3-13: each global criterion as judged, kept with the verdict.</summary>
+    private IReadOnlyList<FinalCriterion> _criteria = [];
+
     /// <summary>Takes the run's Completed report; returns it (with the outcome) or a NeedsYou report for the proposed fix.</summary>
     public async Task<RunReport> RunAsync(RunReport completed)
     {
         var final = state.State.Final;
         if (final?.Status is FinalVerificationStatus.FixProposed)
             return NeedsFix(final, completed);
-        if (final?.Status is not (null or FinalVerificationStatus.FixConfirmed))
+        // M3-13: a check that could not run holds the work off the base branch, so the next run checks again (no verdict to keep).
+        if (final?.Status is not (null or FinalVerificationStatus.FixConfirmed or FinalVerificationStatus.Unavailable))
             return Report(completed, final!);
-        var fixDelivered = final?.Status == FinalVerificationStatus.FixConfirmed;
+        var fixDelivered = final is { Status: FinalVerificationStatus.FixConfirmed } or { Status: FinalVerificationStatus.Unavailable, Fix: not null, ConfirmedBy: not null };
         var (verdict, budget) = await VerifyAsync().ConfigureAwait(false);
         if (_cancelled || ct.IsCancellationRequested)
         {
@@ -62,7 +70,7 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
     public static readonly IReadOnlyList<UnblockOption> FixOptions =
     [
         new("confirm_final_fix", UnblockKind.Continue, "Run the proposed final-fix task, then verify once more"),
-        new("complete_with_failure", UnblockKind.Continue, "Complete the spec now with the failure reported"),
+        new("complete_with_failure", UnblockKind.Continue, "Complete the spec now with the failure reported; the base branch is not changed"),
     ];
 
     /// <summary>Applies the answer to a proposed fix (DLV-095): the human's, or the mode's own <c>confirm_final_fix</c> (M2-26).</summary>
@@ -126,6 +134,8 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
             return Unavailable(ProofCodes.Cancelled, "cancelled"); // discarded by RunAsync, never saved
         if (!run.TryGetValue(out var evidence))
             return Unavailable(run.Error.Code, run.Error.Detail);
+        // M3-13: the rerun table; the runs are redacted already (DLV-048), a rerun replaces the run it repeats.
+        _proofs = evidence.Runs.GroupBy(r => r.Index).OrderBy(g => g.Key).Select(g => g.Last().Run).ToList();
         if (evidence.Status == ProofStatus.Failed)
         {
             var failed = evidence.Failure is { } f && f.EntryIndex < proof.Count ? proof[f.EntryIndex] : "a proof command";
@@ -150,12 +160,28 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         // DLV-055: still-invalid evidence is unverified: not met, not blocking, recorded as pending.
         // Passed only when every global criterion is judged met or unverified, or the effective verdict is APPROVED; an unjudged one is unmet.
         var unmet = Enumerable.Range(1, criteria.Count).Where(id => !review.MetCriteria.Contains(id) && !review.UnverifiedCriteria.Contains(id)).Select(Text).ToList();
+        _criteria = Judged(review);
         if (review.Approved || unmet.Count == 0)
             return Result(FinalVerificationStatus.Passed, "every global criterion is met on the integrated work", [], pending);
         if (unmet.Count == 0)
             unmet = review.Outcome?.Blocking.Select(b => $"{b.Description} Expected: {b.Expected}").ToList() ?? [];
         return Result(FinalVerificationStatus.Failed, $"{unmet.Count} global criteria not met", unmet, pending);
     }
+
+    /// <summary>
+    /// M3-13: every global criterion with the verdict the counting above gave it (unverified, met, else not met) and the
+    /// reviewer's own words for it; unverified evidence is not shown, since the app found it does not hold (DLV-055).
+    /// </summary>
+    private List<FinalCriterion> Judged(ReviewSessionResult review) =>
+        spec.GlobalCriteria.Select((c, i) =>
+        {
+            var id = i + 1;
+            // An approved verdict passes the check (see the counting above): what it did not mark unverified counts as met.
+            var status = review.UnverifiedCriteria.Contains(id) ? FinalCriterionStatus.Unverified
+                : review.MetCriteria.Contains(id) || review.Approved ? FinalCriterionStatus.Met : FinalCriterionStatus.NotMet;
+            var words = status == FinalCriterionStatus.Unverified ? null : review.Judged.FirstOrDefault(k => k.Id == id)?.Evidence.Text;
+            return new FinalCriterion(c.Ref, Redact(c.Text), status, string.IsNullOrWhiteSpace(words) ? null : Redact(words));
+        }).ToList();
 
     /// <summary>DLV-095: kind <c>final_fix</c>, the next id, union of scopes, the unmet criteria; it depends on every task so it runs last.</summary>
     private FinalFixTask FixFor(FinalVerificationState failed)
@@ -224,5 +250,8 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
 
     private FinalVerificationState Result(FinalVerificationStatus status, string detail, IReadOnlyList<string> unmet, IReadOnlyList<string> pending) =>
         new(status, Redact(detail), unmet.Select(Redact).ToList(), pending.Select(Redact).ToList(), parts.Options.Clock())
-        { Fix = state.State.Final?.Fix, ConfirmedBy = state.State.Final?.ConfirmedBy, ConfirmedMode = state.State.Final?.ConfirmedMode };
+        {
+            Fix = state.State.Final?.Fix, ConfirmedBy = state.State.Final?.ConfirmedBy, ConfirmedMode = state.State.Final?.ConfirmedMode,
+            Proofs = _proofs, Criteria = _criteria,
+        };
 }

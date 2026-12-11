@@ -280,6 +280,26 @@ public sealed class CatalogServiceTests : IDisposable
         Assert.Equal(0, handler.Calls);
     }
 
+    /// <summary>M3-13 review round 2: one rule for every surface; a model priced later still spent unpriced before.</summary>
+    [Fact]
+    public void Unpriced_EarlyUnpricedThenPriced_StaysNamedAsPartly_NeverPricedIsNotPartly()
+    {
+        var records = new[]
+        {
+            new Kodemancer.Core.Delivery.PriceRecord(Start, "local", "qwen3-coder", false, "no price found", null),
+            new Kodemancer.Core.Delivery.PriceRecord(Start.AddHours(1), "local", "qwen3-coder", true, "models.dev", Start),
+            new Kodemancer.Core.Delivery.PriceRecord(Start, "proxy", "gpt-5", false, "no price found", null),
+            new Kodemancer.Core.Delivery.PriceRecord(Start, "openai", "gpt-5", true, "models.dev", Start),
+        };
+
+        var unpriced = PriceNotes.Unpriced(records, [("local", "qwen3-coder"), ("proxy", "gpt-5"), ("openai", "gpt-5")]);
+
+        Assert.Equal([new UnpricedPair("proxy", "gpt-5", false), new UnpricedPair("local", "qwen3-coder", true)], unpriced);
+        Assert.Equal("price_unknown: No price was found for qwen3-coder on local for part of its runs; part of its spend may show as $0",
+            PriceNotes.Sentence(unpriced[1]));
+        Assert.Equal("price_unknown: No price found for gpt-5 on proxy; spend shows as $0", PriceNotes.Sentence(unpriced[0]));
+    }
+
     [Fact]
     public void Describe_NoPriceFound_PlainSentenceWithCode()
     {

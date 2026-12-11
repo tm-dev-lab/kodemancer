@@ -56,7 +56,8 @@ public static class CliApp
         `plan`). `approve` commits the plan to kodemancer/<spec> and records each task file's hash. `deliver` reconciles
         with Git, then runs the tasks one at a time; running it again resumes. `status` lists each waiting task's
         options; `unblock` applies one (`confirm_final_fix`/`complete_with_failure` answer a proposed final-fix task);
-        `accept` = `unblock --option accept` (Supervised). `receipt` and `report` read the committed receipts, the state
+        `accept` = `unblock --option accept` (Supervised). A final check that fails or cannot run never moves your
+        branch: the work stays on kodemancer/<spec> and `deliver` prints the command to bring it in by hand. `receipt` and `report` read the committed receipts, the state
         and the spend log. --plan-review and --final-verification are off by default. Session logs per task:
         .kodemancer/logs/<spec>/<task>/ (git-ignored, secrets redacted).
         """;

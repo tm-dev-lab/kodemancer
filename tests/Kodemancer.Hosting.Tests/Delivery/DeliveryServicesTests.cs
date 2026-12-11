@@ -47,6 +47,16 @@ public class DeliveryServicesTests
     }
 
     [Fact]
+    public void CheckHandoff_NotARepository_IsAnError_M3_13()
+    {
+        using var box = new HostingSandbox();
+
+        var checkedAgain = DeliveryService.CheckHandoff(box.Context(), box.Repo, "S1");
+
+        Assert.Equal(HostingError.Invalid, checkedAgain.Error.Code);
+    }
+
+    [Fact]
     public async Task Plan_NotARepository_FailsBeforeAnyModel()
     {
         using var box = new HostingSandbox();

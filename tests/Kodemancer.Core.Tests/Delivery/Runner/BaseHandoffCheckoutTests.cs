@@ -171,6 +171,7 @@ public sealed class BaseHandoffCheckoutTests : IDisposable
         var h = Run();
         Assert.Equal(HandoffCodes.FilesInTheWay, h.Code);
         Assert.Contains("dir/new.txt", h.Detail, StringComparison.Ordinal);
+        Assert.Equal(["dir/new.txt"], h.InTheWay); // M3-13
         Assert.Equal(_start.Sha, MainTip());
         Assert.Equal("mine\n", Read(Path.Combine("dir", "new.txt")));
         Assert.Equal("a\n", Read("a.txt"));

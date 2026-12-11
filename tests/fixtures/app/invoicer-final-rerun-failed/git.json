@@ -1,0 +1,13 @@
+{
+  "name": "invoicer",
+  "head": "main",
+  "commits": [
+    {
+      "branch": "kodemancer/012",
+      "message": "feat(012): T06 - Final fix (final_fix)\n",
+      "files": {
+        "web/src/InvoiceList.tsx": "export function InvoiceList() {\n  return <a href=\"/invoices/export\" target=\"_blank\">Export</a>;\n}\n"
+      }
+    }
+  ]
+}

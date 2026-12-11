@@ -1,10 +1,8 @@
-using System.Numerics;
 using Kodemancer.App.Platform;
 using Kodemancer.Presentation.Review;
 using Kodemancer.Presentation.Shell;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Hosting;
 
 namespace Kodemancer.App.Views;
 
@@ -32,26 +30,8 @@ public sealed partial class ProofPanel : UserControl
         Announce();
         if (!_motion.Animates)
             return;
-        var spec = MotionCatalog.For(MotionMoment.ProofMoment, _motion.Reduced);
         Motion.Appear(ProofBadgeBox, MotionMoment.ProofMoment, _motion.Reduced);
-        if (_motion.Reduced || ProofSweep.ActualWidth <= 0)
-            return;
-        var visual = ElementCompositionPreview.GetElementVisual(ProofSweep);
-        var compositor = visual.Compositor;
-        var (x1, y1, x2, y2) = spec.Bezier;
-        var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(x1, y1), new Vector2(x2, y2));
-        visual.CenterPoint = Vector3.Zero;
-        var sweep = compositor.CreateVector3KeyFrameAnimation();
-        sweep.InsertKeyFrame(0f, new Vector3(0, 1, 1));
-        sweep.InsertKeyFrame(1f, Vector3.One, easing);
-        sweep.Duration = spec.Duration;
-        var fade = compositor.CreateScalarKeyFrameAnimation();
-        fade.InsertKeyFrame(0f, 1f);
-        fade.InsertKeyFrame(0.7f, 1f);
-        fade.InsertKeyFrame(1f, 0f);
-        fade.Duration = spec.Duration;
-        visual.StartAnimation("Scale", sweep);
-        visual.StartAnimation("Opacity", fade);
+        Motion.Sweep(ProofSweep, MotionMoment.ProofMoment, _motion.Reduced);
     }
 
     private void Announce()

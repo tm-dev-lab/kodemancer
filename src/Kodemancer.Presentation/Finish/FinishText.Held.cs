@@ -1,0 +1,121 @@
+namespace Kodemancer.Presentation.Finish;
+
+/// <summary>
+/// M3-13 review round 1: the words that depend on a count, on the feature's own branch (never a hard-coded "main"), on a failed
+/// test the reviewer never got to judge (F-01), and on a feature the final check did not prove, which stays off the user's
+/// branch (held, gap2/StatesB as approved). Plain words; the codes stay behind Show details.
+/// </summary>
+public static partial class FinishText
+{
+    /// <summary>"One goal was not met", "2 goals were not met".</summary>
+    public static string FixWaits(int goals) => goals == 1 ? "One goal was not met" : $"{Count(goals)} goals were not met";
+
+    public const string FixWaitsTestFailed = "A test failed on the finished work";
+
+    public static string FixingByItselfBody(int goals, bool testFailed) =>
+        $"{Lead(goals, testFailed)}, so it made one fix task and started it. You don't need to do anything.";
+
+    public static string FixingAfterYouBody(int goals, bool testFailed) => $"{Lead(goals, testFailed)}. You chose to run the fix task, and it has started.";
+
+    /// <summary>The Supervised inset's body when a test failed rather than a goal.</summary>
+    public const string FixWaitsTestBody = "Kodemancer made one fix task for the failing test. In Supervised mode the fix waits for you.";
+
+    /// <summary>"Done when the tests of “Add an Export button” pass on the finished work. Every earlier test must still pass."</summary>
+    public static string DoneWhenTestsPass(string? task) => task is null
+        ? DoneWhenPrefix + "every test passes on the finished work."
+        : $"{DoneWhenPrefix}the tests of “{task}” pass on the finished work. Every earlier test must still pass.";
+
+    /// <summary>gap2/StatesB's second failure, counted: "One goal is still not met", "2 goals are still not met".</summary>
+    public static string StillNotMet(int goals) => goals == 1 ? "One goal is still not met" : $"{Count(goals)} goals are still not met";
+
+    public static string NotMetDeclined(int goals) => goals == 1 ? "One goal is not met" : $"{Count(goals)} goals are not met";
+
+    /// <summary>A test still failed after the fix: the goals were never judged.</summary>
+    public const string StillFailing = "A test still fails on the finished work";
+
+    public const string FailsDeclined = "A test fails on the finished work";
+
+    public static string AllMetGoingOn(string branch) => $"Kodemancer is putting the feature on your {branch} branch.";
+
+    public static string PuttingOnBranch(string branch) => $"Putting the feature on {branch}";
+
+    public static string OnBranch(string branch) => $"on {branch}";
+
+    /// <summary>The Putting card's middle step, naming the feature's own base branch.</summary>
+    public static string StepMoving(string branch) => $"Moving {branch} forward";
+
+    /// <summary>Delivered while the base branch was checked out: the files there moved with it.</summary>
+    public static string CopyAlsoUpdated(string branch) => $"Your copy of {branch} was updated too. Nothing was pushed to GitHub or any other server.";
+
+    public static string LeftAsItWas(string branch) => $"{branch} left as it was";
+
+    // F-01: goals that were never judged, because a test failed first (the reviewer runs only after every test passes).
+    public const string NotCheckedWord = "Not checked";
+    public const string NotCheckedNote = "Not checked: a test failed first, so the reviewer did not judge this goal.";
+    public const string NotCheckedNoteNoRun = "Not checked: the final check could not run.";
+    public const string TestFailedBadge = "A test failed";
+    public const string GoalsNotChecked = "goals not checked: a test failed first";
+    public const string GoalsNotCheckedNoRun = "goals not checked: the check could not run";
+    public const string GoalsCaptionTestFailed = CheckedAgain + " · not judged, a test failed first";
+    public const string GoalsCaptionNotRun = "not checked: the final check could not run";
+
+    public const string RowNotRun = "not run";
+
+    // Held: the final check did not prove the feature (or could not run), so the user's branch was not changed.
+    public static string NotOnYourBranch(string feature, string branch) => $"{feature} was not put on your {branch} branch";
+
+    public static string HeldTitle(string branch) => $"Your {branch} branch was not changed";
+
+    public static string HeldBody(string branch, bool notChecked) => notChecked
+        ? $"The final check could not run, so Kodemancer did not put the feature on {branch}. The work is kept on its own branch; Check again runs the final check once more."
+        : $"The final check did not prove the feature, so Kodemancer did not put it on {branch}. The work is kept on its own branch.";
+
+    public static string HeldAction(string branch, bool hasCommand) => hasCommand
+        ? $"If you want it on {branch} anyway, the command to do it yourself is in the details."
+        : $"If you want it on {branch} anyway, bring it in yourself; the branch name is in the details.";
+
+    public static string HeldEvent(string branch) => $"Kept off your {branch} branch";
+
+    public static string HeldEventSub(bool notChecked) => notChecked ? "the final check could not run" : "the final check did not prove it";
+
+    public static string HeldWorth(string branch) =>
+        $"The work is not on your {branch} branch: the final check did not prove it. The Delivery page has the command to put it there yourself.";
+
+    public static string HeldShort(string branch) => $"kept off {branch}: not proven";
+
+    public const string CopyFailed = "The command could not be copied. Select it and copy it by hand.";
+    public const string FolderGone = "That folder is not there any more. Nothing was changed.";
+
+    private static string Lead(int goals, bool testFailed) => testFailed ? "A test failed on the finished work" : FixWaits(goals);
+
+    private static string Count(int n) => n switch
+    {
+        2 => "Two",
+        3 => "Three",
+        4 => "Four",
+        5 => "Five",
+        _ => n.ToString(System.Globalization.CultureInfo.InvariantCulture),
+    };
+
+    // M3-13 review F-05: no final check (no overall goals, or a feature finished without one). Said plainly, never as a rerun.
+    public const string NoGoalsTitle = "No final check for this feature";
+
+    public const string NoGoalsBody = "The plan has no overall goals, so there is nothing to check on the finished work. Each task's own tests and review still ran.";
+
+    public const string NoCheckTitle = "No final check ran";
+
+    public const string NoCheckNote = "No final check ran on the finished work.";
+
+    public const string NoCheckBody = "This feature finished without a final check of its overall goals, so they are not proven. Each task's own tests and review still ran.";
+
+    public static string NoCheckLede(bool noGoals) => noGoals ? "No final check: the plan has no overall goals." : "No final check ran, so the overall goals are not proven.";
+
+    public static string NoCheckHeadline(string feature, bool onBranch, string branch) => onBranch
+        ? $"{feature} is finished and on your {branch} branch, without a final check"
+        : $"{feature} is finished without a final check; your {branch} branch was left as it was";
+
+    // Review round 2: Check again on a feature whose final check could not run runs that check once more (the app's run).
+    public const string FinalAgainStarted = "The final check is running again. The feature goes on your branch only if it passes.";
+
+    public const string FinalAgainRefused = "The final check could not start again. Nothing was changed.";
+}

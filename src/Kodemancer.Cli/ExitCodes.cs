@@ -26,7 +26,8 @@ public static class ExitCodes
     /// <summary>
     /// M2-13: a delivery run's end. A host-setup wait keeps its own 10 and a budget wait its own 4 (as for <c>run</c>),
     /// decided by the wait's kind, not the last record's code (review F-01: a failed verify still waits for host setup);
-    /// every other block or wait is 11. Completed is 0 even when the final verification failed (reported, nothing to answer).
+    /// every other block or wait is 11. Completed is 0 even when the final verification failed or could not run (reported,
+    /// nothing to answer; M3-13: the work is then held on its own branch and the base branch is not moved).
     /// </summary>
     public static int For(RunReport report)
     {
@@ -65,7 +66,8 @@ public static class ExitCodes
              (printed on stdout: what, why, commands, scope, verify command); run them, then run again
          11  needs you: a delivery task is blocked or waits for a human (`status` shows the options;
              answer with `unblock`, `accept` or `approve`, then `deliver` again)
-        Delivery (`deliver`): 0 completed, 4 a budget cap parked a task, 8 stalled on a dependency, 10 host
+        Delivery (`deliver`): 0 completed (a feature whose final check failed or could not run is completed
+        but held: your branch is not moved and the command to bring the work in by hand is printed), 4 a budget cap parked a task, 8 stalled on a dependency, 10 host
         setup, 11 needs you, 2 not approved, invalid plan, another feature active (one at a time) or the project paused
         (project_paused), 1 a retryable stop (I/O, Git, lock): run again.
         Planning (`plan`): 0 planned and approved, 11 questions or approval needed, 4 budget, 6 cancelled, 2 refused

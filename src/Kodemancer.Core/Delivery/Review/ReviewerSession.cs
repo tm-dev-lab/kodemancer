@@ -72,6 +72,9 @@ public sealed record ReviewSessionResult(
     /// <summary>M2-18: the criteria the verdict marked met with valid evidence; with the unverified ones, what the final verification counts as judged.</summary>
     public IReadOnlyList<int> MetCriteria { get; init; } = [];
 
+    /// <summary>M3-13: the verdict's criteria as the reviewer wrote them (status and evidence), for the final verification's record.</summary>
+    public IReadOnlyList<CriterionVerdict> Judged { get; init; } = [];
+
     public bool Approved => Status == ReviewSessionStatus.Reviewed && Outcome?.EffectiveVerdict == ReviewVerdict.Approved;
 }
 
@@ -190,6 +193,7 @@ public sealed class ReviewerSession(Func<Tier, Result<ResolvedModel, BindingErro
                     .Select(k => k.Id).ToList() ?? [],
                 MetCriteria = verdict?.Criteria.Where(k => k.Status == CriterionStatus.Met && !(check?.InvalidCriteria.Contains(k.Id) ?? false))
                     .Select(k => k.Id).ToList() ?? [],
+                Judged = verdict?.Criteria ?? [],
             };
 
         var first = await AskAsync(null).ConfigureAwait(false);

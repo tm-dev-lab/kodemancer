@@ -1,0 +1,20 @@
+{
+  "name": "invoicer",
+  "head": "main",
+  "commits": [
+    {
+      "branch": "kodemancer/012",
+      "message": "feat(012): T04 - Add an Export button to the invoice list\n",
+      "files": {
+        "web/src/InvoiceList.tsx": "export function InvoiceList() {\n  return <a href=\"/invoices/export\">Export</a>;\n}\n"
+      }
+    },
+    {
+      "branch": "kodemancer/012",
+      "message": "feat(012): T05 - Document the export in the README\n",
+      "files": {
+        "README.md": "# invoicer\n\n## Export\n\nGET /invoices/export returns every invoice of the account as CSV.\n"
+      }
+    }
+  ]
+}

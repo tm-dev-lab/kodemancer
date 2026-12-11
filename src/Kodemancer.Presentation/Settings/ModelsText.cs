@@ -87,6 +87,10 @@ public static class ModelsText
     /// <summary>The owner's sentence (M3-27): never a silent $0.</summary>
     public static string NoPriceFound(string model, string connection) => "No price found for " + model + " on " + connection + "; spend shows as $0";
 
+    /// <summary>M3-13 review round 2: priced for some runs only.</summary>
+    public static string NoPricePartly(string model, string connection) =>
+        "No price was found for " + model + " on " + connection + " for part of its runs; part of its spend may show as $0";
+
     public const string CatalogOffline = "The live price list could not be reached; the last saved copy is used.";
 
     /// <summary>A Test with no model to ask.</summary>

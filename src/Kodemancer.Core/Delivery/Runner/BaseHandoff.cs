@@ -21,6 +21,16 @@ public static class HandoffCodes
 
     /// <summary>M2-25: the safe checkout stopped before the ref moved; nothing of the user's was overwritten.</summary>
     public const string CheckoutFailed = "checkout_failed";
+
+    /// <summary>
+    /// M3-13 (BLUEPRINT §4.1, "nothing unproven is integrated"): the final check failed (a proof failed on the integrated work, or
+    /// a goal was still not met after the one fix task, or the fix was declined), so the base branch was not moved; the work stays
+    /// on the feature's branch and the command to bring it in by hand is given.
+    /// </summary>
+    public const string HeldNotProven = "held_not_proven";
+
+    /// <summary>M3-13: the final check could not run, so the base branch was not moved either; the next run checks again.</summary>
+    public const string HeldNotChecked = "held_not_checked";
 }
 
 /// <summary>
@@ -34,10 +44,35 @@ public sealed record HandoffState(string Code, string Detail, string? Command, D
 
     public string? RunIn { get; init; }
 
+    /// <summary>
+    /// M3-13: for <see cref="HandoffCodes.FilesInTheWay"/>, the paths in <see cref="RunIn"/> that are in the way (at most
+    /// <see cref="BaseHandoff.InTheWayKept"/>, relative, as Git names them), so the app can name them; <see cref="InTheWayCount"/> is how many there are.
+    /// </summary>
+    public IReadOnlyList<string> InTheWay { get; init; } = [];
+
+    public int InTheWayCount { get; init; }
+
+    /// <summary>
+    /// M3-13 review F-03: some files in <see cref="RunIn"/> were already updated when the hand-off stopped (a safe checkout that
+    /// stopped part-way, or one done before the branch could move), so "nothing in your folder changed" would be untrue.
+    /// </summary>
+    public bool FilesApplied { get; init; }
+
     public bool IsDelivered => Code is HandoffCodes.Delivered or HandoffCodes.AdvancedCheckout;
+
+    /// <summary>M3-13: kept off the base branch because the final check did not prove the work (<see cref="HeldHandoff"/>).</summary>
+    public bool IsHeld => Code is HandoffCodes.HeldNotProven or HandoffCodes.HeldNotChecked;
 
     /// <summary>The detail plus, when there is one, where to run the command; the command alone sits in backticks.</summary>
     public string Advice => Command is null ? Detail : $"{Detail}; run in {RunIn}: `{Command}`";
+
+    /// <summary>Value equality, the list compared item by item (a record compares a list by reference).</summary>
+    public bool Equals(HandoffState? other) =>
+        other is not null && Code == other.Code && Detail == other.Detail && Command == other.Command && At == other.At && Tip == other.Tip
+        && RunIn == other.RunIn && InTheWayCount == other.InTheWayCount && FilesApplied == other.FilesApplied
+        && InTheWay.SequenceEqual(other.InTheWay, StringComparer.Ordinal);
+
+    public override int GetHashCode() => HashCode.Combine(Code, Detail, Command, At, Tip, RunIn, InTheWayCount);
 }
 
 /// <summary>
@@ -52,6 +87,9 @@ public sealed record HandoffState(string Code, string Detail, string? Command, D
 /// </summary>
 public static class BaseHandoff
 {
+    /// <summary>M3-13: how many paths in the way the state keeps (the app names them; the count says how many more).</summary>
+    public const int InTheWayKept = 20;
+
     public static HandoffState Run(GitRepository main, string specId, string? baseBranch, string? baseSha, GitIdentity identity,
         DateTimeOffset now)
     {
@@ -95,7 +133,7 @@ public static class BaseHandoff
             return Out(HandoffCodes.FilesInTheWay,
                 Then($"{blocking.Count} untracked file(s) in {runIn} sit where {integration} adds committed ones and differ or are not ignored "
                 + $"({string.Join(", ", blocking.Take(3))}{(blocking.Count > 3 ? ", ..." : "")}); {baseBranch} left as is: move them out of the checkout first"),
-                command, runIn);
+                command, runIn) with { InTheWay = [.. blocking.Take(InTheWayKept)], InTheWayCount = blocking.Count };
         if (!facts.Unmoved)
             return Out(HandoffCodes.BaseMoved, Then($"{baseBranch} moved since approval ({Short(baseSha)} -> {current[..8]}); left as is"), command, runIn);
         if (!facts.FastForward)
@@ -163,14 +201,14 @@ public static class BaseHandoff
                 return Out(HandoffCodes.FilesInTheWay,
                     Then($"{check.InTheWay.Count} untracked or ignored item(s) in {c.RunIn} sit where {integration} writes "
                     + $"({string.Join(", ", check.InTheWay.Take(3))}{(check.InTheWay.Count > 3 ? ", ..." : "")}); {c.BaseBranch} left as is: move them out of the checkout first"),
-                    c.Command, c.RunIn);
+                    c.Command, c.RunIn) with { InTheWay = [.. check.InTheWay.Take(InTheWayKept)], InTheWayCount = check.InTheWay.Count };
             // Applied: a rerun after a stop between the checkout and the ref move; the files are already there.
             var applied = check.Applied ? Result.Ok<int, GitError>(0) : GitCheckoutAdvance.Apply(checkout, c.Tip, check.Paths);
             if (!applied.IsSuccess)
                 return Out(HandoffCodes.CheckoutFailed,
                     Then($"updating the files of {c.BaseBranch} in {c.RunIn} stopped ({applied.Error.Detail}); {c.BaseBranch} not moved. The safe checkout "
                     + "writes over no change of yours, but some files may already match the new tip: check git status there before you bring it in"),
-                    c.Command, c.RunIn);
+                    c.Command, c.RunIn) with { FilesApplied = true };
         }
         var moved = GitRefs.AdvanceFromExpected(c.Main, baseRef, c.Current, c.Tip, $"kodemancer: deliver {c.SpecId} (fast-forward, checkout updated)", c.Identity);
         if (moved.IsSuccess)
@@ -178,9 +216,9 @@ public static class BaseHandoff
         var stuck = $"the files in {c.RunIn} now match {integration} at {c.Tip[..8]}, but {c.BaseBranch} could not be moved ({moved.Error.Detail}); "
             + "nothing was overwritten: git status there shows the difference";
         // The base moved meanwhile: the files are ahead of a branch that went elsewhere, and no single command fits that state.
-        return moved.Error.Code == GitCodes.BaseMoved
+        return (moved.Error.Code == GitCodes.BaseMoved
             ? Out(HandoffCodes.BaseMoved, stuck, null, null)
-            : Out(HandoffCodes.GitFailed, Then(stuck + $"; once it can be, bring in {integration} there"), c.Command, c.RunIn);
+            : Out(HandoffCodes.GitFailed, Then(stuck + $"; once it can be, bring in {integration} there"), c.Command, c.RunIn)) with { FilesApplied = true };
     }
 
     /// <summary>
@@ -207,16 +245,16 @@ public static class BaseHandoff
     internal static bool IsPlainName(string name) =>
         name.Length > 0 && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '/' or '-');
 
-    private static string NoCommand(string baseBranch, string integration, bool fastForward) =>
+    internal static string NoCommand(string baseBranch, string integration, bool fastForward) =>
         $"; no command is printed because a branch name needs quoting: switch to {baseBranch} yourself and merge {integration} into it{(fastForward ? " (fast-forward only)" : "")}";
 
-    private sealed record BaseFacts(bool Unmoved, bool FastForward);
+    internal sealed record BaseFacts(bool Unmoved, bool FastForward);
 
     /// <summary>
     /// Unmoved: at <paramref name="baseSha"/>, or moved only along the integration branch (from <paramref name="baseSha"/>
     /// to an ancestor of <paramref name="tip"/>: an earlier hand-off of this spec or the user's own fast-forward).
     /// </summary>
-    private static Result<BaseFacts, GitError> Facts(GitRepository main, string baseSha, string current, string tip)
+    internal static Result<BaseFacts, GitError> Facts(GitRepository main, string baseSha, string current, string tip)
     {
         var ff = GitBranches.IsAncestor(main, current, tip);
         if (!ff.TryGetValue(out var isFf))

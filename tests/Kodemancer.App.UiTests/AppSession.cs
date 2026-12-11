@@ -243,7 +243,9 @@ internal sealed class AppSession : IDisposable
     public void Press(string name)
     {
         var button = Retry.WhileNull(
-            () => Window.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button)))?.AsButton(),
+            // M3-13: a HyperlinkButton ("See the final check", "Open the delivery") is a Hyperlink to UI Automation; it invokes alike.
+            () => Window.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button)
+                .Or(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Hyperlink))))?.AsButton(),
             TimeSpan.FromSeconds(10)).Result;
         Assert.True(button is not null, $"no button named \"{name}\"");
         button.Invoke();

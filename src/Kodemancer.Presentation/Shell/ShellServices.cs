@@ -60,6 +60,9 @@ public sealed record ShellServices(
     /// <summary>M3-12: answers a Supervised acceptance wait (accept, retry with a note); tests: a fake.</summary>
     public Review.ReviewAnswer ReviewAnswer { get; init; } = Kodemancer.Presentation.Review.ReviewDeps.HostedAnswer;
 
+    /// <summary>M3-13: Check again's hand-off (Hosting's, under the run lock); tests: a fake.</summary>
+    public Finish.CheckHandoff CheckHandoff { get; init; } = Kodemancer.Presentation.Finish.FinishDeps.HostedCheck;
+
     /// <summary>M3-11: "Open administrator terminal" (the app's elevated Windows PowerShell; tests and scenes: a fake that opens nothing).</summary>
     public IAdminTerminal AdminTerminal { get; init; } = NoAdminTerminal.Instance;
 

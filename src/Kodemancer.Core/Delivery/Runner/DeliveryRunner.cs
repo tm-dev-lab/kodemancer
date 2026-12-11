@@ -109,17 +109,22 @@ public sealed class DeliveryRunner
     /// M2-19: after COMPLETED is saved, once per integration tip: a later COMPLETED with more work integrated (a confirmed
     /// final fix, a task added by a new approval) decides again (review F-03); a state saved before the tip was recorded
     /// counts as another tip. A crash between the ref move and this save reruns idempotently (the base already at the tip
-    /// is <c>delivered</c>). The outcome is informational: the run stays Completed.
+    /// is <c>delivered</c>). The outcome is informational: the run stays Completed. M3-13: a final check that failed or could not
+    /// run holds the work off the base branch (<see cref="HeldHandoff"/>, coded <c>held_not_proven</c>/<c>held_not_checked</c>).
     /// </summary>
     private RunReport Handoff(RunState state, RunReport report)
     {
         var s = state.State;
         var tip = GitRefs.Tip(_parts.Main, "refs/heads/" + WorktreeLayout.IntegrationBranch(s.SpecId)).TryGetValue(out var t) ? t : null;
-        var reuse = s.Handoff is { Tip: { } saved } && saved == tip;
+        // M3-13: a failed or unavailable final check never moves the base branch (HeldHandoff); the saved verdict decides, not the report.
+        var held = HeldHandoff.CodeFor(s.Final);
+        var reuse = s.Handoff is { Tip: { } saved } && saved == tip && (s.Handoff.IsHeld ? s.Handoff.Code == held : held is null || s.Handoff.IsDelivered);
         var warnings = report.Warnings.ToList();
-        if (!reuse && _parts.Paths.EnsureGitIgnore() is { IsSuccess: false } ignore)
+        if (!reuse && held is null && _parts.Paths.EnsureGitIgnore() is { IsSuccess: false } ignore)
             warnings.Add(new DeliveryWarning(ignore.Error.Code, ignore.Error.Detail)); // the hand-off then sees the spec copies as in the way
-        var handoff = reuse ? s.Handoff! : BaseHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, _parts.Identity, _parts.Options.Clock());
+        var handoff = reuse ? s.Handoff!
+            : held is { } code ? HeldHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, code, _parts.Options.Clock())
+            : BaseHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, _parts.Identity, _parts.Options.Clock());
         if (!reuse && state.SaveHandoff(handoff) is { } notSaved)
             warnings.Add(new DeliveryWarning(notSaved.Code, notSaved.Detail));
         if (!handoff.IsDelivered)
@@ -209,6 +214,39 @@ public sealed class DeliveryRunner
             if (state.Load() is { } broken)
                 return broken;
             return ApplyFixAnswer(state, optionId, FinalFixConfirmedBy.Human) is { } notApplied ? notApplied : state.State.Final!;
+        }
+    }
+
+    /// <summary>
+    /// M3-13 ("Check again"): decides the hand-off of a COMPLETED feature once more, under the run lock, after the person
+    /// cleared what stood in the way. The run itself reuses a saved hand-off for the same tip (<see cref="Handoff"/>), so
+    /// without this nothing would look again. A delivered hand-off is returned as it is; a feature not completed has none.
+    /// </summary>
+    public Result<HandoffState, DeliveryError> HandoffAgain(string specId)
+    {
+        var locked = RunLock.Acquire(_parts.Paths.LockFile(specId), _parts.Options.Probe);
+        if (!locked.TryGetValue(out var runLock))
+            return locked.Error;
+        using (runLock)
+        {
+            var state = new RunState(_parts.Store, specId, _parts.Events);
+            if (state.Load() is { } broken)
+                return broken;
+            var s = state.State;
+            if (s.Status != SpecStatus.Completed)
+                return new DeliveryError(RunnerCodes.NotWaiting, $"{specId} is not completed; nothing is handed off yet");
+            if (s.Handoff is { IsDelivered: true } done)
+                return done;
+            // M3-13: Check again never lands work the final check did not prove; it only says where the held work is.
+            if (HeldHandoff.CodeFor(s.Final) is { } held)
+            {
+                var kept = HeldHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, held, _parts.Options.Clock());
+                return state.SaveHandoff(kept) is { } keptNotSaved ? keptNotSaved : kept;
+            }
+            if (_parts.Paths.EnsureGitIgnore() is { IsSuccess: false } ignore)
+                return ignore.Error; // the hand-off would see the spec copies as in the way
+            var handoff = BaseHandoff.Run(_parts.Main, s.SpecId, s.BaseBranch, s.BaseSha, _parts.Identity, _parts.Options.Clock());
+            return state.SaveHandoff(handoff) is { } notSaved ? notSaved : handoff;
         }
     }
 

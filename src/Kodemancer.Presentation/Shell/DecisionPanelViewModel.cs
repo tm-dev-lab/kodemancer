@@ -83,6 +83,12 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
                 Body = facts?.HostSetup is { } setup ? HostSetupText.NeedLine(setup.What) : facts?.Detail ?? string.Empty;
                 Primary = new WaitChoice(OpenSetupOption, HostSetupText.PageTitle, false);
                 break;
+            case WaitKind.Held: // M3-13 review round 2: nothing to answer; the way to the report and the final check
+                Title = item.Title;
+                Body = NeedsYouText.HeldBody(facts?.BaseBranch ?? "main", item.Item?.Code == HandoffCodes.HeldNotChecked);
+                Primary = new WaitChoice(OpenReportOption, NeedsYouText.HeldOpenReport, false);
+                Secondary = new WaitChoice(SeeCheckOption, NeedsYouText.HeldSeeCheck, false);
+                break;
             default:
                 Title = item.Title;
                 Body = facts?.Detail ?? string.Empty;
@@ -229,10 +235,24 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
     [RelayCommand]
     private void ToggleDetails() => DetailsOpen = !DetailsOpen;
 
+    /// <summary>A held feature's "Open the report" (a page, not one of the runner's options).</summary>
+    public const string OpenReportOption = "open_report";
+
+    /// <summary>A held feature's "See the final check" (a page, not one of the runner's options).</summary>
+    public const string SeeCheckOption = "see_final_check";
+
+    /// <summary>A held feature's page link was chosen: the spec and <see cref="OpenReportOption"/> or <see cref="SeeCheckOption"/>.</summary>
+    public event Action<string, string>? OpenPage;
+
     private Task Choose(WaitChoice? choice)
     {
         if (choice is null || !CanAct())
             return Task.CompletedTask;
+        if (choice.Option is OpenReportOption or SeeCheckOption)
+        {
+            OpenPage?.Invoke(Item.SpecId, choice.Option);
+            return Task.CompletedTask;
+        }
         if (choice.Option == OpenSetupOption)
         {
             OpenSetup?.Invoke(Key); // M3-11: not one of the runner's options; the page answers the wait

@@ -140,7 +140,27 @@ public sealed record FinalVerificationState(FinalVerificationStatus Status, stri
 
     /// <summary>M2-30: the mode that confirmed the fix itself (Guided or Autonomous); null unless <see cref="ConfirmedBy"/> is <c>Mode</c>.</summary>
     public AutonomyMode? ConfirmedMode { get; init; }
+
+    /// <summary>
+    /// M3-13: every proof command as the verification ran it on the integration tip (the last run of each entry, so a flaky
+    /// pass shows its rerun), redacted (DLV-048). Empty when the verification could not run, and in files written before M3-13.
+    /// </summary>
+    public IReadOnlyList<ProofRun> Proofs { get; init; } = [];
+
+    /// <summary>M3-13: each global criterion as the reviewer judged it, with its evidence or reason; empty before M3-13 or when no review ran.</summary>
+    public IReadOnlyList<FinalCriterion> Criteria { get; init; } = [];
 }
+
+/// <summary>M3-13: how the final verification judged one global criterion (DLV-055: unverified is not met, not blocking).</summary>
+public enum FinalCriterionStatus
+{
+    Met,
+    NotMet,
+    Unverified,
+}
+
+/// <summary>M3-13: one global criterion as judged: its reference (<c>G1</c>), its text, the verdict and the reviewer's evidence or reason (redacted).</summary>
+public sealed record FinalCriterion(string Ref, string Text, FinalCriterionStatus Status, string? Evidence);
 
 /// <summary>M2-26 (O5 b): the human (<c>confirm_final_fix</c>) or the mode, which confirms the fix itself in every mode except Supervised (M2-30).</summary>
 public enum FinalFixConfirmedBy

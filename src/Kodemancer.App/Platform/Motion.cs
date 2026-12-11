@@ -66,6 +66,34 @@ internal static class Motion
     }
 
     /// <summary>
+    /// The Proof moment's hairline (premium bar 2; M3-12, shared with M3-13's delivery): the line grows from its left edge to
+    /// full width and fades out, on the moment's curve. Reduced motion, or a line not laid out yet: nothing sweeps.
+    /// </summary>
+    public static void Sweep(UIElement line, MotionMoment moment, bool reduced)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (reduced || line.ActualSize.X <= 0)
+            return;
+        var spec = MotionCatalog.For(moment, reduced);
+        var visual = ElementCompositionPreview.GetElementVisual(line);
+        var compositor = visual.Compositor;
+        var (x1, y1, x2, y2) = spec.Bezier;
+        var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(x1, y1), new Vector2(x2, y2));
+        visual.CenterPoint = Vector3.Zero;
+        var sweep = compositor.CreateVector3KeyFrameAnimation();
+        sweep.InsertKeyFrame(0f, new Vector3(0, 1, 1));
+        sweep.InsertKeyFrame(1f, Vector3.One, easing);
+        sweep.Duration = spec.Duration;
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0f, 1f);
+        fade.InsertKeyFrame(0.7f, 1f);
+        fade.InsertKeyFrame(1f, 0f);
+        fade.Duration = spec.Duration;
+        visual.StartAnimation("Scale", sweep);
+        visual.StartAnimation("Opacity", fade);
+    }
+
+    /// <summary>
     /// M3-24, a dialog leaving (S10's exit): opacity to 0 on the moment's curve, then <paramref name="done"/> (the caller
     /// collapses the element); the opacity is set back to 1 so the next appearance starts clean.
     /// </summary>

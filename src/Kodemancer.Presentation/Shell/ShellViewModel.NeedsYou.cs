@@ -19,6 +19,7 @@ public sealed partial class ShellViewModel
             (request, decision) => _runs.ResolveAsync(request, decision), _services.AnswerWait, _services.ContinueWait))
         {
             OpenQuestions = OpenFeature,
+            OpenHeld = (spec, report) => OpenFinish(report ? ShellPage.Report : ShellPage.FinalCheck, spec), // M3-13 review round 2
         };
         Waits.Answered += () =>
         {

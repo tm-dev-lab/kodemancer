@@ -132,4 +132,8 @@ public static class BoardText
     /// <summary>The spend in words for Narrator: "Spent $4.68 of the $15.00 spending limit", or "Spent $4.68" without one.</summary>
     public static string SpentName(string spent, string? limit) =>
         limit is null ? Spent + " " + spent : Spent + " " + spent + " of the " + limit + " spending limit";
+
+    // M3-13: the end of a feature on the Board.
+    public const string LastDeliveredPrefix = "Last delivered: ";
+    public const string SeeFinalCheck = "See the final check";
 }

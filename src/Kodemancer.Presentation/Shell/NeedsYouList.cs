@@ -25,6 +25,9 @@ public enum WaitKind
     /// <summary>A host-setup step (M3-11 draws its page).</summary>
     HostSetup,
 
+    /// <summary>M3-13 review round 2: a finished feature kept off its base branch (its final check did not prove it, or could not run).</summary>
+    Held,
+
     /// <summary>Any other wait (an external edit, a delivery waiting for an OK, a command parked by a run that ended, a final fix).</summary>
     Other,
 }
@@ -97,9 +100,10 @@ public static class NeedsYouList
 
     private static WaitItem FromFiles(ProjectSnapshot snapshot, NeedsYouItem item)
     {
-        var feature = NeedsYouSummary.FeatureTitle(snapshot, item.SpecId);
-        var lane = LaneOf(snapshot, item.SpecId);
         var facts = item.Facts;
+        // A held feature is completed, so it is on no lane, queue or parked list: its title travels in its facts.
+        var feature = IsHeld(item) && facts is not null ? facts.TaskTitle : NeedsYouSummary.FeatureTitle(snapshot, item.SpecId);
+        var lane = LaneOf(snapshot, item.SpecId);
         var (kind, title, nav) = item.Kind switch
         {
             NeedsYouKind.Budget => (WaitKind.Budget, NeedsYouText.PassLimit(Limit(lane), list: true), NeedsYouText.NavLimit),
@@ -111,6 +115,8 @@ public static class NeedsYouList
             NeedsYouKind.ExternalEdit => (WaitKind.Other, NeedsYouText.FilesChangedOutside, "Files changed outside"),
             NeedsYouKind.Acceptance => (WaitKind.Other, NeedsYouText.OkToDeliver, "Accept and deliver"),
             null when item.Code == RunnerCodes.FinalFixProposed => (WaitKind.Other, NeedsYouText.FinalFix, "Final fix"),
+            null when IsHeld(item) =>
+                (WaitKind.Held, NeedsYouText.Held(facts?.BaseBranch ?? "main"), NeedsYouText.NavHeld),
             _ => (WaitKind.Stuck, NeedsYouText.Stuck(Rejected(facts)), NeedsYouText.NavStuck),
         };
         var key = "wait:" + item.SpecId + "/" + (item.TaskId ?? string.Empty) + "/" + item.Code;
@@ -121,6 +127,8 @@ public static class NeedsYouList
             OnLane = snapshot.Active?.SpecId == item.SpecId,
         };
     }
+
+    private static bool IsHeld(NeedsYouItem item) => item.Kind is null && item.Code is HandoffCodes.HeldNotProven or HandoffCodes.HeldNotChecked;
 
     /// <summary>"Run a command? · Export invoices as CSV".</summary>
     private static string Nav(string what, string feature) => feature.Length == 0 ? what : what + " · " + feature;

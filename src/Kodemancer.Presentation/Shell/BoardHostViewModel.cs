@@ -194,6 +194,7 @@ public sealed partial class BoardHostViewModel : ObservableObject
         QueueCaption = BoardDisplay.QueueCaption(active, paused, Parked.Count > 0);
         Ideas = snapshot is null ? [] : WithPlanning(BoardDisplay.Ideas(snapshot.Ideas, now));
         Digest = Lane.Digest;
+        ApplyFinish(snapshot); // M3-13
     }
 
     [RelayCommand(CanExecute = nameof(CanCreateFeature))]

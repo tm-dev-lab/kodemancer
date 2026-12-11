@@ -242,6 +242,30 @@ public sealed class NeedsYouPanelsTests
         Assert.Equal([("012", "T04", "retry_higher_tier", (string?)"Use the streaming API.")], _answers);
     }
 
+    /// <summary>M3-13 review round 2: a held feature's panel answers nothing; its two buttons open the report and the final check.</summary>
+    [Fact]
+    public async Task Held_PlainWords_ButtonsOpenTheReportAndTheFinalCheck_AnswerNothing()
+    {
+        var facts = new WaitFacts("Export invoices as CSV", "d", At, null) { BaseBranch = "trunk" };
+        var item = new WaitItem("wait:012//held_not_proven", WaitKind.Held, "012", "Export invoices as CSV", null, NeedsYouText.Held("trunk"), "nav", At, false)
+        {
+            Item = new NeedsYouItem("012", null, null, Core.Delivery.Runner.HandoffCodes.HeldNotProven) { Facts = facts },
+        };
+        var panel = new DecisionPanelViewModel(item, Path.GetTempPath(), Answer, _launcher);
+        var opened = new List<(string, string)>();
+        panel.OpenPage += (spec, option) => opened.Add((spec, option));
+
+        Assert.Equal("Your trunk branch was not changed", panel.Title);
+        Assert.StartsWith("The final check did not prove this feature, so it was kept off your trunk branch.", panel.Body, StringComparison.Ordinal);
+        Assert.Equal(("Open the report", "See the final check"), (panel.PrimaryText, panel.SecondaryText));
+        await panel.PrimaryActionCommand.ExecuteAsync(null);
+        await panel.SecondaryActionCommand.ExecuteAsync(null);
+
+        Assert.Equal([("012", DecisionPanelViewModel.OpenReportOption), ("012", DecisionPanelViewModel.SeeCheckOption)], opened);
+        Assert.Empty(_answers);
+        Assert.False(panel.IsResolved);
+    }
+
     [Fact]
     public async Task ChangeTheTask_OpensTheTaskFile_AnswersNothing()
     {

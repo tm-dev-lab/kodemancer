@@ -177,6 +177,28 @@ public static class DeliveryService
         }
     }
 
+    /// <summary>
+    /// M3-13 ("Check again" on Delivery): decides the hand-off of a completed feature to the user's branch once more, under the
+    /// feature's run lock (<see cref="DeliveryRunner.HandoffAgain"/>). No model is bound or called.
+    /// </summary>
+    public static Result<HandoffState, HostingError> CheckHandoff(HostContext host, string repo, string specId)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        ArgumentException.ThrowIfNullOrEmpty(specId);
+        var opened = DeliveryRepo.Open(host, repo);
+        if (!opened.TryGetValue(out var main))
+            return HostingError.Of(opened.Error);
+        using (main)
+        {
+            var paths = new DeliveryPaths(main.WorkingDirectory ?? main.OpenedPath);
+            var built = DeliveryComposer.Build(new DeliverySettings(specId), host, main, paths, binder: null);
+            if (!built.TryGetValue(out var runner))
+                return HostingError.Of(built.Error);
+            var checkedAgain = runner.HandoffAgain(specId);
+            return checkedAgain.TryGetValue(out var handoff) ? handoff : new HostingError(checkedAgain.Error.Code, checkedAgain.Error.Detail);
+        }
+    }
+
     private static TaskDocument? FixDocument(DeliveryPaths paths, string spec, string taskId) =>
         new StateStore(paths).Load(spec).TryGetValue(out var s) && s.State?.Final?.Fix is { } fix && fix.Id == taskId ? fix.ToDocument() : null;
 }

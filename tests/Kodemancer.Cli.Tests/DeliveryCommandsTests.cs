@@ -432,6 +432,23 @@ public sealed partial class DeliveryCommandsTests : IDisposable
     }
 
     [Theory]
+    [InlineData(HandoffCodes.HeldNotProven, "the final check did not prove this feature")]
+    [InlineData(HandoffCodes.HeldNotChecked, "the final check could not run")]
+    public void HeldLine_HeldHandoff_SaysTheBranchWasNotChanged_M3_13(string code, string why)
+    {
+        var held = new HandoffState(code, "d", "git switch main && git merge --ff-only kodemancer/S1", DateTimeOffset.UnixEpoch) { RunIn = "/repo" };
+
+        var line = DeliveryCommands.HeldLine(held);
+
+        Assert.NotNull(line);
+        Assert.StartsWith("Your branch was not changed: " + why, line, StringComparison.Ordinal);
+        Assert.Contains("run the command above", line, StringComparison.Ordinal);
+        if (code == HandoffCodes.HeldNotChecked) // round 2: a plain rerun without the flag keeps it held, so the flag is named
+            Assert.Contains("`kodemancer deliver` again with `--final-verification`", line, StringComparison.Ordinal);
+        Assert.Null(DeliveryCommands.HeldLine(held with { Code = HandoffCodes.Delivered }));
+    }
+
+    [Theory]
     [InlineData(RunEnd.Completed, "completed", 0)]
     [InlineData(RunEnd.Completed, RunnerCodes.FinalFailed, 0)]
     [InlineData(RunEnd.NeedsYou, "host_setup_needed", 10)]

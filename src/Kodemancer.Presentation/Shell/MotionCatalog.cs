@@ -93,6 +93,15 @@ public enum MotionMoment
     /// <summary>M3-12: details, the changes and an answer's result Appear (fade in with a 6 px rise, 180 ms).</summary>
     ReviewAppear,
 
+    /// <summary>M3-13: a step of the final check's rerun, or a goal, resolves (Confirm: 240 ms cross-fade, 40 ms stagger).</summary>
+    RerunResolves,
+
+    /// <summary>M3-13: the fix card, the fallback, the details and the outcome lines appear (Appear: 180 ms, 6 px rise).</summary>
+    FinishAppear,
+
+    /// <summary>M3-13: the feature reaches the user's branch while Delivery is shown (the Proof moment's 320 ms sweep).</summary>
+    DeliveryProof,
+
     /// <summary>M3-11: the host-setup request card Appears (clip reveal, fade, 6 px rise, 180 ms decelerate), as a Needs-you panel.</summary>
     HostSetupAppears,
 
@@ -186,7 +195,9 @@ public static class MotionCatalog
             MotionMoment.TitleBarChip or MotionMoment.ProgressAndSpend or MotionMoment.KeyStateChanges or MotionMoment.DiffViewSwitch =>
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),
             MotionMoment.CardChangesColumn or MotionMoment.ReviewOpensFromCard => new MotionSpec(MotionKind.Slide, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
-            MotionMoment.ProofMoment => new MotionSpec(MotionKind.Slide, ProofMomentLength, MotionEasing.Decelerate),
+            MotionMoment.FinishAppear => new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx),
+            MotionMoment.RerunResolves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
+            MotionMoment.ProofMoment or MotionMoment.DeliveryProof => new MotionSpec(MotionKind.Slide, ProofMomentLength, MotionEasing.Decelerate),
             MotionMoment.CardReachesDelivered or MotionMoment.AnswerResolves or MotionMoment.SettingSaved or MotionMoment.AttemptResolves
                 or MotionMoment.HostSetupStepResolves =>
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),

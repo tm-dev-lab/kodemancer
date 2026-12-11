@@ -19,6 +19,11 @@ public enum ShellPage
     /// <summary>M3-10: everything that waits for the human (gap1/NeedsYou), Ctrl+4 and the navigation's card.</summary>
     NeedsYou,
 
+    /// <summary>M3-13: the final check (frame 7), the delivery (frame 8) and the final report.</summary>
+    FinalCheck,
+    Delivery,
+    Report,
+
     /// <summary>M3-11: one host-setup step (gap1/HostSetupCopy), from its Needs-you panel or a stopped feature's row.</summary>
     HostSetup,
 }
@@ -90,6 +95,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         };
         SetUpRuns();
         SetUpNeedsYou();
+        SetUpFinish();
         SetUpHostSetup(); // M3-11
         SyncPlanning();
         Chip = TitleChip.None;
@@ -149,42 +155,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The title bar's second word: the project name, or "No project open" (S1).</summary>
     public string TitleProject => Project?.Name ?? ShellText.NoProjectOpen;
-
-    /// <summary>
-    /// A stable word for what is on screen, read by the UI-test harness to know a scene has settled (e.g.
-    /// <c>board:new-project</c>, <c>start:not-git</c>). Not shown and not read by Narrator.
-    /// </summary>
-    public string SceneState => CloseRunning.Word is { } closing ? "close:" + closing : Page switch
-    {
-        ShellPage.Start when Start.IsCreateGitOpen => Start.IdentityMissing ? "start:identity-missing"
-            : Start.CommitPending ? "start:commit-pending" : "start:create-git",
-        ShellPage.Start when Start.Failure is { } f => f.Code switch
-        {
-            ShellCodes.NotAGitRepository => "start:not-git",
-            ShellCodes.InsideGitRepository => "start:inside-git",
-            _ => "start:folder-not-found",
-        },
-        ShellPage.Start => Start.RecentLoaded ? "start" : "start:reading",
-        ShellPage.Board when Board.ConsentScene is { } consent => "board:" + consent,
-        ShellPage.Board when NewFeature.IsOpen => "board:new-feature",
-        ShellPage.Board => Board.State switch
-        {
-            BoardHostState.Opening => Board.ShowSkeleton ? "board:loading" : "board:opening",
-            BoardHostState.NewProject => "board:new-project",
-            BoardHostState.Failed => "board:failed",
-            _ when Board.ErrorCard is not null => "board:error",
-            _ => Board.ShowNoFeature ? "board:no-feature" : "board:content",
-        },
-        ShellPage.Conversation => "conversation:" + Conversation.Scene,
-        ShellPage.Settings => SettingsScene,
-        ShellPage.NeedsYou => "needs-you:" + Waits.Word,
-        ShellPage.HostSetup => "host-setup:" + (HostSetup?.Word ?? "none"), // M3-11
-        ShellPage.Review => Review.SceneWord, // M3-12
-        _ => Page.ToString().ToLowerInvariant(),
-    };
-
-    /// <summary>Whether a navigation item can be chosen: the project pages need an open project (S1 draws them disabled).</summary>
-    public bool CanNavigate(ShellPage page) => page is ShellPage.Settings or ShellPage.Start || (HasProject && (page != ShellPage.HostSetup || HostSetup is not null));
 
     /// <summary>Opens the start screen, or <see cref="LaunchOptions.Path"/> when the app was started with a folder.</summary>
     public Task InitializeAsync() => _options.Path is { } path ? OpenPathAsync(path) : Start.RefreshAsync();
@@ -272,6 +242,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Board.Apply(project, _skeleton, _services.Time.GetLocalNow(), Waits.Count);
         Conversation.Follow(project?.Root, project?.Snapshot, project?.Phase == ProjectPhase.Opening, _skeleton);
         Review.Follow(project?.Root, project?.Snapshot); // M3-12
+        Finish.Follow(project?.Root, project?.Snapshot); // M3-13
         FollowHostSetup(); // M3-11
         if (project is null)
             NewFeature.Close();
@@ -294,100 +265,13 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Show(null);
     }
 
-    [RelayCommand]
-    public void Navigate(ShellPage page)
-    {
-        if (!CanNavigate(page) || page == Page)
-            return;
-        SetPage(page, remember: true);
-        if (page == ShellPage.Start)
-            _ = Start.RefreshAsync();
-    }
-
-    /// <summary>Alt+Left (S11): the previous page.</summary>
-    [RelayCommand]
-    private void GoBack()
-    {
-        while (_history.Count > 0)
-        {
-            var previous = _history.Pop();
-            if (CanNavigate(previous))
-            {
-                SetPage(previous, remember: false);
-                return;
-            }
-        }
-    }
-
-    private void SetPage(ShellPage page, bool remember)
-    {
-        if (page != ShellPage.Board)
-        {
-            Board.CloseDialogs(); // the consent dialog belongs to the Board; leaving the page closes it unanswered
-            NewFeature.Close();
-        }
-        if (page != ShellPage.Conversation)
-            Conversation.Consent.Cancel();
-        if (remember && page != Page)
-            _history.Push(Page);
-        Page = page;
-        if (page == ShellPage.Board)
-            SyncPlanning(); // an AI service may have been set up in Settings
-    }
-
-    /// <summary>
-    /// M3-14: one plan at a time. While a planner call or an approval runs, Start planning and "Plan this" are off with the
-    /// reason, so a request is never dropped; without an AI service "Plan this" says so, as Start planning does.
-    /// </summary>
-    private void SyncPlanning()
-    {
-        NewFeature.PlannerBusy = Conversation.IsBusy;
-        Board.SetPlanning(_services.Connections.Count() == 0, Conversation.IsBusy);
-    }
-
-    /// <summary>New feature (the Board's button, Ctrl+N, Conversation's empty state): the Board's flyout opens (gap2/NewFeature).</summary>
-    private void OpenNewFeature()
-    {
-        if (Project is not { } project)
-            return;
-        Navigate(ShellPage.Board);
-        NewFeature.Open(project.Root, project.Snapshot?.Active is not null);
-        SyncPlanning();
-    }
-
-    /// <summary>"Start planning": Conversation opens on the new feature and the planner starts on the request.</summary>
-    private Task StartPlanningAsync(string root, string specId, string request)
-    {
-        // Start planning is off while a plan is worked on; a request that slips in still lands on its feature, kept with
-        // "Planning stopped" and Continue planning (never dropped: the flyout has already handed it on).
-        Navigate(ShellPage.Conversation);
-        return Conversation.StartNewAsync(root, specId, request);
-    }
-
-    /// <summary>In line's "Open": the feature's plan in Conversation.</summary>
-    private void OpenFeature(string specId)
-    {
-        if (Project is not { } project)
-            return;
-        Navigate(ShellPage.Conversation);
-        _ = Conversation.OpenAsync(project.Root, specId);
-    }
-
-    /// <summary>An idea's "Plan this": Conversation opens on it and the planner starts with its title as the request.</summary>
-    private void PlanIdea(string specId)
-    {
-        if (Project is not { } project || Conversation.IsBusy)
-            return; // busy: not reached, "Plan this" is off with the reason
-        Navigate(ShellPage.Conversation);
-        _ = Conversation.PlanIdeaAsync(project.Root, specId);
-    }
-
     public void Dispose()
     {
         _openGeneration++; // review F-01: an open still in flight neither draws nor starts a run after the window closed
         Conversation.Dispose();
         Waits.Dispose();
         _review?.Dispose();
+        Finish.Dispose();
         HostSetup?.Dispose(); // M3-11: a check in flight is cancelled
         _ = _runs.DisposeAsync().AsTask(); // nothing live: the window closes only after the run stopped (RequestWindowClose)
         _feed?.Dispose();

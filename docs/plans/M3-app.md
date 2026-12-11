@@ -307,7 +307,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   watching becomes Delivered; attempts resolve with the Confirm stagger; switching unified and
   side-by-side cross-fades. Premium bar 1-9; states from M3-00b. Tier complex, Win CI. Deps M3-00b,
   M3-06, M3-07. Est. 800.
-- [ ] **M3-13** Final verification and Delivery to main (frames 7 and 8; Win CI): proofs rerun table,
+- [x] **M3-13** Final verification and Delivery to main (frames 7 and 8; Win CI): proofs rerun table,
   Done when judged with evidence, the final-fix task card ("Fix confirmed automatically" in Guided
   and Autonomous; the Supervised inset), the second-failure outcome; Delivery to main with per-task
   SHAs and spend, "main advanced to", the fallback (reason from the hand-off facts, exact PowerShell
@@ -316,6 +316,14 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   not met with Confirm; the fix-task card Appears; "main advanced to" is the Proof moment (320 ms
   hairline sweep, SHA settles). Premium bar 1-9. Tier complex, Win CI. Deps M2-30, M3-00b, M3-12.
   Est. 500.
+  Done 2026-12-11 (3 review rounds). A FAILED final verdict holds the feature (`held_not_proven`), an
+  UNAVAILABLE one holds it unchecked (`held_not_checked`); the base branch never moves in either case. TO CONFIRM
+  WITH THE OWNER: this hold (against BLUEPRINT section 4 step 6 and DLV-095); a held feature as a Needs you item
+  while the queue goes on; Check again reruns the final check for `held_not_checked`; the no-price "partly" rule;
+  the Supervised inset and the report path `.kodemancer/reports/<id>.md`. Follow-ups: how a held item is cleared
+  (Dismiss? owner); what "Proven" means for a feature with no goals (owner); Check again shows no busy state;
+  the "main" fallback in `NeedsYouText.Held`/`HeldBody`; on the held delivery page "Run it in" shows no folder and
+  a green success icon sits on the held title (small polish task).
 - [x] **M3-14** Conversation and plan (frame 1; Win CI): the planner (M2-16) in-process behind a
   question seam (questions with 2-4 options, Recommended and why, answered ones stay visible, a
   note per answer), reply box, planning spend; the proposed feature pane (Done when, tasks in
@@ -450,7 +458,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   The consent text states what is and is not confined. Linux (`PosixCommandRunner`): Landlock where available,
   else documented as unconfined (dev only). Tier complex. Deps M3-24. Before M3-17. Est. 500.
 
-- [ ] **M3-27** Live model catalog (owner, 2026-12-10; Core + Hosting + Cli + app Settings, Linux + Win CI): the
+- [x] **M3-27** Live model catalog (owner, 2026-12-10; Core + Hosting + Cli + app Settings, Linux + Win CI): the
   app and CLI read prices and limits from models.dev at run time instead of only the embedded snapshot. A local
   copy (`%LOCALAPPDATA%\Kodemancer\catalog.json`, with the fetch date and source) is refreshed when older than
   24 h (at app start or before a run) and fetched at once when a configured model is not in it (setting a
@@ -466,6 +474,8 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   <model> on <connection>; spend shows as $0"), in `config check`, the run summary and the receipt; never a
   silent $0 (today's CLI behaviour). Tier normal. Deps M3-25.
   Before M3-17. Est. 300.
+  Done 2026-12-11: the last missing piece, the "No price found ... spend shows as $0" line on the Board, the run
+  summary and the delivery page, landed with M3-13.
 - [x] **M3-28** Build from the app: wire `ProjectSession` into the shell (orchestrator, 2026-12-10; Presentation +
   App, Linux + Win CI): no task owned this, so the app could plan and approve but not build. The shell hosts one
   `ProjectSession` per open project: Approve plan queues the feature and the session runs it (Guided or
@@ -1601,6 +1611,66 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     proposed final fix offers its own options ("Run the final fix", "Finish with the failure reported", DLV-095). The stuck
     headline is "A task is stuck: the reviewer turned it down 3 times" on the panel too (gap1/NeedsYou's row; the crumb names
     the task). The panels' outcome, problem and "task file opened" lines are announced through M3-12's `LiveAnnouncer`.
+- 2026-12-11 (M3-13, executor; box left for the orchestrator): Final verification and Delivery to main on
+  `worktree-agent-ad38886b4fa33832f`, main (M3-10, M3-29) merged in. Core/Hosting: the final verification keeps its proofs
+  and judged criteria (`FinalVerificationState.Proofs`/`Criteria`, `FinalCriterion`); the hand-off keeps the files in the
+  way (`HandoffState.InTheWay`); `DeliveryService.CheckHandoff` tries the hand-off again (Check again); `PriceNotes.Unpriced`
+  is the one rule for "No price found for <model> on <connection>; spend shows as $0" (CLI report, Board lane, delivery).
+  Presentation `Finish/`: `FinishReader` (facts from state and Git), `FinalCheckDisplay` (rerun rows live from the
+  proof events, goals with evidence, fix card, second failure), `DeliveryDisplay` (per-task SHAs and spend, "main advanced
+  to", the fallback from the hand-off facts with the exact PowerShell command and folder, never a stash), `ReportDisplay`
+  (M3-00b's report, saved as `.kodemancer/reports/<id>.md`), `FinishViewModel` (one VM for the three pages; scene words
+  `final-check:*`, `delivery:*`, `report:*`). The Supervised inset hosts M3-10's own `DecisionPanelViewModel` (the same
+  instance Needs you shows; same `unblock` options). `ShellViewModel.cs` split into `.Navigation.cs` and `.Planning.cs`
+  (269 lines). Board: unpriced lines under the lane's spend, "See the final check" when every planned task is in, "Last
+  delivered: …" with "Open the delivery" on "No feature is running". App: `FinalCheckView`, `DeliveryView`, `ReportView`,
+  `ShellWindow.Finish.cs`, motion moments `RerunResolves` (Confirm stagger), `FinishAppear`, `DeliveryProof` (320 ms sweep,
+  `Motion.Sweep` shared with the Proof panel). Scenes (`Scenes.Finish.cs`, dark and light): rerunning, all met, fix card,
+  fix waiting (Supervised), second failure, delivered, fallback, report, unpriced on the Board. Fixture layers
+  invoicer-final, -final-passed, -final-met, -final-fallback, -final-fix, -final-fix-waiting, -final-failed, invoicer-unpriced.
+  Linux checks: full suite green, 4576 tests (Core 3014, Presentation 835, PowerShell 291, Cli 177, Hosting 162, Testing 83,
+  Shell 14); every scene's path (the Board's word, the link pressed, the page's word, a held lock for the rerun) is proven
+  in `ShellFinishTests`. The App C# compiled against Windows App SDK 2.7.2 with stubs for the XAML-generated fields, and
+  the UI test project compiled (`EnableWindowsTargeting`). XAML compile, the scenes, motion, focus and Narrator need
+  Windows CI. The shared `AppSession.Press` also invokes Hyperlink controls (HyperlinkButton's UIA type). Estimate exceeded (Core additions, the
+  shell split and the M3-10 alignment).
+- 2026-12-11 (M3-13 review round 1, executor-complex): engine: a FAILED or UNAVAILABLE final verdict completes the feature
+  without the hand-off (`HeldHandoff`, codes `held_not_proven`/`held_not_checked`, `HandoffState.IsHeld`): the base branch
+  is never moved, the work stays on `kodemancer/<spec>`, the safe fallback command (plain names, folder apart) is saved;
+  `HandoffAgain` (Check again) never lands held work; a saved UNAVAILABLE verifies again on the next run; old states already
+  delivered stay delivered. CLI `deliver`/`report` print "Your branch was not changed: …" (`DeliveryCommands.HeldLine`); help
+  and exit-code table say so. `HandoffState.FilesApplied` (F-03). Display: `FinalJudgement` (unjudged goals read "Not checked",
+  no n-of-n count, the failed test leads; F-01), count- and branch-aware words (`FinishText.Held.cs`), Delivery stage `Held`
+  (no Check again, command behind details, "See the final check"), report Worth/events/headline truthful for held and left as
+  is, rerun rows "not run" after a stop and a cancelled command not failed, Board's last-delivered line names the feature's
+  own base branch. F-02: Narrator names moved to TextBlocks; the rerun step and Copy have their own polite live regions.
+  F-04: Check again's reread starts on the UI thread. Copy catches the clipboard's COMException (coded
+  `clipboard_unavailable`); Open folder checks the folder (`folder_missing`). Fixture `invoicer-final-rerun-failed`;
+  `invoicer-final-failed` now held. Scenes: second failure (via `delivery:held`), held delivery, held rerun failure.
+  Merged main (M3-09) into the branch: one no-price rule, `PriceNotes.Unpriced(records, spent)` (latest `prices.jsonl`
+  record per connection and model among the pairs the spend log used, `SpendSummary.Bindings`; review round 2: any unpriced
+  record, see below); `SpendOverlay.Unpriced`,
+  the lane, the report and the final delivery tiles all read it (M3-13's own `LaneDisplay.Unpriced` and duplicate
+  `UnpricedModel` dropped; the lane shows M3-09's `NoPrice` line with "See the final check" beside it).
+  Last literal "main" words made branch-aware: the Putting step (`DeliveryPage.MovingStep`) and "Your copy of <branch>
+  was updated too"; the empty state says "your branch" (no feature, so no branch to name).
+- 2026-12-11 (M3-13 review round 2, executor-complex): F-05: the app's runs check the finished work (`RunCaps.Settings`
+  `FinalVerification = true`); `FinalCheckStage.None` and `FinishFacts.NoFinalCheck` for a feature finished with no final
+  check (no overall goals, or none ran): plain words, no Rerunning, no goals tile, no "See the final check" (lane:
+  `LaneProjection` needs overall goals and a saved verdict once completed), report headline "without a final check", goals
+  "not checked". Fixture `invoicer-final-none`. F-06: "Finish without the fix (your branch is not changed)". Held work:
+  `WaitKind.Held` Needs-you item (reader lists held features until the base contains their tip or their branch is gone;
+  panel: Open the report, See the final check); `NextQueued` goes on after a held hand-off. Check again on
+  `held_not_checked` runs the feature again (`ProjectRuns.CheckFinalAgain`, `run_busy` when refused); texts say so; the CLI
+  line names `--final-verification`; the engine detail says "until the final check runs again". `HeldHandoff`: a recorded
+  base name Git refuses says so. No price: `PriceNotes.Unpriced` returns `UnpricedPair` (any unpriced record of a spent pair;
+  `Partly` when a later run priced it), one sentence each for the CLI and the app.
+  Follow-ups: the held item names the feature by its title (a completed feature is on no lane); while Check again's run is
+  live the Final check shows the rerun and Check again is off; the clear rule is tested (brought in by hand, branch deleted).
+  A held item cannot be dismissed from the app (owner to decide).
+  Merged main (M3-11) in: `ShellPage.HostSetup` beside FinalCheck/Delivery/Report (its scene word and CanNavigate rule moved
+  into `ShellViewModel.Navigation.cs` with the rest of navigation), both panels' page links in `DecisionPanelViewModel`,
+  both `WaitFacts` additions, both motion moments.
 - 2026-12-11: M3-11 written (Core one line, Hosting, Presentation, App; not yet reviewed; Win CI and the owner's UAC hand
   check open; the M3-11 box stays unticked).
   - `request_host_setup`'s description gains one line: the commands are written for Windows PowerShell 5.1, pasted and run
@@ -2087,6 +2157,55 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   Follow-ups: the generic and final-fix panels show the engine's `facts.Detail` as the body (plain, but not from the
   text classes); one shared linger timer keeps an earlier answered panel up until a later one's linger ends (cosmetic);
   `ShellViewModel.cs` is 403 lines, split it in the next task that touches it (M3-13).
+- 2026-12-11 (M3-13): one flow for the final fix: the Final check's Supervised inset hosts M3-10's `DecisionPanelViewModel`
+  through `NeedsYouViewModel.FinalFixPanel` (same options, same answer path); Guided/Autonomous show "Fix confirmed
+  automatically". The Supervised inset comes from the superseded frame-7 drawing: TO CONFIRM WITH THE OWNER.
+- 2026-12-11 (M3-13): the pages follow the pinned feature, else the active one, else the one delivered last. No navigation
+  item is selected on them (a selected Review or Board item would not raise a selection when clicked again).
+- 2026-12-11 (M3-13, mockup deviations): no elapsed timer in the rerun progress ("2 of 5", no "0:41": no clock is saved);
+  rerun rows are per task; the second failure's text follows the facts (the feature completes, so main did move), not
+  StatesB's "main not changed"; the report's "How it went" uses persisted facts ("One task needed another try", "the
+  reviewer turned a try down") instead of "you helped with a note"; a delivered feature whose goals were not all met gets a
+  quiet "See the final check" on the Delivery page (the way to the second failure's evidence; not in frame 8); "Try
+  Autonomous" opens Settings, where the project's mode is chosen.
+- 2026-12-11 (M3-13): the second failure's wording follows the engine: `FinalVerification.RunAsync` returns the Completed
+  report for a FAILED verdict after the fix, and `DeliveryRunner` hands a Completed feature off (`Handoff`), so main does
+  move; StatesB's "main not changed" would be untrue. TO CONFIRM WITH THE OWNER.
+- 2026-12-11 (M3-13): the report is saved only on "Save as a file" (atomic, coded `report_not_saved` on failure).
+- 2026-12-11 (M3-13, orchestrator overnight; follows the owner-approved StatesB; TO CONFIRM WITH THE OWNER): a failed or
+  unavailable final check never moves the base branch. The feature completes (no loop: still at most one fix task, DLV-095,
+  whose wording stays the rulebook's) but the hand-off is held (`held_not_proven`, `held_not_checked`), in Guided, Supervised
+  and Autonomous alike (autonomy never lands unproven work; BLUEPRINT §4.1 "nothing unproven is integrated"). The final report
+  says it plainly; the exact command to put it on the base branch by hand sits behind Show details (no new button: no mockup
+  for one). This supersedes the two entries above that let main move after a second failure ("the second failure's text
+  follows the facts" in the mockup deviations, and "the second failure's wording follows the engine"); StatesB's "Your main
+  branch was not changed; the work is kept" is now true and used word for word. Consequences recorded: a saved UNAVAILABLE
+  is checked again on the next `deliver` (it would otherwise hold the feature for good after a passing outage); a held
+  hand-off is not delivered, so the app's session does not start the next queued feature on its own (as for any hand-off
+  left as is; `NextQueued`; superseded by the review round 2 entry below: the queue goes on); the integration branch is kept (only task branches are dropped). BLUEPRINT §4 step 6 ("At
+  COMPLETED the app fast-forwards") is left for the owner to reword.
+- 2026-12-11 (M3-13 review round 1): M3-10's final-fix option "Complete the feature now" reads "Finish without the fix (main
+  is not changed)" (`NeedsYouText.FinishWithFailure`); the engine's CLI label for `complete_with_failure` adds "the base
+  branch is not changed". It completes and reports, never lands unproven work. Review round 2 (F-06): "Finish without the
+  fix (your branch is not changed)", never a hard-coded "main".
+- 2026-12-11 (M3-13 review round 2, orchestrator; F-05 option (a)): the app always runs the final check
+  (`RunCaps.Settings`: `FinalVerification = true`; BLUEPRINT §4 step 5 and frame 7 assume it); the command line still asks
+  for it with `--final-verification`. A feature that finished with no final check (no overall goals, so the engine skips it;
+  or delivered before this change, or by the CLI without the flag) is said plainly ("No final check ran" / "No final check
+  for this feature"): no Rerunning stage, no goals tile or "n of n", no "See the final check" link, its goals "not checked"
+  in the report.
+- 2026-12-11 (M3-13 review round 2, orchestrator; TO CONFIRM WITH THE OWNER): held work never stalls the app's queue
+  silently. A held feature is a Needs-you item ("Your <branch> branch was not changed"; Open the report, See the final
+  check; nothing to answer) and the session's queue goes on to the next approved feature (`NextQueued` treats held like
+  delivered). The item clears when its work is on the base branch (brought in by hand, or delivered by Check again) or its
+  branch `kodemancer/<id>` is deleted. Check again on `held_not_checked` runs the feature again through the app's run (the
+  runner checks once more and hands off only if it passes; refused with `run_busy` while a run is live or the project is
+  paused); a `held_not_proven` feature stays held. The CLI line names `--final-verification` (a plain rerun keeps it held).
+- 2026-12-11 (M3-13 review round 2, orchestrator; TO CONFIRM WITH THE OWNER): no-price honesty. A (connection, model) pair
+  that spent is named if any of its price records says no price was found, not only the latest; one priced later reads
+  "No price was found for m on c for part of its runs; part of its spend may show as $0" (`UnpricedPair.Partly`). Records
+  are per run, not per spend line, hence "may". One rule (`PriceNotes.Unpriced`) for the CLI report, the lane, the chip,
+  Delivery and the report.
 - 2026-12-11 (M3-09): tokens per model sit behind the lane's Show details (the brief, Simple first), not inline under the
   spend as frame 2 draws them; the screenshot review treats that as intended. The no-price sentence is always shown on the
   lane (as on Settings' Models page); the chip carries a warning mark beside the amount, with the sentence as its tooltip and in its Narrator name (review round 1; no room for the sentence itself). The live path tails the

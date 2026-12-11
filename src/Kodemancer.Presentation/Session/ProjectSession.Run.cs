@@ -73,8 +73,8 @@ public sealed partial class ProjectSession
     }
 
     /// <summary>
-    /// M3-08: after <paramref name="spec"/> reached COMPLETED and its hand-off was delivered (or, M3-24, an Autonomous run parked
-    /// it), the next approved feature in
+    /// M3-08: after <paramref name="spec"/> reached COMPLETED and its hand-off was delivered or (M3-13 review round 2) held off
+    /// the base branch by its final check (listed in Needs you), or (M3-24) an Autonomous run parked it, the next approved feature in
     /// queue order, or null. A hand-off that was not delivered holds the queue (the user has to bring the work in first; the
     /// finished feature's report stays as the session's last report). An active feature (BLOCKED, waiting for the human,
     /// another run) holds it too. A queue that cannot be read starts nothing and is logged.
@@ -83,7 +83,7 @@ public sealed partial class ProjectSession
     {
         // M3-24 (7): an Autonomous feature parked in Needs you lets the queue go on (Guided and Supervised never park).
         var parked = report?.Parked is not null && new StateStore(_paths).Load(spec).TryGetValue(out var p) && p.State is { } ps && ProjectGate.IsParked(ps);
-        if (!parked && report is not { End: RunEnd.Completed, Handoff.IsDelivered: true })
+        if (!parked && report is not { End: RunEnd.Completed, Handoff: { IsDelivered: true } or { IsHeld: true } })
             return null;
         if (!parked && (!new StateStore(_paths).Load(spec).TryGetValue(out var s) || s.State is not { Status: SpecStatus.Completed }))
             return null;

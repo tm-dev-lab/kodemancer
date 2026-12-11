@@ -60,7 +60,11 @@ public static class DeliverCommand
             host.Err.WriteLine($"warning: {g.Key}{(g.Count() > 1 ? $" (x{g.Count()})" : "")}: {Redact(g.First().Detail)}");
         host.Out.WriteLine($"{report.End}: {report.Code}{(report.TaskId is null ? "" : " [" + report.TaskId + "]")}: {Redact(report.Detail)}");
         if (report.Handoff is { } handoff)
+        {
             host.Out.WriteLine(DeliveryCommands.HandoffLine(handoff).TrimStart());
+            if (DeliveryCommands.HeldLine(handoff) is { } held)
+                host.Out.WriteLine(held);
+        }
         if (report.Pending.Count > 0)
             host.Out.WriteLine("pending: " + string.Join(", ", report.Pending));
         if (report.End is RunEnd.Blocked or RunEnd.NeedsYou)

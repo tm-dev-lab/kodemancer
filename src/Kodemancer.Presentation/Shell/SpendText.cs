@@ -42,6 +42,6 @@ public static class SpendText
     public static string NoPrice(UnpricedModel m)
     {
         ArgumentNullException.ThrowIfNull(m);
-        return ModelsText.NoPriceFound(m.Model, m.Connection);
+        return m.Partly ? ModelsText.NoPricePartly(m.Model, m.Connection) : ModelsText.NoPriceFound(m.Model, m.Connection);
     }
 }

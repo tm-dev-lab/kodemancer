@@ -79,6 +79,19 @@ public static class NeedsYouText
     public const string NavCommand = "Run a command?";
     public const string NavFiles = "Change files?";
     public const string NavStuck = "A task is stuck";
+
+    // M3-13 review round 2: a finished feature kept off the user's branch (the queue went on).
+    public static string Held(string branch) => $"Your {branch} branch was not changed";
+
+    public const string NavHeld = "Not on your branch";
+
+    public static string HeldBody(string branch, bool notChecked) => notChecked
+        ? $"The final check could not run, so this feature was kept off your {branch} branch. The work is kept on its own branch; other approved features go on. Check again on the Delivery page runs the check once more."
+        : $"The final check did not prove this feature, so it was kept off your {branch} branch. The work is kept on its own branch; other approved features go on.";
+
+    public const string HeldOpenReport = "Open the report";
+
+    public const string HeldSeeCheck = "See the final check";
     public const string NavLimit = "Spending limit reached";
     public const string NavQuestion = "A question";
     public const string NavChecks = "Weaker checks";
@@ -180,7 +193,8 @@ public static class NeedsYouText
 
     // A proposed final fix (Supervised; main/FinalCheck's NOTES name the two choices the simple frame dropped).
     public const string RunFinalFix = "Run the proposed fix";
-    public const string FinishWithFailure = "Complete the feature now";
+    /// <summary>M3-13: finishing without the fix completes the feature but never lands unproven work (held_not_proven).</summary>
+    public const string FinishWithFailure = "Finish without the fix (your branch is not changed)";
     public const string AcceptAndDeliver = "Accept and deliver";
     public const string Answered = "Answered. It goes on when the feature runs again.";
     public const string WriteFirst = "write it first.";

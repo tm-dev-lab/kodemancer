@@ -89,6 +89,9 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
     /// <summary>"Answer" on a planner's questions: the feature's plan in Conversation; set by the shell.</summary>
     public Action<string>? OpenQuestions { get; set; }
 
+    /// <summary>M3-13 review round 2: a held feature's links (the spec, and the report or the final check); set by the shell.</summary>
+    public Action<string, bool>? OpenHeld { get; set; }
+
     /// <summary>M3-11: "Set up your computer" on a host-setup panel: the item's own page; set by the shell.</summary>
     public Action<string>? OpenHostSetup { get; set; }
 
@@ -222,6 +225,11 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
         Lane.Show(item, item is null ? null : PanelFor(item));
     }
 
+    /// <summary>M3-13: the panel of a feature's proposed final fix, the very one this list shows (one flow); null when none waits.</summary>
+    public DecisionPanelViewModel? FinalFixPanel(string specId) =>
+        _items.FirstOrDefault(i => i.SpecId == specId && i.Item?.Code == Core.Delivery.Runner.RunnerCodes.FinalFixProposed) is { } item
+            ? PanelFor(item) as DecisionPanelViewModel : null;
+
     private object PanelFor(WaitItem item)
     {
         if (_panels.TryGetValue(item.Key, out var panel))
@@ -258,6 +266,7 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
         panel.AnswerStarted += p => Started(p.Key, p);
         panel.Answered += p => Settled(p.Key, p, answered: true);
         panel.AnswerFailed += p => Settled(p.Key, p, answered: false);
+        panel.OpenPage += (spec, option) => OpenHeld?.Invoke(spec, option == DecisionPanelViewModel.OpenReportOption);
         return panel;
     }
 

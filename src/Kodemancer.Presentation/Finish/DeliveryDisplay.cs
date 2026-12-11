@@ -1,0 +1,202 @@
+using Kodemancer.Core.Delivery;
+using Kodemancer.Core.Git.Worktrees;
+using Kodemancer.Presentation.Settings;
+
+namespace Kodemancer.Presentation.Finish;
+
+/// <summary>Where the delivery stands (main/Handoff and gap2/StatesB's column 8).</summary>
+public enum DeliveryStage
+{
+    /// <summary>The feature is not finished: "Not delivered yet".</summary>
+    NotYet,
+
+    /// <summary>Finished, the hand-off not saved yet: "Putting the feature on main" with its three steps.</summary>
+    Putting,
+
+    /// <summary>The user's branch points at the finished work.</summary>
+    Delivered,
+
+    /// <summary>The user's branch was left as it was: the reason, the files, Check again, Open folder, the command behind details.</summary>
+    LeftAsIs,
+
+    /// <summary>
+    /// M3-13: the final check did not prove the feature (or could not run), so the user's branch was not changed (gap2/StatesB):
+    /// the reason, Open folder and the command behind details; no Check again (nothing stands in the way to clear).
+    /// </summary>
+    Held,
+}
+
+/// <summary>One of the four tiles: "6 of 6" over "tasks finished".</summary>
+public sealed record Tile(string Value, string Caption)
+{
+    public string AutomationName => Value + " " + Caption;
+}
+
+/// <summary>One delivered task: its title and spend ("$0.92"; none when unknown); its SHA behind details.</summary>
+public sealed record DeliveredRow(string Title, string? Usd, bool Delivered, string AutomationName);
+
+/// <summary>"T01 · 3f2a9c1 · Turn each invoice into a CSV row" behind "Show details · commits and branches".</summary>
+public sealed record CommitRow(string TaskId, string Sha, string Title);
+
+/// <summary>The page as drawn: every word is <see cref="FinishText"/>'s or <see cref="HandoffText"/>'s.</summary>
+/// <param name="Unpriced">M3-27's "No price found for … ; spend shows as $0" lines (never a silent $0).</param>
+/// <param name="Command">The command to run instead, verbatim (Copy copies exactly this); null when none can be given safely.</param>
+public sealed record DeliveryPage(
+    DeliveryStage Stage,
+    string Crumb,
+    string Headline,
+    bool Proven,
+    string Lede,
+    IReadOnlyList<Tile> Tiles,
+    IReadOnlyList<DeliveredRow> Rows,
+    IReadOnlyList<string> Unpriced,
+    IReadOnlyList<CommitRow> Commits,
+    string BranchLine,
+    string AdvancedLine,
+    HandoffReason? Reason,
+    IReadOnlyList<string> Files,
+    string? Command,
+    string? RunIn,
+    string Code,
+    string Title,
+    string Body)
+{
+    /// <summary>The fallback card shows: left as it was, or held.</summary>
+    public bool IsLeftAsIs => Stage is DeliveryStage.LeftAsIs or DeliveryStage.Held;
+
+    /// <summary>
+    /// Check again helps when something stood in the way, and (review round 2) when the final check could not run: then it runs
+    /// that check once more. A feature the check did not prove stays held.
+    /// </summary>
+    public bool CanCheckAgain => Stage == DeliveryStage.LeftAsIs || CanCheckFinalAgain;
+
+    /// <summary>Held because the final check could not run: Check again runs the final check once more (through the app's run).</summary>
+    public bool CanCheckFinalAgain => Stage == DeliveryStage.Held && HeldNotChecked && !Running;
+
+    public bool HeldNotChecked { get; init; }
+
+    /// <summary>The feature's run is live (Check again's own run, among others): nothing to start meanwhile.</summary>
+    public bool Running { get; init; }
+
+    public bool HasCommand => Command is not null;
+
+    public bool HasUnpriced => Unpriced.Count > 0;
+
+    /// <summary>M3-13 review F-05: finished with no final check (no overall goals, or none ran): no "See the final check" link.</summary>
+    public bool NoFinalCheck { get; init; }
+
+    /// <summary>The Putting card's "Moving &lt;branch&gt; forward" step.</summary>
+    public string MovingStep { get; init; } = string.Empty;
+}
+
+/// <summary>M3-13: the Delivery page from the facts. Pure; the hand-off's detail text (which may suggest a stash) never reaches it.</summary>
+public static class DeliveryDisplay
+{
+    public static DeliveryPage Page(FinishFacts facts, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        var branch = FinalJudgement.Branch(facts);
+        var handoff = facts.Handoff;
+        var stage = !facts.IsCompleted ? DeliveryStage.NotYet
+            : handoff is null ? DeliveryStage.Putting
+            : handoff.IsDelivered ? DeliveryStage.Delivered
+            : handoff.IsHeld ? DeliveryStage.Held : DeliveryStage.LeftAsIs;
+        var at = handoff?.At ?? facts.Final?.At;
+        var crumb = at is { } when ? FinishText.FinishedAt(facts.Title, when.ToLocalTime()) : facts.Title;
+        var headline = stage switch
+        {
+            DeliveryStage.Delivered => FinishText.OnYourMain(facts.Title, branch),
+            DeliveryStage.Held => FinishText.NotOnYourBranch(facts.Title, branch),
+            _ => FinishText.IsFinished(facts.Title),
+        };
+        var lede = stage switch
+        {
+            DeliveryStage.Delivered when handoff!.Code == Core.Delivery.Runner.HandoffCodes.AdvancedCheckout => FinishText.CopyAlsoUpdated(branch),
+            DeliveryStage.Delivered or DeliveryStage.LeftAsIs or DeliveryStage.Held => FinishText.NothingPushed,
+            _ => string.Empty,
+        };
+        if (facts.NoFinalCheck && lede.Length > 0)
+            lede = FinishText.NoCheckLede(facts.Goals.Count == 0) + " " + lede;
+        var left = stage is DeliveryStage.LeftAsIs or DeliveryStage.Held;
+        var reason = left ? HandoffText.Reason(handoff!, branch) : null;
+        var integration = WorktreeLayout.IntegrationBranch(facts.SpecId);
+        var (title, body) = stage switch
+        {
+            DeliveryStage.NotYet => (FinishText.NotDeliveredYet, FinishText.NotDeliveredYetBody),
+            DeliveryStage.Putting => (FinishText.PuttingOnBranch(branch), FinishText.UsuallyFast),
+            _ => (string.Empty, string.Empty),
+        };
+        return new DeliveryPage(stage, crumb, headline, stage == DeliveryStage.Delivered && AllMet(facts), lede, Tiles(facts),
+            Rows(facts), Unpriced(facts), facts.Tasks.Where(t => t.Commit is not null).Select(t => new CommitRow(t.TaskId, FinishText.Sha(t.Commit!), t.Title)).ToList(),
+            FinishText.WorkOnBranch(integration),
+            stage == DeliveryStage.Delivered && handoff!.Tip is { } tip ? FinishText.MainAdvanced(branch, tip, facts.BaseSha) : string.Empty,
+            reason, stage == DeliveryStage.LeftAsIs ? handoff!.InTheWay : [], left ? handoff!.Command : null,
+            left ? handoff!.RunIn : null, handoff is { IsDelivered: false } h ? FinishText.Code(h.Code) : string.Empty,
+            title, body) {
+            MovingStep = FinishText.StepMoving(branch),
+            NoFinalCheck = facts.NoFinalCheck,
+            HeldNotChecked = handoff?.Code == Core.Delivery.Runner.HandoffCodes.HeldNotChecked,
+            Running = facts.Running,
+        };
+    }
+
+    /// <summary>Every goal met: the final check passed (or its fix did) with nothing missing.</summary>
+    public static bool AllMet(FinishFacts facts) =>
+        facts.Final is { Status: FinalVerificationStatus.Passed } f && f.Unmet.Count == 0 && f.Pending.Count == 0;
+
+    public static IReadOnlyList<Tile> Tiles(FinishFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        var goals = facts.Goals.Count;
+        // F-05: no final check (no overall goals, or none ran): no goals tile, no "n of n", the goals are not counted as left.
+        if (NoGoalsTile(facts))
+        {
+            return
+            [
+                new(FinishText.OfTotal(facts.DeliveredCount, facts.Tasks.Count), FinishText.TasksFinished),
+                Spend(facts),
+                new(LeftWord(facts.Tasks.Count - facts.DeliveredCount), FinishText.LeftToDo),
+            ];
+        }
+        // F-01: goals never judged (a test failed first, the check could not run) are not counted as met, and get no count.
+        var unjudged = facts.Final is null || FinalJudgement.Unjudged(facts);
+        var met = unjudged ? 0 : goals - facts.Goals.Count(g => !Met(facts.Final!, g));
+        var left = facts.Tasks.Count - facts.DeliveredCount + (goals - met);
+        var goalsTile = !unjudged ? new Tile(FinishText.OfTotal(met, goals), FinishText.GoalsMet)
+            : new Tile(FinishText.NotCheckedWord, facts.Final?.Status == FinalVerificationStatus.Unavailable ? FinishText.GoalsNotCheckedNoRun : FinishText.GoalsNotChecked);
+        return
+        [
+            new(FinishText.OfTotal(facts.DeliveredCount, facts.Tasks.Count), FinishText.TasksFinished),
+            facts.Final is null ? new(FinishText.OfTotal(0, goals), FinishText.GoalsMet) : goalsTile,
+            Spend(facts),
+            new(LeftWord(left), FinishText.LeftToDo),
+        ];
+    }
+
+    /// <summary>F-05: the goals tile is left out when no final check ran or none will (the plan has no overall goals).</summary>
+    public static bool NoGoalsTile(FinishFacts facts) => facts.NoFinalCheck || (facts.Final is null && facts.Goals.Count == 0);
+
+    private static Tile Spend(FinishFacts facts) =>
+        facts.Usd is { } usd ? new(FinishText.Usd(usd), FinishText.SpentCaption(facts.CapUsd)) : new(FinishText.SpendUnknown, FinishText.SpendUnknownCaption);
+
+    private static string LeftWord(int left) => left == 0 ? FinishText.Nothing : left.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>A goal judged met: the saved judgement, else (files from before M3-13) not named in the unmet or unverified lines.</summary>
+    private static bool Met(FinalVerificationState final, GlobalCriterion goal) =>
+        final.Criteria.FirstOrDefault(c => c.Ref == goal.Ref) is { } judged
+            ? judged.Status == FinalCriterionStatus.Met
+            : !final.Unmet.Concat(final.Pending).Any(u => u.StartsWith(goal.Ref + ":", StringComparison.Ordinal));
+
+    private static List<DeliveredRow> Rows(FinishFacts facts) => facts.Tasks.Select(t =>
+    {
+        var usd = t.Usd is { } u ? FinishText.Usd(u) : null;
+        return new DeliveredRow(t.Title, usd, t.IsDelivered, string.Join(", ", new[] { t.Title, t.IsDelivered ? FinishText.DeliveredWord : FinishText.NotDeliveredWord, usd }.OfType<string>()));
+    }).ToList();
+
+    /// <summary>M3-27's line wherever spend shows: one per model and connection that spent without a price.</summary>
+    public static IReadOnlyList<string> Unpriced(FinishFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        return facts.Unpriced.Select(Shell.SpendText.NoPrice).ToList();
+    }
+}

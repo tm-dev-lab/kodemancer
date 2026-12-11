@@ -114,6 +114,9 @@ public sealed record LaneDisplay(
 
     /// <summary>M3-09: Show details has something to show.</summary>
     public bool HasSpendDetails => ModelLines.Count > 0 || SkippedNote is not null || SpendProblem is not null;
+
+    /// <summary>M3-13: every planned task is delivered: the lane links to the final check.</summary>
+    public bool AtFinalCheck { get; init; }
 }
 
 /// <summary>
@@ -172,7 +175,29 @@ public static class BoardDisplay
             NoPrice = lane.Unpriced.Select(SpendText.NoPrice).ToList(),
             SpendProblem = lane.Problems.LastOrDefault(p => p.File?.EndsWith(".spend.jsonl", StringComparison.Ordinal) == true) is { } bad
                 ? SpendText.Unreadable(bad.Code) : null,
+            AtFinalCheck = lane.AtFinalCheck,
         };
+    }
+
+    /// <summary>
+    /// Slice S6's line under "No feature is running": "Last delivered: Export invoices as CSV · 5 tasks · $9.84 · main advanced
+    /// to 4d90b6f"; the spend is left out when unknown, the branch part when main was left as it was.
+    /// </summary>
+    /// <remarks>Review F-03: the branch named is the feature's own base branch (<see cref="DeliveredFeature.BaseBranch"/>), never the one checked out now.</remarks>
+    public static string LastDelivered(DeliveredFeature feature)
+    {
+        ArgumentNullException.ThrowIfNull(feature);
+        var branch = feature.BaseBranch ?? "main";
+        var parts = new List<string> { BoardText.LastDeliveredPrefix + feature.Title, BoardText.Tasks(feature.Tasks) };
+        if (feature.Usd is { } usd)
+            parts.Add(BoardText.Usd(usd));
+        if (feature.Handoff is { IsDelivered: true, Tip: { } tip })
+            parts.Add(Finish.FinishText.MainAdvanced(branch, tip, null));
+        else if (feature.Handoff is { IsHeld: true })
+            parts.Add(Finish.FinishText.HeldShort(branch));
+        else if (feature.Handoff is { IsDelivered: false })
+            parts.Add(Finish.FinishText.LeftAsItWas(branch));
+        return ShellText.Join(parts);
     }
 
     /// <summary>M3-24 (gap3/SpendingWarning): both spend bars turn amber from 80% of a set limit (no limit: no bar, no warning).</summary>

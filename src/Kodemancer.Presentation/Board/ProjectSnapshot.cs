@@ -33,6 +33,19 @@ public sealed record ProjectSnapshot(
     /// neither <see cref="Active"/> nor in <see cref="Queue"/>; what they wait for is still in <see cref="NeedsYou"/>.
     /// </summary>
     public IReadOnlyList<ParkedFeature> Parked { get; init; } = [];
+
+    /// <summary>M3-13: the feature completed last (slice S6's "Last delivered" line, the Delivery page); null when none is.</summary>
+    public DeliveredFeature? LastDelivered { get; init; }
+}
+
+/// <summary>
+/// M3-13: a completed feature as the Board's "Last delivered" line names it: its title, tasks finished, spend (null when the
+/// spend log cannot be read: never a false $0.00) and the hand-off to the user's branch (null when none was saved).
+/// </summary>
+public sealed record DeliveredFeature(string SpecId, string Title, int Tasks, decimal? Usd, HandoffState? Handoff, DateTimeOffset? At)
+{
+    /// <summary>Review F-03: the feature's own base branch, as recorded at approval (not the branch checked out now); null when unknown.</summary>
+    public string? BaseBranch { get; init; }
 }
 
 /// <summary>
@@ -75,6 +88,9 @@ public sealed record LaneView(
 
     /// <summary>M3-09: the lane's models with no price (M3-27); their spend shows as $0, said plainly on the lane.</summary>
     public IReadOnlyList<UnpricedModel> Unpriced { get; init; } = [];
+
+    /// <summary>M3-13: every planned task is delivered (the final-fix task apart): the lane links to the final check.</summary>
+    public bool AtFinalCheck { get; init; }
 }
 
 /// <summary>One task on the lane.</summary>
@@ -205,6 +221,9 @@ public sealed record WaitFacts(string TaskTitle, string? Detail, DateTimeOffset?
 
     /// <summary>A proposed final fix: the fix task's id, which its answer names (DLV-095; the item itself has no task).</summary>
     public string? FixTaskId { get; init; }
+
+    /// <summary>M3-13 review round 2: a held feature's base branch (the one it was kept off); null when unknown.</summary>
+    public string? BaseBranch { get; init; }
 
     /// <summary>M3-11: the host setup the task waits for, as stored (redacted, M2-15 F-03); null for any other wait.</summary>
     public HostSetupRequest? HostSetup { get; init; }

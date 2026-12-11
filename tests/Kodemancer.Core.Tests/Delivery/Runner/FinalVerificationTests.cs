@@ -99,7 +99,7 @@ public sealed class FinalVerificationTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_ConfirmedFixFailsAgain_CompletesWithFailureReportedNoLoop()
+    public async Task Run_ConfirmedFixFailsAgain_CompletesHeldWithFailureReportedNoLoop()
     {
         FinalAnswers(NotMet, NotMet);
         await Run();
@@ -115,10 +115,12 @@ public sealed class FinalVerificationTests : IDisposable
         Assert.Contains(_fx.Executor.Calls, c => c.Request.Brief.Task.Id == "T2");
         Assert.NotNull(_fx.IntegrationCommit("T2"));
         Assert.Equal(SpecStatus.Completed, _fx.State().Status);
+        Assert.Equal(HandoffCodes.HeldNotProven, report.Handoff?.Code); // M3-13: completed, never handed off
 
         var executed = _fx.Executor.Calls.Count;
         var rerun = await Run();
         Assert.Equal(RunnerCodes.FinalFailed, rerun.Code);
+        Assert.Equal(HandoffCodes.HeldNotProven, rerun.Handoff?.Code);
         Assert.Equal(2, FinalCalls.Count);
         Assert.Equal(executed, _fx.Executor.Calls.Count);
     }
@@ -137,7 +139,7 @@ public sealed class FinalVerificationTests : IDisposable
     }
 
     [Fact]
-    public async Task ConfirmFinalFix_Declined_CompletesWithFailureWithoutRunningFix()
+    public async Task ConfirmFinalFix_Declined_CompletesHeldWithoutRunningFix()
     {
         FinalAnswers(NotMet);
         await Run();
@@ -147,6 +149,7 @@ public sealed class FinalVerificationTests : IDisposable
 
         Assert.Equal(RunEnd.Completed, report.End);
         Assert.Equal(RunnerCodes.FinalFailed, report.Code);
+        Assert.Equal(HandoffCodes.HeldNotProven, report.Handoff?.Code);
         Assert.DoesNotContain(_fx.Executor.Calls, c => c.Request.Brief.Task.Id == "T2");
     }
 
@@ -173,7 +176,7 @@ public sealed class FinalVerificationTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_ReviewerUnavailable_CompletesWithNotice()
+    public async Task Run_ReviewerUnavailable_CompletesHeldWithNotice()
     {
         FinalAnswers(r => FakeReviewer.Result(ReviewSessionStatus.Failed, r, null));
 
@@ -183,6 +186,7 @@ public sealed class FinalVerificationTests : IDisposable
         Assert.Equal(RunnerCodes.FinalUnavailable, report.Code);
         Assert.Contains(report.Warnings, w => w.Code == RunnerCodes.FinalUnavailable);
         Assert.Equal(FinalVerificationStatus.Unavailable, _fx.State().Final!.Status);
+        Assert.Equal(HandoffCodes.HeldNotChecked, report.Handoff?.Code);
     }
 
     [Fact]
@@ -328,7 +332,7 @@ public sealed class FinalVerificationTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_AutonomousFixFailsAgain_CompletesWithFailureNoLoop_M2_26()
+    public async Task Run_AutonomousFixFailsAgain_CompletesHeldNoLoop_M2_26()
     {
         FinalAnswers(NotMet, NotMet, NotMet);
 
@@ -339,6 +343,7 @@ public sealed class FinalVerificationTests : IDisposable
         Assert.Equal(2, FinalCalls.Count);
         Assert.Single(_fx.State().Tasks, t => t.TaskId != "T1");
         Assert.Equal(SpecStatus.Completed, _fx.State().Status);
+        Assert.Equal(HandoffCodes.HeldNotProven, report.Handoff?.Code); // autonomy never lands unproven work
 
         var executed = _fx.Executor.Calls.Count;
         var rerun = await Run(Autonomous);

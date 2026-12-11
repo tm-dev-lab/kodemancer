@@ -48,8 +48,16 @@ internal static class LaneProjection
         {
             Consent = consent, // M3-24/M3-15: the covering consent; the run path follows the same one (review F-04)
             Unpriced = SpendOverlay.Unpriced(PriceLog.Read(paths.PriceFile(specId)), summary.Bindings), // M3-09
+            // M3-13: every planned task is on the feature's branch, so the final check is due, running or saved. Review F-05: never
+            // for a plan with no overall goals (the engine skips the check) or a feature that finished without one.
+            AtFinalCheck = folder.Spec.GlobalCriteria.Count > 0 && !(state.Status == SpecStatus.Completed && state.Final is null)
+                && folder.Tasks.Tasks.Count > 0 && folder.Tasks.Tasks.All(d => commits.GetValueOrDefault(d.Id) is not null),
         };
     }
+
+    /// <summary>M3-13: the models that spent on the feature with no price found (M3-09's rule, the one the CLI's report uses too).</summary>
+    public static IReadOnlyList<UnpricedModel> Unpriced(DeliveryPaths paths, string specId, SpendSummary? spend) =>
+        SpendOverlay.Unpriced(PriceLog.Read(paths.PriceFile(specId)), spend?.Bindings ?? new HashSet<(string Connection, string Model)>());
 
     private static TaskCard Card(TaskDocument doc, TaskState? task, string? commit, SpendSummary spend, List<SpecProblem> problems, string specId)
     {
@@ -69,7 +77,7 @@ internal static class LaneProjection
     }
 
     /// <summary>Each task's integration commit; an absent integration branch means none yet (a queued or new spec), not an error.</summary>
-    private static Dictionary<string, string?> Commits(GitRepository git, string specId, IReadOnlyList<string> taskIds, List<SpecProblem> problems)
+    internal static Dictionary<string, string?> Commits(GitRepository git, string specId, IReadOnlyList<string> taskIds, List<SpecProblem> problems)
     {
         var found = new Dictionary<string, string?>(StringComparer.Ordinal);
         var baseRef = "refs/heads/" + WorktreeLayout.IntegrationBranch(specId);

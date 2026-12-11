@@ -119,6 +119,10 @@ public sealed class RunCaps(decimal? launchCapUsd, Func<string, decimal?> settin
     /// <summary>The Board's reading options for <paramref name="root"/>.</summary>
     public SnapshotOptions Snapshot(string root) => new() { CapUsd = LaunchCapUsd, SettingsCapUsd = () => SettingsCapUsd(root) };
 
-    /// <summary>A hosted run's settings: the launch cap; Prepare adds the Settings limits and the consent, as for the command line.</summary>
-    public DeliverySettings Settings(string specId) => new(specId) { MaxUsd = LaunchCapUsd };
+    /// <summary>
+    /// A hosted run's settings: the launch cap; Prepare adds the Settings limits and the consent, as for the command line.
+    /// M3-13 review F-05: the app always runs the final check (BLUEPRINT §4 step 5, frame 7); the command line asks for it with
+    /// <c>--final-verification</c>.
+    /// </summary>
+    public DeliverySettings Settings(string specId) => new(specId) { MaxUsd = LaunchCapUsd, FinalVerification = true };
 }

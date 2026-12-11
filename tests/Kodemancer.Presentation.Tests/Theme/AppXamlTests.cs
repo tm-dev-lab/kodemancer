@@ -56,6 +56,9 @@ public sealed partial class AppXamlTests
         ["ReviewView.xaml"] = typeof(ReviewViewModel),
         ["DiffView.xaml"] = typeof(ReviewViewModel),
         ["ProofPanel.xaml"] = typeof(ReviewViewModel),
+        ["FinalCheckView.xaml"] = typeof(Kodemancer.Presentation.Finish.FinishViewModel),
+        ["DeliveryView.xaml"] = typeof(Kodemancer.Presentation.Finish.FinishViewModel),
+        ["ReportView.xaml"] = typeof(Kodemancer.Presentation.Finish.FinishViewModel),
         ["HostSetupPage.xaml"] = typeof(HostSetupViewModel), // M3-11
         ["SetupCommandRowView.xaml"] = typeof(SetupCommandRow),
     };
@@ -77,6 +80,7 @@ public sealed partial class AppXamlTests
         ["RunText"] = typeof(RunText),
         ["NeedsYouText"] = typeof(NeedsYouText),
         ["ReviewText"] = typeof(ReviewText),
+        ["FinishText"] = typeof(Kodemancer.Presentation.Finish.FinishText),
         ["SpendText"] = typeof(SpendText),
         ["HostSetupText"] = typeof(HostSetupText), // M3-11
     };
@@ -160,7 +164,7 @@ public sealed partial class AppXamlTests
     [Fact]
     public void Bindings_UiFunctionsExist()
     {
-        var ui = File.ReadAllText(Path.Combine(AppDir, "Views", "Ui.cs"));
+        var ui = string.Concat(Directory.EnumerateFiles(Path.Combine(AppDir, "Views"), "Ui*.cs").Order(StringComparer.Ordinal).Select(File.ReadAllText)); // M3-13: Ui is partial
         foreach (var file in XamlFiles())
         {
             foreach (Match m in UiCall().Matches(File.ReadAllText(file)))
@@ -230,7 +234,8 @@ public sealed partial class AppXamlTests
                 // M3-15: Settings' rows live in Presentation.Settings (settings:).
                 var space = dataType?.StartsWith("shell:", StringComparison.Ordinal) == true ? "Shell"
                     : dataType?.StartsWith("settings:", StringComparison.Ordinal) == true ? "Settings"
-                    : dataType?.StartsWith("review:", StringComparison.Ordinal) == true ? "Review" : null; // M3-12
+                    : dataType?.StartsWith("review:", StringComparison.Ordinal) == true ? "Review" // M3-12
+                    : dataType?.StartsWith("finish:", StringComparison.Ordinal) == true ? "Finish" : null; // M3-13
                 if (dataType is null || space is null)
                     continue;
                 var type = typeof(ShellText).Assembly.GetType("Kodemancer.Presentation." + space + "." + dataType[(dataType.IndexOf(':', StringComparison.Ordinal) + 1)..]);
@@ -316,7 +321,7 @@ public sealed partial class AppXamlTests
     [GeneratedRegex(@"\{(?:StaticResource|ThemeResource) (Km\w+)\}")]
     private static partial Regex ResourceUse();
 
-    [GeneratedRegex(@"(?:shell|settings|review):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|NeedsYouText|ReviewText|HostSetupText)\.(\w+)")]
+    [GeneratedRegex(@"(?:shell|settings|review|finish):(ShellText|ShellCodes|BoardText|AutonomyText|ConversationText|SettingsText|ModelsText|CommandsText|ServicePresets|EffortOption|TiersViewModel|RunText|NeedsYouText|ReviewText|HostSetupText|FinishText)\.(\w+)")]
     private static partial Regex StaticMember();
 
     [GeneratedRegex(@"(?:local|views):Ui\.(\w+)\(")]

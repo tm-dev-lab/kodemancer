@@ -91,6 +91,7 @@ public sealed partial class ShellWindow : Window
             [ShellPage.NeedsYou] = _needsYou,
             [ShellPage.HostSetup] = _hostSetup, // M3-11
         };
+        AddFinishPages();
 
         SetUpChrome();
         SetUpKeys();
@@ -214,7 +215,7 @@ public sealed partial class ShellWindow : Window
             ShellPage.Board or ShellPage.HostSetup => BoardItem, // M3-11: the step belongs to the Board's work (gap1/HostSetupCopy)
             ShellPage.Review => ReviewItem,
             ShellPage.Settings => SettingsItem,
-            _ => null,
+            _ => null, // M3-13: the finish pages select no item (ShellWindow.Finish.cs)
         };
         _syncingNav = false;
         MarkSelected();
@@ -301,6 +302,8 @@ public sealed partial class ShellWindow : Window
             _review.FocusPrimary();
         else if (ViewModel.Page == ShellPage.HostSetup)
             _hostSetup.FocusPrimary();
+        else
+            FocusFinish(ViewModel.Page);
     });
 
     /// <summary>

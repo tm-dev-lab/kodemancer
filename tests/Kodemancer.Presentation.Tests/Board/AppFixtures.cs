@@ -59,6 +59,27 @@ internal static class AppFixtures
     public static FixtureRepo ReviewSupervised() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-review"), Layer("invoicer-review-supervised"));
 
     /// <summary>Specs, the queued 011, the planning 013 and the idea; 012 is planned but not approved.</summary>
+    /// <summary>M3-13: every task of 012 delivered, the final check due; then each of its outcomes.</summary>
+    public static FixtureRepo Final(params string[] more) =>
+        FixtureRepo.Build([Layer("invoicer"), Layer("invoicer-review"), Layer("invoicer-final"), .. more.Select(Layer)]);
+
+    public static FixtureRepo FinalMet() => Final("invoicer-final-met");
+
+    /// <summary>M3-13: every goal met, the hand-off not done yet (the feature is still in progress).</summary>
+    public static FixtureRepo FinalPassed() => Final("invoicer-final-passed");
+
+    public static FixtureRepo FinalFallback() => Final("invoicer-final-met", "invoicer-final-fallback");
+
+    public static FixtureRepo FinalFix() => Final("invoicer-final-fix");
+
+    public static FixtureRepo FinalFixWaiting() => Final("invoicer-final-fix-waiting");
+
+    /// <summary>M3-13: the fix did not make goal 3 hold; the feature completed held (main not changed, gap2/StatesB).</summary>
+    public static FixtureRepo FinalFailed() => Final("invoicer-final-failed");
+
+    /// <summary>Review F-01: a test failed on the finished work before and after the fix; no goal was judged; held.</summary>
+    public static FixtureRepo FinalRerunFailed() => Final("invoicer-final-rerun-failed");
+
     public static FixtureRepo Base() => FixtureRepo.Build(Layer("invoicer"));
 
     /// <summary>M3-14 (Main): 015 planned after two answered questions (one with a note), its plan checked, $0.93 spent planning.</summary>

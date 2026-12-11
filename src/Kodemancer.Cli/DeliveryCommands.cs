@@ -85,6 +85,19 @@ public static class DeliveryCommands
     internal static string HandoffLine(HandoffState h) =>
         $"  delivery to your branch: {h.Code}: {R(h.Detail)}{(h.Command is { } c ? $"; run in {h.RunIn}: `{c}`" : "")}";
 
+    /// <summary>
+    /// M3-13: a held feature in plain words (BLUEPRINT §4.1: nothing unproven is integrated): the branch was not changed, why,
+    /// and where the work is; null for any other hand-off.
+    /// </summary>
+    internal static string? HeldLine(HandoffState h) => h.Code switch
+    {
+        HandoffCodes.HeldNotProven => "Your branch was not changed: the final check did not prove this feature. The work is kept on its own branch;"
+            + (h.Command is null ? " bring it in yourself if you want it anyway." : " to put it on your branch anyway, run the command above in that folder."),
+        HandoffCodes.HeldNotChecked => "Your branch was not changed: the final check could not run. The work is kept on its own branch; run `kodemancer deliver` again with `--final-verification` to check again"
+            + (h.Command is null ? "." : ", or run the command above in that folder to put it on your branch anyway."),
+        _ => null,
+    };
+
     /// <summary>Prints the receipt committed with the task's integration (DLV-063); it is already redacted (DLV-048).</summary>
     public static int Receipt(CliArgs cli, CliHost host)
     {
@@ -135,7 +148,11 @@ public static class DeliveryCommands
                 pending.AddRange(final.Unmet.Select(u => "unmet: " + u).Concat(final.Pending.Select(p => "unverified: " + p)));
             }
             if (state.Handoff is { } handoff)
+            {
                 host.Out.WriteLine(HandoffLine(handoff).TrimStart());
+                if (HeldLine(handoff) is { } held)
+                    host.Out.WriteLine(held);
+            }
             host.Out.WriteLine($"Total cost: {(spend is null ? "unknown (the spend log cannot be read)" : $"{Usd(spend.Spec.Usd)} over {spend.Spec.Calls} model calls")}");
             foreach (var line in PriceLines(paths, state.SpecId, spend))
                 host.Out.WriteLine(line);
@@ -156,9 +173,9 @@ public static class DeliveryCommands
         var latest = PriceLog.For(all, spend?.PerModel.Keys ?? [], DateTimeOffset.MaxValue, DateTimeOffset.MaxValue);
         foreach (var source in latest.Where(r => r.Priced).Select(r => r.CatalogDate is { } d ? $"{r.Source}, as of {d.UtcDateTime:yyyy-MM-dd}" : r.Source).Distinct())
             yield return "Prices: " + source;
-        // any unpriced record of a model that spent: part of its spend may be $0
-        foreach (var r in all.Where(r => !r.Priced).DistinctBy(r => (r.Model, r.Connection)))
-            yield return PriceNotes.NoPriceFound(r.Model, r.Connection);
+        // any unpriced record of a model that spent: part of its spend may be $0 (the rule the app shares, M3-13)
+        foreach (var r in PriceNotes.Unpriced(paths, specId, spend))
+            yield return PriceNotes.Sentence(r);
     }
 
     internal static byte[]? ReadReceipt(GitRepository main, string spec, string task) =>

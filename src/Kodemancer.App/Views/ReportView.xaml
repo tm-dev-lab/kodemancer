@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-13: the Final report (gap2/FinalReport, owner-approved as the M3-00b state). The headline in one sentence, four tiles (tasks,
+  goals, money, time), what you asked for with its evidence, how it went in four human events, worth knowing, and the quiet
+  "Let the next feature run on its own?" card (a link, never primary). Back to the board is the primary; Save as a file is
+  quiet. Each task, its tests, commits and the AI models behind Show details. Every fact is saved, so a reopen draws the same.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.ReportView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:finish="using:Kodemancer.Presentation.Finish">
+    <UserControl.Resources>
+        <DataTemplate x:Key="TileTemplate" x:DataType="finish:Tile">
+            <Border Padding="14,12,14,12" CornerRadius="6" Background="{ThemeResource KmSurfaceRaisedBrush}">
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="19" FontWeight="SemiBold" Text="{x:Bind Value}" AutomationProperties.Name="{x:Bind AutomationName}" />
+                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind Caption}" AutomationProperties.AccessibilityView="Raw" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="GoalTemplate" x:DataType="finish:GoalRow">
+            <Grid ColumnSpacing="12" Padding="0,8,0,8" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                          Visibility="{x:Bind local:Ui.GoalMet(Tone)}" />
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE711;" Foreground="{ThemeResource KmErrorBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                          Visibility="{x:Bind local:Ui.GoalNotMet(Tone)}" />
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE7BA;" Foreground="{ThemeResource KmWarningBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                          Visibility="{x:Bind local:Ui.GoalUnverified(Tone)}" />
+                <StackPanel Grid.Column="1" Spacing="3">
+                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind Text}" AutomationProperties.Name="{x:Bind AutomationName}" />
+                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind Note}" Visibility="{x:Bind local:Ui.ShowIfText(Note)}"
+                               AutomationProperties.AccessibilityView="Raw" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="EventTemplate" x:DataType="finish:ReportEvent">
+            <StackPanel Spacing="4">
+                <Grid Height="10">
+                    <Ellipse Width="9" Height="9" HorizontalAlignment="Left" Fill="{ThemeResource KmBrandBrush}" Visibility="{x:Bind local:Ui.EventDone(Tone)}" />
+                    <Ellipse Width="9" Height="9" HorizontalAlignment="Left" Fill="{ThemeResource KmWarningBrush}" Visibility="{x:Bind local:Ui.EventBump(Tone)}" />
+                    <Ellipse Width="9" Height="9" HorizontalAlignment="Left" Fill="{ThemeResource KmSuccessBrush}" Visibility="{x:Bind local:Ui.EventDelivered(Tone)}" />
+                    <Rectangle Height="1" Margin="16,0,8,0" VerticalAlignment="Center" Fill="{ThemeResource KmBorderBrush}" />
+                </Grid>
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontFamily="{StaticResource KmMonoFontFamily}" Text="{x:Bind Time}" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" Text="{x:Bind Title}" AutomationProperties.Name="{x:Bind AutomationName}" />
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind Sub}" AutomationProperties.AccessibilityView="Raw" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="WorthTemplate" x:DataType="finish:WorthLine">
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE946;" Foreground="{ThemeResource KmInfoBrush}" VerticalAlignment="Top" Margin="0,2,0,0"
+                          AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind local:Ui.WorthInfo(Info)}" />
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" VerticalAlignment="Top" Margin="0,2,0,0"
+                          AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind local:Ui.WorthOk(Info)}" />
+                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind Text}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="TaskTemplate" x:DataType="finish:ReportTaskRow">
+            <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind Line}" />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <!-- Not finished yet, or nothing to show: the report comes when the feature is finished. -->
+        <StackPanel MaxWidth="560" Margin="48,72,48,48" Spacing="10" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Visibility="{x:Bind local:Ui.ReportNotReady(ViewModel.Report), Mode=OneWay}">
+            <TextBlock Style="{StaticResource KmEmptyTitleStyle}" Text="{x:Bind finish:FinishText.NotDeliveredYet}" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind finish:FinishText.NotDeliveredYetBody}" />
+            <Button x:Name="EmptyBoardButton" Margin="0,10,0,0" Style="{StaticResource KmButtonStyle}" Content="{x:Bind finish:FinishText.OpenTheBoard}"
+                    Command="{x:Bind ViewModel.GoToBoardCommand}" />
+        </StackPanel>
+
+        <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto" Visibility="{x:Bind local:Ui.ReportShown(ViewModel.Report), Mode=OneWay}">
+            <StackPanel Padding="28,20,28,28" Spacing="16">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4">
+                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.Report.Crumb, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource KmPageTitleStyle}" Text="{x:Bind finish:FinishText.FinalReport}" AutomationProperties.HeadingLevel="Level1" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                        <Button x:Name="SaveButton" Style="{StaticResource KmSubtleButtonStyle}" Command="{x:Bind ViewModel.SaveReportCommand}" AutomationProperties.Name="{x:Bind finish:FinishText.SaveAsFile}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE8A5;" />
+                                <TextBlock Text="{x:Bind finish:FinishText.SaveAsFile}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BackButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.GoToBoardCommand}" AutomationProperties.Name="{x:Bind finish:FinishText.BackToBoard}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xF0E2;" />
+                                <TextBlock Text="{x:Bind finish:FinishText.BackToBoard}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+                <StackPanel x:Name="SaveLine" Spacing="2" HorizontalAlignment="Right" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.SaveOutcome), Mode=OneWay}">
+                    <TextBlock x:Name="SaveOutcomeText" Style="{StaticResource KmCaptionTextStyle}" AutomationProperties.LiveSetting="Polite" Text="{x:Bind ViewModel.SaveOutcome, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind ViewModel.SaveCode, Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.SaveCode), Mode=OneWay}" />
+                </StackPanel>
+
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="520" />
+                        <ColumnDefinition Width="360" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="14">
+                        <!-- The headline: what happened, in one sentence, and the four tiles. -->
+                        <Border Style="{StaticResource KmCardStyle}" BorderBrush="{ThemeResource KmSuccessBrush}" BorderThickness="0,2,0,0" Padding="18,16,18,16">
+                            <StackPanel Spacing="14">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="36" Height="36" CornerRadius="18" Background="{ThemeResource KmSuccessSubtleBrush}" VerticalAlignment="Top">
+                                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="16" Glyph="&#xE8D7;" Foreground="{ThemeResource KmSuccessBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="17" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" Text="{x:Bind ViewModel.Report.Headline, Mode=OneWay}" />
+                                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.Report.Lede, Mode=OneWay}" />
+                                    </StackPanel>
+                                </Grid>
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Report.Tiles, Mode=OneWay}" ItemTemplate="{StaticResource TileTemplate}" ElementPrepared="OnTilePrepared">
+                                    <ItemsRepeater.Layout>
+                                        <UniformGridLayout MaximumRowsOrColumns="4" ItemsStretch="Fill" MinColumnSpacing="8" MinItemWidth="130" />
+                                    </ItemsRepeater.Layout>
+                                </ItemsRepeater>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource KmCardStyle}" Padding="18,14,18,10">
+                            <StackPanel Spacing="6">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="15" Text="{x:Bind finish:FinishText.WhatYouAskedFor}" AutomationProperties.HeadingLevel="Level2" />
+                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind finish:FinishText.CheckedAgain}" />
+                                </StackPanel>
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Report.Goals, Mode=OneWay}" ItemTemplate="{StaticResource GoalTemplate}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource KmCardStyle}" Padding="18,14,18,14">
+                            <StackPanel Spacing="12">
+                                <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="15" Text="{x:Bind finish:FinishText.HowItWent}" AutomationProperties.HeadingLevel="Level2" />
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Report.Events, Mode=OneWay}" ItemTemplate="{StaticResource EventTemplate}">
+                                    <ItemsRepeater.Layout>
+                                        <UniformGridLayout MaximumRowsOrColumns="4" ItemsStretch="Fill" MinColumnSpacing="0" MinItemWidth="140" />
+                                    </ItemsRepeater.Layout>
+                                </ItemsRepeater>
+                            </StackPanel>
+                        </Border>
+                        <Button x:Name="ReportDetailsButton" Style="{StaticResource KmSubtleButtonStyle}" Padding="0,2,4,2" Command="{x:Bind ViewModel.ToggleReportDetailsCommand}"
+                                AutomationProperties.Name="{x:Bind local:Ui.ReportDetailsLabel(ViewModel.ReportDetailsOpen), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="{x:Bind local:Ui.Chevron(ViewModel.ReportDetailsOpen), Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.ReportDetailsLabel(ViewModel.ReportDetailsOpen), Mode=OneWay}" />
+                            </StackPanel>
+                        </Button>
+                        <StackPanel x:Name="ReportDetails" Spacing="6" Visibility="{x:Bind local:Ui.Show(ViewModel.ReportDetailsOpen), Mode=OneWay}">
+                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Report.Tasks, Mode=OneWay}" ItemTemplate="{StaticResource TaskTemplate}" />
+                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.FinalCheck.Proofs, Mode=OneWay}">
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="finish:ProofRow">
+                                        <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmTextMutedBrush}" TextWrapping="Wrap" Text="{x:Bind Command}" />
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind finish:FinishText.ReportPathLabel}" />
+                                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.Report.ReportPath, Mode=OneWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Spacing="14">
+                        <Border Style="{StaticResource KmCardStyle}" Padding="18,14,18,14">
+                            <StackPanel Spacing="10">
+                                <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="15" Text="{x:Bind finish:FinishText.WorthKnowing}" AutomationProperties.HeadingLevel="Level2" />
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Report.Worth, Mode=OneWay}" ItemTemplate="{StaticResource WorthTemplate}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Spacing="10" />
+                                    </ItemsRepeater.Layout>
+                                </ItemsRepeater>
+                            </StackPanel>
+                        </Border>
+                        <!-- Never primary: a link to Settings, where the project's mode is chosen. -->
+                        <Border Style="{StaticResource KmCardStyle}" Padding="18,14,18,14" Visibility="{x:Bind local:Ui.ReportOffer(ViewModel.Report), Mode=OneWay}">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE945;" Foreground="{ThemeResource KmBrandBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="14" Text="{x:Bind finish:FinishText.NextOnItsOwn}" AutomationProperties.HeadingLevel="Level2" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind finish:FinishText.NextOnItsOwnBody}" />
+                                <HyperlinkButton Padding="0" Command="{x:Bind ViewModel.GoToAutonomousCommand}" Content="{x:Bind finish:FinishText.TryAutonomous}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Next in line, once another feature has started after this one. -->
+        <Border Grid.Row="1" Padding="28,10,28,10" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.NextInLine), Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Ellipse Width="7" Height="7" Fill="{ThemeResource KmSuccessBrush}" VerticalAlignment="Center" />
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind ViewModel.NextInLine, Mode=OneWay}" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

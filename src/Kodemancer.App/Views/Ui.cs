@@ -7,7 +7,7 @@ using Microsoft.UI.Xaml;
 namespace Kodemancer.App.Views;
 
 /// <summary>Small x:Bind functions the views share (visibility from view-model state). No logic beyond the mapping.</summary>
-public static class Ui
+public static partial class Ui
 {
     public static Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
 

@@ -142,7 +142,7 @@ public sealed class LiveSpendFeedTests : IDisposable
     }
 
     [Fact]
-    public void Change_PriceFileOnly_UpdatesTheModelsWithNoPrice()
+    public void Change_PriceFileOnly_PricedLater_StaysNamedAsPartly()
     {
         Append("T03", 0m, "qwen3-coder", "local");
         PriceLog.Append(Paths.PriceFile("012"), new PriceRecord(Now, "local", "qwen3-coder", false, "none", null));
@@ -155,7 +155,10 @@ public sealed class LiveSpendFeedTests : IDisposable
         _time.Advance(LiveSpendFeed.Quiet);
 
         Assert.Equal(2, seen.Count);
-        Assert.Empty(seen[^1].Unpriced);
+        // Review round 2: the spend before the price was found may still be $0, so the model stays named, as partly priced.
+        Assert.Equal([new UnpricedModel("local", "qwen3-coder") { Partly = true }], seen[^1].Unpriced);
+        Assert.Equal("No price was found for qwen3-coder on local for part of its runs; part of its spend may show as $0",
+            Presentation.Shell.SpendText.NoPrice(seen[^1].Unpriced[0]));
     }
 
     [Fact]
