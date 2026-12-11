@@ -124,7 +124,7 @@ They supersede the manual command in the held Delivery panel. With the command g
 that showed no folder goes too. They also correct the held title icon: an amber hold mark, not the green
 success seal.
 
-## Simplicity (owner, 2026-12-11), awaiting owner approval
+## Simplicity (owner, 2026-12-11), approved by the owner on 2026-12-11
 
 Frames for M3-38 (name and email) and M3-39 (you and the AI changed the same file). They are in the artifact
 under the title "Simplicity (owner, 2026-12-11)", with a note under each frame. The PNGs are in `gap3/` and the

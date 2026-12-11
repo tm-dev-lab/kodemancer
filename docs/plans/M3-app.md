@@ -415,10 +415,10 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
 - [ ] **M3-37** Guided and Autonomous only (owner, 2026-12-11; Core + Presentation + App): the Supervised mode
   leaves v1 with its screens (acceptance, final-fix inset, Supervised bar on Review); existing projects set to
   Supervised read as Guided. Tier normal. Deps M3-36.
-- [ ] **M3-38** Git name and email form (owner, 2026-12-11; mockup first; Hosting + App): when Git has no name or
+- [ ] **M3-38** Git name and email form (owner, 2026-12-11; mockups gap3 GitName, approved 2026-12-11; Hosting + App): when Git has no name or
   email, the app asks once per computer with two fields and Save, and writes the global Git setting only after the
   click (never silently); replaces the `git config` command shown today. Tier normal. Deps M3-35.
-- [ ] **M3-39** You and the AI changed the same file (owner, 2026-12-11; mockup first; Core + Hosting +
+- [ ] **M3-39** You and the AI changed the same file (owner, 2026-12-11; mockups gap3 SameFile, approved 2026-12-11; Core + Hosting +
   Presentation + App, Linux + Win CI): at delivery, asked only when the person changed a file the AI also changed
   (a file only the person changed is left alone; ignored files never count). One card: "You changed README.md
   while I was working, and I changed it too." Join both (recommended; the AI combines them) / Keep mine / Keep
