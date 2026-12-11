@@ -83,6 +83,11 @@ public sealed class DeliveryRunner
                 _parts.Options.CrashPoint?.Invoke(RunnerCrashPoints.AfterFinalFixAutoConfirmed);
                 warnings.Add(new DeliveryWarning(RunnerCodes.FinalFixConfirmedByMode, FinalVerification.ConfirmedText(state.State.Final!)!));
             }
+            if (report.End == RunEnd.Completed)
+            {
+                ReconcileStep.DropDoneBranches(_parts, state, warnings = [.. report.Warnings]);
+                report = report with { Warnings = warnings };
+            }
             var specStatus = report.End switch
             {
                 RunEnd.Completed => SpecStatus.Completed,

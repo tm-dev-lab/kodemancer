@@ -1,6 +1,7 @@
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Integration;
 using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Git.Worktrees;
 
 namespace Kodemancer.Cli.Tests.Eval;
 
@@ -23,7 +24,7 @@ public sealed class ExitEvalTests(ExitEvalReference reference)
         Assert.Equal(2, state.Tasks.Single(t => t.TaskId == "T4").Attempts + 1); // rejected once, then approved
     }
 
-    public static TheoryData<string> Points => [.. RunnerCrashPoints.All, .. IntegrationCrashPoints.All, .. ReconcileCrashPoints.All];
+    public static TheoryData<string> Points => [.. RunnerCrashPoints.All, .. IntegrationCrashPoints.All, .. ReconcileCrashPoints.All, .. WorktreeCrashPoints.All];
 
     [Theory]
     [MemberData(nameof(Points))]

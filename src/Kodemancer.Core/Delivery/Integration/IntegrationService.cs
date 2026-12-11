@@ -217,7 +217,7 @@ public sealed class IntegrationService : Runner.ITaskIntegrator
             && Save(session, task with { Status = DeliveryTaskStatus.Done, Phase = null, Block = null }, request) is { } notSaved)
             return notSaved;
         Crash(IntegrationCrashPoints.AfterDonePersisted);
-        if (TaskWorktrees.Remove(_main, _layout, session.State.SpecId, task.TaskId) is { IsSuccess: false } cleanup)
+        if (TaskWorktrees.Remove(_main, _layout, session.State.SpecId, task.TaskId, _options.CrashPoint) is { IsSuccess: false } cleanup)
             warnings.Add(new DeliveryWarning(cleanup.Error.Code, cleanup.Error.ToString()));
         return new IntegrationDone(commit, evidenceReused, baseEvidence, resumed, warnings);
     }

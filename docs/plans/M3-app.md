@@ -470,7 +470,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   (to confirm with the owner); (c) the Continue line has no live region (by design, it is static);
   (d) `ConversationViewModel.cs` is 459 lines, split it when M3-10 touches it. M3-27's box stays open: the
   Board and the run summary still lack the "No price found ... spend shows as $0" line; M3-13 takes it.
-- [ ] **M3-29** Finish a half-removed task worktree (orchestrator, 2026-12-11; Core, Linux + Win CI): see Surprises
+- [x] **M3-29** Finish a half-removed task worktree (orchestrator, 2026-12-11; Core, Linux + Win CI): see Surprises
   2026-12-11. In `TaskWorktrees.Remove`, when the removal marker already exists (the worktree was proven clean when
   removal began) skip the dirt check, and when the prune fails on a registered worktree delete its admin dir directly
   (as `Undo` does), then the folder and the branch; `GitRefs.PruneWorktree` treats a missing `commondir` like a
@@ -478,6 +478,12 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   equals its `ReviewedSha`. Tests: a half-pruned admin dir (marker written, `commondir` deleted) is removed with its
   branch and folder; a reconcile run on that state completes with no task branch left; a crash point inside
   `Remove` after the marker (`after_removal_marked`) joins the exit eval's points. Tier normal. Est. 150.
+  Done 2026-12-11. Follow-ups (pre-existing, narrow): (a) `Undo` ignores the prune's `Locked` result and still deletes
+  the folder, so a worktree the person locked can go through `CreateOrAttach` or the unregistered path; stop on a
+  `locked` file and dirt-check in `CreateOrAttach` as `Remove` now does (reachable only via DLV-001's Reopen after a
+  base reset); (b) `DropDoneBranches` drops the branch of a DONE task whose unregistered folder reconcile kept, so a
+  later `git worktree repair` points at a missing branch: skip the drop while the folder exists; (c) a DONE task kept
+  dirty reports `worktree_kept` and `branch_kept` on every Completed run (noisy, harmless).
 
 ## Open decisions (owner)
 
@@ -1411,6 +1417,22 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     and review notes 1, 3 to 9 fixed, note 2 left open (Decision Log), F-05 moved to M3-28 by the orchestrator. Full
     suite green, 4269 tests (Core 2991, Presentation 553, PowerShell 291, Cli 176, Hosting 161, Testing 83, Shell 14).
 
+- 2026-12-11: M3-29 written (Core; not yet reviewed, box stays unticked). `TaskWorktrees.Remove` skips the dirt check when
+  the removal marker exists and deletes a half-pruned admin dir itself when the prune fails (a lock is still honoured);
+  `GitRefs.PruneWorktree` treats a missing `commondir` like a missing `gitdir`; a Completed run drops the branch of each
+  DONE task whose tip is its `ReviewedSha` (`TaskWorktrees.DropIntegratedBranch`, never a moved branch). New crash point
+  `after_removal_marked` (`WorktreeCrashPoints`) joins the exit eval. Only Windows CI (NTFS delete order, random-kill seed
+  20261210) confirms the original case.
+- 2026-12-11: M3-29 review round 1 (F-01 to F-03 and notes fixed; box stays unticked). F-01: the marker no longer skips the
+  dirt check; a worktree Git can open is always checked (DLV-025), only `not_a_repository` (half-pruned debris) passes on
+  its marker, and a marked worktree found dirty loses its marker so `Undo` and the sweep never delete it. F-02: tests for
+  `DropIntegratedBranch` and a runner test (an unregistered folder, so reconcile plans no cleanup) where the end-of-run
+  pass drops the branch; a kept branch is reported as `branch_kept`. F-03: an internal prune seam on `Remove` tests the
+  fallback; a `locked` file is reported as `git_locked` whatever libgit2 returns.
+- 2026-12-11: M3-29 open item from round 1 fixed (data loss): a marked, whole worktree whose HEAD was switched off the
+  task branch is unregistered, so `Remove` went to `Undo` with no dirt check. A folder Git can still open is now checked
+  first (Dirty: kept, marker dropped, `worktree_dirty`); `not_a_repository` and Add's own debris (HEAD still on Add's
+  stray branch, M2-14) are still dropped. `CreateOrAttach`'s `Undo` on a marker is unchanged (never reached for a DONE task).
 - 2026-12-11: M3-28 written (Presentation + App; not yet reviewed; the M3-28 and M3-27 boxes stay unticked).
   - The shell hosts one `ProjectSession` per open project (`ProjectRuns`): created off the UI thread when the project opens,
     closed (awaited) before another opens. Opening the project, Approve plan, Resume, a raised limit, the Board's Try again

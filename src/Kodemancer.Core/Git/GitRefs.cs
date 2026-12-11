@@ -65,7 +65,9 @@ public static class GitRefs
             // file does not exist"), but libgit2 cannot even look it up; it is deleted here, or every later prune fails. A
             // locked entry is kept, as Git checks the lock before anything else: it goes on to libgit2, which reports it.
             var admin = Path.Combine(main.GitDir, "worktrees", name);
-            if (Directory.Exists(admin) && !File.Exists(Path.Combine(admin, "gitdir")) && !File.Exists(Path.Combine(admin, "locked")))
+            // M3-29: NTFS deletes `commondir` before `gitdir`, so an entry without it is the same half-pruned debris.
+            if (Directory.Exists(admin) && (!File.Exists(Path.Combine(admin, "gitdir")) || !File.Exists(Path.Combine(admin, "commondir")))
+                && !File.Exists(Path.Combine(admin, "locked")))
             {
                 Directory.Delete(admin, recursive: true);
                 return Result.Ok<bool, GitError>(true);

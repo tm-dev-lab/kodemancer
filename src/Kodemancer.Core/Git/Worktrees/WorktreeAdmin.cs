@@ -40,6 +40,9 @@ internal static class WorktreeAdmin
                && ReadLine(Path.Combine(adminDir, "HEAD")) == "ref: " + branchRef;
     }
 
+    /// <summary>True when the admin dir's HEAD is the symbolic ref <paramref name="branchRef"/>.</summary>
+    public static bool HeadIs(string adminDir, string branchRef) => ReadLine(Path.Combine(adminDir, "HEAD")) == "ref: " + branchRef;
+
     /// <summary>True when <paramref name="branchRef"/> is checked out in the main checkout or any registered worktree.</summary>
     public static bool IsCheckedOut(GitRepository main, string branchRef) =>
         ReadLine(Path.Combine(main.GitDir, "HEAD")) == "ref: " + branchRef

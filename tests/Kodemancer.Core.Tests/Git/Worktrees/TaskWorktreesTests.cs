@@ -154,6 +154,21 @@ public sealed class TaskWorktreesTests : IDisposable
     }
 
     [Fact]
+    public void Remove_KilledInsidePruneWithCommondirGone_FinishesTheRemoval_M329()
+    {
+        var first = _fx.Create();
+        File.WriteAllText(first.Path + ".removing", ""); // the removal began on a clean worktree
+        File.Delete(Path.Combine(_fx.AdminDir("S1", "T1"), "commondir")); // NTFS deletes it before gitdir and HEAD
+
+        var removed = TaskWorktrees.Remove(_fx.Main, _fx.Layout, "S1", "T1");
+
+        Assert.True(removed.IsSuccess, removed.IsSuccess ? null : removed.Error.ToString());
+        Assert.False(Directory.Exists(first.Path));
+        Assert.False(Directory.Exists(_fx.AdminDir("S1", "T1")));
+        Assert.False(_fx.RefExists("refs/heads/" + first.Branch));
+    }
+
+    [Fact]
     public void Create_Again_AttachesAndKeepsWork_DLV021()
     {
         var first = _fx.Create();
@@ -313,7 +328,7 @@ public sealed class TaskWorktreesTests : IDisposable
         var wt = _fx.Create();
         var calls = 0;
 
-        var r = TaskWorktrees.Remove(_fx.Main, _fx.Layout, "S1", "T1", p =>
+        var r = TaskWorktrees.Remove(_fx.Main, _fx.Layout, "S1", "T1", deleteFolder: p =>
         {
             calls++;
             File.Delete(Path.Combine(p, "a.txt")); // partial delete, as a held file on Windows leaves it

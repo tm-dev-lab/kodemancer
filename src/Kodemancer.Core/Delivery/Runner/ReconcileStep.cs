@@ -85,7 +85,7 @@ internal static class ReconcileStep
         if (action.Next is { } next && !Equals(state.Task(action.TaskId), next) && state.Save(next) is { } notSaved)
             return notSaved;
         if (action.Kind == ReconcileKind.Cleanup
-            && TaskWorktrees.Remove(parts.Main, parts.Layout, state.SpecId, action.TaskId) is { IsSuccess: false } removal)
+            && TaskWorktrees.Remove(parts.Main, parts.Layout, state.SpecId, action.TaskId, parts.Options.CrashPoint) is { IsSuccess: false } removal)
             warnings.Add(new DeliveryWarning(removal.Error.Code, removal.Error.ToString()));
         if (action.Kind == ReconcileKind.CommitWip)
         {
@@ -97,6 +97,24 @@ internal static class ReconcileStep
                 warnings.Add(new DeliveryWarning(ReconcileCodes.WipNotCommitted, wip.Error.ToString()));
         }
         return null;
+    }
+
+    /// <summary>
+    /// M3-29: at the end of a Completed run, one idempotent pass dropping the branch of every DONE task whose tip is still its
+    /// reviewed commit, so a cleanup that failed earlier (a warning, DLV-027) does not leave the branch for good. A kept branch
+    /// is reported as <see cref="ReconcileCodes.BranchKept"/>.
+    /// </summary>
+    internal static void DropDoneBranches(RunnerParts parts, RunState state, List<DeliveryWarning> warnings)
+    {
+        foreach (var task in state.State.Tasks.Where(t => t.Status == DeliveryTaskStatus.Done && t.ReviewedSha is not null))
+        {
+            var dropped = TaskWorktrees.DropIntegratedBranch(parts.Main, state.SpecId, task.TaskId, task.ReviewedSha!);
+            if (!dropped.IsSuccess)
+                warnings.Add(new DeliveryWarning(dropped.Error.Code, dropped.Error.ToString()));
+            else if (!dropped.Value) // RCN-01: never silent; the branch holds commits past the integrated work, or a worktree uses it
+                warnings.Add(new DeliveryWarning(ReconcileCodes.BranchKept,
+                    $"{task.TaskId} is done but its branch is kept: its tip is not the reviewed commit, or a worktree has it checked out"));
+        }
     }
 
     /// <summary>Null (verify again from scratch), or FixConfirmed when the fix task is in the state (deliver it, then verify once more).</summary>

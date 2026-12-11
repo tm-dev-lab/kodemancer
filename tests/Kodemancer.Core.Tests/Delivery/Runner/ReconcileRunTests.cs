@@ -65,6 +65,79 @@ public sealed class ReconcileRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Run_DoneWithAHalfPrunedWorktree_CompletesWithNoTaskBranchLeft_M329()
+    {
+        await IntegratedButBlockedOnDisk();
+        _fx.SetState(_fx.TaskState("T1") with { Status = DeliveryTaskStatus.Done, Block = null });
+        var path = _fx.Layout.TaskPath(RunnerFixture.Spec, "T1");
+        File.WriteAllText(WorktreeLayout.RemovalMarker(path), ""); // killed inside Remove's prune
+        File.Delete(Path.Combine(_fx.Main.GitDir, "worktrees", WorktreeLayout.AdminName(RunnerFixture.Spec, "T1"), "commondir"));
+
+        var report = await Run();
+
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.False(_fx.WorktreeExists("T1"));
+        Assert.False(Directory.Exists(Path.Combine(_fx.Main.GitDir, "worktrees", WorktreeLayout.AdminName(RunnerFixture.Spec, "T1"))));
+        Assert.Null(GitRefs.Tip(_fx.Main, TaskBranch).Value);
+    }
+
+    [Fact]
+    public async Task Run_MarkedButIntactWorktreeEditedAfterwards_KeepsTheEditAndBranch_DLV025()
+    {
+        await IntegratedButBlockedOnDisk();
+        var path = _fx.Layout.TaskPath(RunnerFixture.Spec, "T1");
+        File.WriteAllText(WorktreeLayout.RemovalMarker(path), ""); // a removal stopped with the worktree whole (a lock, a kill)
+        var edit = Path.Combine(path, "human.txt");
+        File.WriteAllText(edit, "mine\n");
+
+        var first = await Run();
+        var second = await Run();
+
+        Assert.Equal("mine\n", File.ReadAllText(edit));
+        Assert.NotNull(GitRefs.Tip(_fx.Main, TaskBranch).Value);
+        Assert.Contains(second.Warnings, w => w.Code == ReconcileCodes.WorktreeKept);
+        Assert.Equal(RunEnd.Completed, first.End);
+    }
+
+    [Fact]
+    public async Task Run_MarkedWorktreeSwitchedOffItsBranchWithAnEdit_KeepsTheFolderAndTheEdit_DLV025()
+    {
+        await IntegratedButBlockedOnDisk();
+        var path = _fx.Layout.TaskPath(RunnerFixture.Spec, "T1");
+        File.WriteAllText(WorktreeLayout.RemovalMarker(path), ""); // a removal stopped with the worktree whole
+        var admin = Path.Combine(_fx.Main.GitDir, "worktrees", WorktreeLayout.AdminName(RunnerFixture.Spec, "T1"));
+        _fx.Main.Repo.Refs.Add("refs/heads/mine", GitRefs.Tip(_fx.Main, TaskBranch).Value!); // git switch -c mine
+        File.WriteAllText(Path.Combine(admin, "HEAD"), "ref: refs/heads/mine\n");
+        var edit = Path.Combine(path, "human.txt");
+        File.WriteAllText(edit, "mine\n");
+
+        var first = await Run();
+        var second = await Run();
+
+        Assert.Equal((RunEnd.Completed, RunEnd.Completed), (first.End, second.End));
+        Assert.Equal("mine\n", File.ReadAllText(edit));
+        Assert.True(Directory.Exists(admin));
+        Assert.NotNull(GitRefs.Tip(_fx.Main, "refs/heads/mine").Value);
+    }
+
+    [Fact]
+    public async Task Run_DoneTaskBranchAtReviewedShaWithNoRegisteredWorktree_IsDroppedAtTheEnd_M329()
+    {
+        await IntegratedButBlockedOnDisk();
+        _fx.SetState(_fx.TaskState("T1") with { Status = DeliveryTaskStatus.Done, Block = null });
+        // Git no longer registers the folder: reconcile keeps it (never proven clean) and plans no cleanup for the branch.
+        Directory.Delete(Path.Combine(_fx.Main.GitDir, "worktrees", WorktreeLayout.AdminName(RunnerFixture.Spec, "T1")), recursive: true);
+        Assert.Equal(_fx.TaskState("T1").ReviewedSha, GitRefs.Tip(_fx.Main, TaskBranch).Value);
+
+        var report = await Run();
+
+        Assert.Equal(RunEnd.Completed, report.End);
+        Assert.Null(GitRefs.Tip(_fx.Main, TaskBranch).Value);
+        Assert.True(_fx.WorktreeExists("T1"));
+        Assert.Contains(report.Warnings, w => w.Code == ReconcileCodes.WorktreeKept);
+    }
+
+    [Fact]
     public async Task Run_DoneOnDiskWithoutCommitAndTipReviewed_ReintegratesWithoutANewReview_DLV001()
     {
         await Assert.ThrowsAsync<InvalidOperationException>(() => Run(new RunnerOptions { CrashPoint = CrashOnceAt(RunnerCrashPoints.AfterReviewPersisted) }));
