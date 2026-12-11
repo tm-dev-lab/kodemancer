@@ -425,7 +425,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   (5) review the `scope_cite` warning for a task citing a tool name such as `Node.js` (noise for the user).
   Tier normal. Deps none. Est. 300.
 
-- [ ] **M3-26** OS-level write confinement for commands (Windows; Core + Shell + App runner, Win CI + owner hand
+- [~] **M3-26** (DROPPED by the owner, 2026-12-11; see Decision Log) OS-level write confinement for commands (Windows; Core + Shell + App runner, Win CI + owner hand
   check): every command the app runs for an agent (any mode, Full auto included) runs with a token that can
   write only inside the task's worktree and the app's own temp folder (restricted token / AppContainer or low
   integrity with the worktree's access rights; market reference: Codex full-auto's Seatbelt/Landlock sandbox).
@@ -1706,6 +1706,20 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
 - 2026-12-10 (M3-15, review notes 7 and 9): a tier's or the reviewer's save error shows plain words, with its code only
   under "Show details". The Commands editor refuses a wildcard in the program's name (`*`, `py* x`) when allowing:
   it would let the AI run any program.
+- 2026-12-11 (owner, M3-26 dropped: no OS sandbox, like OpenCode): Windows CI proved a write-restricted token
+  breaks named pipes a confined program creates for itself (the .NET 11 runtime's redirected output, so `dotnet
+  build`/`test` fail confined; Node likely too). The options were Low integrity only, a dedicated sandbox user
+  (admin once), or no sandbox. The owner chose no sandbox: commands run as the user, unelevated, inside the Job
+  Object limits, behind the gate, the approvals and the M3-24 F-07 text rules, which stay as they are (nothing
+  relaxed). Market: some agents run commands as the user with approval prompts and say plainly that it is not a
+  security boundary; others confine. The work is kept on the `wip/M3-26` branch (restricted token, Low labels,
+  per-scope SIDs, per-project tool cache) should the decision change. Follow-up for the next app task that
+  touches the consent: the Autonomous consent text must not imply OS confinement ("Inside this project, within
+  the app's limits" becomes plain: commands run as you on this computer; anything aimed outside the project or
+  that cannot be undone is refused). BLUEPRINT's "later layer" line stays.
+- 2026-12-11 (owner, M3-28): opening a project never starts spending by itself. A feature that was approved
+  earlier (in the app or from the command line) waits on the Board with a "Continue" action; approving a plan
+  inside the app still starts it at once when nothing else is building.
 
 ## Surprises
 
