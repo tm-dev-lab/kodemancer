@@ -22,7 +22,11 @@ public sealed record ReviewRequest(
     string? ExecutorClaims,
     IReadOnlyList<Finding> KnownFindings,
     Tier ExecutorTier,
-    RunBudget? Budget = null);
+    RunBudget? Budget = null)
+{
+    /// <summary>M3-22k: the reviewer's skills for this task (role reviewer only), given in the facts as guidance.</summary>
+    public IReadOnlyList<Executor.TaskSkill> Skills { get; init; } = [];
+}
 
 public sealed record ReviewSessionOptions
 {
@@ -143,7 +147,7 @@ public sealed class ReviewerSession(Func<Tier, Result<ResolvedModel, BindingErro
             return Fail(sha, new(ReviewCodes.ReviewerUnavailable, $"{resolved.Error.Code}: {resolved.Error.Subject}"));
         }
         var facts = ReviewFactsBuilder.Build(new(request.Task, request.OtherTasks, request.BaseTip, sha, changes, request.Evidence,
-            request.ExecutorClaims, request.KnownFindings.Where(f => f.Status == FindingStatus.Open).ToList(), _options.DiffBudgetBytes));
+            request.ExecutorClaims, request.KnownFindings.Where(f => f.Status == FindingStatus.Open).ToList(), _options.DiffBudgetBytes) { Skills = request.Skills });
         List<ChatMessage> opening = [ChatMessage.System(ReviewerPrompt.Full), ChatMessage.User(facts.Text)];
         var baseOptions = new AgentLoopOptions
         {

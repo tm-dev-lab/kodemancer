@@ -107,7 +107,7 @@ public sealed partial class ConversationDisplayTests
 
         var row = ConversationDisplay.Pane(PlanReader.Read(repo.Root, "015"))!.Tasks[1];
 
-        Assert.Equal(("How hard: Complex", "npm test -- src/statements/pdf.test.ts", "src/statements/pdf.*", "pdf-layout", true),
+        Assert.Equal(("How hard: Complex", "npm test -- src/statements/pdf.test.ts", "src/statements/pdf.*", "pdf-layout (for the builder, new)", true),
             (row.Difficulty, row.Tests, row.Files, row.KnowHow, row.HasKnowHow));
         Assert.Equal("Task 2, Lay out the statement as a PDF, After task 1 · Proof: npm test -- src/statements/pdf.test.ts", row.Name);
     }

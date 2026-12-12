@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Kodemancer.Core.Delivery.Skills;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Tools;
 using Kodemancer.Core.Tools.Files;
@@ -7,20 +8,27 @@ using Kodemancer.Core.Tools.Files;
 namespace Kodemancer.Core.Delivery.Planner;
 
 /// <summary>A plan that passed the parsers, with its files as repository-relative paths (<c>/</c>-separated).</summary>
-public sealed record PlanDraft(SpecDocument Spec, TaskSet Tasks, IReadOnlyList<KeyValuePair<string, string>> Files);
+public sealed record PlanDraft(SpecDocument Spec, TaskSet Tasks, IReadOnlyList<KeyValuePair<string, string>> Files)
+{
+    /// <summary>M3-22k: the proposed skills, rendered into <see cref="Files"/> (front matter by the app, body by the model).</summary>
+    public IReadOnlyList<SkillDocument> Skills { get; init; } = [];
+}
 
 /// <summary>
 /// <c>write_plan</c> (RPL-002): the planner's only write. One call carries the whole plan (spec, every task, proposed
 /// skills) and replaces the draft, so a correction that drops or renames tasks leaves no stale file. The model passes
 /// contents, never paths: the app builds <c>.kodemancer/specs/&lt;id&gt;/spec.md</c>, <c>tasks/&lt;task&gt;.md</c> and
-/// <c>skills/&lt;name&gt;/SKILL.md</c> from validated ids. Everything is parsed (M2-04) before the first byte; any problem
+/// <c>skills/&lt;name&gt;/SKILL.md</c> from validated ids. M3-22k: a skill has a role (builder or reviewer) and a one-line
+/// description; the app writes its front matter, and for a proposal that improves a project skill (<c>.kodemancer/skills/</c>)
+/// the hash of the project file read now (<c>replaces</c>), so approval never replaces a change made after it. The planner
+/// never writes the project folder: approval does. Everything is parsed (M2-04) before the first byte; any problem
 /// refuses the whole call with coded errors. A link that redirects a target outside its expected place is refused.
 /// </summary>
 public sealed class WritePlanTool(string specId) : ITool
 {
     public const string ToolName = "write_plan";
     public const int MaxFileBytes = 64 * 1024;
-    public const string SkillFile = "SKILL.md";
+    public const string SkillFile = SkillDocument.FileName;
 
     private static readonly HashSet<string> Fields = ["spec", "tasks", "skills"];
 
@@ -33,14 +41,17 @@ public sealed class WritePlanTool(string specId) : ITool
 
     public ToolDefinition Definition { get; } = new(
         ToolName,
-        "Write the whole plan: spec.md, every task file and any proposed skill. Each call replaces the previous plan; "
-        + "nothing is written when any file is invalid, and the errors are listed.",
+        "Write the whole plan: spec.md, every task file and any proposed skill (new, or an improvement of a project skill under "
+        + "its name). Each call replaces the previous plan; nothing is written when any file is invalid, and the errors are listed.",
         ToolArgs.Schema("""
         {"type":"object","additionalProperties":false,"required":["spec","tasks"],"properties":{
           "spec":{"type":"string","description":"The full spec.md."},
           "tasks":{"type":"array","items":{"type":"string"},"description":"The full text of each task file."},
-          "skills":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["name","content"],"properties":{
-            "name":{"type":"string"},"content":{"type":"string","description":"The full SKILL.md."}}}}}}
+          "skills":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["name","role","description","content"],"properties":{
+            "name":{"type":"string"},
+            "role":{"type":"string","enum":["builder","reviewer"],"description":"builder: guides the session that writes the code; reviewer: what to check and how to judge it."},
+            "description":{"type":"string","description":"One line: what the skill covers."},
+            "content":{"type":"string","description":"The guidance body in Markdown, without a front matter header."}}}}}}
         """));
 
     public static string SpecFolder(string specId) => $"{DeliveryPaths.FolderName}/specs/{specId}";
@@ -53,6 +64,9 @@ public sealed class WritePlanTool(string specId) : ITool
         {
             return Task.FromResult(ToolOutput.Error("plan not written:\n" + string.Join('\n', validated.Error.Select(e => $"- {e.Code}: {e.Detail}"))));
         }
+        var guarded = Guard(ctx.Sandbox, draft);
+        if (!guarded.TryGetValue(out draft))
+            return Task.FromResult(ToolOutput.Error($"{guarded.Error.Code}: {guarded.Error.Detail}"));
         var warnings = new List<DeliveryError>();
         var failure = CaseClash(ctx.Sandbox, draft)
             ?? draft.Files.Select(f => WriteFile(ctx.Sandbox, f.Key, f.Value)).FirstOrDefault(e => e is not null)
@@ -99,26 +113,63 @@ public sealed class WritePlanTool(string specId) : ITool
 
         var listed = tasks.Tasks.SelectMany(t => t.Skills).ToHashSet(StringComparer.Ordinal);
         var skills = args.TryGetProperty("skills", out var sk) && sk.ValueKind == JsonValueKind.Array ? sk.EnumerateArray().ToList() : [];
+        var docs = new List<SkillDocument>();
         foreach (var skill in skills)
         {
-            var name = skill.ValueKind == JsonValueKind.Object && skill.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
-            var content = skill.ValueKind == JsonValueKind.Object && skill.TryGetProperty("content", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+            string? Field(string key) => skill.ValueKind == JsonValueKind.Object && skill.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            var (name, content, description, role) = (Field("name"), Field("content"), Field("description"), SkillDocument.ParseRole(Field("role")));
             if (!DeliveryIds.IsValid(name))
                 Bad(DeliveryCodes.InvalidId, $"skill name `{name}` is not valid (letters, digits, - and _)");
             else if (!listed.Contains(name!))
                 Bad(PlannerCodes.SkillUnused, $"skill `{name}` is listed by no task's skills");
+            else if (role is null)
+                Bad(PlannerCodes.PlanInvalid, $"skill `{name}`: role must be `builder` or `reviewer`");
+            else if (string.IsNullOrWhiteSpace(description) || description.Length > SkillDocument.MaxDescription || description.AsSpan().IndexOfAny('\r', '\n') >= 0)
+                Bad(PlannerCodes.PlanInvalid, $"skill `{name}`: description must be one line of at most {SkillDocument.MaxDescription} characters");
             else if (string.IsNullOrWhiteSpace(content))
                 Bad(PlannerCodes.PlanInvalid, $"skill `{name}` has no content");
+            else if (content.TrimStart().StartsWith("---", StringComparison.Ordinal))
+                Bad(PlannerCodes.PlanInvalid, $"skill `{name}`: give the body only; the app writes the header");
+            else if (Encoding.UTF8.GetByteCount(content) > SkillDocument.MaxBodyBytes)
+                Bad(PlannerCodes.PlanInvalid, $"skill `{name}` is over {SkillDocument.MaxBodyBytes / 1024} KiB; keep it small and concrete (RPL-055)");
             else
-                files.Add(new($"{folder}/skills/{name}/{SkillFile}", content));
+            {
+                var doc = new SkillDocument(name!, role.Value, description.Trim(), content);
+                docs.Add(doc);
+                files.Add(new($"{folder}/skills/{name}/{SkillFile}", doc.Render()));
+            }
         }
         if (files.GroupBy(f => f.Key, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } dup)
             Bad(DeliveryCodes.DuplicateId, $"`{dup.Key}` is given more than once");
         foreach (var big in files.Where(f => Encoding.UTF8.GetByteCount(f.Value) > MaxFileBytes))
             Bad(PlannerCodes.PlanInvalid, $"`{big.Key}` is over {MaxFileBytes / 1024} KiB");
         return errors.Count == 0
-            ? Result.Ok<PlanDraft, IReadOnlyList<DeliveryError>>(new PlanDraft(spec.Value, tasks, files))
+            ? Result.Ok<PlanDraft, IReadOnlyList<DeliveryError>>(new PlanDraft(spec.Value, tasks, files) { Skills = docs })
             : Result.Fail<PlanDraft, IReadOnlyList<DeliveryError>>(errors);
+    }
+
+    /// <summary>
+    /// M3-22k: a proposal under the name of a project skill records the hash of the project file read now (<c>replaces</c>);
+    /// the project file is only read, through the sandbox, and a link on the way is refused.
+    /// </summary>
+    private static Result<PlanDraft, DeliveryError> Guard(PathSandbox sandbox, PlanDraft draft)
+    {
+        var files = draft.Files.ToList();
+        foreach (var skill in draft.Skills)
+        {
+            var relative = $"{DeliveryPaths.FolderName}/skills/{skill.Name}/{SkillFile}";
+            var place = Place(sandbox, relative, forWrite: false);
+            if (!place.TryGetValue(out var path))
+                return place.Error;
+            var current = AtomicFile.Read(path);
+            if (!current.TryGetValue(out var now))
+                return current.Error;
+            if (!now.Exists)
+                continue;
+            var at = files.FindIndex(f => f.Key.EndsWith($"/skills/{skill.Name}/{SkillFile}", StringComparison.Ordinal));
+            files[at] = new(files[at].Key, (skill with { Replaces = now.Hash }).Render());
+        }
+        return draft with { Files = files };
     }
 
     private static List<string> Strings(JsonElement args, string key, Action<string, string> bad)

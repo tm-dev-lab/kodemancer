@@ -311,7 +311,10 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
                 return Missing($"spec.md: {spec.Error}");
             var dir = paths.TasksDir(specId);
             var files = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.md").Order(StringComparer.Ordinal).Select(f => (Path.GetFileName(f), File.ReadAllText(f, Encoding.UTF8))) : [];
-            return PlanCheck.Run(doc, TaskSet.Parse(files.ToList()), IgnoredPaths.ForRepository(Path.GetDirectoryName(paths.Root)!));
+            var tasks = TaskSet.Parse(files.ToList());
+            // M3-22k: a skill no task can get (not proposed, not in the project) or a change over an edited project skill is an error.
+            return Skills.SkillPlan.Resolve(paths, specId, tasks.Tasks, promote: true)
+                .AddTo(PlanCheck.Run(doc, tasks, IgnoredPaths.ForRepository(Path.GetDirectoryName(paths.Root)!)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

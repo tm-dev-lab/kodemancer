@@ -23,6 +23,10 @@ public sealed class WritePlanToolTests : IDisposable
 
     internal static object Plan(params string[] tasks) => new { spec = Spec(), tasks };
 
+    /// <summary>M3-22k: a proposed skill as the planner sends it (the app writes the header).</summary>
+    internal static object Skill(string name, string role, string content, string description = "How exporting works here") =>
+        new { name, role, description, content };
+
     private async Task<(WritePlanTool Tool, ToolOutput Output)> Run(object args)
     {
         var tool = new WritePlanTool("S1");
@@ -33,20 +37,21 @@ public sealed class WritePlanToolTests : IDisposable
     [Fact]
     public async Task Execute_ValidPlan_WritesSpecAndTasksUnderTheSpecFolder_RPL002()
     {
-        var (tool, output) = await Run(new { spec = Spec(), tasks = new[] { Task(), Task("T02", "[T01]", "[exporting]") }, skills = new[] { new { name = "exporting", content = "# Exporting\n" } } });
+        var (tool, output) = await Run(new { spec = Spec(), tasks = new[] { Task(), Task("T02", "[T01]", "[exporting]") }, skills = new[] { Skill("exporting", "builder", "# Exporting\n") } });
 
         Assert.False(output.IsError, output.Content);
         Assert.Equal(Spec(), File.ReadAllText(_ws.PathOf($"{Folder}/spec.md")));
         Assert.True(File.Exists(_ws.PathOf($"{Folder}/tasks/T01.md")));
         Assert.True(File.Exists(_ws.PathOf($"{Folder}/tasks/T02.md")));
-        Assert.Equal("# Exporting\n", File.ReadAllText(_ws.PathOf($"{Folder}/skills/exporting/SKILL.md")));
+        Assert.Equal("---\nname: exporting\nrole: builder\ndescription: \"How exporting works here\"\n---\n# Exporting\n",
+            File.ReadAllText(_ws.PathOf($"{Folder}/skills/exporting/SKILL.md")));
         Assert.Equal(2, tool.Latest?.Tasks.Tasks.Count);
     }
 
     [Fact]
     public async Task Execute_SecondCall_ReplacesThePlanAndRemovesStaleFiles()
     {
-        await Run(new { spec = Spec(), tasks = new[] { Task(), Task("T02", skills: "[exporting]") }, skills = new[] { new { name = "exporting", content = "x" } } });
+        await Run(new { spec = Spec(), tasks = new[] { Task(), Task("T02", skills: "[exporting]") }, skills = new[] { Skill("exporting", "builder", "x") } });
         var (_, output) = await Run(Plan(Task("T03")));
 
         Assert.False(output.IsError, output.Content);
@@ -83,10 +88,10 @@ public sealed class WritePlanToolTests : IDisposable
         var (_, withPath) = await Run(new { spec = Spec(), tasks = new[] { Task() }, path = "src/a.cs" });
         Assert.Contains(PlannerCodes.PlanInvalid, withPath.Content, StringComparison.Ordinal);
 
-        var (_, unlisted) = await Run(new { spec = Spec(), tasks = new[] { Task() }, skills = new[] { new { name = "x", content = "c" } } });
+        var (_, unlisted) = await Run(new { spec = Spec(), tasks = new[] { Task() }, skills = new[] { Skill("x", "builder", "c") } });
         Assert.Contains(PlannerCodes.SkillUnused, unlisted.Content, StringComparison.Ordinal);
 
-        var (_, badName) = await Run(new { spec = Spec(), tasks = new[] { Task(skills: "[x]") }, skills = new[] { new { name = "../x", content = "c" } } });
+        var (_, badName) = await Run(new { spec = Spec(), tasks = new[] { Task(skills: "[x]") }, skills = new[] { Skill("../x", "builder", "c") } });
         Assert.Contains(DeliveryCodes.InvalidId, badName.Content, StringComparison.Ordinal);
         Assert.False(Directory.Exists(_ws.PathOf(".kodemancer")));
     }

@@ -187,7 +187,10 @@ public sealed record FixFeature(SpecState State, SpecDocument Spec, IReadOnlyLis
     /// </summary>
     public FixSetup InheritedSetup => new(
         [.. Tasks.SelectMany(t => t.Setup).Distinct(StringComparer.Ordinal)],
-        [.. Tasks.SelectMany(t => t.SetupInputs).Distinct(StringComparer.Ordinal)]);
+        [.. Tasks.SelectMany(t => t.SetupInputs).Distinct(StringComparer.Ordinal)])
+    {
+        Skills = [.. Tasks.SelectMany(t => t.Skills).Distinct(StringComparer.Ordinal)], // M3-22k: the fix gets the feature's skills
+    };
 
     /// <summary>The ids of its task files, which a fix task depends on.</summary>
     public IReadOnlyList<string> FileIds => [.. Tasks.Select(t => t.Id)];

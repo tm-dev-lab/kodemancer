@@ -1,6 +1,7 @@
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Delivery.Skills;
 using Kodemancer.Core.Git;
 using Kodemancer.Core.Git.Worktrees;
 
@@ -31,7 +32,9 @@ public static class ApprovalService
             var problems = folder.Tasks.Problems.Select(p => $"{p.FileName}: {p.Error}").Concat(check.Errors.Select(e => $"{e.Code}: {e.Detail}")).ToList();
             if (problems.Count > 0)
                 return Failed(specId, check.Warnings, null, "the plan has errors: " + string.Join("; ", problems));
-            return Commit(main, paths, folder) with { Warnings = check.Warnings };
+            // M3-22k: the skill checks' warnings (a reused skill edited outside a plan) are said with the plan's.
+            var skillWarnings = SkillPlan.Resolve(paths, specId, folder.Tasks.Tasks, promote: true).Warnings;
+            return Commit(main, paths, folder) with { Warnings = [.. check.Warnings, .. skillWarnings] };
         }
     }
 
@@ -55,6 +58,11 @@ public static class ApprovalService
         var store = new StateStore(paths);
         if (!store.Load(spec).TryGetValue(out var snapshot))
             return Failed(spec, [], null, store.Load(spec).Error.ToString());
+        // M3-22k: every skill the tasks use is bound with the plan (DLV-005): a first approval judges changes against the project
+        // copy and promotes new and changed skills; a re-approval binds the spec's own copies as they are.
+        var skills = SkillPlan.Resolve(paths, spec, folder.Tasks.Tasks, promote: snapshot.State is null);
+        if (skills.Errors.Count > 0)
+            return Failed(spec, [], null, "the plan's skills: " + string.Join("; ", skills.Errors.Select(e => $"{e.Code}: {e.Detail}")));
         var who = GitIdentity.Resolve(main).TryGetValue(out var id) ? id : GitIdentity.From(null, null);
         string? baseBranch = null, baseSha = null;
         ApprovalOutcome? committed = null;
@@ -62,7 +70,8 @@ public static class ApprovalService
         {
             if (!GitTreeReader.Head(main).TryGetValue(out var head))
                 return Failed(spec, [], null, "the repository has no commit to build on");
-            var files = PlanApproval.Files(spec, folder.SpecBytes, folder.TaskFiles);
+            var files = PlanApproval.Files(spec, folder.SpecBytes, folder.TaskFiles,
+                skills.Skills.Where(s => s.Approved is not null).Select(s => (s.Name, s.Approved!)));
             var approved = PlanApproval.Approve(main, spec, head, files, who, DateTimeOffset.UtcNow);
             if (!approved.TryGetValue(out var outcome))
                 return Failed(spec, [], null, $"{approved.Error.Code}: {approved.Error.Detail}");
@@ -73,11 +82,14 @@ public static class ApprovalService
             if (GitBranches.HeadRef(main).TryGetValue(out var headRef) && headRef?.StartsWith("refs/heads/", StringComparison.Ordinal) == true)
                 (baseBranch, baseSha) = (headRef["refs/heads/".Length..], from);
         }
+        if (SkillPlan.Apply(paths, spec, skills.Skills, recordApproval: snapshot.State is null) is { } notApplied)
+            return Failed(spec, [], committed, $"{notApplied.Code}: the approved skills cannot be written: {notApplied.Detail}");
         var state = snapshot.State ?? new SpecState { SpecId = spec, Status = SpecStatus.InProgress, BaseBranch = baseBranch, BaseSha = baseSha };
         var tasks = folder.Tasks.Tasks.Select(t => Refresh(state.Tasks.FirstOrDefault(s => s.TaskId == t.Id) ?? new TaskState { TaskId = t.Id }, folder.Hash(t.Id)));
         var next = state with
         {
             Approval = new SpecApproval(DateTimeOffset.UtcNow, who.Name, AtomicFile.Hash(folder.SpecBytes)),
+            SkillHashes = SkillPlan.Hashes(skills.Skills),
             Tasks = [.. tasks, .. state.Tasks.Where(s => folder.Tasks.Tasks.All(t => t.Id != s.TaskId))],
         };
         var saved = store.Save(next, snapshot.Hash);

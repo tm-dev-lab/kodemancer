@@ -67,6 +67,24 @@ public sealed class ReviewerSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_WithSkills_TheFactsCarryTheReviewersSkillOnly_M3_22k()
+    {
+        var (session, backend) = Session(Verdict());
+        var skills = new[]
+        {
+            new Core.Delivery.Executor.TaskSkill("vote-build", "Builder text.") { Role = Core.Delivery.Skills.SkillRole.Builder },
+            new Core.Delivery.Executor.TaskSkill("vote-review", "Check every vote is counted once.") { Role = Core.Delivery.Skills.SkillRole.Reviewer },
+        };
+        await session.RunAsync(Request() with { Skills = skills }, default);
+
+        var facts = backend.Requests[0].Messages[1].Text;
+        Assert.Contains("## Reviewer skill: vote-review", facts, StringComparison.Ordinal);
+        Assert.Contains("counted once", facts, StringComparison.Ordinal);
+        Assert.DoesNotContain("Builder text.", facts, StringComparison.Ordinal);
+        Assert.Equal(ReviewerPrompt.Full, backend.Requests[0].Messages[0].Text); // the system prompt never carries a skill (RPL-055)
+    }
+
+    [Fact]
     public async Task RunAsync_OffersReadOnlyToolsPlusDiffFile_NeverRunCommand_LTP039()
     {
         var (session, backend) = Session(Verdict());

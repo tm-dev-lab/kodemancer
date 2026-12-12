@@ -37,11 +37,9 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
 
     public async Task<RunReport> RunAsync()
     {
-        // DLV-005: a task file edited after approval, or never approved (no hash: fail closed), waits for approval.
-        if (Task.Status is not (DTS.NeedsYou or DTS.Blocked)
-            && !string.Equals(Task.ApprovalHash, input.FileHash, StringComparison.OrdinalIgnoreCase))
-            return Park(NeedsYouKind.ExternalEdit, DeliveryCodes.ExternalEdit, Task.ApprovalHash is null
-                ? "the task file has no approval hash; approve the plan" : "the task file changed after approval; approve it again", Task.Status);
+        // DLV-005: a task file (M3-22k: or a skill it uses) edited after approval, or never approved (fail closed), waits for approval.
+        if (Task.Status is not (DTS.NeedsYou or DTS.Blocked) && ApprovalDrift() is { } drift)
+            return Park(NeedsYouKind.ExternalEdit, DeliveryCodes.ExternalEdit, drift, Task.Status);
         while (true)
         {
             if (ct.IsCancellationRequested)
@@ -106,7 +104,7 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
             return setupStop;
         t = Task;
         var note = setupNote is null ? t.Note : string.IsNullOrWhiteSpace(t.Note) ? setupNote : t.Note + "\n\n" + setupNote;
-        var brief = new BriefInput(Doc, input.Skills, t.Findings.Where(f => f.Status == FindingStatus.Open).ToList(), t.LastFailureTail, t.Progress, note)
+        var brief = new BriefInput(Doc, BuilderSkills, t.Findings.Where(f => f.Status == FindingStatus.Open).ToList(), t.LastFailureTail, t.Progress, note)
         {
             Granted = ScopeGrants.Granted(t), // M3-34: the person's grant, from the state (a resumed or reworked attempt keeps it)
             Autonomous = Autonomous, // M3-22a: the brief says plainly which commands run
@@ -203,7 +201,7 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         var tier = t.AttemptLog.Count > 0 ? t.AttemptLog[^1].Tier : Doc.Tier;
         var others = all.Where(o => o.Task.Id != Doc.Id).Select(o => new TaskRef(o.Task.Id, o.Task.Title)).ToList();
         var outside = Autonomous ? OutsideScope(t) : [];
-        var request = new ReviewRequest(Doc, others, _worktree!.Path, tip, _evidence, Claims(t, outside), t.Findings, TierPolicy.ModelTier(tier), remaining);
+        var request = new ReviewRequest(Doc, others, _worktree!.Path, tip, _evidence, Claims(t, outside), t.Findings, TierPolicy.ModelTier(tier), remaining) { Skills = ReviewerSkills };
         parts.Events.Publish(new ReviewStarted(state.SpecId, Doc.Id, t.AttemptLog.Count, request.ExecutorTier));
         var review = await parts.Reviewer.RunAsync(request, ct).ConfigureAwait(false);
         RecordSpend(review);

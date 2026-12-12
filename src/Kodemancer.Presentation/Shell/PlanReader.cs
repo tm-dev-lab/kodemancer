@@ -1,6 +1,7 @@
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Planner;
+using Kodemancer.Core.Delivery.Skills;
 using Kodemancer.Hosting.Delivery;
 
 namespace Kodemancer.Presentation.Shell;
@@ -35,7 +36,11 @@ public sealed record PlanSnapshot(
 }
 
 /// <summary>The plan on disk: the spec, its tasks in delivery order (the checks' order, else by id) and the M2-05 report.</summary>
-public sealed record WrittenPlan(SpecDocument Spec, IReadOnlyList<TaskDocument> Tasks, PlanReport Report);
+public sealed record WrittenPlan(SpecDocument Spec, IReadOnlyList<TaskDocument> Tasks, PlanReport Report)
+{
+    /// <summary>M3-22k: each skill the tasks use: its role, and whether the plan adds it, changes it or reuses the project's.</summary>
+    public IReadOnlyList<PlannedSkill> Skills { get; init; } = [];
+}
 
 public static class PlanReader
 {
@@ -65,8 +70,10 @@ public static class PlanReader
             var folder = SpecFolder.Load(paths, specId);
             if (folder.TryGetValue(out var f))
             {
+                // M3-22k: the skills the plan adds, changes or reuses; once approved, only listed (the checks were the approval's).
+                var skills = SkillPlan.Resolve(paths, specId, f.Tasks.Tasks, promote: !approved);
                 var report = PlanCheck.Run(f.Spec, f.Tasks, IgnoredPaths.ForRepository(Path.GetDirectoryName(paths.Root)!));
-                plan = new WrittenPlan(f.Spec, InOrder(f.Tasks.Tasks, report.Order), report);
+                plan = new WrittenPlan(f.Spec, InOrder(f.Tasks.Tasks, report.Order), approved ? report : skills.AddTo(report)) { Skills = skills.Skills };
             }
             else
                 Note(folder.Error.Code, folder.Error.Detail);

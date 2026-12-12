@@ -2,6 +2,7 @@ using System.Globalization;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Planner;
+using Kodemancer.Core.Delivery.Skills;
 using Kodemancer.Hosting.Delivery;
 
 namespace Kodemancer.Presentation.Shell;
@@ -63,6 +64,24 @@ public static class ConversationText
     public const string NoLimit = "No limit";
     public const string ExtraKnowHow = "Extra know-how";
     public const string NoneNeeded = "None needed";
+
+    /// <summary>
+    /// M3-22k: one piece of extra know-how with whose it is and what the plan does with it: "api-rules (for the builder, new)",
+    /// "review-rules (for the reviewer, improved)", "style (for the builder)" when the project's is used as it is.
+    /// </summary>
+    public static string Skill(string name, SkillRole role, SkillChange change, bool editedOutsidePlan)
+    {
+        var parts = new List<string> { role == SkillRole.Reviewer ? "for the reviewer" : "for the builder" };
+        if (change == SkillChange.New)
+            parts.Add("new");
+        else if (change == SkillChange.Changed)
+            parts.Add("improved");
+        else if (change == SkillChange.Missing)
+            parts.Add("not found");
+        if (editedOutsidePlan)
+            parts.Add("changed outside a plan");
+        return name + " (" + string.Join(", ", parts) + ")";
+    }
     public const string HowItRuns = "How it runs";
     public const string GuidedNote = "You approve the plan, then it runs.";
     public const string AutonomousNote = "Once you approve the plan, it runs on its own.";
@@ -262,6 +281,12 @@ public static class ConversationText
             PlannerCodes.PlanInvalid => "The plan has a part that cannot be read.",
             PlannerCodes.PlanPathRefused => "The plan tried to write outside its own folder.",
             PlannerCodes.SkillUnused => "It names extra know-how that is not part of the plan.",
+            SkillCodes.Missing => "It needs extra know-how that neither the plan nor the project has.",
+            SkillCodes.ChangedOnDisk => "Extra know-how the plan improves was changed in the project since; plan again so nothing is lost.",
+            SkillCodes.EditedOutsidePlan => "It uses extra know-how that was changed outside a plan; approving approves that text.",
+            SkillCodes.NameClash => "Its extra know-how has the name of the project's own with other capital letters.",
+            SkillCodes.PathRefused => "Its extra know-how is behind a link, so it is not read.",
+            SkillCodes.TooLarge => "Its extra know-how is too long; the AI gets only the start of it.",
             _ => "A task file cannot be read.",
         };
         return task is { } n ? "Task " + N(n) + ": " + Lower(sentence) : sentence;

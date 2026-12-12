@@ -43,6 +43,21 @@ public sealed class DeliveryPaths
     public string TaskFile(string specId, string taskId) =>
         Path.Combine(TasksDir(specId), DeliveryIds.Require(taskId, nameof(taskId)) + ".md");
 
+    /// <summary>
+    /// M3-22k: the project's approved skills (<c>.kodemancer/skills/&lt;name&gt;/SKILL.md</c>). Not ignored and never committed by
+    /// the app (like <see cref="ProfileFile"/>): the person decides. Written only when a plan that adds or changes one is approved.
+    /// </summary>
+    public string SkillsDir => Path.Combine(Root, "skills");
+
+    public string SkillFile(string name) => Path.Combine(SkillsDir, DeliveryIds.Require(name, nameof(name)), Skills.SkillDocument.FileName);
+
+    /// <summary>M3-22k: a spec's own copy of a skill, the planner's draft and, once approved, the bytes the spec's sessions read.</summary>
+    public string SpecSkillFile(string specId, string name) =>
+        Path.Combine(SpecDir(specId), "skills", DeliveryIds.Require(name, nameof(name)), Skills.SkillDocument.FileName);
+
+    /// <summary>M3-22k: the hash each project skill was last approved with (dotted, so no spec id can be it).</summary>
+    public string SkillLedgerFile => Path.Combine(StateDir, "project.skills.json");
+
     public string StateFile(string specId) => Path.Combine(StateDir, DeliveryIds.Require(specId, nameof(specId)) + ".json");
 
     /// <summary>M3-27: where each run of the spec records the price source of its models.</summary>

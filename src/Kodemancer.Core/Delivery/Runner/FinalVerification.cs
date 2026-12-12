@@ -196,7 +196,16 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         var baseSha = order.Select(id => state.Task(id).BaseSha).FirstOrDefault(b => b is not null) ?? tip;
         parts.Events.Publish(new ReviewStarted(state.SpecId, null, 0, Binding.Tier.Deep));
         _reviewed = true;
-        var review = await parts.Reviewer.RunAsync(new ReviewRequest(doc, [], worktree, baseSha, evidence, null, [], Binding.Tier.Deep, budget), ct).ConfigureAwait(false);
+        // M3-22k: the final check judges the whole feature, so it gets the feature's reviewer skills (distinct, bounded by the facts).
+        // One that is not the approved text (DLV-005) is left out and said, never used silently.
+        var skills = tasks.SelectMany(t => t.Skills).Where(s => s.Role == Skills.SkillRole.Reviewer).DistinctBy(s => s.Name).ToList();
+        foreach (var drifted in skills.Where(s => Skills.SkillPlan.Drift(state.State.SkillHashes, [], [s]) is not null).ToList())
+        {
+            skills.Remove(drifted);
+            _warnings.Add(new DeliveryWarning(DeliveryCodes.ExternalEdit, $"the reviewer skill `{drifted.Name}` is not the approved text; the final check ran without it"));
+        }
+        var review = await parts.Reviewer.RunAsync(new ReviewRequest(doc, [], worktree, baseSha, evidence, null, [], Binding.Tier.Deep, budget) { Skills = skills }, ct)
+            .ConfigureAwait(false);
         RecordSpend(review);
         _cancelled = ct.IsCancellationRequested;
         string Text(int id) => id >= 1 && id <= criteria.Count ? $"{spec.GlobalCriteria[id - 1].Ref}: {criteria[id - 1]}" : $"criterion {id}";

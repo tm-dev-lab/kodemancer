@@ -96,6 +96,13 @@ public sealed record SpecState
 
     public SpecApproval? Approval { get; init; }
 
+    /// <summary>
+    /// M3-22k: the SHA-256 of each skill's approved bytes (the spec's copy, DLV-005), by name; a session with a skill that no
+    /// longer matches, or is not listed, waits for approval like an edited task file. Null for a spec approved before M3-22k
+    /// (its spec-local skills keep working unchecked, as builder skills).
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? SkillHashes { get; init; }
+
     /// <summary>M2-29: set by the first <c>deliver</c>; until then an approved spec is queued, not active (<see cref="Runner.ProjectGate"/>).</summary>
     public bool Delivering { get; init; }
 

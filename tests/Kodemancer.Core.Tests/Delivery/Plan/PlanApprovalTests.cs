@@ -47,6 +47,31 @@ public sealed class PlanApprovalTests
     }
 
     [Fact]
+    public void Decide_AutonomousWithASkillEditedOutsideAPlan_WaitsForAPerson_M3_22k()
+    {
+        var (report, set) = Plan(PlanCheckTests.Task("T1", proof: ["dotnet build"]));
+        var edited = new PlanIssue(Core.Delivery.Skills.SkillCodes.EditedOutsidePlan, "the project skill `style` was changed outside a plan", "T1");
+
+        var d = PlanApproval.Decide(AutonomyMode.Autonomous, report with { Warnings = [.. report.Warnings, edited] }, set, Policy, false, false, windows: false);
+
+        Assert.Equal(ApprovalKind.WaitForApprove, d.Kind);
+        Assert.Equal(edited, Assert.Single(d.Reasons));
+    }
+
+    [Fact]
+    public void Decide_AutonomousImprovingASkillEditedOutsideAPlan_WaitsForAPerson()
+    {
+        var (report, set) = Plan(PlanCheckTests.Task("T1", proof: ["dotnet build"]));
+        var improved = new PlanIssue(Core.Delivery.Skills.SkillCodes.EditedOutsidePlan,
+            "the project skill `style` was written or changed outside a plan; approving this plan replaces that text", "T1");
+
+        var d = PlanApproval.Decide(AutonomyMode.Autonomous, report with { Warnings = [improved] }, set, Policy, false, false, windows: false);
+
+        Assert.Equal(ApprovalKind.WaitForApprove, d.Kind); // review F-01: never applied over the person's text without them
+        Assert.Equal(improved, Assert.Single(d.Reasons));
+    }
+
+    [Fact]
     public void Decide_AskMode_NeverSelfApproves() =>
         Assert.Equal(ApprovalKind.WaitForApprove,
             Decide(AutonomyMode.Autonomous, PlanCheckTests.Task("T1"), policy: Policy with { Mode = PermissionMode.Ask }).Kind);

@@ -1,12 +1,20 @@
 using System.Text;
 using Kodemancer.Core.Delivery.Proof;
+using Kodemancer.Core.Delivery.Skills;
 using Kodemancer.Core.Permissions;
 using Kodemancer.Core.Tools;
 
 namespace Kodemancer.Core.Delivery.Executor;
 
-/// <summary>An approved skill the task names, already read by the caller.</summary>
-public sealed record TaskSkill(string Name, string Text);
+/// <summary>An approved skill the task names, already read by the caller: its guidance body (front matter removed).</summary>
+public sealed record TaskSkill(string Name, string Text)
+{
+    /// <summary>M3-22k: the session it guides; a skill written before M3-22k is a builder's.</summary>
+    public SkillRole Role { get; init; } = SkillRole.Builder;
+
+    /// <summary>M3-22k: the SHA-256 of the file's bytes as read, checked against the approval (DLV-005); null when not known.</summary>
+    public string? Hash { get; init; }
+}
 
 /// <summary>
 /// Everything the brief is built from (RPL-003). The caller reads the files and state; nothing here touches disk.
@@ -86,7 +94,7 @@ public static class ExecutorBrief
             .Append(input.Autonomous
                 ? "This run is autonomous: no one approves other commands, and any other command that runs code (a script, an interpreter, a package manager, a build tool) may be denied. A denial is final for this run: never ask for a permission, an allowlist or a policy change, since no one can give it.\n"
                 : "Other commands may need the human's approval.\n");
-        foreach (var skill in input.Skills)
+        foreach (var skill in input.Skills.Where(s => s.Role == SkillRole.Builder)) // M3-22k: the reviewer's skills are not the builder's
         {
             sb.Append("\n## Skill: ").Append(R(skill.Name)).Append(" (guidance)\n").Append(Cut(R(skill.Text), SkillBytes)).Append('\n');
         }

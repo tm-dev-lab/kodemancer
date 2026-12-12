@@ -3,6 +3,7 @@ using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Executor;
 using Kodemancer.Core.Delivery.Plan;
 using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Delivery.Skills;
 using Kodemancer.Core.Git;
 using Kodemancer.Core.Models;
 
@@ -41,21 +42,31 @@ public sealed record SpecFolder(string SpecId, byte[] SpecBytes, SpecDocument Sp
     public string Hash(string taskId) => AtomicFile.Hash(TaskFiles.First(f => f.FileName == taskId + ".md").Content);
 
     /// <summary>
-    /// The runner's input: each task, its approval-time hash and the text of its skills (missing skills are left out).
-    /// An unreadable skill file is a coded error, never an exception.
+    /// The runner's input: each task, its approval-time hash and its skills, read from the spec's own copies
+    /// (<c>skills/&lt;name&gt;/SKILL.md</c>) with their role and hash (M3-22k, DLV-005). A missing skill or an invalid name is
+    /// left out (the runner compares what is read with the approval); a link is never followed. An unreadable skill file is a
+    /// coded error, never an exception.
     /// </summary>
     public Result<IReadOnlyList<RunTask>, DeliveryError> RunTasks(DeliveryPaths paths)
     {
-        try
+        var read = new Dictionary<string, TaskSkill?>(StringComparer.Ordinal);
+        foreach (var name in Tasks.Tasks.SelectMany(t => t.Skills).Distinct(StringComparer.Ordinal).Where(DeliveryIds.IsValid))
         {
-            return Tasks.Tasks.Select(t => new RunTask(t, Hash(t.Id),
-                t.Skills.Select(s => (s, Path.Combine(paths.SpecDir(SpecId), "skills", s, "SKILL.md")))
-                    .Where(s => File.Exists(s.Item2)).Select(s => new TaskSkill(s.s, File.ReadAllText(s.Item2))).ToList())).ToList();
+            var bytes = ProjectSkills.ReadFile(paths, paths.SpecSkillFile(SpecId, name));
+            if (!bytes.TryGetValue(out var content))
+                return bytes.Error.Code is DeliveryCodes.IoError or DeliveryCodes.FileBusy
+                    ? new DeliveryError(DeliveryCodes.IoError, $"a skill file cannot be read: {bytes.Error.Detail}")
+                    : bytes.Error;
+            read[name] = content is null ? null : Skill(name, content);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return new DeliveryError(DeliveryCodes.IoError, $"a skill file cannot be read: {e.Message}");
-        }
+        return Tasks.Tasks.Select(t => new RunTask(t, Hash(t.Id),
+            t.Skills.Select(s => read.GetValueOrDefault(s)).OfType<TaskSkill>().ToList())).ToList();
+    }
+
+    private static TaskSkill Skill(string name, byte[] content)
+    {
+        var doc = SkillDocument.Read(name, Encoding.UTF8.GetString(content));
+        return new TaskSkill(name, doc.Body) { Role = doc.Role, Hash = AtomicFile.Hash(content) };
     }
 }
 

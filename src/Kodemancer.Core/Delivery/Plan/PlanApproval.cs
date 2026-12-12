@@ -78,6 +78,8 @@ public static class PlanApproval
             foreach (var entry in task.Setup.Where(p => !WouldAllow(p, policy, windows)))
                 reasons.Add(new(ApprovalCodes.SetupNotAllowed, $"{task.Id} setup `{entry}` is not on the allowed list (§4.1)", task.Id));
         }
+        // M3-22k: a reused project skill changed outside a plan is approved only by a person (it is never used silently, DLV-005).
+        reasons.AddRange(report.Warnings.Where(w => w.Code == Skills.SkillCodes.EditedOutsidePlan));
         return reasons.Count == 0 ? new(ApprovalKind.SelfApprove, []) : new(ApprovalKind.WaitForApprove, reasons);
     }
 
@@ -151,14 +153,17 @@ public static class PlanApproval
     }
 
     /// <summary>
-    /// The approval files of a spec folder: <c>spec.md</c> and every task file, as repository paths. Never throws on
-    /// input: <see cref="Approve"/> refuses a bad spec id or duplicate paths with a coded result (N-04).
+    /// The approval files of a spec folder: <c>spec.md</c>, every task file and (M3-22k) the approved bytes of every skill the
+    /// tasks use, as repository paths. Never throws on input: <see cref="Approve"/> refuses a bad spec id or duplicate paths
+    /// with a coded result (N-04); skill names are validated ids (<see cref="Skills.SkillPlan.Resolve"/>).
     /// </summary>
-    public static IReadOnlyList<PlanFile> Files(string specId, byte[] spec, IEnumerable<(string FileName, byte[] Content)> taskFiles)
+    public static IReadOnlyList<PlanFile> Files(string specId, byte[] spec, IEnumerable<(string FileName, byte[] Content)> taskFiles,
+        IEnumerable<(string Name, byte[] Content)>? skills = null)
     {
         ArgumentNullException.ThrowIfNull(taskFiles);
         var dir = SpecFolder(specId);
-        return [new($"{dir}/spec.md", spec), .. taskFiles.Select(t => new PlanFile($"{dir}/tasks/{Path.GetFileName(t.FileName)}", t.Content))];
+        return [new($"{dir}/spec.md", spec), .. taskFiles.Select(t => new PlanFile($"{dir}/tasks/{Path.GetFileName(t.FileName)}", t.Content)),
+            .. (skills ?? []).Select(s => new PlanFile(Skills.SkillPlan.CommitPath(specId, s.Name), s.Content))];
     }
 
     private static string SpecFolder(string specId) => $"{DeliveryPaths.FolderName}/specs/{specId}";

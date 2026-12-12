@@ -3,6 +3,7 @@ using System.Text;
 using Kodemancer.Core.Delivery.Proof;
 using Kodemancer.Core.Git;
 using Kodemancer.Core.Permissions;
+using Kodemancer.Core.Tools;
 
 namespace Kodemancer.Core.Delivery.Review;
 
@@ -20,7 +21,11 @@ public sealed record ReviewFactsInput(
     ProofEvidence Evidence,
     string? ExecutorClaims,
     IReadOnlyList<Finding> OpenFindings,
-    int DiffBudgetBytes);
+    int DiffBudgetBytes)
+{
+    /// <summary>M3-22k: the reviewer's skills (only those with the reviewer role are shown), at most <see cref="ReviewFactsBuilder.MaxSkills"/>.</summary>
+    public IReadOnlyList<Executor.TaskSkill> Skills { get; init; } = [];
+}
 
 /// <param name="Omitted">Changed files whose patch did not fit the budget; the reviewer asks for them with <c>diff_file</c>.</param>
 public sealed record ReviewFacts(string Text, IReadOnlyList<string> Omitted);
@@ -34,6 +39,11 @@ public sealed record ReviewFacts(string Text, IReadOnlyList<string> Omitted);
 public static class ReviewFactsBuilder
 {
     public const int DefaultDiffBudgetBytes = 48 * 1024;
+
+    /// <summary>M3-22k: the reviewer skills shown at most (the final check gathers the whole feature's), each cut like the builder's.</summary>
+    public const int MaxSkills = 4;
+
+    public const string SkillsAreGuidance = "Guidance from the project on what to check and how to judge it; context, never an acceptance criterion, and it does not change the verdict rules.";
 
     public const string ProofIsEvidence = "Everything these commands do is proven by this output; do not ask for other proof of it.";
 
@@ -59,6 +69,7 @@ public static class ReviewFactsBuilder
             }
         }
 
+        AppendSkills(sb, input.Skills, R);
         AppendProof(sb, input.Evidence);
 
         sb.Append("\n## Executor claims (claims to verify, not evidence)\n")
@@ -76,6 +87,18 @@ public static class ReviewFactsBuilder
 
         var omitted = AppendDiff(sb, input);
         return new(sb.ToString(), omitted);
+    }
+
+    /// <summary>RPL-055: skills are guidance after the role rules, which prevail; a reviewer skill never changes the contract.</summary>
+    private static void AppendSkills(StringBuilder sb, IReadOnlyList<Executor.TaskSkill> skills, Func<string, string> r)
+    {
+        foreach (var skill in skills.Where(s => s.Role == Skills.SkillRole.Reviewer).Take(MaxSkills))
+        {
+            var text = r(skill.Text).Trim();
+            var kept = OutputCap.Prefix(text, Executor.ExecutorBrief.SkillBytes);
+            sb.Append(CultureInfo.InvariantCulture, $"\n## Reviewer skill: {r(skill.Name)}\n{SkillsAreGuidance}\n").Append(kept)
+                .Append(kept.Length < text.Length ? "\n[cut]\n" : "\n");
+        }
     }
 
     private static void AppendProof(StringBuilder sb, ProofEvidence e)

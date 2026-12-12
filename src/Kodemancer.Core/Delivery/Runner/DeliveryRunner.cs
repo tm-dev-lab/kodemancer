@@ -66,7 +66,8 @@ public sealed partial class DeliveryRunner
                 // M2-18: a confirmed final-fix task lives only in the state (added on confirmation); it joins the run last.
                 if (state.State.Final is { Fix: { } fix } && state.State.Tasks.Any(t => t.TaskId == fix.Id) && tasks.All(t => t.Task.Id != fix.Id))
                 {
-                    tasks = [.. tasks, new RunTask(fix.ToDocument(), fix.Hash(), [])];
+                    // M3-22k: the fix works on the whole feature, so its sessions get the feature's skills (each role its own).
+                    tasks = [.. tasks, new RunTask(fix.ToDocument(), fix.Hash(), [.. tasks.SelectMany(t => t.Skills).DistinctBy(s => s.Name)])];
                     order = [.. order, fix.Id];
                 }
                 // M2-12: Git wins over the disk before anything runs (DLV-001, DLV-080/081).

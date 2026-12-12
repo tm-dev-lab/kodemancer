@@ -104,6 +104,7 @@ public static class PlannerSnapshot
         if (checkErrors.Count > 0)
             b.Append("- The draft fails the app's plan check:\n").AppendJoin("", checkErrors.Select(e => $"  - {e.Code}: {e.Detail}\n"));
         b.Append(Intake.ProfileBrief.Render(repoRoot)); // M3-23: the profile, for every feature, with its stale flag
+        b.Append(Skills.ProjectSkills.Brief(repoRoot)); // M3-22k: the project's skills to reuse or improve (bounded)
         b.Append("\n## Request\n").Append(state.Request).Append('\n');
         if (state.Answers.Count > 0)
         {

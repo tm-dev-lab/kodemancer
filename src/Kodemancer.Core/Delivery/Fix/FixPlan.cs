@@ -143,6 +143,9 @@ public sealed record FixTaskFields(string Title, string Objective, IReadOnlyList
 
     public IReadOnlyList<string> SetupInputs { get; init; } = [];
 
+    /// <summary>M3-22k: the feature's skills, already approved with it (their spec copies and hashes).</summary>
+    public IReadOnlyList<string> Skills { get; init; } = [];
+
     /// <summary>M3-22d: the proof's short plain name, when the fix planner gave one (display only).</summary>
     public string? ProofName { get; init; }
 
@@ -160,7 +163,7 @@ public sealed record FixTaskFields(string Title, string Objective, IReadOnlyList
         b.Append("depends_on: ").Append(L(dependsOn)).Append('\n');
         b.Append("scope: ").Append(L(Scope)).Append('\n');
         b.Append("tier: ").Append(TaskDocument.TierCode(Tier)).Append('\n');
-        b.Append("skills: []\n");
+        b.Append("skills: ").Append(L(Skills)).Append('\n');
         b.Append("proof: ").Append(L(Proof)).Append('\n');
         if (ProofName is { } name)
             b.Append("proof_name: ").Append(Q(name)).Append('\n');

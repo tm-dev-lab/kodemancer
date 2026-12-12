@@ -101,7 +101,7 @@ public sealed class ConversationViewModelTests
         Assert.Equal(["1", "2", "3", "4", "5"], pane.Tasks.Select(t => t.Number));
         Assert.Equal(["Starts first", "After task 1", "After task 2", "After task 2", "After tasks 3 and 4"], pane.Tasks.Select(t => t.After));
         Assert.Equal(ConversationText.NoLimit, pane.Limit);
-        Assert.Equal("pdf-layout", pane.KnowHow);
+        Assert.Equal("pdf-layout (for the builder, new)", pane.KnowHow);
         Assert.False(pane.HasErrors);
     }
 

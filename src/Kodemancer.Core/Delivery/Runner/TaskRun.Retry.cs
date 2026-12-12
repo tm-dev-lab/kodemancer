@@ -25,7 +25,7 @@ internal sealed partial class TaskRun
     /// </summary>
     private bool CanRetryAlone =>
         _o.AutoRetry && !Task.AutoRetried
-        && string.Equals(Task.ApprovalHash, input.FileHash, StringComparison.OrdinalIgnoreCase)
+        && ApprovalDrift() is null
         && Task is { Status: DTS.Blocked, Block.Class: BlockClass.Quality }
         && (!Autonomous || (_o.Rewriter is not null && ActiveRewrite is null));
 
@@ -153,8 +153,5 @@ internal sealed partial class TaskRun
 
     /// <summary>DLV-005: a task file edited after approval (or never approved) parks the task as an external edit, as RunAsync does.</summary>
     private Func<DTS, TaskState, RunReport>? EditedAfterApproval() =>
-        string.Equals(Task.ApprovalHash, input.FileHash, StringComparison.OrdinalIgnoreCase)
-            ? null
-            : (resume, from) => Park(NeedsYouKind.ExternalEdit, DeliveryCodes.ExternalEdit, from.ApprovalHash is null
-                ? "the task file has no approval hash; approve the plan" : "the task file changed after approval; approve it again", resume, from);
+        ApprovalDrift() is { } drift ? (resume, from) => Park(NeedsYouKind.ExternalEdit, DeliveryCodes.ExternalEdit, drift, resume, from) : null;
 }

@@ -1,5 +1,6 @@
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Plan;
+using Kodemancer.Core.Delivery.Skills;
 using Kodemancer.Hosting.Delivery;
 
 namespace Kodemancer.Presentation.Shell;
@@ -75,9 +76,12 @@ public static class ConversationDisplay
         if (snapshot.Plan is not { } plan)
             return null;
         var numbers = plan.Tasks.Select((t, i) => (t.Id, i + 1)).ToDictionary(p => p.Id, p => p.Item2, StringComparer.Ordinal);
-        var tasks = plan.Tasks.Select((t, i) => Row(t, i + 1, numbers)).ToList();
+        var tasks = plan.Tasks.Select((t, i) => Row(t, i + 1, numbers, plan.Skills)).ToList();
         var goals = plan.Spec.GlobalCriteria.Select((g, i) => new GoalRow((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), g.Text)).ToList();
-        var skills = plan.Tasks.SelectMany(t => t.Skills).Distinct(StringComparer.Ordinal).ToList();
+        // M3-22k: each piece of know-how with its role and whether the plan adds, improves or reuses it.
+        var skills = plan.Skills.Count > 0
+            ? plan.Skills.Select(s => ConversationText.Skill(s.Name, s.Role, s.Change, s.EditedOutsidePlan)).ToList()
+            : plan.Tasks.SelectMany(t => t.Skills).Distinct(StringComparer.Ordinal).ToList();
         var errors = plan.Report.Errors.Select(e => Issue(e, plan, numbers, isError: true)).ToList();
         var warnings = Warnings(plan, numbers);
         var eyebrow = snapshot.Approved ? ConversationText.ApprovedPaneEyebrow
@@ -92,12 +96,13 @@ public static class ConversationDisplay
         };
     }
 
-    private static PlanTaskRow Row(TaskDocument task, int number, Dictionary<string, int> numbers)
+    private static PlanTaskRow Row(TaskDocument task, int number, Dictionary<string, int> numbers, IReadOnlyList<PlannedSkill> skills)
     {
+        string KnowHow(string name) => skills.FirstOrDefault(s => s.Name == name) is { } s ? ConversationText.Skill(name, s.Role, s.Change, s.EditedOutsidePlan) : name;
         var after = task.DependsOn.Select(d => numbers.TryGetValue(d, out var n) ? n : 0).Where(n => n > 0).Order().ToList();
         return new PlanTaskRow(task.Id, number.ToString(System.Globalization.CultureInfo.InvariantCulture), task.Title,
             after.Count == 0 ? ConversationText.StartsFirst : ConversationText.After(after),
-            ConversationText.Difficulty(task.Tier), string.Join("\n", task.Proof), string.Join("\n", task.Scope), string.Join(", ", task.Skills))
+            ConversationText.Difficulty(task.Tier), string.Join("\n", task.Proof), string.Join("\n", task.Scope), string.Join(", ", task.Skills.Select(KnowHow)))
         {
             Proof = BoardText.Proof(task.ProofName, task.Proof.Count > 0 ? task.Proof[0] : null), // M3-22d: the setup has its own row
         };

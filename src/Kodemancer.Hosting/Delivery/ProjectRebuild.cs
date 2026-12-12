@@ -1,5 +1,6 @@
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Runner;
+using Kodemancer.Core.Delivery.Skills;
 using Kodemancer.Core.Git;
 using Kodemancer.Core.Git.Worktrees;
 using Kodemancer.Core.Models;
@@ -183,10 +184,27 @@ public static partial class ProjectRebuild
             BaseSha = baseSha,
             Approval = new SpecApproval(now, "rebuilt from Git", ApprovedHash(main, planCommit, specDir + "spec.md", folder.SpecBytes) ?? AtomicFile.Hash([])),
             Tasks = tasks,
+            SkillHashes = SkillHashes(main, paths, spec, folder, planCommit),
         };
         // M3-36: a damaged file is replaced in one atomic write from the hash it was judged by (never deleted first).
         var saved = new StateStore(paths).Save(state, replacing);
         return saved.IsSuccess ? new RebuiltFeature(spec, folder.Spec.Title, done, tasks.Count) { Delivered = delivered } : saved.Error;
+    }
+
+    /// <summary>
+    /// M3-22k: the skills the plan commit approved (its <c>skills/&lt;name&gt;/SKILL.md</c>), hashed like the task files; null for a
+    /// plan commit without skills (approved before M3-22k: its skills keep working unchecked).
+    /// </summary>
+    private static Dictionary<string, string>? SkillHashes(GitRepository main, DeliveryPaths paths, string spec, SpecFolder folder, string planCommit)
+    {
+        var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var name in folder.Tasks.Tasks.SelectMany(t => t.Skills).Distinct(StringComparer.Ordinal).Where(DeliveryIds.IsValid))
+        {
+            var onDisk = ProjectSkills.ReadFile(paths, paths.SpecSkillFile(spec, name)).TryGetValue(out var bytes) ? bytes ?? [] : [];
+            if (ApprovedHash(main, planCommit, SkillPlan.CommitPath(spec, name), onDisk) is { } hash)
+                hashes[name] = hash;
+        }
+        return hashes.Count > 0 ? hashes : null;
     }
 
     /// <summary>

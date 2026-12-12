@@ -159,6 +159,7 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
             : new FixTaskFields(title.ReplaceLineEndings(" "), objective, criteria, scope, proof, tier.Value, covers) {
                 Setup = setup,
                 SetupInputs = inputs,
+                Skills = inherited.Skills,
                 // M3-22d: display only; a missing or unusable name falls back to the first proof line
                 ProofName = TaskDocument.PlainProofName(item.TryGetProperty("proof_name", out var pn) && pn.ValueKind == JsonValueKind.String ? pn.GetString()?.Trim() : null),
             };
@@ -203,5 +204,8 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
 /// <summary>M3-22a (review F-01): setup commands and their inputs a fix task inherits from its feature.</summary>
 public sealed record FixSetup(IReadOnlyList<string> Setup, IReadOnlyList<string> Inputs)
 {
+    /// <summary>M3-22k: the feature's skills (each session gets its role's); a fix task always lists them.</summary>
+    public IReadOnlyList<string> Skills { get; init; } = [];
+
     public static FixSetup None { get; } = new([], []);
 }

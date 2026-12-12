@@ -487,7 +487,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   - [ ] **M3-22h** Delivery ending (gap5 BoardFinalCheck, DeliveredBanner, DeliveredTransition, DeliveredToasts): the final-check panel on the Board, every Delivered card full, the Final report opening by itself on the Board when idle, the banner elsewhere, one Windows notification when not in front. Tier complex.
   - [ ] **M3-22i** Try it (gap5 FinalReportTryIt a/b/c, PlanTryIt, PlanTryItNothing): the planner's "How to try it" in the spec, approved with the plan; the final check confirms it against the delivered files and README, correcting or dropping what it cannot find; the report's "Try it" with copyable commands. Tier complex.
   - [ ] **M3-22j** Who is working (gap5 BoardWhoIsWorking, Flyout, Light, Narrow): role, model, effort and current step on live cards, the flyout with skills, try, spend, last steps and the log; effort and skills in the session start events (builder and reviewer); plain step words from tool calls ("Working on the code" otherwise). Tier complex.
-  - [ ] **M3-22k** Skills per role, kept in the project: the planner proposes builder and reviewer skills for the project's needs, approved with the plan; each role's session gets its own; approved skills live in `.kodemancer/skills/` and later planners see, reuse or propose improvements. Tier complex.
+  - [x] **M3-22k** Skills per role, kept in the project: the planner proposes builder and reviewer skills for the project's needs, approved with the plan; each role's session gets its own; approved skills live in `.kodemancer/skills/` and later planners see, reuse or propose improvements. Tier complex.
   - [x] **M3-22l** From the second run: in Autonomous the builder's brief says writes outside the scope go ahead and the reviewer judges them (no question for it); the question panel shows the question as plain text, without a "question:" prefix or a repeated bare line. Tier normal.
 
 - [x] **M3-23** Project intake for existing codebases (owner, 2026-12-10): on the first open of a
@@ -2334,6 +2334,27 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   the task's logged proof runner, so their failures show only as the `blocked`/`run_end` lines; the final check's setup
   runs (`FinalVerification`) belong to no task and are not logged either (their failure is the final check's code); a Windows reader holding
   the file (the retry) needs a `ci/M3-22b` run. No CLI command reads these logs today.
+- 2026-12-12: M3-22k on `worktree-agent-a96f732528d52917c` (review pending; the App's XAML is unchanged, only the know-how
+  strings it binds changed, so a Windows CI run is still wanted for the plan pane). A skill's `SKILL.md` has front matter the
+  app writes (`name`, `role: builder|reviewer`, `description`) and a body the planner writes (`write_plan` skills now take
+  `name`, `role`, `description`, `content`; RPL-055: at most 2 KiB, the size the sessions get uncut, no header in the body). The planner writes proposals only
+  in its spec folder; a proposal under the name of a project skill carries `replaces` (the hash of the project file it read).
+  Approval (`SkillPlan.Resolve` + `Apply` in `ApprovalService.Commit`, Guided and Autonomous alike) binds every skill the tasks
+  use: the approved bytes are committed with the spec and tasks, hashed in the state (`SpecState.SkillHashes`), copied into
+  the spec folder (a reused project skill too) and, for a new or improved one, written to `.kodemancer/skills/<name>/SKILL.md`
+  (not ignored, never committed by the app, like `project.md`), with the ledger `state/project.skills.json` of approved hashes.
+  The runner reads the spec's copies (`SpecFolder.RunTasks`, links refused) with role and hash; a skill not matching the
+  approval (changed, removed, never approved) parks the task as `external_edit` like an edited task file, and re-approval
+  accepts it. The builder's brief gets only builder skills, the reviewer's facts only reviewer skills (labelled guidance, never
+  criteria, RPL-055 and RPL-043), the final check the feature's reviewer skills (at most 4), a fix task (final-fix or planned
+  fix) the feature's skills. The planner's snapshot lists the project's skills (name, role, one-line description, a mark when
+  changed outside a plan; at most 20 lines and 2 KiB). Plan checks: `skill_missing`, `skill_changed_on_disk`,
+  `skill_name_clash`, `skill_path_refused` (errors) and `skill_edited_outside_plan` (warning). The plan pane says each piece of
+  know-how with its role and whether it is new or improved ("pdf-layout (for the builder, new)"). Tests: `SkillPlanTests`
+  (two simulated planner runs: builder and reviewer skills proposed and promoted, a second plan sees them and improves one;
+  edited project skill refused; id, case and link validation; bounded snapshot), `SkillRoleRunTests` (each session gets only
+  its role's skills, the final check the reviewer's, a tampered skill parks before any session, a legacy spec still works),
+  `SkillApprovalTests` (commit, hashes, promotion, tamper detected and re-approved, refusals), `WritePlanToolTests`.
 - 2026-12-12: M3-22l on `worktree-agent-a7e8e1961ee866e67` (review pending; the XAML line needs a `ci/M3-22l` run). (1) In
   Autonomous the brief's Scope section reads "Scope (where this task's changes belong)" and adds `ExecutorBrief.OutsideScopeAutonomous`:
   a file outside the scope that the task needs may be written, kept minimal, with which files and why in warnings; the reviewer
@@ -2352,6 +2373,12 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   records through the real reader: the question once, no code word; the scope reason; `WaitDetail` per kind).
 
 ## Decision Log
+- 2026-12-12: M3-22k done. Skills per role, kept in the project: builder and reviewer skills proposed with the plan, each
+  session gets its role's, approved skills live in `.kodemancer/skills/` and later planners reuse or improve them with
+  approval. Review F-01 (an improvement could replace a person's hand-edited project skill in Autonomous) fixed with the
+  `skill_edited_outside_plan` wait; F-02 (TaskRun.cs size) fixed. Windows CI `ci/M3-22kb` green. The forks (a) to (k)
+  stay TO CONFIRM WITH THE OWNER. Follow-up: the `skill_edited_outside_plan` sentence should also cover the improvement
+  case ("approving approves or replaces that text").
 - 2026-12-12: M3-22l done. In Autonomous the builder's brief says a needed file outside the scope may be written (kept minimal, reported, judged by the reviewer; protected paths and the app's folder still refused) and never to ask for scope; Guided is unchanged. The careful answer's no-option notes add that outside-scope writes go ahead. The question panel shows the question once, without the stored code prefix; details no longer repeat it. Windows CI ci/M3-22l green.
 - 2026-12-12: fix after M3-22d (owner's second run): the plan's "Prepare the project" row puts the caption under the command, so a long setup command never squeezes it into a one-character column that pushed the task list out of view. Windows CI ci/M3-22d-fixb green.
 - 2026-12-12 (executor, M3-22l): the app already answers an Autonomous question alone (M3-24 (4), `CarefulAnswer`), so a builder
@@ -3318,6 +3345,28 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   folder grows by one file per task per run). Denial reason codes are coarse on purpose (`policy_denied`,
   `approval_denied`, `dangerous_command`); the gate's own reasons stay free text with their rulebook ids, kept beside the
   code. Finer per-rule codes would need every gate reason coded (a larger change, not done here).
+- 2026-12-12 (executor, M3-22k forks, TO CONFIRM WITH THE OWNER): (a) a spec binds the skill bytes approved for it: its
+  sessions read the spec's own copy (`specs/<spec>/skills/`, committed with the plan), so a later plan improving the project
+  skill never changes a feature already approved; the project folder is the shared library the next planner reads. (b) A role
+  per skill in the front matter (the task's single `skills:` list is routed by role), so a skill file says whose it is on its
+  own. (c) A plan that improves a project skill edited after the plan was written is refused (`skill_changed_on_disk`, plan
+  again); a reused project skill written or changed outside a plan is a warning, and approving the plan approves its current
+  text (recorded in `state/project.skills.json`, local: a clone without it shows every project skill as not approved here).
+  (d) A re-approval binds the spec's copies as they are and never touches the project folder (an edited spec copy is not
+  promoted). (e) Specs approved before M3-22k have no skill hashes: their spec-local skills keep working unchecked, as builder
+  skills; a state rebuilt from Git takes the hashes from the plan commit's skill files, none for an older plan commit. (f) The
+  final check gets the feature's reviewer skills (distinct, at most 4 in the facts); fix tasks (final-fix and planned fixes)
+  get all the feature's skills, each session its role's. (g) The plan pane does not show a changed SKILL.md's text: it says
+  "improved" beside the name; showing the text would need a design (no new screen in this task). (h) Autonomous does not
+  approve alone a plan that reuses a skill changed outside a plan (`skill_edited_outside_plan` is a wait reason, like a proof
+  not allowed), nor one that improves a project skill written or changed outside a plan (review F-01: the same warning, so the
+  person's text is never replaced without them; the pane says "improved, changed outside a plan"); a plan that adds a skill,
+  or improves one still as approved, self-approves as before. A reused project skill over 2 KiB is a `skill_too_large`
+  warning (its sessions get it cut). (i) The final check leaves out a reviewer skill
+  that is not the approved text and says so in a warning (the feature is not parked there). (j) A re-approval of a plan
+  written before M3-22k that names a skill with no file leaves it out, as before, instead of refusing. (k) Not ported from
+  RPL-055: the preserved user-notes section, and a recorded reason for an overwrite (the approval of the plan that shows
+  "improved" stands for it); RPL-056 lessons are not part of this task.
 
 ## Surprises
 
