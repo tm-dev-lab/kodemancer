@@ -184,6 +184,13 @@ public static class CarefulAnswer
     public const string NotTakenPrefix = "not taken: ";
 
     /// <summary>
+    /// M3-22l: said with every answer that picks no option, since a question there is often about writing a file outside the scope:
+    /// in Autonomous that write goes ahead and the reviewer judges it (<see cref="ScopeWriteGate"/>), so no one needs to grant it.
+    /// </summary>
+    public const string OutsideScopeGoesAhead = "If the task needs a file outside its scope, write it, keep it to what the task needs and say why "
+        + "in warnings: the reviewer judges every file outside the scope.";
+
+    /// <summary>
     /// M3-22a: word stems (compared without case or accents) of an option that asks to change permissions, the command policy or the
     /// run's mode. The agent's question may be in the person's language, so the stems cover the words of the languages the owner's
     /// runs used; the executor's prompt also tells the agent never to offer such an option. An option that matches none is in reach.
@@ -226,7 +233,8 @@ public static class CarefulAnswer
                     [open.Text, .. open.Options.Select(o => NotTakenPrefix + o)]),
                 $"{NoOneAnswers} Your question \"{open.Text}\" "
                 + (unreachable ? "only had options no one can carry out during this run (permissions, the command policy and the mode do not change): " : "had no options: ")
-                + "take the path that changes the least while still meeting the criteria, and say what you chose in warnings.");
+                + "take the path that changes the least while still meeting the criteria, and say what you chose in warnings. "
+                + OutsideScopeGoesAhead);
         }
         var scope = asked.NeedsScope!;
         return (AloneDecision.Of(DecisionKind.ScopeRequested, AutonomyCodes.ReviewerJudgesScope, at, [scope.Reason, .. scope.Paths]),

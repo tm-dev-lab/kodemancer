@@ -23,7 +23,7 @@ public sealed class SubmitResultTool : ITool
     public ToolDefinition Definition { get; } = new(
         ToolName,
         "Submit your result when the work is done, then reply with one short line and no tool calls. Calling it again replaces "
-        + "the previous result. Use needs_scope when the task needs paths outside its scope, and question when only the human "
+        + "the previous result. Use needs_scope when the task needs paths outside its scope that the brief does not allow, and question when only the human "
         + "can decide; both stop the task until the human answers.",
         ToolArgs.Schema("""
         {"type":"object","additionalProperties":false,"required":["criteria","finding_responses","warnings","summary"],"properties":{

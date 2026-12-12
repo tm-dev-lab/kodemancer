@@ -36,6 +36,17 @@ public static class ExecutorBrief
     public const int FailureTailBytes = 8 * 1024;
     public const int ProgressBytes = 4 * 1024;
 
+    /// <summary>
+    /// M3-22l: in Autonomous a write outside the scope goes ahead and the reviewer judges it (<see cref="ScopeWriteGate"/>, M3-24 (2)),
+    /// so the agent is told plainly, and never to ask for scope or write access: no one answers during the run (owner's second run).
+    /// Protected paths still need an approval, which Autonomous denies; the app's folder is always refused (DLV-024).
+    /// </summary>
+    public const string OutsideScopeAutonomous =
+        "This run is autonomous: a file outside the scope that the task needs may be written. Keep such changes to what the task needs "
+        + "and say in warnings which files and why; the reviewer judges every file outside the scope, and they are integrated only if it approves. "
+        + "Never ask for scope or write access (no needs_scope, no question about it): no one answers during this run. "
+        + "Protected paths still need an approval, which this run denies, and the app's own folder is always refused.\n";
+
     /// <param name="redact">DLV-048 redactor (default <see cref="SecretRedactor.Redact"/>), applied fail-closed to every stored
     /// free text before it is cut (M2-07 review F-01, as M2-09's facts builder).</param>
     public static string Build(BriefInput input, Func<string, string>? redact = null)
@@ -49,10 +60,12 @@ public static class ExecutorBrief
         {
             sb.Append(i + 1).Append(". ").Append(R(t.Criteria[i])).Append('\n');
         }
-        sb.Append("\n## Scope (you may write only here)\n");
+        sb.Append(input.Autonomous ? "\n## Scope (where this task's changes belong)\n" : "\n## Scope (you may write only here)\n");
         Lines(sb, t.Scope.Count > 0 ? t.Scope.Select(s => $"`{R(s)}`")
             : input.Granted.Count > 0 ? ["(none beyond the files the human allowed, below)"]
-            : ["(none: ask with needs_scope before writing)"]);
+            : [input.Autonomous ? "(none listed)" : "(none: ask with needs_scope before writing)"]);
+        if (input.Autonomous)
+            sb.Append(OutsideScopeAutonomous);
         if (input.Granted.Count > 0)
         {
             sb.Append("\n## Files the human allowed for this task (outside the scope; these exact paths only)\n");

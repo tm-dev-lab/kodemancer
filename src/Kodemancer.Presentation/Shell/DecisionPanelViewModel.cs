@@ -364,27 +364,6 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
         _ => new(option.Id, NeedsYouText.GoOn, false),
     };
 
-    private static List<string> DetailLines(WaitItem item, WaitFacts? facts, StuckDisplay? stuck)
-    {
-        var lines = new List<string>();
-        if (facts is not null)
-        {
-            lines.Add(NeedsYouText.TaskLine(facts.TaskTitle));
-            lines.AddRange(facts.Tries.Select(t => NeedsYouText.TryLine(t.Number, TierWord(t.Tier), t.ModelName ?? t.Model, t.Effort)));
-            if (stuck?.Rewrite is { } rewrite)
-                lines.Add(rewrite);
-            lines.AddRange(facts.OpenFindings.Select(f => ShellText.Join([f.Id, f.Severity.ToString().ToUpperInvariant(), f.Location])));
-            // M3-22d: with the failure line on the main path, the block's own detail leaves the view (the log keeps it).
-            if (facts.Detail is { Length: > 0 } detail && stuck?.HasFailure != true)
-                lines.Add(detail);
-            // M3-34: a requested file the engine cannot allow, with its code (the body says it in plain words).
-            lines.AddRange(facts.ScopeOffer?.Refused.Select(r => ShellText.Join([r.Path, r.Code])) ?? []);
-        }
-        if (item.Item is { } waiting)
-            lines.Add(stuck is null ? waiting.Code : NeedsYouText.CodeLine(waiting.Code));
-        return lines;
-    }
-
     /// <summary>The tier as Settings names it ("Fast", "Standard", "Deep").</summary>
     public static string TierWord(TaskTier tier) => tier switch
     {

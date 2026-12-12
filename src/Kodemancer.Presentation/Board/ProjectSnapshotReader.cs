@@ -292,6 +292,19 @@ public static class ProjectSnapshotReader
         return detail is not null && detail.StartsWith(prefix, StringComparison.Ordinal) ? detail[prefix.Length..] : null;
     }
 
+    /// <summary>
+    /// M3-22l: the runner stores a wait as "&lt;code&gt;: &lt;detail&gt;" (<c>TaskRun.Park</c>); a question's and a scope request's code is their
+    /// kind's, so the panels get the agent's own words ("question: Task T04 needs …" showed the code). Other kinds keep the stored
+    /// text: their code adds meaning (a budget's binding cap) or is read from it (<see cref="FailedCheck"/>).
+    /// </summary>
+    public static string? WaitDetail(NeedsYouRecord? record)
+    {
+        if (record is not { Kind: NeedsYouKind.Question or NeedsYouKind.NeedsScope })
+            return record?.Detail;
+        var prefix = JsonNamingPolicy.SnakeCaseLower.ConvertName(record.Kind.ToString()) + ": ";
+        return record.Detail.StartsWith(prefix, StringComparison.Ordinal) ? record.Detail[prefix.Length..] : record.Detail;
+    }
+
     /// <summary>The index of the first record of the trailing run of host-setup records (the current wait).</summary>
     private static int SetupStart(IReadOnlyList<NeedsYouRecord> records)
     {
@@ -310,7 +323,7 @@ public static class ProjectSnapshotReader
         var failed = setup is null ? null : FailedCheck(last!.Detail);
         // M3-11: a failed check adds a record; the wait began with the first record of this host-setup wait, not the last.
         var since = setup is null ? last?.At : task.NeedsYou.Skip(SetupStart(task.NeedsYou)).First().At;
-        return new WaitFacts(doc?.Title ?? task.TaskId, last?.Detail ?? task.Block?.Detail, since, doc?.Tier)
+        return new WaitFacts(doc?.Title ?? task.TaskId, WaitDetail(last) ?? task.Block?.Detail, since, doc?.Tier)
         {
             HostSetup = setup,
             CheckFailedAt = failed is null ? null : last!.At,

@@ -90,6 +90,31 @@ public sealed partial class ExecutorBriefTests
         Assert.Contains("(none: ask with needs_scope before writing)", brief, StringComparison.Ordinal);
     }
 
+    /// <summary>M3-22l (owner's second run): in Autonomous a write outside the scope goes ahead and the reviewer judges it; the brief says so.</summary>
+    [Fact]
+    public void Build_Autonomous_SaysOutsideWritesGoAheadAndNeverToAskForScope()
+    {
+        var brief = ExecutorBrief.Build(new BriefInput(Task(), [], []) { Autonomous = true });
+
+        Assert.Contains("## Scope (where this task's changes belong)\n- `src/**`\n" + ExecutorBrief.OutsideScopeAutonomous, brief, StringComparison.Ordinal);
+        Assert.Contains("a file outside the scope that the task needs may be written", brief, StringComparison.Ordinal);
+        Assert.Contains("the reviewer judges every file outside the scope", brief, StringComparison.Ordinal);
+        Assert.Contains("Never ask for scope or write access", brief, StringComparison.Ordinal);
+        Assert.DoesNotContain("you may write only here", brief, StringComparison.Ordinal);
+        Assert.DoesNotContain("ask with needs_scope", ExecutorBrief.Build(new BriefInput(Task(scope: []), [], []) { Autonomous = true }), StringComparison.Ordinal);
+    }
+
+    /// <summary>M3-22l: Guided keeps today's wording: write only in the scope, ask with needs_scope for more.</summary>
+    [Fact]
+    public void Build_Guided_KeepsWriteOnlyHereAndAskForScope()
+    {
+        var brief = ExecutorBrief.Build(new BriefInput(Task(), [], []));
+
+        Assert.Contains("## Scope (you may write only here)\n- `src/**`\n\n## Proof", brief, StringComparison.Ordinal);
+        Assert.DoesNotContain(ExecutorBrief.OutsideScopeAutonomous, brief, StringComparison.Ordinal);
+        Assert.DoesNotContain("Never ask for scope", brief, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex(@"## Skill: style \(guidance\)\n(a+)\n\[cut\]")]
     private static partial Regex SkillBody();
 }

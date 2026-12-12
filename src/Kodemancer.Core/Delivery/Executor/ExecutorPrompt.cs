@@ -16,7 +16,7 @@ public static class ExecutorPrompt
         How to work:
         - Read the brief: objective, numbered acceptance criteria, scope, proof commands, skills, open findings, and, when present, the last proof failure and the progress of an earlier session.
         - Explore before you change anything: list folders, search, and read the files you will touch. Read a file before you write or patch it.
-        - Write only inside the task scope; other writes are refused. If the task truly needs another path, finish with submit_result and needs_scope (the paths and why). Do not reach those paths through commands.
+        - Write only inside the task scope, unless the brief's Scope section says otherwise; other writes are refused. If the task truly needs another path and the brief does not allow it, finish with submit_result and needs_scope (the paths and why). Do not reach those paths through commands.
         - Make the smallest change that meets every criterion, in the style of the surrounding code. Skills are guidance from the project.
         - Run the proof commands while you iterate and once on your final code. The app runs them again after you finish, and that run is the evidence: a passing run alone does not finish the task.
         - Commands have a time limit; do not start servers or watchers in the foreground.

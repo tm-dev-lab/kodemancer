@@ -488,7 +488,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   - [ ] **M3-22i** Try it (gap5 FinalReportTryIt a/b/c, PlanTryIt, PlanTryItNothing): the planner's "How to try it" in the spec, approved with the plan; the final check confirms it against the delivered files and README, correcting or dropping what it cannot find; the report's "Try it" with copyable commands. Tier complex.
   - [ ] **M3-22j** Who is working (gap5 BoardWhoIsWorking, Flyout, Light, Narrow): role, model, effort and current step on live cards, the flyout with skills, try, spend, last steps and the log; effort and skills in the session start events (builder and reviewer); plain step words from tool calls ("Working on the code" otherwise). Tier complex.
   - [ ] **M3-22k** Skills per role, kept in the project: the planner proposes builder and reviewer skills for the project's needs, approved with the plan; each role's session gets its own; approved skills live in `.kodemancer/skills/` and later planners see, reuse or propose improvements. Tier complex.
-  - [ ] **M3-22l** From the second run: in Autonomous the builder's brief says writes outside the scope go ahead and the reviewer judges them (no question for it); the question panel shows the question as plain text, without a "question:" prefix or a repeated bare line. Tier normal.
+  - [x] **M3-22l** From the second run: in Autonomous the builder's brief says writes outside the scope go ahead and the reviewer judges them (no question for it); the question panel shows the question as plain text, without a "question:" prefix or a repeated bare line. Tier normal.
 
 - [x] **M3-23** Project intake for existing codebases (owner, 2026-12-10): on the first open of a
   repository with code and no `.kodemancer`, the app offers "Analyze project" with a cost estimate
@@ -2334,9 +2334,34 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   the task's logged proof runner, so their failures show only as the `blocked`/`run_end` lines; the final check's setup
   runs (`FinalVerification`) belong to no task and are not logged either (their failure is the final check's code); a Windows reader holding
   the file (the retry) needs a `ci/M3-22b` run. No CLI command reads these logs today.
+- 2026-12-12: M3-22l on `worktree-agent-a7e8e1961ee866e67` (review pending; the XAML line needs a `ci/M3-22l` run). (1) In
+  Autonomous the brief's Scope section reads "Scope (where this task's changes belong)" and adds `ExecutorBrief.OutsideScopeAutonomous`:
+  a file outside the scope that the task needs may be written, kept minimal, with which files and why in warnings; the reviewer
+  judges every such file and they integrate only if it approves; never ask for scope or write access; protected paths still need
+  an approval (denied in this run) and the app's folder is always refused. An empty scope says "(none listed)". Guided is
+  byte-identical. The static prompt and the `submit_result` description now say to use needs_scope only when the brief does not
+  allow the path. `CarefulAnswer`'s two answers that pick no option (no options, options out of reach) end with
+  `OutsideScopeGoesAhead`. (2) The "question:" prefix is the runner's storage format (`TaskRun.Park` writes "<code>: <detail>",
+  read back by `StillWaiting`); `ProjectSnapshotReader.Facts` passed it through, while the fixtures stored the bare text, so no test
+  saw it. `ProjectSnapshotReader.WaitDetail` strips the kind's own code for questions and scope requests only (budget and host
+  setup keep theirs). The same prefix made a real scope request's reason read "paths: why"; fixed by the same line. Show details
+  for a question no longer repeats it nor adds the bare "question" (`DecisionPanelViewModel.Details.cs`, moved out so the view
+  model shrank to 381 lines). The XAML quote loses `FontStyle="Italic"` (gap1/Escalations C draws it muted, not italic).
+  Tests: `ExecutorBriefTests` (Autonomous vs Guided wording), `OwnerScopeQuestionRunTests` (the owner's question: answered by the
+  app in Autonomous with and without options, parked as "question: ..." in Guided), `QuestionPanelTextTests` (runner-format
+  records through the real reader: the question once, no code word; the scope reason; `WaitDetail` per kind).
 
 ## Decision Log
+- 2026-12-12: M3-22l done. In Autonomous the builder's brief says a needed file outside the scope may be written (kept minimal, reported, judged by the reviewer; protected paths and the app's folder still refused) and never to ask for scope; Guided is unchanged. The careful answer's no-option notes add that outside-scope writes go ahead. The question panel shows the question once, without the stored code prefix; details no longer repeat it. Windows CI ci/M3-22l green.
 - 2026-12-12: fix after M3-22d (owner's second run): the plan's "Prepare the project" row puts the caption under the command, so a long setup command never squeezes it into a one-character column that pushed the task list out of view. Windows CI ci/M3-22d-fixb green.
+- 2026-12-12 (executor, M3-22l): the app already answers an Autonomous question alone (M3-24 (4), `CarefulAnswer`), so a builder
+  question can only park as "question: ..." when the run's mode was not Autonomous for that session. The likely path in the owner's
+  run: `AutonomyConsents.FollowConsent` is read at every run start, so turning Autonomous on during a Guided run applies from the
+  next run, and a task already parked on a question stays parked (the next run finds it NEEDS_YOU and waits). Not changed here; to
+  confirm with the owner. Decision: the brief change is the fix; no question classifier was added to the app (free-text matching of
+  "write access" would collide with `OutOfReach` on "permission", drop the agent's options and miss other languages). Instead the
+  two careful answers that pick no option always add that an outside write goes ahead and the reviewer judges it (no detection).
+  M3-22a's out-of-reach rules and `command_needed` are unchanged and still come first.
 - 2026-12-12 (owner, from the second run): the gap5 mockups (`docs/design/mockups/gap5/`) are approved as drawn: the Board's final-check panel ("All tasks delivered · Final check running") with every Delivered card full; the delivered banner and Windows notification; the Final report opens by itself on the Board only when the person is idle, else the banner; "Try it" in the report (run / use in code / nothing to run), proposed by the planner in the plan ("How to try it", approved with it) and confirmed by the final check, which corrects or drops a step it cannot find in the project; and "who is working" on live cards (role, model, effort, current step; a flyout with skills, try, spend, last steps and the log; a step with no words reads "Working on the code"). Skills (owner): each role gets its own skill for the project's needs (a builder skill and a reviewer skill, related but with the reviewer's profile), proposed by the planner per role and approved with the plan; approved skills stay in the project (`.kodemancer/skills/`) and later planners see, reuse or propose improvements, with approval.
 - 2026-12-12: M3-22g done. The planner weighs which open choices would materially change what gets built or be costly to reverse, from the repository's state and the request's goal; it asks only about those (one ask_questions call, limits unchanged), never what the repository or request settles, and nothing when none is open. No topic named.
 - 2026-12-12 (owner): the planner's questions are decided dynamically from the project's context and the request's goal, never from a fixed list of topics (no "always ask X"). It asks about the choices left open that would materially change what gets built or be costly to reverse, never what the repository or the request already settles; minor choices go under Assumptions. Reported on an empty repository where a short request got a plan with no questions. Applies to M3-22g.

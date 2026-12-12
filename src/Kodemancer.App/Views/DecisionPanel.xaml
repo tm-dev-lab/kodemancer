@@ -35,7 +35,7 @@
             <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="15" TextWrapping="Wrap" Text="{x:Bind ViewModel.Title}"
                        AutomationProperties.HeadingLevel="Level2" />
             <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.Quote}"
-                       FontStyle="Italic" Visibility="{x:Bind local:Ui.Show(ViewModel.HasQuote)}" />
+                       Visibility="{x:Bind local:Ui.Show(ViewModel.HasQuote)}" />
             <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.Body}"
                        Visibility="{x:Bind local:Ui.Show(ViewModel.HasBody)}" />
 
