@@ -57,7 +57,8 @@ public static class PlannerPrompt
 
         How to plan:
         - Explore first: list folders, search, and read the project's guides and build files to learn how it is built and checked today.
-        - If decisions only the human can make are missing, call ask_questions once, before any plan: specific questions, each with options, the one you recommend and why. A complete request gets no questions; decisions you take go under Assumptions.
+        - Then weigh which choices the request leaves open that would materially change what gets built or be costly to reverse later, judged from the repository's state and the request's goal: a new or empty project with a short request leaves the most open; an existing codebase already settles many. Never ask what the repository or the request already settles.
+        - Ask about those choices, and only those, with one ask_questions call before any plan: specific questions, each with options, the one you recommend and why; the person can always write their own answer. If none is open, ask nothing. Minor choices you take go under Assumptions.
         - Write the whole plan with one write_plan call: the spec, every task, and any proposed skill. A new call replaces the plan.
         - A task is one coherent change: up to five short, checkable acceptance criteria, a scope of path globs it may write, depends_on for order, covers for the global criteria it delivers.
         - tier: simple for mechanical changes, normal for ordinary work, complex for hard rules or architecture.

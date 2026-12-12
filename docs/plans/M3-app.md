@@ -483,6 +483,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   - [x] **M3-22e** Package layout: the app is the obvious thing to open in the zip (the CLI sits in its own
     folder). Tier mechanical.
   - [ ] **M3-22f** Narrow windows (owner, 2026-12-11): lower the window minimum below 1024 px, hide the title bar chip below 600 px, check every screen's layout at narrow widths and add a narrow UI scene. No mockup: responsive only (owner, 2026-12-12). Tier complex.
+  - [x] **M3-22g** Planner questions follow the project's context and goal (owner, 2026-12-12): no fixed topics; ask what is open, material or costly to reverse, never what the repository settles. Tier normal.
 
 - [x] **M3-23** Project intake for existing codebases (owner, 2026-12-10): on the first open of a
   repository with code and no `.kodemancer`, the app offers "Analyze project" with a cost estimate
@@ -2330,6 +2331,8 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   the file (the retry) needs a `ci/M3-22b` run. No CLI command reads these logs today.
 
 ## Decision Log
+- 2026-12-12: M3-22g done. The planner weighs which open choices would materially change what gets built or be costly to reverse, from the repository's state and the request's goal; it asks only about those (one ask_questions call, limits unchanged), never what the repository or request settles, and nothing when none is open. No topic named.
+- 2026-12-12 (owner): the planner's questions are decided dynamically from the project's context and the request's goal, never from a fixed list of topics (no "always ask X"). It asks about the choices left open that would materially change what gets built or be costly to reverse, never what the repository or the request already settles; minor choices go under Assumptions. Reported on an empty repository where a short request got a plan with no questions. Applies to M3-22g.
 - 2026-12-12 (owner): mockups only when a screen changes what it does or shows; a responsive-only change (layout at other widths) needs none. Applies to M3-22f.
 - 2026-12-12: M3-22d done. The gap4 mockups are built: Ready cards (number, wrapped title, order, "Proof: <name>" from the planner's `proof_name`), the "Decided alone" flyout, the stopped lane, the "Stopped · needs you" chip, the stuck panel (plain sentence, failure line, the AI's summary and question, the answer taken, Open the log / Copy details), tries with model name and effort, the overlay pane surface, "Prepare the project" in the plan, the copy fix, and "Other: write your own answer". Windows CI ci/M3-22d green. Narrow windows below 1024 px follow as M3-22f.
 - 2026-12-12: M3-22b done. One JSONL log per task per delivery run (`.kodemancer/logs/<spec>/<task>/`), shared by the runner and the sessions: tool calls with outcome and reason code, command and proof lines with exit code, duration and a bounded output tail, setup runs and skips, the question and who answered, denials, rewrites with environment facts, blocks and run end. Redacted before cutting and again at write (LTP-077, DLV-048); 8 MiB cap with a truncation marker; a stopped log or dropped lines are traced and stop the log after two in a row. Owner to confirm: sizes, no rotation, no cleanup. Windows CI ci/M3-22b and ci/M3-22bb green.

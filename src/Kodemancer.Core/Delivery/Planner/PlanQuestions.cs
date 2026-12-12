@@ -123,7 +123,8 @@ public sealed class AskQuestionsTool : ITool
 
     public ToolDefinition Definition { get; } = new(
         ToolName,
-        "Ask the human the decisions only they can make, once, before writing the plan. Then reply with one short line and no "
+        "Ask the human, once and before writing the plan, about the open choices that would materially change what gets built "
+        + "or be costly to reverse; never about what the repository or the request already settles. Then reply with one short line and no "
         + "tool calls; planning continues with the answers.",
         ToolArgs.Schema("""
         {"type":"object","additionalProperties":false,"required":["questions"],"properties":{
