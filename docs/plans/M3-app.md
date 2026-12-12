@@ -2430,6 +2430,10 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     compared with the mockups yet (Windows only).
 
 ## Decision Log
+- 2026-12-12 (orchestrator, owner's second run, finding 33, TO CONFIRM WITH THE OWNER): turning Autonomous on during a
+  Guided run applies only from the next run today, so a question already parked stays waiting. Proposal, not built: switching
+  to Autonomous mid-run applies at the run's next safe point, the Board shows "Autonomous from the next step", and a question
+  parked by that run then gets the careful answer. Switching to Guided already stops at the next safe point (M3-24 F-03).
 - 2026-12-12: M3-22i done. Try it: `write_plan` takes a required `try_it` (run, library or none), written into spec.md as
   "How to try it" and approved with the plan; the final check keeps a command only if it ran and passed there or a project
   guide (root Markdown or the named `.md`/`.txt` source, never `.kodemancer/`) shows it as code, corrects a step only to the
