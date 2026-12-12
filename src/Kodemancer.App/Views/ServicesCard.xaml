@@ -96,12 +96,12 @@
                     <StackPanel Padding="14,12,14,12" Spacing="6">
                         <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind local:Ui.ProblemTitle(Problem), Mode=OneWay}" />
                         <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind local:Ui.ProblemBody(Problem), Mode=OneWay}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <local:WrapRow Spacing="8">
                             <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind local:Ui.ProblemActionText(Problem), Mode=OneWay}" Command="{x:Bind ProblemActionRunCommand}"
                                     Visibility="{x:Bind local:Ui.ProblemAction(Problem), Mode=OneWay}" AutomationProperties.Name="{x:Bind local:Ui.ProblemActionText(Problem), Mode=OneWay}" />
                             <Button Style="{StaticResource KmSubtleButtonStyle}" Content="{x:Bind local:Ui.DetailsWord(ShowProblemDetails), Mode=OneWay}"
                                     Command="{x:Bind ToggleProblemDetailsCommand}" AutomationProperties.Name="{x:Bind local:Ui.DetailsWord(ShowProblemDetails), Mode=OneWay}" />
-                        </StackPanel>
+                        </local:WrapRow>
                         <TextBlock Style="{StaticResource KmCodeTextStyle}" Text="{x:Bind local:Ui.ProblemCode(Problem), Mode=OneWay}"
                                    Visibility="{x:Bind local:Ui.Show(ShowProblemDetails), Mode=OneWay}" />
                     </StackPanel>
@@ -146,8 +146,10 @@
                 <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind settings:SettingsText.NoServiceBody}" />
             </StackPanel>
 
+            <!-- M3-22f: a short list, kept realized while a short window scrolls it far out of view, so Tab meets the same rows at
+                 any height (at 480 x 540 the default cache let the rows go, and the Tab walk looped back to "Add an AI service"). -->
             <ItemsRepeater x:Name="Rows" ItemsSource="{x:Bind ViewModel.Connections.Rows}" ItemTemplate="{StaticResource ServiceRowTemplate}"
-                           ElementPrepared="OnRowPrepared" ElementClearing="OnRowClearing" />
+                           VerticalCacheLength="40" ElementPrepared="OnRowPrepared" ElementClearing="OnRowClearing" />
 
             <ContentPresenter x:Name="AddHost" />
         </StackPanel>

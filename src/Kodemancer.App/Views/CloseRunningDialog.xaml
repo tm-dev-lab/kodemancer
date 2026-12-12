@@ -13,7 +13,7 @@
     xmlns:local="using:Kodemancer.App.Views"
     xmlns:shell="using:Kodemancer.Presentation.Shell">
 
-    <Border Width="580" MaxWidth="580" CornerRadius="8" BorderThickness="1"
+    <Border MaxWidth="580" CornerRadius="8" BorderThickness="1"
             Background="{ThemeResource KmSurfaceBrush}" BorderBrush="{ThemeResource KmBorderBrush}">
         <Grid>
             <Grid.RowDefinitions>
@@ -79,26 +79,26 @@
 
             <!-- After Close when safe, until the work stops (the frame's inset). -->
             <StackPanel x:Name="FinishingPanel" Padding="24,24,24,24" Spacing="14" Visibility="{x:Bind local:Ui.Show(ViewModel.IsFinishing), Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" Spacing="12">
+                <local:ShrinkRow Spacing="12">
                     <ProgressRing Width="20" Height="20" MinWidth="20" MinHeight="20" IsActive="{x:Bind ViewModel.IsFinishing, Mode=OneWay}"
                                   AutomationProperties.Name="{x:Bind shell:RunText.Finishing}" />
-                    <TextBlock x:Name="FinishingTitle" Style="{StaticResource KmSectionTitleStyle}" FontSize="17" Text="{x:Bind shell:RunText.Finishing}"
+                    <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" x:Name="FinishingTitle" Style="{StaticResource KmSectionTitleStyle}" FontSize="17" Text="{x:Bind shell:RunText.Finishing}"
                                AutomationProperties.HeadingLevel="Level2" AutomationProperties.LiveSetting="Polite" />
-                </StackPanel>
+                </local:ShrinkRow>
                 <ProgressBar IsIndeterminate="{x:Bind ViewModel.IsFinishing, Mode=OneWay}" AutomationProperties.Name="{x:Bind shell:RunText.Finishing}" />
                 <StackPanel Spacing="8">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
+                    <local:ShrinkRow Spacing="10">
                         <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" />
-                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Text="{x:Bind shell:RunText.StepNothingNew}" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock local:ShrinkRow.Shrinks="True" TextWrapping="Wrap" Style="{StaticResource KmTextStyle}" FontSize="13" Text="{x:Bind shell:RunText.StepNothingNew}" />
+                    </local:ShrinkRow>
+                    <local:ShrinkRow Spacing="10">
                         <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xEA3A;" Foreground="{ThemeResource KmBrandBrush}" />
-                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Text="{x:Bind shell:RunText.StepWaitAi}" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock local:ShrinkRow.Shrinks="True" TextWrapping="Wrap" Style="{StaticResource KmTextStyle}" FontSize="13" Text="{x:Bind shell:RunText.StepWaitAi}" />
+                    </local:ShrinkRow>
+                    <local:ShrinkRow Spacing="10">
                         <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xEA3A;" Foreground="{ThemeResource KmTextMutedBrush}" />
-                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" Text="{x:Bind shell:RunText.StepSave}" />
-                    </StackPanel>
+                        <TextBlock local:ShrinkRow.Shrinks="True" TextWrapping="Wrap" Style="{StaticResource KmMutedTextStyle}" FontSize="13" Text="{x:Bind shell:RunText.StepSave}" />
+                    </local:ShrinkRow>
                 </StackPanel>
                 <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind shell:RunText.ClosesByItself}" />
             </StackPanel>
@@ -107,12 +107,12 @@
             <Grid Grid.Row="2" Padding="24,18,24,18" Background="{ThemeResource KmBackgroundBrush}"
                   BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8"
                   Visibility="{x:Bind local:Ui.Hide(ViewModel.IsFinishing), Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <local:WrapRow HorizontalAlignment="Right" Spacing="8">
                     <Button x:Name="KeepButton" Style="{StaticResource KmButtonStyle}" MinWidth="130" Content="{x:Bind shell:RunText.KeepWorking}"
                             Command="{x:Bind ViewModel.KeepWorkingCommand}" />
                     <Button Style="{StaticResource KmPrimaryButtonStyle}" MinWidth="150" Content="{x:Bind shell:RunText.CloseWhenSafe}"
                             Command="{x:Bind ViewModel.CloseWhenSafeCommand}" />
-                </StackPanel>
+                </local:WrapRow>
             </Grid>
         </Grid>
     </Border>

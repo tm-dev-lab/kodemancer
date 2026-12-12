@@ -482,7 +482,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
     the "what Done when means" copy bug. Tier per part.
   - [x] **M3-22e** Package layout: the app is the obvious thing to open in the zip (the CLI sits in its own
     folder). Tier mechanical.
-  - [ ] **M3-22f** Narrow windows (owner, 2026-12-11): lower the window minimum below 1024 px, hide the title bar chip below 600 px, check every screen's layout at narrow widths and add a narrow UI scene. No mockup: responsive only (owner, 2026-12-12). Tier complex.
+  - [x] **M3-22f** Narrow windows (owner, 2026-12-11): lower the window minimum below 1024 px, hide the title bar chip below 600 px, check every screen's layout at narrow widths and add a narrow UI scene. No mockup: responsive only (owner, 2026-12-12). Tier complex.
   - [x] **M3-22g** Planner questions follow the project's context and goal (owner, 2026-12-12): no fixed topics; ask what is open, material or costly to reverse, never what the repository settles. Tier normal.
   - [ ] **M3-22h** Delivery ending (gap5 BoardFinalCheck, DeliveredBanner, DeliveredTransition, DeliveredToasts): the final-check panel on the Board, every Delivered card full, the Final report opening by itself on the Board when idle, the banner elsewhere, one Windows notification when not in front. Tier complex.
   - [ ] **M3-22i** Try it (gap5 FinalReportTryIt a/b/c, PlanTryIt, PlanTryItNothing): the planner's "How to try it" in the spec, approved with the plan; the final check confirms it against the delivered files and README, correcting or dropping what it cannot find; the report's "Try it" with copyable commands. Tier complex.
@@ -2373,6 +2373,10 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   records through the real reader: the question once, no code word; the scope reason; `WaitDetail` per kind).
 
 ## Decision Log
+- 2026-12-12: M3-22f done. Narrow windows down to 480 x 540, layout only, wide layout unchanged: `WrapRow`, `ShrinkRow`,
+  `PaneSplit` and `BarRow` (a one-row bar that stacks its parts when they don't fit, or when a filling note would get less than
+  its `FillMinWidth`). Review F1 (bars in Auto columns never wrapped) and F2 (a wrapping note squeezed to a sliver) fixed;
+  new narrow scenes for the approval, budget and stuck panels. Windows CI `ci/M3-22ff` green.
 - 2026-12-12: M3-22k done. Skills per role, kept in the project: builder and reviewer skills proposed with the plan, each
   session gets its role's, approved skills live in `.kodemancer/skills/` and later planners reuse or improve them with
   approval. Review F-01 (an improvement could replace a person's hand-edited project skill in Autonomous) fixed with the
@@ -2380,6 +2384,66 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   stay TO CONFIRM WITH THE OWNER. Follow-up: the `skill_edited_outside_plan` sentence should also cover the improvement
   case ("approving approves or replaces that text").
 - 2026-12-12: M3-22l done. In Autonomous the builder's brief says a needed file outside the scope may be written (kept minimal, reported, judged by the reviewer; protected paths and the app's folder still refused) and never to ask for scope; Guided is unchanged. The careful answer's no-option notes add that outside-scope writes go ahead. The question panel shows the question once, without the stored code prefix; details no longer repeat it. Windows CI ci/M3-22l green.
+- 2026-12-12: M3-22f on `worktree-agent-a16d6d2611903f146` (review pending; the App and the scenes need Windows CI, `ci/M3-22f`).
+  Layout only: no screen changes what it does or shows, and nothing changes at 1024 px and up. Window minimum 480 x 540
+  (`Views/Narrow.cs`: 480 is half of a 1920 screen at 200% scale and still fits the title bar's name, Pause and window buttons;
+  540 is a quarter of 1080 and holds the stacked Conversation page). New layout-only panels in the App: `WrapRow` (a row of
+  buttons wraps to a new line), `ShrinkRow` (a heading's text trims or wraps instead of clipping), `PaneSplit` (two panes side
+  by side, stacked when either goes under its minimum, star shares taking minimums as a Grid does; `IsStacked` drives the divider edge). Per screen: (1) Title bar: the
+  project and branch trim first (ShrinkRow); the "Stopped · needs you"/feature chip hides below 600 px (`ChipShownFrom`), Pause
+  stays. (2) Board: the lane's header columns and cards scroll sideways in one ScrollViewer below 888 px (7 columns of 120);
+  below 720 px the lane header stacks (title, mode, spend, progress, spend details); the progress row, the no-feature columns,
+  the new-project columns and the skeleton scroll or wrap the same way; queue and stopped rows trim the title (tooltip with the
+  full title). (3) Plan/conversation and Fix: the side pane stacks under the conversation below 960 px, height split in half,
+  divider on top; the Approve bar wraps. (4) Stuck/decision panel (Needs you): the list and the panel stack; Open the log / Copy
+  details and every action row wrap. (5) Settings, Models, Add a service, Profile, Intake: the two columns stack; the tier table
+  and the advanced service fields scroll sideways. (6) Dialogs: fixed widths became MaxWidth, the overlay host scrolls, the
+  consent footer drops under the buttons below 540 px, the New feature flyout fits the window. (7) Review, Final check,
+  Delivery (its three side cards share the side pane, as they shared the column), Report, Start/Recent projects: panes stack (Recent projects moves under the start card). (8) Sidebar overlay: as
+  M3-22d draws it (the page is the window minus the 48 px rail). Tests: `Scenes.Narrow.cs` (Board, stopped Board with the chip
+  at 600 and without at 480, stuck panel, plan, Settings, navigation overlay, Recent projects, consent dialog; at 600 and
+  480, each checking its main controls stay inside the window); `AppXamlTests.Bindings_NarrowFunctionsExist`. Presentation
+  tests 1163 green. Windows CI must confirm: the XAML compile and the x:Bind on `PaneSplit.IsStacked`, the scenes, the Tab walk,
+  arrow keys inside the lane's sideways scroll, and high contrast and text scale at narrow widths (the passes run at 1440 only).
+  CI run 1 (`ci/M3-22f`): XAML compiled, most scenes green; three narrow scenes failed. (a) Stuck panel and Recent projects:
+  "Open the log" and "Open project…" read empty bounds because the scenes' checks ran after the Tab walk, which leaves the page
+  scrolled; `Inside` now focuses each control through UI Automation (bringing it into view) and waits for real bounds. (b)
+  Settings at 480 x 540: the Tab walk looped from "For each task" back to "Add an AI service". Hypothesis, for the next run to
+  confirm: the services list is a virtualizing ItemsRepeater that a 540 px window scrolls far enough to recycle; it now keeps
+  its rows realized (`VerticalCacheLength`), and a 480 x 900 Settings scene tells layout from scroll. Each narrow scene's
+  state now carries its size, so the walk runs at both sizes (run 1 walked Board, stopped Board and Conversation only at 600).
+  CI run 2 (`ci/M3-22fb`): 179 UI tests green; every walk at 480 x 540 completes, Settings included (the realized services
+  rows confirmed). Four checks at 480 x 540 (Settings, Board, stopped Board, Recent projects) failed "never came into view":
+  the screenshots show every control inside the window's width (no sideways overflow; client 480 px), but the walk leaves the
+  page scrolled down and UI Automation focus does not scroll a WinUI page. `Inside` now scrolls the nearest vertically
+  scrollable ancestor (UIA Scroll pattern: to the top, then down a step at a time) until the control reports bounds; layout
+  unchanged and the 480 minimum stands.
+  Review F1 (high): a WrapRow or ShrinkRow in a Grid's Auto column is measured with infinite width, so it never wrapped, and
+  the trailing Show details ran out of the panel (approval, decision, budget, stuck note, identity footer, report header).
+  New layout panel `BarRow`: one row laid out exactly as the Grid (Auto children at their width, the `Fills` child in the
+  star column, the same gaps) while it fits; when it does not, each part on its own line at full width in the same order, so
+  the buttons wrap. The six Grids are BarRows; the stuck note keeps its icon and words together. The three status badges in
+  Auto columns (proof, review, service) are StackPanels again (a ShrinkRow there could never shrink); the proof's tries and
+  cost line is a ShrinkRow whose cost part gives way. Scenes: `NeedsYou_CommandNarrow` (480 x 540: Allow, Don't allow, More
+  choices, Show details inside the window); the stuck scene also checks Try again with a note, Change the task, Show details
+  and Copy details. A sweep finds no WrapRow or ShrinkRow left under an Auto column, a horizontal StackPanel or a sideways
+  scroll.
+  Review F2 (medium): a wrapping note could be squeezed to a sliver before the bar stacked. `BarRow.FillMinWidth`: with a
+  shown filling child, the bar stacks unless that child keeps this width. Budget's note after Not now 80 (whole words; about
+  100 px is left at a 1024 px window, so the wide layout stays), the stuck note's hint, the identity footer and the report
+  header 160; the trimming notes (approval, decision answer bar) 0. Scene `NeedsYou_BudgetNotNowNarrow` (480 x 540, the note
+  at least 80 px wide). No unit test of the rule: it lives in the App, which builds only on Windows.
+  CI run ci/M3-22fe: 183 of 185 UI tests green; the two new Needs you scenes looked for the expanded pane's "Needs you" card
+  button, which the rail at 480 px does not have. They now invoke the rail's Needs you item (scenes only).
+
+## Decision Log
+- 2026-12-12 (executor, M3-22f): window minimum 480 x 540 (not the gap4 sketch's 408: below 480 the title bar can no longer
+  show the name, Pause and the window buttons together). The chip hides below 600 px and Pause stays (the chip repeats what the
+  Board shows; Pause is an action). Re-layout at a width change is instant, with no transition, so reduced motion has nothing to
+  honour (a resize is not a motion moment). Lanes scroll sideways rather than drop columns (every column stays, in order, as in
+  the wide Board). Each two-pane screen stacks when a pane would go under its minimum (thresholds are App constants beside the
+  panes); the stacked conversation splits the height in half. Elements move, never duplicate, so Tab order and access keys stay.
+  Trimmed queue and stopped titles show the full title as a tooltip (open point for review: new on those rows).
 - 2026-12-12: fix after M3-22d (owner's second run): the plan's "Prepare the project" row puts the caption under the command, so a long setup command never squeezes it into a one-character column that pushed the task list out of view. Windows CI ci/M3-22d-fixb green.
 - 2026-12-12 (executor, M3-22l): the app already answers an Autonomous question alone (M3-24 (4), `CarefulAnswer`), so a builder
   question can only park as "question: ..." when the run's mode was not Autonomous for that session. The likely path in the owner's

@@ -83,6 +83,10 @@
                     </StackPanel>
                     <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" Foreground="{ThemeResource KmWarningBrush}" Text="{x:Bind settings:ModelsText.NoServices}"
                                Visibility="{x:Bind local:Ui.Hide(ViewModel.HasServices), Mode=OneWay}" />
+                    <!-- M3-22f: the table keeps its columns (ModelsPage.TableMinWidth) and scrolls sideways in a narrow window. -->
+                    <ScrollViewer x:Name="TableScroller" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" IsTabStop="False">
+                    <StackPanel x:Name="TableContent" Spacing="10">
                     <Grid ColumnSpacing="12" AutomationProperties.AccessibilityView="Raw">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="110" />
@@ -100,25 +104,27 @@
                     </Grid>
                     <ItemsRepeater x:Name="TierRows" ItemsSource="{x:Bind ViewModel.Rows}" ItemTemplate="{StaticResource TierRowTemplate}"
                                    ElementPrepared="OnRowPrepared" ElementClearing="OnRowClearing" />
+                    </StackPanel>
+                    </ScrollViewer>
                 </StackPanel>
             </Border>
 
             <!-- The reviewer rule. -->
             <Border Style="{StaticResource KmCardStyle}" Padding="18,16,18,16">
                 <StackPanel Spacing="12">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="16" FontWeight="SemiBold" Text="{x:Bind settings:ModelsText.Reviewer}" AutomationProperties.HeadingLevel="Level2" />
+                    <local:ShrinkRow Spacing="8">
+                        <TextBlock local:ShrinkRow.Shrinks="True" TextWrapping="Wrap" Style="{StaticResource KmTextStyle}" FontSize="16" FontWeight="SemiBold" Text="{x:Bind settings:ModelsText.Reviewer}" AutomationProperties.HeadingLevel="Level2" />
                         <FontIcon x:Name="ReviewTick" Style="{StaticResource KmIconStyle}" Glyph="&#xE73E;" FontSize="12" Opacity="0"
                                   Foreground="{ThemeResource KmSuccessBrush}" AutomationProperties.AccessibilityView="Raw" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="10">
+                    </local:ShrinkRow>
+                    <local:WrapRow Spacing="10" LineSpacing="8">
                         <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" VerticalAlignment="Center" Text="{x:Bind settings:ModelsText.Uses}" />
                         <ComboBox x:Name="ReviewTierBox" MinWidth="140" ItemsSource="{x:Bind settings:TiersViewModel.TierNames}" SelectedIndex="{x:Bind ViewModel.ReviewTierIndex, Mode=TwoWay}"
                                   AutomationProperties.Name="{x:Bind settings:ModelsText.Uses}" />
                         <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" VerticalAlignment="Center" Text="{x:Bind settings:ModelsText.FallsBackTo}" />
                         <ComboBox MinWidth="140" ItemsSource="{x:Bind settings:TiersViewModel.FallbackOptions}" SelectedIndex="{x:Bind ViewModel.FallbackIndex, Mode=TwoWay}"
                                   AutomationProperties.Name="{x:Bind settings:ModelsText.FallsBackTo}" />
-                    </StackPanel>
+                    </local:WrapRow>
                     <CheckBox Content="{x:Bind settings:ModelsText.DifferentLab}" IsChecked="{x:Bind ViewModel.DifferentLab, Mode=TwoWay}"
                               AutomationProperties.Name="{x:Bind settings:ModelsText.DifferentLab}" />
                     <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"

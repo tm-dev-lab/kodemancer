@@ -24,6 +24,7 @@ public sealed partial class BoardView : UserControl
     private readonly NewFeatureViewModel _newFeature;
     private readonly NewFeaturePanel _newFeaturePanel;
     private readonly Flyout _newFeatureFlyout;
+    private const double NewFeatureWidth = 470;
     private readonly IntakePanel _intake;
     private int _consentGeneration;
 
@@ -47,6 +48,8 @@ public sealed partial class BoardView : UserControl
         newFeature.PropertyChanged += OnNewFeatureChanged;
         FillColumns(NewProjectColumns);
         FillColumns(SkeletonColumns);
+        Narrow.KeepWidth(NewProjectScroller, NewProjectColumns, Narrow.LaneMinWidth); // M3-22f
+        Narrow.KeepWidth(SkeletonScroller, SkeletonColumns, Narrow.LaneMinWidth);
         _lane = new LaneView(viewModel, motion);
         LaneHost.Children.Add(_lane);
         // M3-24 UI part B: one raise flyout for the 80% notice (in the lane's Needs-you slot) and the stopped rows.
@@ -122,8 +125,12 @@ public sealed partial class BoardView : UserControl
             // After layout: the page may have just been put in the host by the navigation to the Board.
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
             {
-                if (_newFeature.IsOpen && HeaderNewFeatureButton.XamlRoot is not null)
+                if (_newFeature.IsOpen && HeaderNewFeatureButton.XamlRoot is { } root)
+                {
+                    // M3-22f: 470 px as drawn (gap2/NewFeature), narrower in a narrow window (the presenter's border is 1 px a side).
+                    _newFeaturePanel.Width = Narrow.FitWidth(NewFeatureWidth, root, chrome: 2);
                     _newFeatureFlyout.ShowAt(HeaderNewFeatureButton);
+                }
             });
         }
         else if (!_newFeature.IsOpen && _newFeatureFlyout.IsOpen)

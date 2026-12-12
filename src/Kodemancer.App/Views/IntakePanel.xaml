@@ -59,11 +59,8 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid ColumnSpacing="16">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
+    <!-- M3-22f: the cards and "Before the first feature" side by side while the cards keep 360 px; stacked in a narrow window. -->
+    <local:PaneSplit SideAuto="True" MainMinWidth="360" Spacing="16">
 
         <StackPanel Spacing="16">
 
@@ -128,7 +125,7 @@
                                     <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE71B;" Foreground="{ThemeResource KmInfoBrush}" AutomationProperties.AccessibilityView="Raw" />
                                     <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind intake:IntakeText.NeedsService}" />
                                 </Grid>
-                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                <local:WrapRow Spacing="12">
                                     <Button x:Name="ConnectButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.ConnectServiceCommand}"
                                             AutomationProperties.Name="{x:Bind intake:IntakeText.ConnectService}">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -137,7 +134,7 @@
                                         </StackPanel>
                                     </Button>
                                     <Button Style="{StaticResource LinkButtonStyle}" Command="{x:Bind ViewModel.SkipCommand}" Content="{x:Bind intake:IntakeText.Skip}" />
-                                </StackPanel>
+                                </local:WrapRow>
                             </StackPanel>
                         </Border>
 
@@ -175,10 +172,10 @@
                                 <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Notes, Mode=OneWay}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="intake:IntakeNoteRow">
-                                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,2,0,2">
+                                            <local:ShrinkRow Spacing="10" Margin="0,2,0,2">
                                                 <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Text="{x:Bind Path}" />
-                                                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind Files}" />
-                                            </StackPanel>
+                                                <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind Files}" />
+                                            </local:ShrinkRow>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
@@ -230,7 +227,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <StackPanel Orientation="Horizontal" Spacing="12">
+                        <local:WrapRow Spacing="12">
                             <Button x:Name="AnalyzePartButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.AnalyzePartCommand}"
                                     AutomationProperties.Name="{x:Bind ViewModel.AnalyzePartText, Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -239,7 +236,7 @@
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource LinkButtonStyle}" Command="{x:Bind ViewModel.SkipCommand}" Content="{x:Bind intake:IntakeText.Skip}" />
-                        </StackPanel>
+                        </local:WrapRow>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -258,7 +255,7 @@
                             <TextBlock Style="{StaticResource EdgeTitleStyle}" Text="{x:Bind ViewModel.GitTitle, Mode=OneWay}" AutomationProperties.HeadingLevel="Level2" />
                             <TextBlock Style="{StaticResource BodyStyle}" FontSize="13.5" Text="{x:Bind ViewModel.GitBody, Mode=OneWay}" />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="12">
+                        <local:WrapRow Spacing="12">
                             <Button x:Name="CheckAgainButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.CheckAgainCommand}"
                                     AutomationProperties.Name="{x:Bind intake:IntakeText.CheckAgain}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -272,7 +269,7 @@
                                     <TextBlock FontSize="12.5" Text="{x:Bind intake:IntakeText.ShowDetails}" />
                                 </StackPanel>
                             </Button>
-                        </StackPanel>
+                        </local:WrapRow>
                         <Border x:Name="GitDetails" Style="{StaticResource DetailsBoxStyle}">
                             <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.GitCode, Mode=OneWay}" />
                         </Border>
@@ -358,7 +355,7 @@
                                        AutomationProperties.HeadingLevel="Level2" AutomationProperties.LiveSetting="Polite" />
                             <TextBlock Style="{StaticResource BodyStyle}" FontSize="13.5" Text="{x:Bind ViewModel.EndBody, Mode=OneWay}" />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="12">
+                        <local:WrapRow Spacing="12">
                             <Button x:Name="AnalyzeAgainButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.AnalyzeAgainCommand}"
                                     AutomationProperties.Name="{x:Bind intake:IntakeText.AnalyzeAgain}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -373,7 +370,7 @@
                                     <TextBlock FontSize="12.5" Text="{x:Bind intake:IntakeText.ShowDetails}" />
                                 </StackPanel>
                             </Button>
-                        </StackPanel>
+                        </local:WrapRow>
                         <Border x:Name="EndDetails" Style="{StaticResource DetailsBoxStyle}">
                             <TextBlock Style="{StaticResource KmCodeTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.EndCode, Mode=OneWay}" />
                         </Border>
@@ -438,7 +435,7 @@
                         </Grid>
                         <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Foreground="{ThemeResource KmWarningBrush}"
                                    Text="{x:Bind ViewModel.RebuiltProblem, Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.RebuiltProblem), Mode=OneWay}" />
-                        <StackPanel Orientation="Horizontal" Spacing="12">
+                        <local:WrapRow Spacing="12">
                             <Button x:Name="OpenBoardButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.OpenBoardCommand}"
                                     AutomationProperties.Name="{x:Bind intake:IntakeText.OpenTheBoard}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -452,7 +449,7 @@
                                     <TextBlock FontSize="12.5" Text="{x:Bind intake:IntakeText.ShowDetails}" />
                                 </StackPanel>
                             </Button>
-                        </StackPanel>
+                        </local:WrapRow>
                         <Border x:Name="RebuiltDetails" Style="{StaticResource DetailsBoxStyle}">
                             <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.RebuiltDetails, Mode=OneWay}">
                                 <ItemsControl.ItemTemplate>
@@ -469,10 +466,10 @@
             <!-- "Nothing here yet" in place of the empty In line and Ideas. -->
             <Grid Visibility="{x:Bind local:Ui.Show(ViewModel.HidesLists), Mode=OneWay}">
                 <Rectangle RadiusX="6" RadiusY="6" StrokeThickness="1" StrokeDashArray="4,3" Stroke="{ThemeResource KmBorderBrush}" />
-                <StackPanel Orientation="Horizontal" Spacing="10" Margin="16,12,16,12">
+                <local:ShrinkRow Spacing="10" Margin="16,12,16,12">
                     <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xF0E2;" Foreground="{ThemeResource KmTextMutedBrush}" AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind intake:IntakeText.NothingHereYet}" />
-                </StackPanel>
+                    <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind intake:IntakeText.NothingHereYet}" />
+                </local:ShrinkRow>
             </Grid>
         </StackPanel>
 
@@ -514,5 +511,5 @@
                 </ItemsControl>
             </StackPanel>
         </Border>
-    </Grid>
+    </local:PaneSplit>
 </UserControl>

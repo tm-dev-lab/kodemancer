@@ -86,16 +86,13 @@
 
         <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto" Visibility="{x:Bind local:Ui.ReportShown(ViewModel.Report), Mode=OneWay}">
             <StackPanel Padding="28,20,28,28" Spacing="16">
-                <Grid ColumnSpacing="16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Spacing="4">
+                <!-- M3-22f (review F1): one row while it fits; in a narrow panel each part goes on its own line, buttons wrapping. -->
+                <local:BarRow FillMinWidth="160" Spacing="16">
+                    <StackPanel local:BarRow.Fills="True" Spacing="4">
                         <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.Report.Crumb, Mode=OneWay}" />
                         <TextBlock Style="{StaticResource KmPageTitleStyle}" Text="{x:Bind finish:FinishText.FinalReport}" AutomationProperties.HeadingLevel="Level1" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                    <local:WrapRow Spacing="8" VerticalAlignment="Top">
                         <Button x:Name="SaveButton" Style="{StaticResource KmSubtleButtonStyle}" Command="{x:Bind ViewModel.SaveReportCommand}" AutomationProperties.Name="{x:Bind finish:FinishText.SaveAsFile}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE8A5;" />
@@ -108,8 +105,8 @@
                                 <TextBlock Text="{x:Bind finish:FinishText.BackToBoard}" />
                             </StackPanel>
                         </Button>
-                    </StackPanel>
-                </Grid>
+                    </local:WrapRow>
+                </local:BarRow>
                 <StackPanel x:Name="SaveLine" Spacing="2" HorizontalAlignment="Right" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.SaveOutcome), Mode=OneWay}">
                     <TextBlock x:Name="SaveOutcomeText" Style="{StaticResource KmCaptionTextStyle}" AutomationProperties.LiveSetting="Polite" Text="{x:Bind ViewModel.SaveOutcome, Mode=OneWay}" />
                     <Expander Header="{x:Bind finish:FinishText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
@@ -118,11 +115,8 @@
                     </Expander>
                 </StackPanel>
 
-                <Grid ColumnSpacing="16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MinWidth="520" />
-                        <ColumnDefinition Width="360" />
-                    </Grid.ColumnDefinitions>
+                <!-- M3-22f: side by side while both keep their width; one above the other in a narrow window. -->
+                <local:PaneSplit SideWidth="360" MainMinWidth="520" Spacing="16">
                     <StackPanel Spacing="14">
                         <!-- The headline: what happened, in one sentence, and the four tiles. -->
                         <Border Style="{StaticResource KmCardStyle}" BorderBrush="{ThemeResource KmSuccessBrush}" BorderThickness="0,2,0,0" Padding="18,16,18,16">
@@ -149,10 +143,10 @@
                         </Border>
                         <Border Style="{StaticResource KmCardStyle}" Padding="18,14,18,10">
                             <StackPanel Spacing="6">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                <local:ShrinkRow Spacing="10">
                                     <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="15" Text="{x:Bind finish:FinishText.WhatYouAskedFor}" AutomationProperties.HeadingLevel="Level2" />
-                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind finish:FinishText.CheckedAgain}" />
-                                </StackPanel>
+                                    <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind finish:FinishText.CheckedAgain}" />
+                                </local:ShrinkRow>
                                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.Report.Goals, Mode=OneWay}" ItemTemplate="{StaticResource GoalTemplate}" />
                             </StackPanel>
                         </Border>
@@ -190,10 +184,10 @@
                                     </DataTemplate>
                                 </ItemsRepeater.ItemTemplate>
                             </ItemsRepeater>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                            <local:ShrinkRow Spacing="8">
                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind finish:FinishText.ReportPathLabel}" />
-                                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.Report.ReportPath, Mode=OneWay}" />
-                            </StackPanel>
+                                <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmMonoTextStyle}" FontSize="12" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.Report.ReportPath, Mode=OneWay}" />
+                            </local:ShrinkRow>
                         </StackPanel>
                     </StackPanel>
 
@@ -211,25 +205,25 @@
                         <!-- Never primary: a link to Settings, where the project's mode is chosen. -->
                         <Border Style="{StaticResource KmCardStyle}" Padding="18,14,18,14" Visibility="{x:Bind local:Ui.ReportOffer(ViewModel.Report), Mode=OneWay}">
                             <StackPanel Spacing="8">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                <local:ShrinkRow Spacing="8">
                                     <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE945;" Foreground="{ThemeResource KmBrandBrush}" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="14" Text="{x:Bind finish:FinishText.NextOnItsOwn}" AutomationProperties.HeadingLevel="Level2" />
-                                </StackPanel>
+                                    <TextBlock local:ShrinkRow.Shrinks="True" TextWrapping="Wrap" Style="{StaticResource KmSectionTitleStyle}" FontSize="14" Text="{x:Bind finish:FinishText.NextOnItsOwn}" AutomationProperties.HeadingLevel="Level2" />
+                                </local:ShrinkRow>
                                 <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind finish:FinishText.NextOnItsOwnBody}" />
                                 <HyperlinkButton Padding="0" Command="{x:Bind ViewModel.GoToAutonomousCommand}" Content="{x:Bind finish:FinishText.TryAutonomous}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                </Grid>
+                </local:PaneSplit>
             </StackPanel>
         </ScrollViewer>
 
         <!-- Next in line, once another feature has started after this one. -->
         <Border Grid.Row="1" Padding="28,10,28,10" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.NextInLine), Mode=OneWay}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <local:ShrinkRow Spacing="8">
                 <Ellipse Width="7" Height="7" Fill="{ThemeResource KmSuccessBrush}" VerticalAlignment="Center" />
-                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind ViewModel.NextInLine, Mode=OneWay}" />
-            </StackPanel>
+                <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind ViewModel.NextInLine, Mode=OneWay}" />
+            </local:ShrinkRow>
         </Border>
     </Grid>
 </UserControl>

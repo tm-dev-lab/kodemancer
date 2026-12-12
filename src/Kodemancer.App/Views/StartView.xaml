@@ -12,14 +12,14 @@
     xmlns:shell="using:Kodemancer.Presentation.Shell">
 
     <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
-        <!-- Frames 1 and 3: a 611 px left column whose cards share one width, recent projects at the right edge. -->
-        <Grid Padding="56,56,56,32">
+        <!-- Frames 1 and 3: a 611 px left column whose cards share one width, recent projects at the right edge. M3-22f: in a
+             narrow window Recent projects goes under the left column (PaneSplit; Margin, as a panel has no Padding). -->
+        <local:PaneSplit x:Name="StartPanes" SideWidth="468" MainMinWidth="380" Margin="56,56,56,32">
+            <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1000*" MaxWidth="611" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="468" />
             </Grid.ColumnDefinitions>
-
             <StackPanel MinWidth="0">
                 <local:BrandMark Width="44" Height="44" Margin="-6,0,0,16" HorizontalAlignment="Left" />
                 <TextBlock Style="{StaticResource KmHeroTitleStyle}" Text="{x:Bind shell:ShellText.OpenToStart}"
@@ -63,7 +63,7 @@
                         <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind shell:ShellText.NotGitBody}" />
                         <TextBlock Style="{StaticResource KmMutedTextStyle}" Text="{x:Bind shell:ShellText.NotGitOffer}"
                                    Visibility="{x:Bind local:Ui.Show(ViewModel.Failure.CanCreateGit), Mode=OneWay}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                        <local:WrapRow Spacing="8" Margin="0,4,0,0">
                             <Button x:Name="ChooseAnotherButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.OpenProjectCommand}"
                                     AutomationProperties.Name="{x:Bind shell:ShellText.ChooseAnotherFolder}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -79,7 +79,7 @@
                                     <TextBlock Text="{x:Bind shell:ShellText.CreateGitHere}" />
                                 </StackPanel>
                             </Button>
-                        </StackPanel>
+                        </local:WrapRow>
                         <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                   AutomationProperties.Name="{x:Bind shell:ShellText.ShowDetails}">
                             <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.Failure.Code, Mode=OneWay}" />
@@ -173,14 +173,15 @@
                     </StackPanel>
                 </Border>
             </StackPanel>
+            </Grid>
 
-            <!-- Recent projects (S2). -->
-            <StackPanel Grid.Column="2" Margin="48,0,0,0" Padding="0,58,0,0" Spacing="8">
-                <StackPanel Orientation="Horizontal" Spacing="8">
+            <!-- Recent projects (S2): 48 px from the left column and 58 px down beside it; under it when stacked. -->
+            <StackPanel Margin="{x:Bind local:Narrow.SideGap(StartPanes.IsStacked, 48.0, 58.0, 40.0), Mode=OneWay}" Spacing="8">
+                <local:ShrinkRow Spacing="8">
                     <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:ShellText.RecentProjects}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind shell:ShellText.RecentHint}" />
-                </StackPanel>
+                    <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind shell:ShellText.RecentHint}" />
+                </local:ShrinkRow>
                 <!-- Empty list: a dashed box (a Border cannot dash, so a rectangle draws the outline). -->
                 <Grid Visibility="{x:Bind local:Ui.Hide(ViewModel.HasRecent), Mode=OneWay}">
                     <Rectangle RadiusX="6" RadiusY="6" StrokeThickness="1" StrokeDashArray="4,3"
@@ -243,6 +244,6 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
-        </Grid>
+        </local:PaneSplit>
     </ScrollViewer>
 </UserControl>

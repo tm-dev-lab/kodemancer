@@ -15,6 +15,9 @@ namespace Kodemancer.App.Views;
 /// </summary>
 public sealed partial class AddServicePanel : UserControl
 {
+    /// <summary>M3-22f: the advanced fields at their narrowest: Name 160, Address 200, Protocol 190 and the gaps.</summary>
+    private const double AdvancedMinWidth = 160 + 200 + 190 + (2 * 10);
+
     private readonly MotionGate _motion;
 
     internal AddServicePanel(AddServiceViewModel viewModel, MotionGate motion)
@@ -22,6 +25,7 @@ public sealed partial class AddServicePanel : UserControl
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
         InitializeComponent();
+        Narrow.KeepWidth(AdvancedScroller, AdvancedFields, AdvancedMinWidth); // M3-22f
         EscapeKey.Closes(this, () => ViewModel.IsOpen, ViewModel.CancelCommand); // M3-16: Esc is Cancel; focus returns to the opener
         KeysLiveTitleRun.Text = SettingsText.KeysLiveTitle + " ";
         KeysLiveBodyRun.Text = SettingsText.KeysLiveBody;

@@ -39,11 +39,11 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Spacing="6">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind settings:SettingsText.ForEachTask}" />
+                    <local:ShrinkRow Spacing="6">
+                        <TextBlock local:ShrinkRow.Shrinks="True" TextWrapping="Wrap" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind settings:SettingsText.ForEachTask}" />
                         <FontIcon x:Name="TaskTick" Style="{StaticResource KmIconStyle}" Glyph="&#xE73E;" FontSize="12" Opacity="0"
                                   Foreground="{ThemeResource KmSuccessBrush}" AutomationProperties.AccessibilityView="Raw" />
-                    </StackPanel>
+                    </local:ShrinkRow>
                     <TextBox x:Name="TaskBox" FontFamily="{StaticResource KmMonoFontFamily}" FontSize="13" MinHeight="32" IsSpellCheckEnabled="False"
                              IsEnabled="{x:Bind ViewModel.CanEditProject, Mode=OneWay}" PlaceholderText="{x:Bind settings:SettingsText.NoLimit}"
                              Text="{x:Bind ViewModel.TaskLimitText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -56,11 +56,11 @@
                                Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.TaskLimitError), Mode=OneWay}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="6">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind settings:SettingsText.ForEachFeature}" />
+                    <local:ShrinkRow Spacing="6">
+                        <TextBlock local:ShrinkRow.Shrinks="True" TextWrapping="Wrap" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind settings:SettingsText.ForEachFeature}" />
                         <FontIcon x:Name="FeatureTick" Style="{StaticResource KmIconStyle}" Glyph="&#xE73E;" FontSize="12" Opacity="0"
                                   Foreground="{ThemeResource KmSuccessBrush}" AutomationProperties.AccessibilityView="Raw" />
-                    </StackPanel>
+                    </local:ShrinkRow>
                     <TextBox x:Name="FeatureBox" FontFamily="{StaticResource KmMonoFontFamily}" FontSize="13" MinHeight="32" IsSpellCheckEnabled="False"
                              IsEnabled="{x:Bind ViewModel.CanEditProject, Mode=OneWay}" PlaceholderText="{x:Bind settings:SettingsText.NoLimit}"
                              Text="{x:Bind ViewModel.FeatureLimitText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

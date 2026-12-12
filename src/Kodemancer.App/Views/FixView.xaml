@@ -36,11 +36,8 @@
     </UserControl.Resources>
 
     <Grid>
-        <Grid Visibility="{x:Bind local:Ui.FixPlanShown(ViewModel.State), Mode=OneWay}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="420" />
-                <ColumnDefinition Width="540" />
-            </Grid.ColumnDefinitions>
+        <!-- M3-22f: side by side from 960 px; in a narrower window the fix plan goes under the conversation, each with its own scroll and its bar. -->
+        <local:PaneSplit x:Name="FixPanes" SideWidth="540" MainMinWidth="420" FillHeight="True" Visibility="{x:Bind local:Ui.FixPlanShown(ViewModel.State), Mode=OneWay}">
 
             <Grid>
                 <Grid.RowDefinitions>
@@ -138,14 +135,14 @@
                             </Button>
                             <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.MessageCode, Mode=OneWay}"
                                        Visibility="{x:Bind local:Ui.Show(ViewModel.CodeOpen), Mode=OneWay}" />
-                            <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Ui.FixRetry(ViewModel.State), Mode=OneWay}">
+                            <local:WrapRow Spacing="8" Visibility="{x:Bind local:Ui.FixRetry(ViewModel.State), Mode=OneWay}">
                                 <Button x:Name="TryAgainButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.TryAgainCommand}"
                                         Content="{x:Bind fix:FixText.TryAgain}" AutomationProperties.Name="{x:Bind fix:FixText.TryAgain}"
                                         Visibility="{x:Bind local:Ui.Hide(ViewModel.NeedsService), Mode=OneWay}" />
                                 <Button x:Name="SettingsButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.GoToSettingsCommand}"
                                         Content="{x:Bind shell:ShellText.Settings}" AutomationProperties.Name="{x:Bind shell:ShellText.Settings}"
                                         Visibility="{x:Bind local:Ui.Show(ViewModel.NeedsService), Mode=OneWay}" />
-                            </StackPanel>
+                            </local:WrapRow>
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
@@ -183,7 +180,7 @@
             </Grid>
 
             <!-- The proposed fix. -->
-            <Grid Grid.Column="1" Background="{ThemeResource KmBackgroundBrush}" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="1,0,0,0">
+            <Grid Background="{ThemeResource KmBackgroundBrush}" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="{x:Bind local:Narrow.SideEdge(FixPanes.IsStacked), Mode=OneWay}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
@@ -227,10 +224,10 @@
 
                             <StackPanel>
                                 <Border Style="{StaticResource RuleStyle}" Padding="0,0,0,6">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <local:ShrinkRow Spacing="8">
                                         <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind ViewModel.Page.Pane.TasksHeading, Mode=OneWay}" AutomationProperties.HeadingLevel="Level3" />
-                                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind ViewModel.Page.Pane.TasksCaption, Mode=OneWay}" />
-                                    </StackPanel>
+                                        <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind ViewModel.Page.Pane.TasksCaption, Mode=OneWay}" />
+                                    </local:ShrinkRow>
                                 </Border>
                                 <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Page.Pane.Tasks, Mode=OneWay}">
                                     <ItemsControl.ItemTemplate>
@@ -367,8 +364,9 @@
                 </ScrollViewer>
 
                 <!-- Approve fix (the one primary) and Ask for changes. -->
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Padding="24,12,24,14" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0"
-                            Visibility="{x:Bind local:Ui.FixApproveArea(ViewModel.Page, ViewModel.State), Mode=OneWay}">
+                <Border Grid.Row="1" Padding="24,12,24,14" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0"
+                        Visibility="{x:Bind local:Ui.FixApproveArea(ViewModel.Page, ViewModel.State), Mode=OneWay}">
+                <local:WrapRow Spacing="8">
                     <Button x:Name="ApproveButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.ApproveCommand}"
                             AutomationProperties.Name="{x:Bind ViewModel.ApproveText, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -378,15 +376,16 @@
                     </Button>
                     <Button Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.AskForChangesCommand}"
                             Content="{x:Bind fix:FixText.AskForChanges}" AutomationProperties.Name="{x:Bind fix:FixText.AskForChanges}" />
-                </StackPanel>
+                </local:WrapRow>
+                </Border>
             </Grid>
-        </Grid>
+        </local:PaneSplit>
 
         <!-- M3-24: the Autonomous consent dialog's modal layer for this feature. -->
         <Grid x:Name="ConsentLayer" Visibility="Collapsed" TabFocusNavigation="Cycle">
             <Border Background="{ThemeResource KmScrimBrush}" />
             <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
-                <ContentPresenter x:Name="DialogHost" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="24,64,24,24" />
+                <ContentPresenter x:Name="DialogHost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Top" Margin="24,64,24,24" />
             </ScrollViewer>
         </Grid>
     </Grid>

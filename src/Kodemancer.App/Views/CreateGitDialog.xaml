@@ -14,7 +14,7 @@
     xmlns:local="using:Kodemancer.App.Views"
     xmlns:shell="using:Kodemancer.Presentation.Shell">
 
-    <Border Width="600" MaxWidth="600" CornerRadius="8" BorderThickness="1"
+    <Border MaxWidth="600" CornerRadius="8" BorderThickness="1"
             Background="{ThemeResource KmSurfaceBrush}" BorderBrush="{ThemeResource KmBorderBrush}"
             AutomationProperties.Name="{x:Bind ViewModel.CreateGitTitle, Mode=OneWay}">
         <Grid>
@@ -101,11 +101,11 @@
                         Visibility="{x:Bind local:Ui.Show(ViewModel.CommitPending), Mode=OneWay}">
                     <StackPanel Spacing="8" AutomationProperties.LiveSetting="Assertive"
                                 AutomationProperties.Name="{x:Bind shell:ShellText.CommitPendingTitle}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <local:ShrinkRow Spacing="8">
                             <FontIcon Style="{StaticResource KmIconStyle}" Glyph="&#xE7BA;" Foreground="{ThemeResource KmWarningBrush}" />
-                            <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="14" TextWrapping="Wrap"
+                            <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmSectionTitleStyle}" FontSize="14" TextWrapping="Wrap"
                                        Text="{x:Bind shell:ShellText.CommitPendingTitle}" AutomationProperties.HeadingLevel="Level3" />
-                        </StackPanel>
+                        </local:ShrinkRow>
                         <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind shell:ShellText.CommitPendingBody}" />
                         <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False"
                                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
@@ -123,13 +123,13 @@
             <Grid Grid.Row="1" Padding="24,20,24,20" Background="{ThemeResource KmBackgroundBrush}"
                   BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8"
                   Visibility="{x:Bind local:Ui.Hide(ViewModel.IdentityMissing), Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <local:WrapRow HorizontalAlignment="Right" Spacing="8">
                     <Button Style="{StaticResource KmButtonStyle}" MinWidth="130" Content="{x:Bind shell:ShellText.Cancel}"
                             Command="{x:Bind ViewModel.CloseCreateGitCommand}" />
                     <Button x:Name="CreateButton" Style="{StaticResource KmPrimaryButtonStyle}" MinWidth="150"
                             Content="{x:Bind ViewModel.PrimaryActionText, Mode=OneWay}" Command="{x:Bind ViewModel.CreateRepositoryCommand}"
                             AutomationProperties.Name="{x:Bind ViewModel.PrimaryActionText, Mode=OneWay}" />
-                </StackPanel>
+                </local:WrapRow>
             </Grid>
         </Grid>
     </Border>

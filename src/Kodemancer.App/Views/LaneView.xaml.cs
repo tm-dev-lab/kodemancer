@@ -41,6 +41,7 @@ public sealed partial class LaneView : UserControl
         }
         SpendDetailsSlot.Children.Add(new SpendDetailsView(ViewModel.Lane, block: false)); // M3-09: Show details under the figure
         SpendBlockSlot.Children.Add(new SpendDetailsView(ViewModel.Lane, block: true)); // M3-16 review: the opened block, its own row
+        SetUpNarrow(); // M3-22f
         Sync();
         ViewModel.Lane.Cards.CollectionChanged += OnCardsChanged;
         ViewModel.Lane.Moved += OnMoved;

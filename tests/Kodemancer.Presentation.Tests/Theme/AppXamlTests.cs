@@ -216,6 +216,23 @@ public sealed partial class AppXamlTests
         Assert.True(calls > 0, "the host-setup page binds its helpers");
     }
 
+    /// <summary>M3-22f: the narrow-window helpers (<c>local:Narrow.SideEdge(…)</c>) exist in <c>Narrow.cs</c>.</summary>
+    [Fact]
+    public void Bindings_NarrowFunctionsExist()
+    {
+        var helpers = File.ReadAllText(Path.Combine(AppDir, "Views", "Narrow.cs"));
+        var calls = 0;
+        foreach (var file in XamlFiles())
+        {
+            foreach (Match m in NarrowCall().Matches(File.ReadAllText(file)))
+            {
+                Assert.Matches(new Regex(@"public static \w+\?? " + m.Groups[1].Value + @"\("), helpers);
+                calls++;
+            }
+        }
+        Assert.True(calls > 0, "the stacked panes bind their edges and gaps");
+    }
+
     [Fact]
     public void Bindings_ViewModelPathsExist()
     {
@@ -361,6 +378,9 @@ public sealed partial class AppXamlTests
 
     [GeneratedRegex(@"(?:local|views):IntakeUi\.(\w+)\(")]
     private static partial Regex IntakeUiCall();
+
+    [GeneratedRegex(@"(?:local|views):Narrow\.(\w+)\(")]
+    private static partial Regex NarrowCall();
 
     [GeneratedRegex(@"\bViewModel\.([A-Za-z][\w.]*)")]
     private static partial Regex ViewModelPath();

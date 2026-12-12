@@ -102,17 +102,20 @@
                             Background="{ThemeResource KmBackgroundBrush}">
                         <StackPanel Spacing="14">
                             <StackPanel Spacing="10" AutomationProperties.AccessibilityView="Raw">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                <local:WrapRow Spacing="10">
                                     <Border Style="{StaticResource SkeletonStyle}" Width="92" Height="18" />
                                     <Border Style="{StaticResource SkeletonStyle}" Width="28" Height="10" VerticalAlignment="Center" />
                                     <Border Style="{StaticResource SkeletonStyle}" Width="210" Height="12" VerticalAlignment="Center" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                </local:WrapRow>
+                                <local:WrapRow Spacing="10">
                                     <Border Style="{StaticResource SkeletonStyle}" Width="120" Height="4" VerticalAlignment="Center" />
                                     <Border Style="{StaticResource SkeletonStyle}" Width="260" Height="8" VerticalAlignment="Center" />
-                                </StackPanel>
+                                </local:WrapRow>
                             </StackPanel>
-                            <Grid x:Name="SkeletonColumns" ColumnSpacing="8" AutomationProperties.AccessibilityView="Raw" />
+                            <ScrollViewer x:Name="SkeletonScroller" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto"
+                                          VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" IsTabStop="False">
+                                <Grid x:Name="SkeletonColumns" ColumnSpacing="8" AutomationProperties.AccessibilityView="Raw" />
+                            </ScrollViewer>
                             <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
                                 <ProgressRing Width="16" Height="16" MinWidth="16" MinHeight="16" IsActive="{x:Bind ViewModel.ShowSkeleton, Mode=OneWay}"
                                               Foreground="{ThemeResource KmBrandBrush}" AutomationProperties.AccessibilityView="Raw" />
@@ -153,7 +156,11 @@
                     <Border Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
                             Background="{ThemeResource KmBackgroundBrush}">
                         <StackPanel Spacing="28">
-                            <Grid x:Name="NewProjectColumns" ColumnSpacing="8" />
+                            <!-- M3-22f: the seven columns scroll sideways in a narrow window, as on the lane. -->
+                            <ScrollViewer x:Name="NewProjectScroller" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto"
+                                          VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" IsTabStop="False">
+                                <Grid x:Name="NewProjectColumns" ColumnSpacing="8" />
+                            </ScrollViewer>
                             <StackPanel Spacing="8" Padding="4,0,4,4">
                                 <TextBlock Style="{StaticResource KmEmptyTitleStyle}" Text="{x:Bind shell:ShellText.NoFeatureYet}"
                                            AutomationProperties.HeadingLevel="Level2" />
@@ -179,10 +186,10 @@
                     <!-- Frame 2: the queue, then the ideas, each the full width. -->
                     <StackPanel Spacing="20">
                         <StackPanel Spacing="8">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                            <local:ShrinkRow Spacing="8">
                                 <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:ShellText.Queue}" AutomationProperties.HeadingLevel="Level2" />
-                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind shell:ShellText.QueueOneAtATime}" />
-                            </StackPanel>
+                                <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind shell:ShellText.QueueOneAtATime}" />
+                            </local:ShrinkRow>
                             <Grid>
                                 <Rectangle RadiusX="6" RadiusY="6" StrokeThickness="1" StrokeDashArray="4,3" Stroke="{ThemeResource KmBorderBrush}" />
                                 <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Margin="14,12,14,12" Text="{x:Bind shell:ShellText.NothingQueued}" />
@@ -204,11 +211,11 @@
                 <Border Padding="16" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmErrorBrush}"
                         Background="{ThemeResource KmBackgroundBrush}" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.ErrorCard), Mode=OneWay}">
                     <StackPanel Spacing="10" AutomationProperties.LiveSetting="Assertive">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <local:ShrinkRow Spacing="8">
                             <FontIcon Style="{StaticResource KmIconStyle}" Glyph="&#xEA39;" Foreground="{ThemeResource KmErrorBrush}" />
-                            <TextBlock Style="{StaticResource KmPageTitleStyle}" FontSize="15" TextWrapping="Wrap"
+                            <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmPageTitleStyle}" FontSize="15" TextWrapping="Wrap"
                                        Text="{x:Bind ViewModel.ErrorCard.Title, Mode=OneWay}" AutomationProperties.HeadingLevel="Level2" />
-                        </StackPanel>
+                        </local:ShrinkRow>
                         <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.ErrorCard.Body, Mode=OneWay}" />
                         <TextBlock Style="{StaticResource KmMutedTextStyle}" TextWrapping="Wrap" Text="{x:Bind shell:ShellText.StateDamagedReload}" />
                         <Expander Header="{x:Bind shell:ShellText.ShowDetails}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
@@ -306,7 +313,7 @@
             <Border x:Name="ScrimTop" VerticalAlignment="Top" Background="{ThemeResource KmScrimBrush}" />
             <Border x:Name="ScrimBottom" Background="{ThemeResource KmScrimBrush}" />
             <ScrollViewer x:Name="DialogScroller" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
-                <ContentPresenter x:Name="DialogHost" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="24,0,24,24" />
+                <ContentPresenter x:Name="DialogHost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Top" Margin="24,0,24,24" />
             </ScrollViewer>
         </Grid>
     </Grid>

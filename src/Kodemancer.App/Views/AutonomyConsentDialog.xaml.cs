@@ -36,6 +36,7 @@ public sealed partial class AutonomyConsentDialog : UserControl
         StillNeedsYouRestRun.Text = AutonomyText.StillNeedsYouRest;
         ToStopLeadRun.Text = AutonomyText.ToStopLead;
         ToStopRestRun.Text = AutonomyText.ToStopRest;
+        Narrow.DropBelow(FooterNote, below: 540); // M3-22f: in a narrow window the note goes under Cancel and Turn on
     }
 
     public AutonomyConsentViewModel ViewModel { get; }

@@ -19,8 +19,8 @@ namespace Kodemancer.App;
 /// </summary>
 public sealed partial class ShellWindow
 {
-    private const int MinClientWidth = 1024;
-    private const int MinClientHeight = 640;
+    private const int MinClientWidth = Views.Narrow.MinWindowWidth; // M3-22f: narrow windows are supported
+    private const int MinClientHeight = Views.Narrow.MinWindowHeight;
     private string _backdrop = "solid";
     private string _activation = "none";
     private SizeInt32? _clientTarget;
@@ -52,6 +52,8 @@ public sealed partial class ShellWindow
             }
         };
         UpdateCaptionInset();
+        Root.SizeChanged += (_, _) => UpdateChipSlot();
+        UpdateChipSlot();
         // After every layout pass (a resize, the caption inset, the chip's width, DPI, the button shown or hidden move it
         // without resizing it); the region is set again only when its physical bounds changed.
         PauseButton.LayoutUpdated += (_, _) => UpdatePauseRegion();
@@ -133,6 +135,20 @@ public sealed partial class ShellWindow
             var outer = AppWindow.Size;
             AppWindow.Resize(new SizeInt32(outer.Width + target.Width - client.Width, outer.Height + target.Height - client.Height));
         }
+    }
+
+    /// <summary>
+    /// M3-22f (gap4 question 4): below 600 px the title bar leaves the status chip out, so the app's name, the project and the
+    /// caption buttons keep their room; Pause stays (it is an action, not a status). Instant: a resize is not a moment.
+    /// </summary>
+    private void UpdateChipSlot()
+    {
+        var shown = Root.ActualWidth <= 0 || Root.ActualWidth >= Views.Narrow.ChipShownFrom;
+        var visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        if (Chip.Visibility == visibility)
+            return;
+        Chip.Visibility = visibility;
+        ChipBar.Spacing = shown ? 12 : 0; // the empty slot leaves no gap before Pause
     }
 
     private void UpdateCaptionInset()

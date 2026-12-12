@@ -42,7 +42,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Border x:Name="DialogRoot" Width="620" CornerRadius="8" BorderThickness="1" KeyDown="OnDialogKeyDown"
+    <Border x:Name="DialogRoot" MaxWidth="620" CornerRadius="8" BorderThickness="1" KeyDown="OnDialogKeyDown"
             Background="{ThemeResource KmSurfaceBrush}" BorderBrush="{ThemeResource KmBorderBrush}">
         <Grid>
             <Grid.RowDefinitions>
@@ -53,16 +53,16 @@
             <StackPanel Padding="24,22,24,16" Spacing="16">
                 <!-- Title and the feature named in plain words. -->
                 <StackPanel Spacing="6">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
+                    <local:ShrinkRow Spacing="10">
                         <Viewbox Width="22" Height="22" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
                             <Canvas Width="20" Height="20">
                                 <Path Style="{StaticResource ConsentPathStyle}" Data="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6z" />
                                 <Path Style="{StaticResource ConsentPathStyle}" Data="M15.5 13.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
                             </Canvas>
                         </Viewbox>
-                        <TextBlock Style="{StaticResource KmPageTitleStyle}" FontSize="20" TextWrapping="Wrap"
+                        <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmPageTitleStyle}" FontSize="20" TextWrapping="Wrap"
                                    Text="{x:Bind ViewModel.Title, Mode=OneWay}" AutomationProperties.HeadingLevel="Level2" />
-                    </StackPanel>
+                    </local:ShrinkRow>
                     <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.Intro, Mode=OneWay}" />
                 </StackPanel>
 
@@ -188,12 +188,12 @@
                         <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap"
                                    VerticalAlignment="Bottom" Margin="0,0,0,6" Text="{x:Bind ViewModel.LimitNote, Mode=OneWay}" />
                         <!-- The limit's plain error (not red: the dialog's tone stays info and neutral). -->
-                        <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="6"
+                        <local:ShrinkRow Grid.Row="1" Grid.ColumnSpan="2" Spacing="6"
                                     Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.LimitError), Mode=OneWay}">
                             <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE946;" Foreground="{ThemeResource KmInfoBrush}" />
-                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                            <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                                        Text="{x:Bind local:Ui.Text(ViewModel.LimitError), Mode=OneWay}" />
-                        </StackPanel>
+                        </local:ShrinkRow>
                     </Grid>
                 </Border>
 
@@ -256,7 +256,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" Text="{x:Bind shell:AutonomyText.SavedWithDate}" />
+                <TextBlock x:Name="FooterNote" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" Text="{x:Bind shell:AutonomyText.SavedWithDate}" />
                 <Button x:Name="CancelButton" Grid.Column="1" Style="{StaticResource KmButtonStyle}" Content="{x:Bind shell:AutonomyText.Cancel}"
                         Command="{x:Bind ViewModel.CancelCommand}" AutomationProperties.Name="{x:Bind shell:AutonomyText.Cancel}" />
                 <Button x:Name="AcceptButton" Grid.Column="2" Style="{StaticResource KmPrimaryButtonStyle}"

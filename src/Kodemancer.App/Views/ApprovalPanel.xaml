@@ -55,13 +55,9 @@
             </Grid>
 
             <!-- The answer: one primary, then the rest; the note says what Allow does. -->
-            <Grid ColumnSpacing="10" Visibility="{x:Bind local:Ui.Unanswered(ViewModel.Outcome), Mode=OneWay}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" Spacing="8">
+            <!-- M3-22f (review F1): one row while it fits; in a narrow panel each part goes on its own line, buttons wrapping. -->
+            <local:BarRow Spacing="10" Visibility="{x:Bind local:Ui.Unanswered(ViewModel.Outcome), Mode=OneWay}">
+                <local:WrapRow Spacing="8">
                     <Button x:Name="AllowButton" Style="{StaticResource KmPrimaryButtonStyle}" MinWidth="110" Content="{x:Bind ViewModel.AllowText}"
                             Command="{x:Bind ViewModel.AllowCommand}" AutomationProperties.Name="{x:Bind ViewModel.AllowText}" AccessKey="{x:Bind shell:KeymapText.AllowKey}" AccessKeyInvoked="OnAccessKeyInvoked" />
                     <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind shell:NeedsYouText.DontAllow}" Command="{x:Bind ViewModel.DontAllowCommand}"
@@ -95,17 +91,17 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
-                </StackPanel>
-                <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                </local:WrapRow>
+                <TextBlock local:BarRow.Fills="True" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Text="{x:Bind shell:NeedsYouText.AllowThisTimeOnly}" Visibility="{x:Bind local:Ui.Show(ViewModel.OffersMore)}" />
-                <Button Grid.Column="2" Style="{StaticResource KmSubtleButtonStyle}" Command="{x:Bind ViewModel.ToggleDetailsCommand}"
+                <Button Style="{StaticResource KmSubtleButtonStyle}" Command="{x:Bind ViewModel.ToggleDetailsCommand}"
                         AutomationProperties.Name="{x:Bind local:Ui.WaitDetails(ViewModel.DetailsOpen), Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="{x:Bind local:Ui.Chevron(ViewModel.DetailsOpen), Mode=OneWay}" />
                         <TextBlock FontSize="12.5" Text="{x:Bind local:Ui.WaitDetails(ViewModel.DetailsOpen), Mode=OneWay}" />
                     </StackPanel>
                 </Button>
-            </Grid>
+            </local:BarRow>
 
             <!-- What the broker applied (Confirm): success when allowed, neutral when not. -->
             <Grid x:Name="OutcomeLine" ColumnSpacing="8" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Outcome), Mode=OneWay}">

@@ -14,10 +14,10 @@
     xmlns:shell="using:Kodemancer.Presentation.Shell">
 
     <StackPanel Spacing="8">
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <local:ShrinkRow Spacing="8">
             <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:AutonomyText.StoppedTitle}" AutomationProperties.HeadingLevel="Level2" />
-            <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind shell:AutonomyText.StoppedCaption}" />
-        </StackPanel>
+            <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind shell:AutonomyText.StoppedCaption}" />
+        </local:ShrinkRow>
         <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Parked, Mode=OneWay}">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -32,7 +32,6 @@
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
@@ -46,11 +45,14 @@
                                           Visibility="{x:Bind local:Ui.ParkedStuck(Tone)}" />
                                 <FontIcon Style="{StaticResource KmIconStyle}" FontSize="15" Glyph="&#xE7BA;" Foreground="{ThemeResource KmWarningBrush}" VerticalAlignment="Center"
                                           Visibility="{x:Bind local:Ui.ParkedWaiting(Tone)}" />
-                                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="NoWrap"
-                                           VerticalAlignment="Center" Text="{x:Bind Title}" />
-                                <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" Text="{x:Bind Reason}" />
-                                <Button Grid.Column="3" Style="{StaticResource KmPrimaryButtonStyle}" VerticalAlignment="Center" Click="OnAction"
+                                <!-- M3-22f: the reason, then the title, trim in a narrow window (the title was clipped before). -->
+                                <local:ShrinkRow Grid.Column="1" Spacing="12" VerticalAlignment="Center">
+                                    <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="{x:Bind Title}" ToolTipService.ToolTip="{x:Bind Title}" />
+                                    <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" Text="{x:Bind Reason}" />
+                                </local:ShrinkRow>
+                                <Button Grid.Column="2" Style="{StaticResource KmPrimaryButtonStyle}" VerticalAlignment="Center" Click="OnAction"
                                         IsEnabled="{x:Bind ActionEnabled}" Visibility="{x:Bind local:Ui.Show(HasAction)}"
                                         Content="{x:Bind local:Ui.Text(Action)}" AutomationProperties.Name="{x:Bind ActionName}" />
                             </Grid>

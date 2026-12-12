@@ -78,10 +78,10 @@
                                            AutomationProperties.HeadingLevel="Level2" />
                                 <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.What}" />
                                 <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.Why}" />
-                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                <local:ShrinkRow Spacing="6">
                                     <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE7EF;" Foreground="{ThemeResource KmWarningBrush}" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind ViewModel.Scope}" />
-                                </StackPanel>
+                                    <TextBlock local:ShrinkRow.Shrinks="True" TextWrapping="Wrap" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="{x:Bind ViewModel.Scope}" />
+                                </local:ShrinkRow>
                                 <Button Style="{StaticResource KmSubtleButtonStyle}" Padding="0,4,4,4" Command="{x:Bind ViewModel.ToggleDetailsCommand}"
                                         AutomationProperties.Name="{x:Bind local:SetupUi.Details(ViewModel.DetailsOpen), Mode=OneWay}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -225,11 +225,11 @@
 
                     <!-- The ways out: change the task, or try again with a note (both a new try). -->
                     <StackPanel Spacing="4" Padding="4,0,4,0" Visibility="{x:Bind local:SetupUi.Open(ViewModel.IsSettled), Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal" Spacing="4">
+                        <local:WrapRow Spacing="4">
                             <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" VerticalAlignment="Center" Text="{x:Bind shell:HostSetupText.CantChange}" />
                             <HyperlinkButton Padding="4,2,4,2" Content="{x:Bind shell:HostSetupText.ChangeTaskInstead}" Command="{x:Bind ViewModel.ChangeTaskCommand}"
                                              AutomationProperties.Name="{x:Bind shell:HostSetupText.ChangeTaskInstead}" />
-                        </StackPanel>
+                        </local:WrapRow>
                         <HyperlinkButton x:Name="NoteOpener" Padding="0,2,4,2" Content="{x:Bind shell:HostSetupText.TryAgainWithNote}" Command="{x:Bind ViewModel.TryAgainWithNoteCommand}"
                                          AutomationProperties.Name="{x:Bind shell:HostSetupText.TryAgainWithNote}" />
                     </StackPanel>
@@ -245,12 +245,12 @@
                                  Text="{x:Bind ViewModel.Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  AutomationProperties.Name="{x:Bind shell:HostSetupText.NoteLabel}" AutomationProperties.HelpText="{x:Bind shell:HostSetupText.NoteHint}" />
                         <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12" TextWrapping="Wrap" Text="{x:Bind shell:HostSetupText.NoteHint}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <local:WrapRow Spacing="8" HorizontalAlignment="Right">
                             <Button Style="{StaticResource KmSubtleButtonStyle}" Content="{x:Bind shell:HostSetupText.Cancel}" Command="{x:Bind ViewModel.CancelNoteCommand}"
                                     AutomationProperties.Name="{x:Bind shell:HostSetupText.Cancel}" />
                             <Button Style="{StaticResource KmButtonStyle}" Content="{x:Bind shell:HostSetupText.TryAgain}" Command="{x:Bind ViewModel.SendNoteCommand}"
                                     AutomationProperties.Name="{x:Bind shell:HostSetupText.TryAgain}" />
-                        </StackPanel>
+                        </local:WrapRow>
                     </StackPanel>
 
                     <!-- An action that did not go through (its code is behind Show details). -->

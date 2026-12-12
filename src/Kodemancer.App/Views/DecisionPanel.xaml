@@ -64,13 +64,9 @@
             </StackPanel>
 
             <!-- The buttons: one primary, then the rest, Show details at the end. -->
-            <Grid ColumnSpacing="10" Visibility="{x:Bind local:Ui.Unanswered(ViewModel.Outcome), Mode=OneWay}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" Spacing="8">
+            <!-- M3-22f (review F1): one row while it fits; in a narrow panel each part goes on its own line, buttons wrapping. -->
+            <local:BarRow Spacing="10" Visibility="{x:Bind local:Ui.Unanswered(ViewModel.Outcome), Mode=OneWay}">
+                <local:WrapRow Spacing="8">
                     <Button x:Name="PrimaryButton" Style="{StaticResource KmPrimaryButtonStyle}" Content="{x:Bind ViewModel.PrimaryText}"
                             Command="{x:Bind ViewModel.PrimaryActionCommand}" AutomationProperties.Name="{x:Bind ViewModel.PrimaryText}"
                             Visibility="{x:Bind local:Ui.OfferedPlain(ViewModel.Primary, ViewModel.Third, ViewModel.Kind)}" />
@@ -108,25 +104,25 @@
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
-                </StackPanel>
-                <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                </local:WrapRow>
+                <TextBlock local:BarRow.Fills="True" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Text="{x:Bind ViewModel.Aside}" Visibility="{x:Bind local:Ui.WaitAside(ViewModel.Aside, ViewModel.Kind)}" />
-                <Button Grid.Column="2" Style="{StaticResource KmSubtleButtonStyle}" Command="{x:Bind ViewModel.ToggleDetailsCommand}" Visibility="{x:Bind local:Ui.Hide(ViewModel.IsHeld)}"
+                <Button Style="{StaticResource KmSubtleButtonStyle}" Command="{x:Bind ViewModel.ToggleDetailsCommand}" Visibility="{x:Bind local:Ui.Hide(ViewModel.IsHeld)}"
                         AutomationProperties.Name="{x:Bind local:Ui.WaitDetails(ViewModel.DetailsOpen), Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="{x:Bind local:Ui.Chevron(ViewModel.DetailsOpen), Mode=OneWay}" />
                         <TextBlock FontSize="12.5" Text="{x:Bind local:Ui.WaitDetails(ViewModel.DetailsOpen), Mode=OneWay}" />
                     </StackPanel>
                 </Button>
-            </Grid>
+            </local:BarRow>
 
             <!-- M3-39 (gap3/SameFile 7): Join both is recommended; "See the differences" opens the feature's Delivery page on them. -->
-            <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Ui.Show(ViewModel.SameFileCanJoin)}">
+            <local:ShrinkRow Spacing="8" Visibility="{x:Bind local:Ui.Show(ViewModel.SameFileCanJoin)}">
                 <Border Padding="6,1,6,1" CornerRadius="4" VerticalAlignment="Top" Background="{ThemeResource KmBrandSubtleBrush}">
                     <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind finish:SameFileText.Recommended}" />
                 </Border>
-                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" MaxWidth="460" Text="{x:Bind ViewModel.Aside}" />
-            </StackPanel>
+                <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" MaxWidth="460" Text="{x:Bind ViewModel.Aside}" />
+            </local:ShrinkRow>
             <HyperlinkButton Padding="0" Command="{x:Bind ViewModel.SeeDifferencesCommand}" Visibility="{x:Bind local:Ui.Show(ViewModel.IsSameFile)}"
                              AutomationProperties.Name="{x:Bind finish:SameFileText.SeeDifferences}">
                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind finish:SameFileText.SeeDifferences}" />
@@ -139,17 +135,19 @@
                 <TextBox x:Name="CardNote" MinHeight="56" AcceptsReturn="True" TextWrapping="Wrap" IsSpellCheckEnabled="True"
                          Text="{x:Bind ViewModel.Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          AutomationProperties.Name="{x:Bind ViewModel.NoteLabel}" AutomationProperties.HelpText="{x:Bind ViewModel.NoteHint}" />
-                <Grid ColumnSpacing="10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE946;" Foreground="{ThemeResource KmInfoBrush}"
-                              VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
-                               Text="{x:Bind ViewModel.NoteHint}" />
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <!-- M3-22f (review F1): one row while it fits; in a narrow panel the hint (icon and words together) goes above the buttons. -->
+                <local:BarRow FillMinWidth="160" Spacing="10">
+                    <Grid local:BarRow.Fills="True" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE946;" Foreground="{ThemeResource KmInfoBrush}"
+                                  VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Text="{x:Bind ViewModel.NoteHint}" />
+                    </Grid>
+                    <local:WrapRow Spacing="8">
                         <Button Style="{StaticResource KmSubtleButtonStyle}" Content="{x:Bind shell:NeedsYouText.Cancel}" Command="{x:Bind ViewModel.CancelNoteCommand}"
                                 AutomationProperties.Name="{x:Bind shell:NeedsYouText.Cancel}" />
                         <Button Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.SendCommand}" AutomationProperties.Name="{x:Bind shell:NeedsYouText.TryAgain}">
@@ -158,8 +156,8 @@
                                 <TextBlock Text="{x:Bind shell:NeedsYouText.TryAgain}" />
                             </StackPanel>
                         </Button>
-                    </StackPanel>
-                </Grid>
+                    </local:WrapRow>
+                </local:BarRow>
             </StackPanel>
 
             <!--
@@ -184,7 +182,7 @@
                 <Border Padding="10,6,10,6" CornerRadius="0,4,4,0" BorderThickness="2,0,0,0" BorderBrush="{ThemeResource KmErrorBrush}" Background="{ThemeResource KmSurfaceBrush}">
                     <TextBlock Style="{StaticResource KmCodeTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Text(ViewModel.Stuck.FailureLine)}" />
                 </Border>
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <local:WrapRow Spacing="8">
                     <Button x:Name="OpenLogButton" Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.OpenLogCommand}"
                             Content="{x:Bind shell:NeedsYouText.OpenTheLog}" AutomationProperties.Name="{x:Bind shell:NeedsYouText.OpenTheLog}" />
                     <Button x:Name="CopyDetailsButton" Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.CopyDetailsCommand}"
@@ -192,7 +190,7 @@
                             Visibility="{x:Bind local:Ui.Show(ViewModel.CanCopyDetails)}" />
                     <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" Text="{x:Bind shell:NeedsYouText.DetailsCopied}"
                                AutomationProperties.LiveSetting="Polite" Visibility="{x:Bind local:Ui.Show(ViewModel.DetailsCopied), Mode=OneWay}" />
-                </StackPanel>
+                </local:WrapRow>
                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind shell:NeedsYouText.LogHasAll}"
                            Visibility="{x:Bind local:Ui.Hide(ViewModel.LogMissing), Mode=OneWay}" />
                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind shell:NeedsYouText.NoLogYet}" AutomationProperties.LiveSetting="Polite"

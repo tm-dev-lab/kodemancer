@@ -21,12 +21,12 @@
 
         <StackPanel Padding="24,24,24,20" Spacing="14">
             <StackPanel Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="10">
+                <local:ShrinkRow Spacing="10">
                     <FontIcon Style="{StaticResource KmIconStyle}" FontSize="18" Glyph="&#xE77B;" Foreground="{ThemeResource KmBrandBrush}"
                               VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock Style="{StaticResource KmPageTitleStyle}" FontSize="20" Text="{x:Bind shell:IdentityText.Title}"
+                    <TextBlock local:ShrinkRow.Shrinks="True" TextWrapping="Wrap" Style="{StaticResource KmPageTitleStyle}" FontSize="20" Text="{x:Bind shell:IdentityText.Title}"
                                AutomationProperties.HeadingLevel="Level2" />
-                </StackPanel>
+                </local:ShrinkRow>
                 <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind shell:IdentityText.Body}" />
             </StackPanel>
 
@@ -83,19 +83,18 @@
             </StackPanel>
         </StackPanel>
 
-        <Grid Grid.Row="1" Padding="24,14,24,14" Background="{ThemeResource KmBackgroundBrush}"
-              BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" VerticalAlignment="Center" Text="{x:Bind shell:IdentityText.Footer}" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
-                <Button x:Name="CancelButton" Style="{StaticResource KmButtonStyle}" MinWidth="70" Content="{x:Bind shell:IdentityText.Cancel}"
-                        Command="{x:Bind ViewModel.CancelCommand}" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowsCancel)}" />
-                <Button x:Name="SaveButton" Style="{StaticResource KmPrimaryButtonStyle}" MinWidth="96" Content="{x:Bind ViewModel.SaveText, Mode=OneWay}"
-                        Command="{x:Bind ViewModel.SaveCommand}" AutomationProperties.Name="{x:Bind shell:IdentityText.Save}" />
-            </StackPanel>
-        </Grid>
+        <!-- M3-22f (review F1): one row while it fits; in a narrow dialog the note goes above the buttons (a Border holds the frame). -->
+        <Border Grid.Row="1" Padding="24,14,24,14" Background="{ThemeResource KmBackgroundBrush}"
+                BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8">
+            <local:BarRow FillMinWidth="160" Spacing="0">
+                <TextBlock local:BarRow.Fills="True" Style="{StaticResource KmMutedTextStyle}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Text="{x:Bind shell:IdentityText.Footer}" />
+                <local:WrapRow Spacing="10">
+                    <Button x:Name="CancelButton" Style="{StaticResource KmButtonStyle}" MinWidth="70" Content="{x:Bind shell:IdentityText.Cancel}"
+                            Command="{x:Bind ViewModel.CancelCommand}" Visibility="{x:Bind local:Ui.Show(ViewModel.ShowsCancel)}" />
+                    <Button x:Name="SaveButton" Style="{StaticResource KmPrimaryButtonStyle}" MinWidth="96" Content="{x:Bind ViewModel.SaveText, Mode=OneWay}"
+                            Command="{x:Bind ViewModel.SaveCommand}" AutomationProperties.Name="{x:Bind shell:IdentityText.Save}" />
+                </local:WrapRow>
+            </local:BarRow>
+        </Border>
     </Grid>
 </UserControl>

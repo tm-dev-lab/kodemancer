@@ -23,8 +23,12 @@ public sealed partial class ModelsPage : UserControl
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
         _back = back ?? throw new ArgumentNullException(nameof(back));
         InitializeComponent();
+        Narrow.KeepWidth(TableScroller, TableContent, TableMinWidth); // M3-22f
         viewModel.PropertyChanged += OnViewModelChanged;
     }
+
+    /// <summary>M3-22f: the tiers table at its narrowest: its fixed columns (110, 180, 120, 170, 20), 160 for the model and the gaps.</summary>
+    private const double TableMinWidth = 110 + 180 + 160 + 120 + 170 + 20 + (5 * 12);
 
     public TiersViewModel ViewModel { get; }
 

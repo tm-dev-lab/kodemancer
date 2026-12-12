@@ -127,16 +127,19 @@
                     </Grid>
                 </StackPanel>
 
-                <StackPanel Orientation="Horizontal" Spacing="6" Padding="0,10,0,0" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0">
-                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind ViewModel.Page.Tries, Mode=OneWay}" />
-                    <!-- The cost is left out when the spend log could not be read: never a false $0.00. -->
-                    <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Page.Cost), Mode=OneWay}">
-                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" />
-                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind review:ReviewText.CostOfTask}" />
-                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" />
-                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontFamily="{StaticResource KmMonoFontFamily}" Text="{x:Bind ViewModel.Page.Cost, Mode=OneWay}" />
-                    </StackPanel>
-                </StackPanel>
+                <!-- M3-22f: the cost part gives way first in a narrow pane (a Border holds the rule: a panel has no Padding). -->
+                <Border Padding="0,10,0,0" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,1,0,0">
+                    <local:ShrinkRow Spacing="6">
+                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind ViewModel.Page.Tries, Mode=OneWay}" />
+                        <!-- The cost is left out when the spend log could not be read: never a false $0.00. -->
+                        <local:ShrinkRow local:ShrinkRow.Shrinks="True" Spacing="6" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Page.Cost), Mode=OneWay}">
+                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" />
+                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind review:ReviewText.CostOfTask}" />
+                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" />
+                            <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" FontFamily="{StaticResource KmMonoFontFamily}" Text="{x:Bind ViewModel.Page.Cost, Mode=OneWay}" />
+                        </local:ShrinkRow>
+                    </local:ShrinkRow>
+                </Border>
             </StackPanel>
         </Grid>
     </Border>

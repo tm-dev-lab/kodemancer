@@ -29,11 +29,14 @@
         </Grid.RowDefinitions>
 
         <!-- Header: "Needs you" and the count beside it, on its baseline. -->
-        <StackPanel Orientation="Horizontal" Spacing="12" Padding="24,14,24,12" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,0,0,1">
-            <TextBlock Style="{StaticResource KmPageTitleStyle}" Text="{x:Bind shell:NeedsYouText.Title}" AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Style="{StaticResource KmMutedTextStyle}" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
-                       Visibility="{x:Bind local:Ui.Hide(ViewModel.IsEmpty), Mode=OneWay}" />
-        </StackPanel>
+        <!-- M3-22f: in a narrow window the count wraps under its own width instead of being clipped. -->
+        <Border Padding="24,14,24,12" BorderBrush="{ThemeResource KmBorderBrush}" BorderThickness="0,0,0,1">
+            <local:ShrinkRow Spacing="12">
+                <TextBlock Style="{StaticResource KmPageTitleStyle}" Text="{x:Bind shell:NeedsYouText.Title}" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmMutedTextStyle}" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
+                           Visibility="{x:Bind local:Ui.Hide(ViewModel.IsEmpty), Mode=OneWay}" />
+            </local:ShrinkRow>
+        </Border>
 
         <!-- S6: nothing waits. -->
         <StackPanel Grid.Row="1" MaxWidth="440" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,0,24,80"
@@ -45,11 +48,8 @@
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto" Visibility="{x:Bind local:Ui.Hide(ViewModel.IsEmpty), Mode=OneWay}">
-            <Grid Padding="24,16,24,24" ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="5*" MaxWidth="520" />
-                    <ColumnDefinition Width="7*" />
-                </Grid.ColumnDefinitions>
+            <!-- M3-22f: side by side while both keep their width; one above the other in a narrow window. (Margin: a panel has no Padding.) -->
+            <local:PaneSplit MainStar="5" SideStar="7" MainMaxWidth="520" MainMinWidth="280" SideMinWidth="360" Margin="24,16,24,24" Spacing="16">
 
                 <StackPanel Spacing="12">
                     <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind shell:NeedsYouText.Order}" />
@@ -73,12 +73,12 @@
                                             </Grid>
                                             <StackPanel Grid.Column="1" Spacing="4">
                                                 <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" Text="{x:Bind Title}" />
-                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <local:ShrinkRow Spacing="6">
                                                     <Ellipse Width="6" Height="6" Fill="{ThemeResource KmWarningBrush}" VerticalAlignment="Center" Visibility="{x:Bind local:Ui.Show(PausedHere)}" />
                                                     <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" Text="{x:Bind shell:NeedsYouText.WorkPausedHere}" Visibility="{x:Bind local:Ui.Show(PausedHere)}" />
                                                     <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" Text="·" Visibility="{x:Bind local:Ui.Show(PausedHere)}" />
-                                                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextTrimming="CharacterEllipsis" Text="{x:Bind Meta, Mode=OneWay}" />
-                                                </StackPanel>
+                                                    <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextTrimming="CharacterEllipsis" Text="{x:Bind Meta, Mode=OneWay}" />
+                                                </local:ShrinkRow>
                                             </StackPanel>
                                         </Grid>
                                     </Border>
@@ -118,7 +118,7 @@
                 </StackPanel>
 
                 <Grid x:Name="PanelHost" Grid.Column="1" VerticalAlignment="Top" />
-            </Grid>
+            </local:PaneSplit>
         </ScrollViewer>
     </Grid>
 </UserControl>

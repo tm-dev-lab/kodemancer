@@ -45,7 +45,6 @@
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
@@ -54,15 +53,18 @@
                                     <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                Foreground="{ThemeResource KmTextBrush}" Text="{x:Bind Position}" />
                                 </Border>
-                                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="NoWrap"
-                                           VerticalAlignment="Center" Text="{x:Bind Title}" />
-                                <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" Text="{x:Bind Detail}" />
-                                <TextBlock Grid.Column="3" Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}" TextWrapping="NoWrap"
+                                <!-- M3-22f: the detail, then the title, trim in a narrow window (the title was clipped before). -->
+                                <local:ShrinkRow Grid.Column="1" Spacing="12" VerticalAlignment="Center">
+                                    <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="{x:Bind Title}" ToolTipService.ToolTip="{x:Bind Title}" />
+                                    <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" Text="{x:Bind Detail}" />
+                                </local:ShrinkRow>
+                                <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}" TextWrapping="NoWrap"
                                            VerticalAlignment="Center" Text="{x:Bind Status}" Visibility="{x:Bind local:Ui.Hide(StatusIsInfo)}" />
-                                <TextBlock Grid.Column="3" Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmInfoBrush}" TextWrapping="NoWrap"
+                                <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmInfoBrush}" TextWrapping="NoWrap"
                                            VerticalAlignment="Center" Text="{x:Bind Status}" Visibility="{x:Bind local:Ui.Show(StatusIsInfo)}" />
-                                <Button Grid.Column="4" Style="{StaticResource KmSubtleButtonStyle}" MinHeight="28" Padding="8,3,8,3" FontSize="12.5"
+                                <Button Grid.Column="3" Style="{StaticResource KmSubtleButtonStyle}" MinHeight="28" Padding="8,3,8,3" FontSize="12.5"
                                         Tag="{x:Bind SpecId}" Click="OnOpenRow" Content="{x:Bind shell:BoardText.Open}" AutomationProperties.Name="{x:Bind OpenName}" />
                             </Grid>
                         </Border>

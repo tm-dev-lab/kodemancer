@@ -106,7 +106,7 @@
 
                 <!-- One choice for every file (frames 1 and 3). -->
                 <StackPanel Spacing="10" Visibility="{x:Bind local:Ui.SameFileAllChoices(ViewModel.Delivery, ViewModel.PerFileOpen), Mode=OneWay}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <local:WrapRow Spacing="8">
                         <Button x:Name="JoinAllButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.JoinAllCommand}"
                                 Content="{x:Bind finish:SameFileText.JoinBoth}" AutomationProperties.Name="{x:Bind finish:SameFileText.JoinBoth}"
                                 Visibility="{x:Bind local:Ui.SameFileCanJoin(ViewModel.Delivery, ViewModel.PerFileOpen), Mode=OneWay}" />
@@ -114,13 +114,13 @@
                                 Content="{x:Bind finish:SameFileText.KeepMine}" AutomationProperties.Name="{x:Bind finish:SameFileText.KeepMine}" />
                         <Button Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.KeepAiAllCommand}"
                                 Content="{x:Bind finish:SameFileText.KeepAi}" AutomationProperties.Name="{x:Bind finish:SameFileText.KeepAi}" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Ui.SameFileCanJoin(ViewModel.Delivery, ViewModel.PerFileOpen), Mode=OneWay}">
+                    </local:WrapRow>
+                    <local:ShrinkRow Spacing="8" Visibility="{x:Bind local:Ui.SameFileCanJoin(ViewModel.Delivery, ViewModel.PerFileOpen), Mode=OneWay}">
                         <Border Padding="6,1,6,1" CornerRadius="4" VerticalAlignment="Top" Background="{ThemeResource KmBrandSubtleBrush}">
                             <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind finish:SameFileText.Recommended}" />
                         </Border>
-                        <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" MaxWidth="440" Text="{x:Bind ViewModel.Delivery.SameFile.JoinHint, Mode=OneWay}" />
-                    </StackPanel>
+                        <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" MaxWidth="440" Text="{x:Bind ViewModel.Delivery.SameFile.JoinHint, Mode=OneWay}" />
+                    </local:ShrinkRow>
                     <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.Delivery.SameFile.JoinHint, Mode=OneWay}"
                                Visibility="{x:Bind local:Ui.SameFileCannotJoin(ViewModel.Delivery, ViewModel.PerFileOpen), Mode=OneWay}" />
                     <HyperlinkButton x:Name="SeeDifferencesButton" Padding="0" Command="{x:Bind ViewModel.ToggleDifferencesCommand}"
@@ -165,11 +165,11 @@
                 </Button>
                 <StackPanel x:Name="PerFile" Spacing="10" Visibility="{x:Bind local:Ui.SameFilePerFile(ViewModel.Delivery, ViewModel.PerFileOpen), Mode=OneWay}">
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.SameFileRows}" ItemTemplate="{StaticResource FileTemplate}" />
-                    <StackPanel Orientation="Horizontal" Spacing="10">
+                    <local:WrapRow Spacing="10">
                         <Button x:Name="UseChoicesButton" Style="{StaticResource KmPrimaryButtonStyle}" Command="{x:Bind ViewModel.UseChoicesCommand}"
                                 Content="{x:Bind finish:SameFileText.UseTheseChoices}" AutomationProperties.Name="{x:Bind finish:SameFileText.UseTheseChoices}" />
                         <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="12.5" VerticalAlignment="Center" Text="{x:Bind ViewModel.Delivery.SameFile.ThenCheck, Mode=OneWay}" />
-                    </StackPanel>
+                    </local:WrapRow>
                 </StackPanel>
             </StackPanel>
 

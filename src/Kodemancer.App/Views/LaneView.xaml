@@ -49,7 +49,7 @@
                     <StackPanel x:Name="LaneHeader" Spacing="4">
                         <!-- Badge, title, mode; the spend at the right (frame 2). Row 1: the progress on the left and, under the spend
                              figure, its Show details (M3-16, M3-09 follow-up d: the opened block stays at the right under the figure, not across the lane). -->
-                        <Grid ColumnSpacing="10" RowSpacing="4">
+                        <Grid x:Name="HeaderGrid" ColumnSpacing="10" RowSpacing="4">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
@@ -61,7 +61,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Border Padding="8,2,8,2" CornerRadius="4" VerticalAlignment="Center" Background="{ThemeResource KmBrandSubtleBrush}"
+                            <Border Padding="8,2,8,2" CornerRadius="4" VerticalAlignment="Center" HorizontalAlignment="Left" Background="{ThemeResource KmBrandSubtleBrush}"
                                     Visibility="{x:Bind local:Ui.Hide(ViewModel.Lane.Display.Stopped), Mode=OneWay}">
                                 <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" FontWeight="SemiBold" LineHeight="16"
                                            Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind shell:BoardText.ActiveFeature}" />
@@ -72,14 +72,14 @@
                                 <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" FontWeight="SemiBold" LineHeight="16"
                                            Foreground="{ThemeResource KmErrorBrush}" Text="{x:Bind shell:BoardText.StoppedBadge}" />
                             </Border>
-                            <TextBlock Grid.Column="1" Style="{StaticResource KmPageTitleStyle}" FontSize="15" VerticalAlignment="Center"
+                            <TextBlock x:Name="LaneTitle" Grid.Column="1" Style="{StaticResource KmPageTitleStyle}" FontSize="15" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level2"
                                        Text="{x:Bind ViewModel.Lane.Display.Title, Mode=OneWay}" />
                             <!-- Guided | Autonomous (M3-24): two named buttons; the selected one has the brand fill behind it and says
                                  "Selected" to Narrator (ItemStatus). -->
-                            <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" Text="{x:Bind shell:BoardText.RanOnItsOwn}"
+                            <TextBlock x:Name="RanOnItsOwnText" Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" Text="{x:Bind shell:BoardText.RanOnItsOwn}"
                                        Visibility="{x:Bind local:Ui.Show(ViewModel.Lane.Display.Stopped), Mode=OneWay}" />
-                            <Border Grid.Column="2" Padding="2" CornerRadius="5" BorderThickness="1" VerticalAlignment="Center"
+                            <Border x:Name="ModeSwitch" Grid.Column="2" Padding="2" CornerRadius="5" BorderThickness="1" VerticalAlignment="Center" HorizontalAlignment="Left"
                                     BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmBackgroundBrush}"
                                     Visibility="{x:Bind local:Ui.Hide(ViewModel.Lane.Display.Stopped), Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal">
@@ -142,12 +142,13 @@
                                 </Grid>
                             </StackPanel>
                             <!-- "2 of 5 delivered · Working on: …" (frame 2, gap1 CloseRunning). -->
-                            <Grid Grid.Row="1" Grid.ColumnSpan="4" ColumnSpacing="10">
+                            <Grid x:Name="ProgressGrid" Grid.Row="1" Grid.ColumnSpan="4" ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel x:Name="ProgressRow" Orientation="Horizontal" Spacing="10" VerticalAlignment="Top">
+                            <!-- M3-22f: the run line goes on to a second line in a narrow window instead of being clipped. -->
+                            <local:WrapRow x:Name="ProgressRow" Spacing="10" VerticalAlignment="Top">
                                 <Grid Width="120" Height="4" VerticalAlignment="Center" CornerRadius="2" Background="{ThemeResource KmBorderBrush}">
                                     <Border HorizontalAlignment="Left" CornerRadius="2" Background="{ThemeResource KmSuccessBrush}"
                                             Width="{x:Bind local:Ui.BarWidth(ViewModel.Lane.Display.ProgressFraction, 120.0), Mode=OneWay}" />
@@ -157,14 +158,14 @@
                                            Text="{x:Bind ViewModel.Lane.Display.Progress, Mode=OneWay}"
                                            AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{x:Bind ViewModel.Lane.Display.ProgressName, Mode=OneWay}" />
                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.Running), Mode=OneWay}" />
-                                <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind local:Ui.RunningPlain(ViewModel.Lane.Display.RunningTone), Mode=OneWay}">
+                                <local:ShrinkRow Spacing="6" Visibility="{x:Bind local:Ui.RunningPlain(ViewModel.Lane.Display.RunningTone), Mode=OneWay}">
                                     <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmSuccessBrush}"
                                              Visibility="{x:Bind local:Ui.RunningWorking(ViewModel.Lane.Display.RunningTone), Mode=OneWay}" />
                                     <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmWarningBrush}"
                                              Visibility="{x:Bind local:Ui.RunningWaiting(ViewModel.Lane.Display.RunningTone), Mode=OneWay}" />
-                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}"
+                                    <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}"
                                                Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
-                                </StackPanel>
+                                </local:ShrinkRow>
                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmErrorBrush}"
                                            Visibility="{x:Bind local:Ui.RunningStuck(ViewModel.Lane.Display.RunningTone), Mode=OneWay}"
                                            Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
@@ -172,11 +173,11 @@
                                            Visibility="{x:Bind local:Ui.RunningStopped(ViewModel.Lane.Display.RunningTone), Mode=OneWay}"
                                            Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
                                 <!-- Paused (gap3/Paused): the pause mark in grey, the line in the text colour. -->
-                                <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind local:Ui.RunningPaused(ViewModel.Lane.Display.RunningTone), Mode=OneWay}">
+                                <local:ShrinkRow Spacing="6" Visibility="{x:Bind local:Ui.RunningPaused(ViewModel.Lane.Display.RunningTone), Mode=OneWay}">
                                     <FontIcon Style="{StaticResource KmIconStyle}" FontSize="10" Glyph="&#xE769;" Foreground="{ThemeResource KmTextMutedBrush}" VerticalAlignment="Center" />
-                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}"
+                                    <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}"
                                                Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.Running), Mode=OneWay}" />
-                                </StackPanel>
+                                </local:ShrinkRow>
                                 <!-- Autonomous (gap3, recommendation 8): "Runs on its own; you are asked only if it cannot go on". -->
                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.RunNote), Mode=OneWay}" />
                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.RunNote), Mode=OneWay}"
@@ -185,7 +186,7 @@
                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.StoppedNote), Mode=OneWay}" />
                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.StoppedNote), Mode=OneWay}"
                                            Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.StoppedNote), Mode=OneWay}" />
-                            </StackPanel>
+                            </local:WrapRow>
                             <!-- M3-22d (gap4/BoardStopped): the view's one primary, at the right of the run line: "See what's stuck" opens
                                  Needs you on the item; "Raise the limit" opens the shared raise flyout. -->
                             <Button x:Name="StoppedActionButton" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -222,10 +223,17 @@
                             </Expander>
                         </StackPanel>
                     </StackPanel>
-                    <Grid x:Name="HeaderColumns" ColumnSpacing="8" Padding="0,0,0,6" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource KmBorderBrush}" />
-                    <!-- M3-16 (S11 Board keys): Tab walks the cards in reading order (column, then place; TabIndex local to the
-                         panel), the arrows move to the next card in that direction, Home and End to the first and last card. -->
-                    <local:LanePanel x:Name="Cards" TabFocusNavigation="Local" XYFocusKeyboardNavigation="Enabled" KeyDown="OnCardsKeyDown" />
+                    <!-- M3-22f: the columns keep a usable width (Narrow.LaneMinWidth) and scroll sideways in a narrow window; the
+                         headers scroll with the cards. The header above and the Needs-you slot below keep the lane's width. -->
+                    <ScrollViewer x:Name="ColumnsScroller" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" IsTabStop="False">
+                        <StackPanel x:Name="ColumnsContent" Spacing="10">
+                            <Grid x:Name="HeaderColumns" ColumnSpacing="8" Padding="0,0,0,6" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource KmBorderBrush}" />
+                            <!-- M3-16 (S11 Board keys): Tab walks the cards in reading order (column, then place; TabIndex local to the
+                                 panel), the arrows move to the next card in that direction, Home and End to the first and last card. -->
+                            <local:LanePanel x:Name="Cards" TabFocusNavigation="Local" XYFocusKeyboardNavigation="Enabled" KeyDown="OnCardsKeyDown" />
+                        </StackPanel>
+                    </ScrollViewer>
                     <!-- The 80% notice (M3-24 UI part B) and the first Needs-you panel of this feature (M3-10): an approval, a stuck task, an escalation. -->
                     <StackPanel x:Name="NeedsYouSlot" Spacing="8" />
                 </StackPanel>
@@ -239,19 +247,22 @@
         <Border Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmBackgroundBrush}"
                 Visibility="{x:Bind local:Ui.Show(ViewModel.ShowNoFeature), Mode=OneWay}">
             <StackPanel Spacing="28">
-                <Grid x:Name="NoFeatureColumns" ColumnSpacing="8" />
+                <ScrollViewer x:Name="NoFeatureScroller" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" IsTabStop="False">
+                    <Grid x:Name="NoFeatureColumns" ColumnSpacing="8" />
+                </ScrollViewer>
                 <StackPanel Spacing="8" Padding="4,0,4,4">
                     <TextBlock Style="{StaticResource KmEmptyTitleStyle}" Text="{x:Bind shell:BoardText.NoFeatureRunning}" AutomationProperties.HeadingLevel="Level2" />
                     <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13.5" MaxWidth="640" HorizontalAlignment="Left"
                                Text="{x:Bind ViewModel.NoFeatureBody, Mode=OneWay}" />
                     <!-- M3-13: the last feature delivered to main, with the way back to its delivery. -->
-                    <StackPanel Orientation="Horizontal" Spacing="10" Visibility="{x:Bind local:Ui.Show(ViewModel.HasLastDelivered), Mode=OneWay}">
+                    <local:WrapRow Spacing="10" Visibility="{x:Bind local:Ui.Show(ViewModel.HasLastDelivered), Mode=OneWay}">
                         <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" Text="{x:Bind ViewModel.LastDelivered, Mode=OneWay}" />
                         <HyperlinkButton x:Name="LastDeliveryButton" Padding="0" Command="{x:Bind ViewModel.GoToLastDeliveryCommand}"
                                          AutomationProperties.Name="{x:Bind finish:FinishText.OpenTheDelivery}">
                             <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind finish:FinishText.OpenTheDelivery}" />
                         </HyperlinkButton>
-                    </StackPanel>
+                    </local:WrapRow>
                 </StackPanel>
             </StackPanel>
         </Border>
