@@ -43,6 +43,7 @@ internal static class RunnerReceipt
                 task.AttemptLog.Count > 0 ? task.AttemptLog[0].StartedAt : now, now),
             DecidedAlone = task.DecidedAlone, // M3-24: redacted when recorded (AloneDecision.Of)
             AllowedByPerson = ScopeGrants.Granted(task), // M3-34
+            Setup = task.LastSetup, // M3-22d: redacted when recorded (the proof runner's evidence)
         }.ToJson();
     }
 }

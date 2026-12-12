@@ -132,6 +132,27 @@ public static class BoardText
     public static string SpentName(string spent, string? limit) =>
         limit is null ? Spent + " " + spent : Spent + " " + spent + " of the " + limit + " spending limit";
 
+    // M3-22d (gap4/BoardReadyCards, BoardStopped).
+
+    /// <summary>
+    /// "Proof: the cart test" on a card and a plan row (gap4: "Proof:" fits one line in a Ready column). The planner's short name,
+    /// else the first proof line as written; null when the task has neither.
+    /// </summary>
+    public static string? Proof(string? name, string? firstLine) =>
+        (name ?? firstLine) is { Length: > 0 } shown ? "Proof: " + shown : null;
+
+    /// <summary>The stopped lane's badge, in place of "Active feature" (gap4/BoardStopped).</summary>
+    public const string StoppedBadge = "Stopped";
+
+    /// <summary>The stopped lane's static mode words, in place of the switch: the lane is read-only.</summary>
+    public const string RanOnItsOwn = "Ran on its own";
+
+    /// <summary>In line beside a stopped lane (gap4/BoardStopped): nothing else is in line, so nothing "started".</summary>
+    public const string InLineStoppedLane = "A feature that stops on its own keeps its place above; approved plans go on in order.";
+
+    /// <summary>What Narrator adds to a dimmed card of a stopped lane: it waits for the stuck task.</summary>
+    public const string Waits = "waits";
+
     // M3-13: the end of a feature on the Board.
     public const string LastDeliveredPrefix = "Last delivered: ";
     public const string SeeFinalCheck = "See the final check";

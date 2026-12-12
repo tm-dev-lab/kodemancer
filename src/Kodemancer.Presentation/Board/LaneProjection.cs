@@ -33,7 +33,14 @@ internal static class LaneProjection
             .Select(t => new SpecProblem(specId, null, PresentationCodes.UnknownTask, $"the state names task '{t.TaskId}', which has no task file")));
 
         var commits = Commits(git, specId, docs.Select(d => d.Id).ToList(), problems);
-        var cards = docs.Select(d => Card(d, state.Tasks.FirstOrDefault(t => t.TaskId == d.Id), commits.GetValueOrDefault(d.Id), summary, problems, specId))
+        var numbers = docs.Select((d, i) => (d.Id, Number: i + 1)).ToDictionary(x => x.Id, x => x.Number, StringComparer.Ordinal);
+        var cards = docs.Select(d => Card(d, state.Tasks.FirstOrDefault(t => t.TaskId == d.Id), commits.GetValueOrDefault(d.Id), summary, problems, specId)
+                with
+                {
+                    // M3-22d: the plan's numbering and order, the proof's name, as the plan pane shows them
+                    Number = numbers[d.Id],
+                    After = d.DependsOn.Select(id => numbers.GetValueOrDefault(id)).Where(n => n > 0).ToList(),
+                })
             .ToList();
         var delivered = cards.Count(c => c.Column == BoardColumn.Delivered);
         var usd = summary.Spec.Usd;
@@ -76,6 +83,11 @@ internal static class LaneProjection
             task.Status == DTS.Blocked ? task.Block?.Code : null)
         {
             DecidedAlone = task.DecidedAlone.Count, // M3-24: the card's "Decided alone · N" chip
+            Decisions = task.DecidedAlone,
+            ProofName = doc.ProofName,
+            FirstProof = doc.Proof.Count > 0 ? doc.Proof[0] : null,
+            Setup = doc.Setup,
+            LastSetup = task.LastSetup,
         };
     }
 

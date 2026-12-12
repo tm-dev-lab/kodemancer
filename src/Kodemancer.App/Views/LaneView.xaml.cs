@@ -67,7 +67,7 @@ public sealed partial class LaneView : UserControl
         {
             if (_cards.ContainsKey(card.Key))
                 continue;
-            var view = new CardView(card);
+            var view = new CardView(card) { Gate = _motion };
             view.Activated += OnCardActivated;
             _cards[card.Key] = view;
             card.PropertyChanged += OnCardChanged;
@@ -209,6 +209,18 @@ public sealed partial class LaneView : UserControl
 
     /// <summary>M3-24 UI part B: the 80% notice under the cards (gap3/SpendingWarning), in the slot kept for Needs-you panels.</summary>
     internal void ShowInSlot(UIElement panel) => NeedsYouSlot.Children.Add(panel);
+
+    /// <summary>M3-22d: the shared raise flyout, for a lane stopped by its spending limit.</summary>
+    internal RaiseLimitFlyout? Raise { get; set; }
+
+    /// <summary>M3-22d (gap4/BoardStopped): "See what's stuck" opens Needs you; "Raise the limit" opens the raise flyout here.</summary>
+    private void OnStoppedAction(object sender, RoutedEventArgs e)
+    {
+        var raises = ViewModel.StoppedActionRaises;
+        ViewModel.StoppedActionCommand.Execute(null);
+        if (raises)
+            Raise?.ShowAt(StoppedActionButton);
+    }
 
     /// <summary>Focus back on the switch's selected segment once the dialog has closed.</summary>
     internal void FocusSwitch() =>

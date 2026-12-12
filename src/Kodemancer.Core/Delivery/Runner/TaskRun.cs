@@ -83,7 +83,11 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
                 Status = DTS.InProgress,
                 Phase = TaskPhase.Executing,
                 BaseSha = baseSha,
-                AttemptLog = [.. t.AttemptLog, new AttemptRecord(t.AttemptLog.Count + 1, tier, parts.Executor.ModelFor(tier), _o.Clock())],
+                AttemptLog = [.. t.AttemptLog, new AttemptRecord(t.AttemptLog.Count + 1, tier, parts.Executor.ModelFor(tier), _o.Clock())
+                {
+                    Effort = parts.Executor.EffortFor(tier), // M3-22d: "Haiku 5.5 · high effort" on the tries line
+                    ModelName = parts.Executor.ModelNameFor(tier),
+                }],
                 TestCycles = 0,
                 RerunUsed = false,
                 Interruptions = 0,

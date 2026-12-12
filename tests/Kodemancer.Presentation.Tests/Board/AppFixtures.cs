@@ -53,6 +53,9 @@ internal static class AppFixtures
     /// </summary>
     public static FixtureRepo Parked() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-parked"));
 
+    /// <summary>M3-22d (gap4/BoardStopped, StuckPanel): Export invoices as CSV stopped on its own, task 3 stuck after its rewrite; nothing else runs.</summary>
+    public static FixtureRepo Stopped() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-stopped"));
+
     /// <summary>M3-10 (gap1/Escalations B): 012 stopped, T03 wants two files outside its plan.</summary>
     public static FixtureRepo NeedsScope() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-needs-scope"));
 

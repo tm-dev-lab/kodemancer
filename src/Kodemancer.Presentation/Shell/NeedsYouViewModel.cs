@@ -245,7 +245,7 @@ public sealed partial class NeedsYouViewModel : ObservableObject, IDisposable
             WaitKind.Command or WaitKind.ProtectedFile when item.Approval is { } live =>
                 Hook(new ApprovalPanelViewModel(live, TaskTitle(item), _services.Resolve, _services.Clipboard, _services.Time.GetUtcNow())),
             WaitKind.Budget => Hook(new BudgetPanelViewModel(item, root, new RaiseLimitViewModel(_services.Time, _services.Continue))),
-            _ => Hook(new DecisionPanelViewModel(item, root, _services.Answer, _services.Launcher) { OpenSetup = key => OpenHostSetup?.Invoke(key) }),
+            _ => Hook(new DecisionPanelViewModel(item, root, _services.Answer, _services.Launcher) { OpenSetup = key => OpenHostSetup?.Invoke(key), Clipboard = _services.Clipboard }),
         };
         _panels[item.Key] = made;
         return made;

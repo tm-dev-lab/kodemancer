@@ -11,6 +11,25 @@ public sealed partial class BoardListsView : UserControl
     {
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
+        ViewModel.PropertyChanged += OnViewModelChanged;
+        Place();
+    }
+
+    private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(BoardHostViewModel.ListsSideBySide) or null)
+            Place();
+    }
+
+    /// <summary>M3-22d (gap4/BoardStopped): both lists empty share one row; otherwise Ideas goes under In line.</summary>
+    private void Place()
+    {
+        var side = ViewModel.ListsSideBySide;
+        SecondColumn.Width = side ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        Lists.ColumnSpacing = side ? 20 : 0;
+        Lists.RowSpacing = side ? 0 : 20;
+        Grid.SetRow(IdeasPart, side ? 0 : 1);
+        Grid.SetColumn(IdeasPart, side ? 1 : 0);
     }
 
     public BoardHostViewModel ViewModel { get; }

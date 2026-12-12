@@ -10,7 +10,20 @@ public sealed record PlanOption(string Id, string Text);
 public sealed record PlanQuestion(string Id, string Text, IReadOnlyList<PlanOption> Options, string Recommended, string Why);
 
 /// <summary>The human's choice for one question; <see cref="Note"/> is optional free text.</summary>
-public sealed record PlanAnswer(string QuestionId, string OptionId, string? Note = null);
+public sealed record PlanAnswer(string QuestionId, string OptionId, string? Note = null)
+{
+    /// <summary>
+    /// M3-22d (owner, 2026-12-11): the person's own answer, written in place of an option ("Other: write your own answer"). When
+    /// set, no option is chosen (<see cref="OptionId"/> is empty) and there is no note. A typed field, never a reserved option id:
+    /// option ids are the model's, so any sentinel could collide with one.
+    /// </summary>
+    public string? Own { get; init; }
+
+    public bool IsOwn => !string.IsNullOrWhiteSpace(Own);
+
+    /// <summary>M3-22d: an answer in the person's own words.</summary>
+    public static PlanAnswer Written(string questionId, string text) => new(questionId, string.Empty) { Own = text.Trim() };
+}
 
 /// <summary>RPL-033 questions as typed data: parsed from the model, answered by the human or by <c>--decide</c>.</summary>
 public static class PlanQuestions
@@ -72,6 +85,13 @@ public static class PlanQuestions
             var mine = answers.Where(a => a.QuestionId == q.Id).ToList();
             if (mine.Count != 1)
                 return new(PlannerCodes.AnswerInvalid, $"question {q.Id} needs exactly one answer, got {mine.Count}");
+            if (mine[0].Own is not null)
+            {
+                // M3-22d: an own answer is text, with no option and no note beside it.
+                if (!mine[0].IsOwn || mine[0].OptionId.Length > 0 || mine[0].Note is not null)
+                    return new(PlannerCodes.AnswerInvalid, $"question {q.Id}: an own answer needs text, and no option or note");
+                continue;
+            }
             if (q.Options.All(o => o.Id != mine[0].OptionId))
                 return new(PlannerCodes.AnswerInvalid, $"`{mine[0].OptionId}` is not an option of question {q.Id}");
         }

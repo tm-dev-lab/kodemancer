@@ -45,10 +45,17 @@ public static class ConversationText
     public const string HideCodes = "Hide details";
     public const string TestsLabel = "Tests the app runs";
 
-    /// <summary>
-    /// M3-22a: a setup command, under the tests in the same place (approving the plan approves it too): "Prepares first: npm ci".
-    /// </summary>
-    public static string PreparesFirst(string command) => "Prepares first: " + command;
+    // M3-22d (gap4/SetupInPlan): the project's setup, the first row of Tasks (M3-22a: approving the plan approves it too).
+    public const string PrepareTheProject = "Prepare the project";
+    public const string RunByTheApp = "run by the app before each task's tests";
+    public const string ApprovedWithPlan = "approved with the plan";
+
+    /// <summary>"· run by the app before each task's tests", after the commands in the row.</summary>
+    public const string RunByTheAppAfter = "· " + RunByTheApp;
+
+    /// <summary>What Narrator reads for the setup row: "Prepare the project: npm ci, run by the app before each task's tests, approved with the plan".</summary>
+    public static string PrepareName(string commands) => PrepareTheProject + ": " + commands + ", " + RunByTheApp + ", " + ApprovedWithPlan;
+
     public const string FilesLabel = "Files it may change";
     public const string KnowHowLabel = "Extra know-how";
     public const string OpenTaskFiles = "Open task files";
@@ -88,6 +95,12 @@ public static class ConversationText
     // Questions (Main).
     public const string Recommended = "Recommended";
     public const string NotePlaceholder = "Add a note for the AI (optional)";
+
+    // M3-22d (owner, 2026-12-11): every planning question ends with the person's own answer.
+    public const string OtherOption = "Other: write your own answer";
+    public const string OwnAnswerPlaceholder = "Write your answer";
+    public const string OwnAnswerName = "Your own answer";
+    public const string YourAnswer = "Your answer:";
     public const string ChooseEach = "Choose an answer for each question.";
 
     // Thinking (PlannerStates A).
@@ -129,6 +142,9 @@ public static class ConversationText
     public const string UnexpectedTitle = "Something went wrong in Kodemancer";
     public const string UnexpectedBody = "Your request and answers are kept. Try again; if it happens again, Show details says what failed.";
     public const string WorthKnowing = "Worth knowing before you approve";
+
+    /// <summary>M3-22d (gap4/SetupInPlan): the heading once the plan is approved.</summary>
+    public const string WorthKnowingApproved = "Worth knowing";
 
     // No AI service yet (M3-05's rule: nothing is locked).
     public const string NeedsServiceTitle = "Planning needs an AI service";

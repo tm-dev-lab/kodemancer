@@ -9,6 +9,7 @@
   WaitPanelView's.
   M3-33 (gap3/HeldPlanFix 4): a feature on hold. The crumb, the goal and what the reviewer saw (HoldPanelView without its
   heading), the kept-safe line; "Plan the fix" and "Open the report", or "Check again" and the quiet "Use another AI service" link.
+  M3-22d (gap4/StuckPanel): a stuck task adds what the AI said last, the question the app answered, and where it failed.
 -->
 <UserControl
     x:Class="Kodemancer.App.Views.DecisionPanel"
@@ -159,6 +160,43 @@
                         </Button>
                     </StackPanel>
                 </Grid>
+            </StackPanel>
+
+            <!--
+              M3-22d (gap4/StuckPanel): under the actions, three plain sections: what the AI said last (a quote), the question the app
+              answered alone with the answer it took, and where it failed with the real failure line (mono, red edge), then "Open the
+              log" and "Copy details" (both secondary).
+            -->
+            <StackPanel Spacing="4" Margin="0,6,0,0" Visibility="{x:Bind local:Ui.Show(ViewModel.HasStuckSaid)}">
+                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" FontWeight="SemiBold" Text="{x:Bind shell:NeedsYouText.SaidLast}" AutomationProperties.HeadingLevel="Level3" />
+                <Border Padding="10,2,0,2" BorderThickness="2,0,0,0" BorderBrush="{ThemeResource KmBorderBrush}">
+                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" FontStyle="Italic" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                               Text="{x:Bind local:Ui.Text(ViewModel.Stuck.Said)}" />
+                </Border>
+            </StackPanel>
+            <StackPanel Spacing="4" Margin="0,6,0,0" Visibility="{x:Bind local:Ui.Show(ViewModel.HasStuckAsked)}">
+                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" FontWeight="SemiBold" Text="{x:Bind shell:NeedsYouText.AskedAndTook}" AutomationProperties.HeadingLevel="Level3" />
+                <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" FontStyle="Italic" TextWrapping="Wrap" Text="{x:Bind local:Ui.Text(ViewModel.Stuck.Asked)}" />
+                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind local:Ui.Text(ViewModel.Stuck.Took)}" />
+            </StackPanel>
+            <StackPanel Spacing="6" Margin="0,6,0,0" Visibility="{x:Bind local:Ui.Show(ViewModel.HasStuckFailure)}">
+                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="12.5" FontWeight="SemiBold" Text="{x:Bind local:Ui.Text(ViewModel.Stuck.FailedHeading)}" AutomationProperties.HeadingLevel="Level3" />
+                <Border Padding="10,6,10,6" CornerRadius="0,4,4,0" BorderThickness="2,0,0,0" BorderBrush="{ThemeResource KmErrorBrush}" Background="{ThemeResource KmSurfaceBrush}">
+                    <TextBlock Style="{StaticResource KmCodeTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Text(ViewModel.Stuck.FailureLine)}" />
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="OpenLogButton" Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.OpenLogCommand}"
+                            Content="{x:Bind shell:NeedsYouText.OpenTheLog}" AutomationProperties.Name="{x:Bind shell:NeedsYouText.OpenTheLog}" />
+                    <Button x:Name="CopyDetailsButton" Style="{StaticResource KmButtonStyle}" Command="{x:Bind ViewModel.CopyDetailsCommand}"
+                            Content="{x:Bind shell:NeedsYouText.CopyDetails}" AutomationProperties.Name="{x:Bind shell:NeedsYouText.CopyDetails}"
+                            Visibility="{x:Bind local:Ui.Show(ViewModel.CanCopyDetails)}" />
+                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" Text="{x:Bind shell:NeedsYouText.DetailsCopied}"
+                               AutomationProperties.LiveSetting="Polite" Visibility="{x:Bind local:Ui.Show(ViewModel.DetailsCopied), Mode=OneWay}" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind shell:NeedsYouText.LogHasAll}"
+                           Visibility="{x:Bind local:Ui.Hide(ViewModel.LogMissing), Mode=OneWay}" />
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind shell:NeedsYouText.NoLogYet}" AutomationProperties.LiveSetting="Polite"
+                           Visibility="{x:Bind local:Ui.Show(ViewModel.LogMissing), Mode=OneWay}" />
             </StackPanel>
 
             <!-- "Change the task" opened the file; an answer that did not go through (its code is behind Show details). -->

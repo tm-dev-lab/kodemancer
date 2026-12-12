@@ -68,6 +68,12 @@ public sealed record Receipt
     /// <summary>M3-24: every decision Autonomous mode took alone for this task (kind, reason, time, details; redacted).</summary>
     public IReadOnlyList<AloneDecision> DecidedAlone { get; init; } = [];
 
+    /// <summary>
+    /// M3-22d: the last run of the project's setup in this task's workspace (redacted), so the receipt keeps it beside what was
+    /// decided alone (the Board's "Decided alone" says each one is in the receipt); null when none ran and in older receipts.
+    /// </summary>
+    public Setup.SetupResult? Setup { get; init; }
+
     /// <summary>M3-34: the exact paths outside the scope that the person allowed for this task; empty in receipts made before it.</summary>
     public IReadOnlyList<string> AllowedByPerson { get; init; } = [];
 

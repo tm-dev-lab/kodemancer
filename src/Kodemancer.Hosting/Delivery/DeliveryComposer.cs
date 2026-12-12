@@ -106,6 +106,8 @@ public static class DeliveryComposer
         {
             Backend = m.Backend,
             Model = m.Model,
+            Effort = m.Effort, // M3-22d: recorded per attempt for the tries line
+            ModelName = m.Entry?.Name,
             Connection = m.ConnectionId,
             Pricer = m.Pricing is { } price ? price.Price : null,
             // M3-24 (1): Autonomous implies Full auto; what Full auto still asks about is denied alone in the session.
@@ -194,6 +196,10 @@ internal sealed class LoggedExecutor(Func<TaskTier, ExecutorHost?> hostFor, Task
     public const string TierUnbound = "tier_unbound";
 
     public string ModelFor(TaskTier tier) => hostFor(tier)?.Model ?? TierUnbound;
+
+    public Effort? EffortFor(TaskTier tier) => hostFor(tier)?.Effort;
+
+    public string? ModelNameFor(TaskTier tier) => hostFor(tier)?.ModelName;
 
     public async Task<ExecutorOutcome> RunAsync(ExecutorRequest request, TaskTier tier, CancellationToken ct)
     {

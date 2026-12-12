@@ -171,7 +171,7 @@ public sealed class PlannerSession(Func<Tier, Result<ResolvedModel, BindingError
                 return new(PlannerEnd.NeedsYou, "questions") { Questions = state.Questions };
             if (PlanQuestions.Validate(state.Questions, answers) is { } invalid)
                 return new(PlannerEnd.NeedsYou, invalid.Code) { Questions = state.Questions, Detail = invalid.Detail };
-            state = state with { Phase = PlannerPhase.Planning, Answers = answers.Select(a => a with { Note = a.Note is null ? null : Redact(a.Note) }).ToList() };
+            state = state with { Phase = PlannerPhase.Planning, Answers = answers.Select(a => a with { Note = a.Note is null ? null : Redact(a.Note), Own = a.Own is null ? null : Redact(a.Own) }).ToList() };
             if (store.Save(state) is { } notAnswered)
                 return Failed(notAnswered.Code, notAnswered.Detail);
             _events.Publish(new NeedsYouCleared(request.SpecId, null, NeedsYouKind.Question, DeliveryEventCodes.Questions));

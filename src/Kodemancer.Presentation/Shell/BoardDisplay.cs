@@ -3,7 +3,7 @@ using DTS = Kodemancer.Core.Delivery.DeliveryTaskStatus;
 
 namespace Kodemancer.Presentation.Shell;
 
-/// <summary>One line (Ready, Delivered) or the full card (in flight, or with a badge; slice S8).</summary>
+/// <summary>One line (Delivered) or the full card (Ready and in flight, or with a badge; slice S8, M3-22d gap4/BoardReadyCards).</summary>
 public enum CardSize
 {
     Compact,
@@ -52,8 +52,38 @@ public sealed record CardDisplay(string Key, int Column, int Order, CardSize Siz
     /// <summary>The chip's words for Narrator ("Decided alone 2 times"); null without a chip.</summary>
     public string? DecidedAloneName { get; init; }
 
-    /// <summary>What Narrator reads: the title, the column, then the badge, the chip, the try and the spend.</summary>
-    public string AutomationName => ShellText.Join(new[] { Title, ShellText.Columns[Column], Badge, DecidedAloneName, Footer, Spend }.OfType<string>());
+    /// <summary>M3-22d: the task's number in the plan, in the card's round pill ("2"); empty when unknown.</summary>
+    public string Number { get; init; } = string.Empty;
+
+    /// <summary>M3-22d: "After task 1" at the right of a waiting card's top row; null when it waits for no task.</summary>
+    public string? After { get; init; }
+
+    /// <summary>M3-22d: "Proof: the cart test", the card's muted last line; null when the task has no proof to name.</summary>
+    public string? Proof { get; init; }
+
+    /// <summary>M3-22d (gap4/BoardStopped): a card of a stopped lane that waits for the stuck task, drawn at 62%.</summary>
+    public bool Dimmed { get; init; }
+
+    /// <summary>M3-22d (gap4/DecidedAlone): the rows the "Decided alone · N" link opens; their count is the link's N.</summary>
+    public IReadOnlyList<DecisionRow> Decisions { get; init; } = [];
+
+    /// <summary>M3-22d: the flyout's line under its title, "Task 1 · Set up the Node.js project with TypeScript".</summary>
+    public string DecisionsTask { get; init; } = string.Empty;
+
+    /// <summary>M3-22d: the link's Narrator name, "Decided alone once: show what was decided".</summary>
+    public string? DecidedAloneOpen { get; init; }
+
+    public bool HasNumber => Number.Length > 0;
+
+    /// <summary>The "Decided alone · N" link shows (its own row under a thin rule).</summary>
+    public bool HasDecisions => Decisions.Count > 0;
+
+    /// <summary>The top row's right side: the try ("First try") on a started card, else "After task N" (gap4).</summary>
+    public string? Corner => Footer ?? After;
+
+    /// <summary>What Narrator reads: the title, the column, then the badge, the chip, the try, the spend, the order and the proof.</summary>
+    public string AutomationName => ShellText.Join(new[] { Title, ShellText.Columns[Column], Badge, DecidedAloneName, Footer, Spend, Footer is null ? After : null,
+        Proof, Dimmed ? BoardText.Waits : null }.OfType<string>());
 }
 
 /// <summary>The active feature's lane as drawn (frames 2 and 5).</summary>
@@ -120,6 +150,15 @@ public sealed record LaneDisplay(
 
     /// <summary>M3-13: every planned task is delivered: the lane links to the final check.</summary>
     public bool AtFinalCheck { get; init; }
+
+    /// <summary>
+    /// M3-22d (gap4/BoardStopped): the lane of a feature that stopped on its own, kept while no other feature runs: a red-tinted
+    /// border, the "Stopped" badge, "Ran on its own" in place of the switch, and read-only cards.
+    /// </summary>
+    public bool Stopped { get; init; }
+
+    /// <summary>M3-22d: the stopped lane's muted end of the run line, "the work so far is kept"; null otherwise.</summary>
+    public string? StoppedNote { get; init; }
 }
 
 /// <summary>
@@ -154,13 +193,15 @@ public sealed record IdeaRow(string Title, string Added)
 public static class BoardDisplay
 {
     /// <param name="paused">M3-24: the project's one Pause is on (the run line and the card in flight say so).</param>
-    public static LaneDisplay Lane(LaneView lane, bool paused = false)
+    /// <param name="zone">M3-22d: the time zone of the "Decided alone" times; the computer's own by default.</param>
+    public static LaneDisplay Lane(LaneView lane, bool paused = false, TimeZoneInfo? zone = null)
     {
         ArgumentNullException.ThrowIfNull(lane);
         var (running, tone) = Running(lane, paused);
         // M3-24 (gap3/Paused): the task that was being built shows its try with "work kept"; resuming continues that try.
         var kept = tone == RunningTone.Paused ? lane.Running?.TaskId : null;
-        var cards = lane.Cards.Select((c, i) => Card(c, i, c.TaskId == kept) with { Reviewable = Review.ReviewReader.IsReviewable(c) }).ToList();
+        var autonomous = lane.Consent is not null;
+        var cards = lane.Cards.Select((c, i) => Card(c, i, c.TaskId == kept, autonomous, zone) with { Reviewable = Review.ReviewReader.IsReviewable(c) }).ToList();
         var progress = lane.Total > 0 ? (double)lane.Delivered / lane.Total : 0;
         var limit = lane.Spend.CapUsd is { } c ? BoardText.Usd(c) : null;
         var fraction = lane.Spend.Fraction is { } f ? Math.Clamp(f, 0, 1) : (double?)null;
@@ -215,7 +256,12 @@ public static class BoardDisplay
     /// delivered one included: the decisions stay true after delivery); the chip sits beside any badge.
     /// </summary>
     /// <param name="kept">M3-24: the task in flight when everything was paused; its footer adds "work kept" (gap3/Paused).</param>
-    public static CardDisplay Card(TaskCard card, int order, bool kept = false)
+    /// <param name="autonomous">M3-22d: the lane runs on its own, so the app's setup run is one of the "Decided alone" rows.</param>
+    /// <remarks>
+    /// M3-22d (gap4/BoardReadyCards): a Ready card is full too, with its number, the whole title (up to 3 lines), "After task N" and
+    /// "Proof: …"; only a delivered card without a badge or decisions stays one line.
+    /// </remarks>
+    public static CardDisplay Card(TaskCard card, int order, bool kept = false, bool autonomous = false, TimeZoneInfo? zone = null)
     {
         ArgumentNullException.ThrowIfNull(card);
         var (badge, tone) = card.Badge switch
@@ -225,10 +271,11 @@ public static class BoardDisplay
             _ when card.Column != BoardColumn.Delivered && card.Status == DTS.ChangesRequested => (BoardText.ChangesRequested, CardTone.Info),
             _ => ((string?)null, CardTone.Plain),
         };
-        var inFlight = card.Column is BoardColumn.Building or BoardColumn.Testing or BoardColumn.Reviewing;
-        var alone = card.DecidedAlone > 0;
-        if (!inFlight && badge is null && !alone)
-            return new CardDisplay(card.TaskId, (int)card.Column, order, CardSize.Compact, card.Title, null, CardTone.Plain, null, null);
+        var rows = DecidedAloneDisplay.Rows(card, autonomous, zone);
+        var alone = rows.Count > 0;
+        var number = card.Number > 0 ? card.Number.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+        if (card.Column == BoardColumn.Delivered && badge is null && !alone)
+            return new CardDisplay(card.TaskId, (int)card.Column, order, CardSize.Compact, card.Title, null, CardTone.Plain, null, null) { Number = number };
         var footer = card.Badge == CardBadge.Blocked && card.Rejections > 0 ? BoardText.TurnedDown(card.Rejections)
             : card.Attempt > 0 ? BoardText.Try(card.Attempt)
             : null;
@@ -238,8 +285,14 @@ public static class BoardDisplay
         var spend = card.Usd > 0 || card.Attempt > 0 ? BoardText.Usd(card.Usd) : null;
         return new CardDisplay(card.TaskId, (int)card.Column, order, CardSize.Full, card.Title, badge, tone, footer, spend)
         {
-            DecidedAlone = alone ? AutonomyText.DecidedAlone(card.DecidedAlone) : null,
-            DecidedAloneName = alone ? AutonomyText.DecidedAloneName(card.DecidedAlone) : null,
+            DecidedAlone = alone ? AutonomyText.DecidedAlone(rows.Count) : null,
+            DecidedAloneName = alone ? AutonomyText.DecidedAloneName(rows.Count) : null,
+            DecidedAloneOpen = alone ? AutonomyText.DecidedAloneOpen(rows.Count) : null,
+            Decisions = rows,
+            DecisionsTask = card.Number > 0 ? AutonomyText.TaskOf(card.Number, card.Title) : card.Title,
+            Number = number,
+            After = card.After.Count > 0 ? ConversationText.After(card.After) : null,
+            Proof = BoardText.Proof(card.ProofName, card.FirstProof),
         };
     }
 

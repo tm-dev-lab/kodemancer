@@ -14,7 +14,12 @@ public sealed class AutonomyDisplayTests
     private static TaskCard Card(int decided, BoardColumn column = BoardColumn.Reviewing, CardBadge badge = CardBadge.None) =>
         new("T04", "Add an Export button to the invoice list", column, badge, DeliveryTaskStatus.InReview, TaskPhase.Reviewing,
             1, 0, null, null, 0.88m, null, null, null)
-        { DecidedAlone = decided };
+        {
+            DecidedAlone = decided,
+            // M3-22d: the chip counts the rows of what was decided, so the card carries the decisions themselves.
+            Decisions = [.. Enumerable.Range(0, decided).Select(i => Kodemancer.Core.Delivery.Autonomy.AloneDecision.Of(
+                Kodemancer.Core.Delivery.Autonomy.DecisionKind.CommandDenied, "denied", DateTimeOffset.UnixEpoch.AddMinutes(i), ["rm -rf dist"]))],
+        };
 
     [Fact]
     public void Read_DecidedAloneLayer_CountsTheEntriesPerTask()
@@ -61,7 +66,8 @@ public sealed class AutonomyDisplayTests
 
         var t04 = display.Cards.Single(c => c.Key == "T04");
         Assert.Equal(("Decided alone · 2", "First try", "$0.88", CardSize.Full), (t04.DecidedAlone, t04.Footer, t04.Spend, t04.Size));
-        Assert.Equal("Add an Export button to the invoice list · Reviewing · Decided alone 2 times · First try · $0.88", t04.AutomationName);
+        Assert.StartsWith("Add an Export button to the invoice list · Reviewing · Decided alone 2 times · First try · $0.88", t04.AutomationName, StringComparison.Ordinal);
+        Assert.Equal(2, t04.Decisions.Count);
         Assert.True(display.Autonomous);
     }
 

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "consents": [
+    {
+      "scope": "feature",
+      "spec_id": "012",
+      "accepted_by": "Kodemancer Test",
+      "accepted_at": "2026-12-10T09:15:00+00:00",
+      "spend_limit_usd": 15.0
+    }
+  ]
+}

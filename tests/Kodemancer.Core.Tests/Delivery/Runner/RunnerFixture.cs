@@ -168,6 +168,15 @@ public sealed class FakeExecutor : ITaskExecutor
 
     public string ModelFor(TaskTier tier) => Models(tier);
 
+    /// <summary>M3-22d: the effort and display name each tier runs with; none by default, like a host without them.</summary>
+    public Func<TaskTier, Kodemancer.Core.Models.Effort?> Efforts { get; set; } = _ => null;
+
+    public Func<TaskTier, string?> Names { get; set; } = _ => null;
+
+    public Kodemancer.Core.Models.Effort? EffortFor(TaskTier tier) => Efforts(tier);
+
+    public string? ModelNameFor(TaskTier tier) => Names(tier);
+
     public Task<ExecutorOutcome> RunAsync(ExecutorRequest request, TaskTier tier, CancellationToken ct)
     {
         Calls.Add((request, tier));

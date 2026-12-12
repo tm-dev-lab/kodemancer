@@ -68,4 +68,7 @@ public sealed record CatalogModel(
 {
     /// <summary>The canonical lab that made the model (<see cref="ModelLabs"/>), whoever hosts it; null when not listed or unknown.</summary>
     public string? Lab { get; init; }
+
+    /// <summary>M3-22d: the catalog's display name ("Claude Haiku 5.5"); null when it lists none (the app then shows the id).</summary>
+    public string? Name { get; init; }
 }

@@ -61,17 +61,27 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Border Padding="8,2,8,2" CornerRadius="4" VerticalAlignment="Center" Background="{ThemeResource KmBrandSubtleBrush}">
+                            <Border Padding="8,2,8,2" CornerRadius="4" VerticalAlignment="Center" Background="{ThemeResource KmBrandSubtleBrush}"
+                                    Visibility="{x:Bind local:Ui.Hide(ViewModel.Lane.Display.Stopped), Mode=OneWay}">
                                 <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" FontWeight="SemiBold" LineHeight="16"
                                            Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind shell:BoardText.ActiveFeature}" />
+                            </Border>
+                            <!-- M3-22d (gap4/BoardStopped): a feature that stopped on its own keeps its lane, read-only. -->
+                            <Border Padding="8,2,8,2" CornerRadius="4" VerticalAlignment="Center" Background="{ThemeResource KmErrorSubtleBrush}"
+                                    Visibility="{x:Bind local:Ui.Show(ViewModel.Lane.Display.Stopped), Mode=OneWay}">
+                                <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" FontWeight="SemiBold" LineHeight="16"
+                                           Foreground="{ThemeResource KmErrorBrush}" Text="{x:Bind shell:BoardText.StoppedBadge}" />
                             </Border>
                             <TextBlock Grid.Column="1" Style="{StaticResource KmPageTitleStyle}" FontSize="15" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level2"
                                        Text="{x:Bind ViewModel.Lane.Display.Title, Mode=OneWay}" />
                             <!-- Guided | Autonomous (M3-24): two named buttons; the selected one has the brand fill behind it and says
                                  "Selected" to Narrator (ItemStatus). -->
+                            <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Center" Text="{x:Bind shell:BoardText.RanOnItsOwn}"
+                                       Visibility="{x:Bind local:Ui.Show(ViewModel.Lane.Display.Stopped), Mode=OneWay}" />
                             <Border Grid.Column="2" Padding="2" CornerRadius="5" BorderThickness="1" VerticalAlignment="Center"
-                                    BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmBackgroundBrush}">
+                                    BorderBrush="{ThemeResource KmBorderBrush}" Background="{ThemeResource KmBackgroundBrush}"
+                                    Visibility="{x:Bind local:Ui.Hide(ViewModel.Lane.Display.Stopped), Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal">
                                     <Grid>
                                         <Border CornerRadius="3" Background="{ThemeResource KmBrandSubtleBrush}"
@@ -132,7 +142,12 @@
                                 </Grid>
                             </StackPanel>
                             <!-- "2 of 5 delivered · Working on: …" (frame 2, gap1 CloseRunning). -->
-                            <StackPanel x:Name="ProgressRow" Grid.Row="1" Grid.ColumnSpan="4" Orientation="Horizontal" Spacing="10" VerticalAlignment="Top">
+                            <Grid Grid.Row="1" Grid.ColumnSpan="4" ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel x:Name="ProgressRow" Orientation="Horizontal" Spacing="10" VerticalAlignment="Top">
                                 <Grid Width="120" Height="4" VerticalAlignment="Center" CornerRadius="2" Background="{ThemeResource KmBorderBrush}">
                                     <Border HorizontalAlignment="Left" CornerRadius="2" Background="{ThemeResource KmSuccessBrush}"
                                             Width="{x:Bind local:Ui.BarWidth(ViewModel.Lane.Display.ProgressFraction, 120.0), Mode=OneWay}" />
@@ -166,7 +181,18 @@
                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.RunNote), Mode=OneWay}" />
                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.RunNote), Mode=OneWay}"
                                            Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.RunNote), Mode=OneWay}" />
+                                <!-- M3-22d: "the work so far is kept" on a stopped lane. -->
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.StoppedNote), Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind local:Ui.Text(ViewModel.Lane.Display.StoppedNote), Mode=OneWay}"
+                                           Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.StoppedNote), Mode=OneWay}" />
                             </StackPanel>
+                            <!-- M3-22d (gap4/BoardStopped): the view's one primary, at the right of the run line: "See what's stuck" opens
+                                 Needs you on the item; "Raise the limit" opens the shared raise flyout. -->
+                            <Button x:Name="StoppedActionButton" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    Style="{StaticResource KmPrimaryButtonStyle}" MinHeight="28" Padding="12,3,12,3" FontSize="12.5" Click="OnStoppedAction"
+                                    Content="{x:Bind ViewModel.StoppedActionText, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.StoppedActionName, Mode=OneWay}"
+                                    Visibility="{x:Bind local:Ui.Show(ViewModel.HasStoppedAction), Mode=OneWay}" />
+                            </Grid>
                             <!-- M3-09: tokens per model behind Show details (SpendDetailsView), right under the spend figure. -->
                             <StackPanel x:Name="SpendDetailsSlot" Grid.Row="1" Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Top" />
                         </Grid>
@@ -204,9 +230,9 @@
                     <StackPanel x:Name="NeedsYouSlot" Spacing="8" />
                 </StackPanel>
             </Border>
-            <!-- A stuck feature's lane is outlined in the error colour (frame 5). -->
+            <!-- A stuck feature's lane is outlined in the error colour (frame 5); so is a stopped one (gap4/BoardStopped). -->
             <Border CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource KmErrorBrush}" IsHitTestVisible="False"
-                    Visibility="{x:Bind local:Ui.Show(ViewModel.Lane.Display.IsStuck), Mode=OneWay}" />
+                    Visibility="{x:Bind local:Ui.LaneOutlined(ViewModel.Lane.Display.IsStuck, ViewModel.Lane.Display.Stopped), Mode=OneWay}" />
         </Grid>
 
         <!-- No feature is running (slice S6, without its actions: M3-14). -->

@@ -75,18 +75,21 @@ public sealed partial class ConversationDisplayTests
         var pane = ConversationDisplay.Pane(PlanReader.Read(repo.Root, "011"))!;
 
         Assert.Equal(ConversationText.ApprovedPaneEyebrow, pane.Eyebrow);
+        Assert.Equal("Worth knowing", pane.WarningsTitle); // M3-22d: nothing left to approve
     }
 
     [Fact]
-    public void Pane_TaskWithSetup_SetupShownFirstWhereTheTestsAre_M3_22a()
+    public void Pane_TaskWithSetup_PrepareTheProjectRowNotInTheTests_M3_22d()
     {
         using var repo = AppFixtures.Planning();
         var file = Path.Combine(repo.Root, ".kodemancer", "specs", "015", "tasks", "T02.md");
         File.WriteAllText(file, File.ReadAllText(file).Replace("proof:", "setup: [npm ci]\nsetup_inputs: [package-lock.json]\nproof:", StringComparison.Ordinal));
 
-        var row = ConversationDisplay.Pane(PlanReader.Read(repo.Root, "015"))!.Tasks[1];
+        var pane = ConversationDisplay.Pane(PlanReader.Read(repo.Root, "015"))!;
 
-        Assert.Equal("Prepares first: npm ci\nnpm test -- src/statements/pdf.test.ts", row.Tests);
+        Assert.Equal("npm test -- src/statements/pdf.test.ts", pane.Tasks[1].Tests);
+        Assert.Equal(("npm ci", true), (pane.Setup, pane.HasSetup));
+        Assert.Equal("Prepare the project: npm ci, run by the app before each task's tests, approved with the plan", pane.SetupName);        Assert.Equal("Worth knowing before you approve", pane.WarningsTitle);
     }
 
     [Fact]
@@ -106,7 +109,7 @@ public sealed partial class ConversationDisplayTests
 
         Assert.Equal(("How hard: Complex", "npm test -- src/statements/pdf.test.ts", "src/statements/pdf.*", "pdf-layout", true),
             (row.Difficulty, row.Tests, row.Files, row.KnowHow, row.HasKnowHow));
-        Assert.Equal("Task 2, Lay out the statement as a PDF, After task 1", row.Name);
+        Assert.Equal("Task 2, Lay out the statement as a PDF, After task 1 · Proof: npm test -- src/statements/pdf.test.ts", row.Name);
     }
 
     [Fact]

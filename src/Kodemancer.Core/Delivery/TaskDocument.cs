@@ -44,10 +44,25 @@ public sealed record TaskDocument(
     /// </summary>
     public IReadOnlyList<string> SetupInputs { get; init; } = [];
 
+    /// <summary>
+    /// M3-22d (owner, 2026-12-11): a short plain name for the proof ("the cart test"), written by the planner for the Board's
+    /// cards and the plan ("Proof: the cart test"). Optional and display only: absent, a list, one longer than
+    /// <see cref="MaxProofName"/> characters or one with control characters reads as null, never as a plan error (plans written
+    /// before it have none); the app then shows the first proof line.
+    /// </summary>
+    public string? ProofName { get; init; }
+
+    /// <summary>M3-22d: the longest proof name kept (a Ready card is about 150 px wide).</summary>
+    public const int MaxProofName = 60;
+
+    /// <summary>M3-22d: a proof name kept only when it is one short line (display only, so anything else is dropped).</summary>
+    public static string? PlainProofName(string? name) =>
+        name is { Length: > 0 and <= MaxProofName } n && !n.Any(char.IsControl) ? n : null;
+
     public const string ObjectiveSection = "Objective";
     public const string CriteriaSection = "Acceptance Criteria";
 
-    private static readonly HashSet<string> Known = ["id", "title", "depends_on", "scope", "tier", "skills", "proof", "covers", "setup", "setup_inputs"];
+    private static readonly HashSet<string> Known = ["id", "title", "depends_on", "scope", "tier", "skills", "proof", "covers", "setup", "setup_inputs", "proof_name"];
 
     private static readonly string[] ListFields = ["depends_on", "scope", "skills", "proof", "covers", "setup", "setup_inputs"];
 
@@ -129,6 +144,7 @@ public sealed record TaskDocument(
         {
             Setup = setup.Select(c => c.Trim()).ToList(),
             SetupInputs = setupInputs.Select(f => f.Trim()).ToList(),
+            ProofName = PlainProofName(doc.OptionalString("proof_name")),
         };
     }
 }

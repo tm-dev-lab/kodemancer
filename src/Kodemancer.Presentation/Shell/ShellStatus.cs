@@ -113,9 +113,17 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
             {
                 Warn = fixing is { SpentUsd: { } w, CapUsd: { } l and > 0 } && BoardDisplay.Warns((double)(w / l)),
             };
-        return project.StateProblem is { } problem
-            ? new(ChipKind.Error, ShellText.FeatureCantBeRead, null, null)
-            : new(ChipKind.Plain, ShellText.NoActiveFeature, null, null);
+        if (project.StateProblem is not null)
+            return new(ChipKind.Error, ShellText.FeatureCantBeRead, null, null);
+        // M3-22d (gap4/BoardStopped): a feature that stopped on its own is named, never "No active feature"; no bar (nothing runs).
+        if (StoppedLaneDisplay.Pick(null, snapshot.Parked) is { } stopped)
+            return new(stopped.Answered ? ChipKind.Paused : ChipKind.Error, stopped.Answered ? ShellText.StoppedGoesOnNext : ShellText.StoppedNeedsYou,
+                ShellText.Usd(stopped.Lane.Spend.Usd), null)
+            {
+                NoPrice = NoPriceOf(stopped.Lane),
+                NoPriceTip = NoPriceTipOf(stopped.Lane),
+            };
+        return new(ChipKind.Plain, ShellText.NoActiveFeature, null, null);
     }
 
     /// <summary>

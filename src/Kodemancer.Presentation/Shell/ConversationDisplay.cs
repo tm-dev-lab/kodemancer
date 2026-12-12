@@ -15,8 +15,14 @@ public sealed record PlanTaskRow(string TaskId, string Number, string Title, str
 {
     public bool HasKnowHow => KnowHow.Length > 0;
 
-    /// <summary>What Narrator reads for the row: "Task 2, Let the server send the export, After task 1".</summary>
-    public string Name => ConversationText.TaskRowName(Number, Title, After);
+    /// <summary>M3-22d (gap4/SetupInPlan): "Proof: the cart test", the same words as the Board's card; null without a proof.</summary>
+    public string? Proof { get; init; }
+
+    /// <summary>The row's muted line: "After task 2 · Proof: the cart test".</summary>
+    public string Line => Proof is null ? After : ShellText.Join([After, Proof]);
+
+    /// <summary>What Narrator reads for the row: "Task 2, Let the server send the export, After task 1 · Proof: the cart test".</summary>
+    public string Name => ConversationText.TaskRowName(Number, Title, Line);
 }
 
 /// <summary>A plan check result in one plain sentence; the code and the checker's words sit behind Show details.</summary>
@@ -39,6 +45,19 @@ public sealed record PlanPane(
     public bool HasErrors => Errors.Count > 0;
 
     public bool HasWarnings => Warnings.Count > 0;
+
+    /// <summary>
+    /// M3-22d (gap4/SetupInPlan): the project's setup commands, the distinct union of the tasks' in plan order (the final check runs
+    /// the same union), for the "Prepare the project" row; empty when nothing is installed.
+    /// </summary>
+    public string Setup { get; init; } = string.Empty;
+
+    public bool HasSetup => Setup.Length > 0;
+
+    public string SetupName => ConversationText.PrepareName(Setup);
+
+    /// <summary>"Worth knowing before you approve", or "Worth knowing" once the plan is approved (gap4/SetupInPlan).</summary>
+    public string WarningsTitle { get; init; } = ConversationText.WorthKnowing;
 
     /// <summary>A key that changes when the rows shown change (the 40 ms fill plays only then).</summary>
     public string RowsDigest => string.Join('|', Tasks.Select(t => t.TaskId + ":" + t.Title + ":" + t.After));
@@ -66,7 +85,11 @@ public static class ConversationDisplay
         // M3-15 review F-01: the limit the run will use (Settings' feature limit and the covering consent's, the smaller).
         var limit = AutonomyConsents.EffectiveCap(snapshot.SettingsCapUsd, snapshot.Consent) is { } usd ? ShellText.Usd(usd) : ConversationText.NoLimit;
         return new PlanPane(eyebrow, plan.Spec.Title, goals, tasks, limit,
-            skills.Count == 0 ? ConversationText.NoneNeeded : string.Join(", ", skills), errors, warnings);
+            skills.Count == 0 ? ConversationText.NoneNeeded : string.Join(", ", skills), errors, warnings)
+        {
+            Setup = string.Join(", ", plan.Tasks.SelectMany(t => t.Setup).Distinct(StringComparer.Ordinal)),
+            WarningsTitle = snapshot.Approved ? ConversationText.WorthKnowingApproved : ConversationText.WorthKnowing,
+        };
     }
 
     private static PlanTaskRow Row(TaskDocument task, int number, Dictionary<string, int> numbers)
@@ -74,7 +97,10 @@ public static class ConversationDisplay
         var after = task.DependsOn.Select(d => numbers.TryGetValue(d, out var n) ? n : 0).Where(n => n > 0).Order().ToList();
         return new PlanTaskRow(task.Id, number.ToString(System.Globalization.CultureInfo.InvariantCulture), task.Title,
             after.Count == 0 ? ConversationText.StartsFirst : ConversationText.After(after),
-            ConversationText.Difficulty(task.Tier), string.Join("\n", [.. task.Setup.Select(ConversationText.PreparesFirst), .. task.Proof]), string.Join("\n", task.Scope), string.Join(", ", task.Skills));
+            ConversationText.Difficulty(task.Tier), string.Join("\n", task.Proof), string.Join("\n", task.Scope), string.Join(", ", task.Skills))
+        {
+            Proof = BoardText.Proof(task.ProofName, task.Proof.Count > 0 ? task.Proof[0] : null), // M3-22d: the setup has its own row
+        };
     }
 
     /// <summary>

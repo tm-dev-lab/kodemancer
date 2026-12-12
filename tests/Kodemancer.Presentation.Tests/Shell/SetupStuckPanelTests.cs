@@ -26,22 +26,21 @@ public sealed class SetupStuckPanelTests
     [InlineData(SetupCodes.Failed, "setup command failed")]
     [InlineData(SetupCodes.MissingProgram, "not installed on this computer")]
     [InlineData(SetupCodes.ChangedFiles, "the tests did not run")]
+    [InlineData("missing_program", "the project's tools were never installed")]
     public void Stuck_EnvironmentBlock_PlainSentenceInTheBodyNoCode_M3_22a(string code, string expected)
     {
         var panel = Panel(code, "the task stopped on commands Autonomous mode does not run: `npm -v`: script (LTP-070)");
 
         Assert.Contains(expected, panel.Body, StringComparison.Ordinal);
-        Assert.Contains("Show details", panel.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(code, panel.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("LTP", panel.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("npm", panel.Body, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void StuckBecause_OtherBlocks_NoSentence_M3_22a()
+    public void Stuck_OtherBlockWithNothingRecorded_NoSentence_M3_22d()
     {
-        Assert.Null(NeedsYouText.StuckBecause("rejections"));
-        Assert.Null(NeedsYouText.StuckBecause(null));
         Assert.Equal(string.Empty, Panel("tests_failed", "boom").Body);
+        Assert.Equal(string.Empty, Panel("rejections", "boom").Body);
     }
 }

@@ -60,15 +60,49 @@ public sealed partial class BoardHostViewModel
     /// <summary>The harness's word for the stopped rows: their keys (<c>012</c>), else empty. Not shown.</summary>
     public string ParkedWord => string.Join(',', Parked.Select(p => p.Key));
 
-    private void ApplyAutonomy(ProjectSnapshot? snapshot, LaneView? active)
+    /// <summary>
+    /// M3-22d (gap4/BoardStopped): the stopped feature the lane shows, as its row (the lane's one action is the row's); null while
+    /// the lane is an active feature's or there is none.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStoppedAction), nameof(StoppedActionText), nameof(StoppedActionName), nameof(StoppedActionRaises))]
+    public partial ParkedRow? StoppedLane { get; private set; }
+
+    public bool HasStoppedAction => StoppedLane is { HasAction: true };
+
+    /// <summary>"See what's stuck" (gap4), or the row's other action: "Raise the limit", "Set up your computer".</summary>
+    public string StoppedActionText => StoppedLane?.Action ?? string.Empty;
+
+    public string StoppedActionName => StoppedLane is { Action: not null } row ? row.ActionName : string.Empty;
+
+    /// <summary>The stopped lane's action opens the raise flyout (the view shows it at the button) rather than a page.</summary>
+    public bool StoppedActionRaises => StoppedLane is { Tone: ParkedTone.Budget };
+
+    private void ApplyAutonomy(ProjectSnapshot? snapshot, LaneView? active, ParkedFeature? stopped = null)
     {
         _active = active;
         ShowPaused = snapshot is { Paused: true } && active?.Running?.Kind != RunningKind.Running;
         // Only a real change replaces the rows: a reload rebuilds equal records, and new rows would drop an open flyout's anchor.
-        var parked = snapshot is null ? [] : AutonomyDisplay.Parked(snapshot.Parked);
+        // M3-22d: the feature on the stopped lane is not a row too (one "See what's stuck").
+        var parked = snapshot is null ? [] : AutonomyDisplay.Parked(snapshot.Parked.Where(p => !ReferenceEquals(p, stopped)).ToList());
         if (!parked.SequenceEqual(Parked))
             Parked = parked;
+        var row = stopped is null ? null : AutonomyDisplay.Row(stopped);
+        if (row != StoppedLane)
+            StoppedLane = row;
         ShowNotice();
+    }
+
+    /// <summary>M3-22d: the stopped lane's action, the same act as its row's would be.</summary>
+    [RelayCommand]
+    private void StoppedAction()
+    {
+        if (StoppedLane is not { } row)
+            return;
+        if (row.Tone == ParkedTone.Budget)
+            RaiseStopped(row);
+        else
+            SeeStuck(row);
     }
 
     private void ShowNotice()

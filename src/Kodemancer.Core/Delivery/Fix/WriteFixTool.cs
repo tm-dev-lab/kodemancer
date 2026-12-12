@@ -24,7 +24,7 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
     public const int MaxTitle = 100;
 
     private static readonly HashSet<string> Fields = ["title", "explanation", "looked_at", "tasks"];
-    private static readonly HashSet<string> TaskKeys = ["title", "objective", "criteria", "scope", "proof", "tier", "covers", "setup", "setup_inputs"];
+    private static readonly HashSet<string> TaskKeys = ["title", "objective", "criteria", "scope", "proof", "tier", "covers", "setup", "setup_inputs", "proof_name"];
 
     public string Name => ToolName;
 
@@ -51,6 +51,7 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
             "criteria":{"type":"array","items":{"type":"string"},"description":"Up to five checkable acceptance criteria."},
             "scope":{"type":"array","items":{"type":"string"},"description":"Path globs the task may write."},
             "proof":{"type":"array","items":{"type":"string"},"description":"Commands that show the criteria hold, one per entry."},
+            "proof_name":{"type":"string","description":"Optional: a short plain name for that proof (the cart test)."},
             "tier":{"type":"string","enum":["simple","normal","complex"]},
             "covers":{"type":"array","items":{"type":"string"},"description":"The unmet goals it delivers, by reference (G1...)."},
             "setup":{"type":"array","items":{"type":"string"},"description":"Optional: commands that install the project's dependencies; omit to keep the feature's."},
@@ -155,7 +156,12 @@ public sealed class WriteFixTool(IReadOnlyList<string> takenIds, IReadOnlyList<s
         return title is null || objective is null || criteria is null || scope is null || proof is null || covers is null || tier is null
             || setup is null || inputs is null
             ? null
-            : new FixTaskFields(title.ReplaceLineEndings(" "), objective, criteria, scope, proof, tier.Value, covers) { Setup = setup, SetupInputs = inputs };
+            : new FixTaskFields(title.ReplaceLineEndings(" "), objective, criteria, scope, proof, tier.Value, covers) {
+                Setup = setup,
+                SetupInputs = inputs,
+                // M3-22d: display only; a missing or unusable name falls back to the first proof line
+                ProofName = TaskDocument.PlainProofName(item.TryGetProperty("proof_name", out var pn) && pn.ValueKind == JsonValueKind.String ? pn.GetString()?.Trim() : null),
+            };
     }
 
     private static string? Text(JsonElement obj, string key, Action<string> bad, int maxBytes)

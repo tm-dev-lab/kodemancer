@@ -219,11 +219,35 @@
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
+                                                <!-- M3-22d: the last choice, "Other: write your own answer"; its box opens under it, focused, and its text is the answer. -->
+                                                <Grid MinHeight="34" Visibility="{x:Bind local:Ui.Show(IsOpen)}">
+                                                    <Border CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}" />
+                                                    <Border CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBrandBrush}"
+                                                            Background="{ThemeResource KmBrandSubtleBrush}" Visibility="{x:Bind local:Ui.Show(OwnChosen), Mode=OneWay}" />
+                                                    <RadioButton Margin="12,0,12,0" MinWidth="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                                 GroupName="{x:Bind Group}" IsChecked="{x:Bind OwnChosen, Mode=OneWay}" Checked="OnOtherChecked"
+                                                                 AutomationProperties.Name="{x:Bind OtherText}">
+                                                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" VerticalAlignment="Center" Text="{x:Bind OtherText}" />
+                                                    </RadioButton>
+                                                </Grid>
+                                                <TextBox Text="{x:Bind Own, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" FontSize="13" MinHeight="56"
+                                                         AcceptsReturn="True" TextWrapping="Wrap" IsSpellCheckEnabled="True" Loaded="OnOwnBoxLoaded"
+                                                         PlaceholderText="{x:Bind shell:ConversationText.OwnAnswerPlaceholder}"
+                                                         AutomationProperties.Name="{x:Bind shell:ConversationText.OwnAnswerName}"
+                                                         Visibility="{x:Bind local:Ui.Show(ShowOwnBox), Mode=OneWay}" />
                                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontSize="12.5" Text="{x:Bind Why}" />
                                                 <TextBox Text="{x:Bind Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" FontSize="13" MinHeight="32"
                                                          PlaceholderText="{x:Bind shell:ConversationText.NotePlaceholder}"
                                                          AutomationProperties.Name="{x:Bind shell:ConversationText.NotePlaceholder}"
-                                                         Visibility="{x:Bind local:Ui.Hide(Answered)}" />
+                                                         Visibility="{x:Bind local:Ui.Show(ShowNote), Mode=OneWay}" />
+                                                <Grid ColumnSpacing="4" Visibility="{x:Bind local:Ui.Show(HasOwnAnswer)}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontSize="12.5" Text="{x:Bind shell:ConversationText.YourAnswer}" />
+                                                    <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="12.5" LineHeight="17" TextWrapping="Wrap" Text="{x:Bind Own, Mode=OneWay}" />
+                                                </Grid>
                                                 <Grid ColumnSpacing="4" Visibility="{x:Bind local:Ui.Show(HasNote)}">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
@@ -500,6 +524,33 @@
                                         <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Text="{x:Bind shell:ConversationText.TasksNote}" />
                                     </StackPanel>
                                 </Border>
+                                <!-- M3-22d (gap4/SetupInPlan): the project's setup, approved with the plan, as the first row (no number: not a task). -->
+                                <Border Padding="10,10,10,10" Margin="0,8,0,0" CornerRadius="6" Background="{ThemeResource KmSurfaceRaisedBrush}"
+                                        Visibility="{x:Bind local:Ui.PaneSetup(ViewModel.Pane), Mode=OneWay}"
+                                        AutomationProperties.Name="{x:Bind local:Ui.PaneSetupName(ViewModel.Pane), Mode=OneWay}">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="24" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE7B8;" VerticalAlignment="Top" Margin="0,2,0,0"
+                                                  Foreground="{ThemeResource KmTextMutedBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" Text="{x:Bind shell:ConversationText.PrepareTheProject}" />
+                                            <Grid ColumnSpacing="6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmTextBrush}" IsTextSelectionEnabled="True"
+                                                           Text="{x:Bind local:Ui.PaneSetupCommands(ViewModel.Pane), Mode=OneWay}" />
+                                                <TextBlock Grid.Column="1" Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind shell:ConversationText.RunByTheAppAfter}" />
+                                            </Grid>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Top" Text="{x:Bind shell:ConversationText.ApprovedWithPlan}" />
+                                    </Grid>
+                                </Border>
                                 <ItemsControl x:Name="TasksList" IsTabStop="False" ItemsSource="{x:Bind ViewModel.Pane.Tasks, Mode=OneWay}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="shell:PlanTaskRow">
@@ -512,7 +563,7 @@
                                                     <TextBlock Style="{StaticResource KmCaptionTextStyle}" Margin="0,1,0,0" Text="{x:Bind Number}" />
                                                     <StackPanel Grid.Column="1" Spacing="2">
                                                         <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" Text="{x:Bind Title}" />
-                                                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="{x:Bind After}" />
+                                                        <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind Line}" />
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -569,7 +620,7 @@
 
                             <!-- PlannerStates D's warnings: the plan can be approved; these are worth reading first. -->
                             <StackPanel Spacing="6" Visibility="{x:Bind local:Ui.PaneWarnings(ViewModel.Pane), Mode=OneWay}">
-                                <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:ConversationText.WorthKnowing}" AutomationProperties.HeadingLevel="Level3" />
+                                <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind local:Ui.PaneWarningsTitle(ViewModel.Pane), Mode=OneWay}" AutomationProperties.HeadingLevel="Level3" />
                                 <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Pane.Warnings, Mode=OneWay}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>

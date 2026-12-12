@@ -118,6 +118,27 @@ public sealed record TaskCard(
 {
     /// <summary>M3-24: how many decisions Autonomous mode took alone for the task (the chip; the entries are in its state and receipt).</summary>
     public int DecidedAlone { get; init; }
+
+    /// <summary>M3-22d: the task's place in the plan, from 1 (the card's number pill and "After task N").</summary>
+    public int Number { get; init; }
+
+    /// <summary>M3-22d: the numbers of the tasks it waits for ("After task 1"), in the file's order.</summary>
+    public IReadOnlyList<int> After { get; init; } = [];
+
+    /// <summary>M3-22d: the planner's short name for the proof; null when it wrote none (the first proof line is shown).</summary>
+    public string? ProofName { get; init; }
+
+    /// <summary>M3-22d: the task's first proof line (the fallback for <see cref="ProofName"/>).</summary>
+    public string? FirstProof { get; init; }
+
+    /// <summary>M3-22d: what Autonomous mode decided alone, in order (the "Decided alone" flyout's rows).</summary>
+    public IReadOnlyList<Core.Delivery.Autonomy.AloneDecision> Decisions { get; init; } = [];
+
+    /// <summary>M3-22d: the task's setup commands as approved with the plan (the flyout's "Ran the setup").</summary>
+    public IReadOnlyList<string> Setup { get; init; } = [];
+
+    /// <summary>M3-22d: the last run of those commands in the task's workspace; null before any.</summary>
+    public Core.Delivery.Setup.SetupResult? LastSetup { get; init; }
 }
 
 public enum RunningKind
@@ -257,6 +278,21 @@ public sealed record WaitFacts(string TaskTitle, string? Detail, DateTimeOffset?
 
     /// <summary>M3-39 (frame 7): a consent covers the feature, so the question says Autonomous never answers it.</summary>
     public bool Autonomous { get; init; }
+
+    /// <summary>M3-22d (gap4/StuckPanel): the AI's last summary, as it wrote it (redacted when stored); null before any result.</summary>
+    public string? LastSummary { get; init; }
+
+    /// <summary>M3-22d: what the app decided alone for this task (the stuck panel reads the last question and the rewrite).</summary>
+    public IReadOnlyList<Core.Delivery.Autonomy.AloneDecision> Decisions { get; init; } = [];
+
+    /// <summary>M3-22d: the end of the last failing command's output (the tests', or the setup's); null when none is kept.</summary>
+    public string? FailureTail { get; init; }
+
+    /// <summary>M3-22d: the last setup run of the task (M3-22a); null when the plan has no setup or it never ran.</summary>
+    public Core.Delivery.Setup.SetupResult? LastSetup { get; init; }
+
+    /// <summary>M3-22d: the task's log folder (<c>.kodemancer/logs/&lt;spec&gt;/&lt;task&gt;</c>), which may not exist yet.</summary>
+    public string? LogFolder { get; init; }
 }
 
 /// <summary>A file or source that could not be read, with its stable code (DLV-008).</summary>

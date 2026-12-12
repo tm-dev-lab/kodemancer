@@ -177,6 +177,12 @@ public static class CarefulAnswer
 {
     public const string NoOneAnswers = "Autonomous mode: no one answers questions while this feature runs.";
 
+    /// <summary>M3-22d: the detail prefix of the option taken, in a <see cref="DecisionKind.QuestionAnswered"/> entry (read by the app).</summary>
+    public const string ChosenPrefix = "chosen: ";
+
+    /// <summary>M3-22d: the detail prefix of each option not taken.</summary>
+    public const string NotTakenPrefix = "not taken: ";
+
     /// <summary>
     /// M3-22a: word stems (compared without case or accents) of an option that asks to change permissions, the command policy or the
     /// run's mode. The agent's question may be in the person's language, so the stems cover the words of the languages the owner's
@@ -210,14 +216,14 @@ public static class CarefulAnswer
         if (asked.Question is { Options.Count: > 0 } q && q.Options.FirstOrDefault(o => !OutOfReach(o)) is { } chosen)
         {
             return (AloneDecision.Of(DecisionKind.QuestionAnswered, AutonomyCodes.MostCarefulOption, at,
-                    [q.Text, "chosen: " + chosen, .. q.Options.Where(o => !ReferenceEquals(o, chosen)).Select(o => "not taken: " + o)]),
+                    [q.Text, ChosenPrefix + chosen, .. q.Options.Where(o => !ReferenceEquals(o, chosen)).Select(o => NotTakenPrefix + o)]),
                 $"{NoOneAnswers} Your question \"{q.Text}\" is answered with the most careful option: {chosen}. Go on with it.");
         }
         if (asked.Question is { } open)
         {
             var unreachable = open.Options.Count > 0;
             return (AloneDecision.Of(DecisionKind.QuestionAnswered, unreachable ? AutonomyCodes.OptionsOutOfReach : AutonomyCodes.NoOptions, at,
-                    [open.Text, .. open.Options.Select(o => "not taken: " + o)]),
+                    [open.Text, .. open.Options.Select(o => NotTakenPrefix + o)]),
                 $"{NoOneAnswers} Your question \"{open.Text}\" "
                 + (unreachable ? "only had options no one can carry out during this run (permissions, the command policy and the mode do not change): " : "had no options: ")
                 + "take the path that changes the least while still meeting the criteria, and say what you chose in warnings.");

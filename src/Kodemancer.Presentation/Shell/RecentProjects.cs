@@ -89,7 +89,12 @@ public sealed record RecentProjectRow(string Name, string Path, string Status, R
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.Active is not { } lane)
+        {
+            // M3-22d: the chip's words for a feature that stopped on its own (gap4/BoardStopped), never "No active feature".
+            if (StoppedLaneDisplay.Pick(null, snapshot.Parked) is { } stopped)
+                return stopped.Answered ? (ShellText.StoppedGoesOnNext, RecentStatusTone.Plain) : (ShellText.StoppedNeedsYou, RecentStatusTone.Attention);
             return (ShellText.NoActiveFeature, RecentStatusTone.Plain);
+        }
         var feature = TitleChip.StateWord(lane);
         var needs = snapshot.NeedsYou.Count;
         return needs > 0

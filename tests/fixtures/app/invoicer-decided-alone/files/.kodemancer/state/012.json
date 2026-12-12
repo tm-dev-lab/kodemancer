@@ -81,8 +81,8 @@
           "at": "2026-12-10T14:12:00+00:00",
           "details": [
             "Hide the button for read-only users?",
-            "hide the button for read-only users",
-            "show it disabled"
+            "chosen: hide the button for read-only users",
+            "not taken: show it disabled"
           ]
         },
         {

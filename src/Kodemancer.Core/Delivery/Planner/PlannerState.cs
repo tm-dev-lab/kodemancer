@@ -110,9 +110,15 @@ public static class PlannerSnapshot
             b.Append("\n## Answers\n");
             foreach (var q in state.Questions)
             {
-                var a = state.Answers.First(x => x.QuestionId == q.Id);
-                var option = q.Options.First(o => o.Id == a.OptionId);
-                b.Append(CultureInfo.InvariantCulture, $"- {q.Text} -> {option.Text}{(a.OptionId == q.Recommended ? " (recommended)" : "")}{(a.Note is null ? "" : $"; note: {a.Note}")}\n");
+                // M3-22d: an own answer goes as the person's words, none of the options; an unknown answer is said, never thrown.
+                var a = state.Answers.FirstOrDefault(x => x.QuestionId == q.Id);
+                var option = a is null ? null : q.Options.FirstOrDefault(o => o.Id == a.OptionId);
+                if (a is { IsOwn: true })
+                    b.Append(CultureInfo.InvariantCulture, $"- {q.Text} -> none of the options; the user's own answer: {a.Own!.ReplaceLineEndings(" ")}\n");
+                else if (a is null || option is null)
+                    b.Append(CultureInfo.InvariantCulture, $"- {q.Text} -> not answered\n");
+                else
+                    b.Append(CultureInfo.InvariantCulture, $"- {q.Text} -> {option.Text}{(a.OptionId == q.Recommended ? " (recommended)" : "")}{(a.Note is null ? "" : $"; note: {a.Note}")}\n");
             }
         }
         if (state.Changes.Count > 0)

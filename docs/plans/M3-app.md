@@ -474,7 +474,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   - [x] **M3-22c** Plan honesty: no "Planning stopped before the plan was ready" beside an approvable plan;
     scope warnings name the file, merge duplicates, never count generated or ignored folders (`dist/`,
     `node_modules/`), and the planner fixes them itself before showing the plan. Tier normal.
-  - [ ] **M3-22d** Screens (mockups first, owner approval): Ready cards with number, wrapped title and
+  - [x] **M3-22d** Screens (mockups first, owner approval): Ready cards with number, wrapped title and
     order; "Decided alone" opens what was decided; the stopped feature keeps its lane on the Board; title bar
     names a stopped feature; the stuck panel shows the agent's last summary and question, the answer the app
     took, the real failure line, and Open the log / Copy details; tries show model and effort ("Haiku 5.5 ·
@@ -482,6 +482,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
     the "what Done when means" copy bug. Tier per part.
   - [x] **M3-22e** Package layout: the app is the obvious thing to open in the zip (the CLI sits in its own
     folder). Tier mechanical.
+  - [ ] **M3-22f** Narrow windows (owner, 2026-12-11): lower the window minimum below 1024 px, hide the title bar chip below 600 px, check every screen's layout at narrow widths and add a narrow UI scene. Mockup first for any layout change. Tier complex.
 
 - [x] **M3-23** Project intake for existing codebases (owner, 2026-12-10): on the first open of a
   repository with code and no `.kodemancer`, the app offers "Analyze project" with a cost estimate
@@ -2264,6 +2265,32 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   Windows CI (`app` job) to confirm. As a further guard, a Cancelled result never shows a panel beside a plan ready to approve
   (this changes `Thinking_ShowsTheCardAndStopEndsTheCallKeepingEverything`).
   Tests: `ScopeCiteCheckTests`, `PlannerScopeCorrectionTests` (scripted backend), `PlanHonestyTests`.
+- 2026-12-12: M3-22d on `worktree-agent-a5c19a4c1b3ad8a4b` (review pending; Windows CI needed for the App and scenes). Per item:
+  (1) Ready cards: `proof_name` is an optional task field (planner prompt, `write_fix`, `TaskDocument.ProofName`, at most 60
+  plain characters, never a plan error); the card and the plan row say "Proof: <name>", else the first proof line. Every card
+  but a plain delivered one is full: number pill, "After task N" (or the try) with the spend on the top row, the title wrapped
+  to 3 lines with the full title as tooltip, the proof line. (2) "Decided alone · N" is a link under a thin rule that opens a
+  Flyout (`DecidedAloneFlyout`: title, "Task N · title", ×, rows with icon, words, command tag and "reason · HH:mm", footer).
+  `DecidedAloneDisplay.Rows` is the only source of the count; an Autonomous lane adds "Ran the setup" from the task's last
+  passed setup, which the receipt now keeps (`Receipt.Setup`). (3) `StoppedLaneDisplay`: with no active feature, the first
+  stopped feature still waiting (else the first) keeps its lane, read-only ("Stopped" badge, "Ran on its own", red outline,
+  waiting cards at 62%, "See what's stuck" or "Raise the limit" as the one primary); its row is not drawn again; In line uses
+  the gap4 caption; In line and Ideas share a row when both are empty (`ListsSideBySide`). (4) Title bar and Recent projects:
+  "Stopped · needs you" (error chip, spend without a bar), "Stopped · goes on next" once answered. (5) Stuck panel:
+  `StuckDisplay` picks one reason sentence from codes and facts only, then "What the AI said last", "What it asked, and the
+  answer the app took", "Where it failed · <step>, on try N" with the real line (picked by shape: first line that is not an
+  echo or shell decoration), "Open the log" (`.kodemancer/logs/<spec>/<task>`, says so when missing) and "Copy details"; the
+  rewrite line and "Code: …" in Show details; `NeedsYouText.StuckBecause` is gone. (6) Each try records its effort and the
+  catalog's display name (`AttemptRecord.Effort`, `ModelName`; `CatalogModel.Name` from models.dev `name`); "Try 2 · Deep ·
+  Haiku 5.5 · high effort", the id when no name. (7) `ShellWindow.Pane`: below the expanded width the open pane gets the raised
+  surface, a right border and a ThemeShadow; the menu button reads "Open navigation"/"Close navigation". (8) The plan shows
+  "Prepare the project: <setup> · run by the app before each task's tests · approved with the plan" as the first Tasks row;
+  `PreparesFirst` is gone; "Worth knowing" drops "before you approve" once approved. (9) `NoFeatureBody` reads "what Done
+  means". (10) "Other: write your own answer" is the last choice of each planning question; its box opens focused and hides the
+  note; the answer is `PlanAnswer.Written` (typed `Own`, no option), validated, stored redacted and given to the planner as
+  "none of the options; the user's own answer: …". Fixtures: new layer `invoicer-stopped`; `invoicer-decided-alone`'s question
+  details now use the engine's "chosen: "/"not taken: " prefixes. Scenes: `Scenes.Gap4.cs` (ready cards, the flyout open,
+  stopped lane, stuck panel, own answer, the overlay at 1024). Tests: Core 3364, Presentation 1162, all cross-platform green.
 
 - 2026-12-11 (M3-22b, not ticked): session logs that explain a stop. One JSONL file per task per delivery run under
   `.kodemancer/logs/<spec>/<task>/`, shared by the runner and the task's executor and reviewer sessions (`TaskLogs`), so it
@@ -2303,7 +2330,26 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   the file (the retry) needs a `ci/M3-22b` run. No CLI command reads these logs today.
 
 ## Decision Log
+- 2026-12-12: M3-22d done. The gap4 mockups are built: Ready cards (number, wrapped title, order, "Proof: <name>" from the planner's `proof_name`), the "Decided alone" flyout, the stopped lane, the "Stopped · needs you" chip, the stuck panel (plain sentence, failure line, the AI's summary and question, the answer taken, Open the log / Copy details), tries with model name and effort, the overlay pane surface, "Prepare the project" in the plan, the copy fix, and "Other: write your own answer". Windows CI ci/M3-22d green. Narrow windows below 1024 px follow as M3-22f.
 - 2026-12-12: M3-22b done. One JSONL log per task per delivery run (`.kodemancer/logs/<spec>/<task>/`), shared by the runner and the sessions: tool calls with outcome and reason code, command and proof lines with exit code, duration and a bounded output tail, setup runs and skips, the question and who answered, denials, rewrites with environment facts, blocks and run end. Redacted before cutting and again at write (LTP-077, DLV-048); 8 MiB cap with a truncation marker; a stopped log or dropped lines are traced and stop the log after two in a row. Owner to confirm: sizes, no rotation, no cleanup. Windows CI ci/M3-22b and ci/M3-22bb green.
+- 2026-12-12 (executor, M3-22d forks): (a) `proof_name` is display only: a missing or bad name falls back to the first proof
+  line, as briefed, so a plan without names (the owner's) shows a command on the card and the plan row; the planner prompt now
+  asks for the name. (b) The stuck reason never reads the output (the owner's console is Portuguese). "The project's tools were
+  never installed" is said only for `missing_program` with no setup run; the owner's real stop (`'tsc' is not recognized`
+  under `tests_failed`) reads "Its tests did not pass." plus the tries and the rewrite, and the real line sits under it.
+  (c) "A command was not allowed" says "The app refused it. The AI went on", not the mockup's "it deletes files": the
+  engine's reason is prose, not a code. (d) "Ran the setup" counts as decided alone only in an Autonomous lane and only after
+  it passed; it is in the receipt (`Receipt.Setup`) so the flyout's footer stays true. (e) The stopped lane shows only while no
+  feature is active; with several stopped, the first still waiting keeps the lane in spec order. (f) The own answer is a typed
+  field, not a sentinel option id; the CLI's `--answer q=option` is unchanged. (g) The model's display name is recorded per
+  try from the catalog entry; the bundled snapshot has no names, so tries show the id until a live models.dev catalog is
+  fetched, and models.dev names may read "Claude Haiku 5.5" rather than the mockup's "Haiku 5.5". (h) The overlay pane is
+  styled in code-behind (the theme's pane brushes stay transparent for Mica). Known gap against the owner's 2026-12-11
+  entry ("narrow windows are supported, below 1024 px"; the gap4 mockup draws 408 px): `ShellWindow.Chrome` still sets the
+  presenter's `PreferredMinimumWidth` to 1024 unconditionally, so the window cannot go narrower, the chip is not hidden below
+  600 px and the overlay scene runs at 1024 only. Lowering the minimum touches every screen's layout, out of this task's
+  scope; it needs its own task (the minimum, the chip and a narrow scene together). (i) A stuck panel whose lead is a reviewer finding appends "It tried N
+  times." so the tries count stays visible when the mockup's sentence comes from the finding.
 - 2026-12-11: M3-22c done. No "Planning stopped" beside a ready plan (re-read guard with a read sequence number; the card binds `HasPanel`); scope warnings come from `ScopeCiteCheck`, name the path, merge per path, skip build output (`IgnoredPaths`, stack-neutral, plus the root .gitignore), folders listed file by file and routes; real gaps join the planner's first correction. Windows CI ci/M3-22c, ci/M3-22cb and ci/M3-22cc green.
 - 2026-12-11: M3-22a done. Setup lines (`setup`, `setup_inputs`) come with each task and are approved with the plan; the app runs them before the session and the proof (and in integration, final check and fix tasks, which inherit the feature's setup), commits what they write within .gitignore; CarefulAnswer never picks out-of-reach options and a question after a denial blocks as `command_needed`; the rewrite sees environment facts; output decoded per line (UTF-8, else the OEM code page); pure-read PowerShell idioms allowed. Owner to confirm the TO CONFIRM items. Windows CI ci/M3-22a and ci/M3-22ab green.
 - 2026-12-11: M3-22e done. The zip root holds README.txt and `Open Kodemancer.cmd` (starts `app\Kodemancer.App.exe`); the app stays in `app\`, the CLI moves to `cli\` with its shell helper; evals and docs stay at the root. Package run on pkg/M3-22e green.

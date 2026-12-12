@@ -244,6 +244,16 @@ internal sealed partial class AppSession : IDisposable
         item.Patterns.SelectionItem.Pattern.Select();
     }
 
+    /// <summary>M3-22d: selects the first radio button with this exact name (a planning question's "Other: write your own answer").</summary>
+    public void Choose(string name)
+    {
+        var radio = Retry.WhileNull(
+            () => Window.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.RadioButton))),
+            TimeSpan.FromSeconds(10)).Result;
+        Assert.True(radio is not null, $"no radio button named \"{name}\"");
+        radio.Patterns.SelectionItem.Pattern.Select();
+    }
+
     /// <summary>Sets the text of the edit box with this exact name, as typing would (UIA ValuePattern).</summary>
     public void Type(string name, string text)
     {

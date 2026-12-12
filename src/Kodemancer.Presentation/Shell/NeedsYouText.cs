@@ -10,7 +10,7 @@ namespace Kodemancer.Presentation.Shell;
 /// panel says what kind of thing waits and shows the command, the question or the finding itself. One file, so a wording review
 /// reads one place.
 /// </summary>
-public static class NeedsYouText
+public static partial class NeedsYouText
 {
     // The page (gap1/NeedsYou).
     public const string Title = "Needs you";
@@ -73,21 +73,6 @@ public static class NeedsYouText
     public static string Stuck(int rejections) => rejections > 0
         ? "A task is stuck: the reviewer turned it down " + Times(rejections)
         : "A task is stuck: it cannot go on by itself";
-
-    /// <summary>
-    /// M3-22a: the stuck panel's line for a block the app caused or found in the environment (a command Autonomous mode does not
-    /// run, the setup), so the person reads why before Show details; null for every other block (the reviewer's finding is shown).
-    /// </summary>
-    public static string? StuckBecause(string? blockCode) => blockCode switch
-    {
-        Core.Delivery.Setup.SetupCodes.CommandNeeded =>
-            "The AI needs a command that this run does not allow, so the task stopped instead of asking again. Show details names the command and why.",
-        Core.Delivery.Setup.SetupCodes.Failed => "The app could not prepare the project: a setup command failed. Show details has its output.",
-        Core.Delivery.Setup.SetupCodes.MissingProgram => "A program the setup needs is not installed on this computer. Show details names it.",
-        Core.Delivery.Setup.SetupCodes.ChangedFiles =>
-            "The setup changed files that could not be saved with the task, so the tests did not run. Show details says why.",
-        _ => null,
-    };
 
     private static string Times(int n) => n == 1 ? "once" : n.ToString(CultureInfo.InvariantCulture) + " times";
 
@@ -215,9 +200,19 @@ public static class NeedsYouText
     /// <summary>"Task: Add an Export button to the invoice list" (Show details).</summary>
     public static string TaskLine(string title) => "Task: " + title;
 
-    /// <summary>"Try 3 · Deep · claude-opus-4-5" (behind Show details).</summary>
-    public static string TryLine(int number, string tier, string? model) =>
-        ShellText.Join(model is null ? ["Try " + number.ToString(CultureInfo.InvariantCulture), tier] : ["Try " + number.ToString(CultureInfo.InvariantCulture), tier, model]);
+    /// <summary>
+    /// "Try 2 · Deep · Haiku 5.5 · high effort" (behind Show details). M3-22d: the model's display name from the catalog where it
+    /// had one (the id otherwise), and the effort it ran with; an attempt saved before M3-22d has no effort, so none is named.
+    /// </summary>
+    public static string TryLine(int number, string tier, string? model, Core.Models.Effort? effort = null)
+    {
+        var parts = new List<string> { "Try " + number.ToString(CultureInfo.InvariantCulture), tier };
+        if (model is { Length: > 0 })
+            parts.Add(model);
+        if (effort is not null)
+            parts.Add(Settings.ModelsText.EffortName(effort) + " effort");
+        return ShellText.Join(parts);
+    }
 
     // Escalations (gap1/Escalations).
     public const string StoppedAtLimit = "Nothing more is spent until you decide.";

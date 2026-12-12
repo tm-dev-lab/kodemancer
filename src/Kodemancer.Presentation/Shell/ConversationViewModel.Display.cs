@@ -54,7 +54,7 @@ public sealed partial class ConversationViewModel
             : NeedsService ? ConversationText.ReplyNeedsService
             : ConversationText.ReplyPlaceholder;
         CanReply = started && !IsApproved && !AwaitsAnswers && !NeedsService && !IsBusy;
-        AnswersHint = AwaitsAnswers && Questions.Any(q => q.Chosen is null) ? ConversationText.ChooseEach : string.Empty;
+        AnswersHint = AwaitsAnswers && Questions.Any(q => q.Answer is null) ? ConversationText.ChooseEach : string.Empty;
         NotifyCommands();
         OnPropertyChanged(nameof(Scene));
         if (_wasBusy != IsBusy)

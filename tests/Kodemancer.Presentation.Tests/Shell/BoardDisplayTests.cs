@@ -35,12 +35,14 @@ public sealed class BoardDisplayTests
 
         Assert.Equal(["T01", "T02", "T03", "T04", "T05"], cards.Select(c => c.Key));
         Assert.Equal(["Delivered", "Delivered", "Building", "Ready", "Ready"], cards.Select(c => ShellText.Columns[c.Column]));
-        Assert.Equal([CardSize.Compact, CardSize.Compact, CardSize.Full, CardSize.Compact, CardSize.Compact], cards.Select(c => c.Size));
+        // M3-22d (gap4/BoardReadyCards): Ready cards are full too; only delivered ones stay one line.
+        Assert.Equal([CardSize.Compact, CardSize.Compact, CardSize.Full, CardSize.Full, CardSize.Full], cards.Select(c => c.Size));
+        Assert.Equal(["1", "2", "3", "4", "5"], cards.Select(c => c.Number));
         Assert.Equal([0, 1, 2, 3, 4], cards.Select(c => c.Order));
         var t03 = cards[2];
         Assert.Equal(("Stream large exports in pages of 1,000", null, CardTone.Plain, "Second try"), (t03.Title, t03.Badge, t03.Tone, t03.Footer));
         Assert.StartsWith("$", t03.Spend, StringComparison.Ordinal);
-        Assert.Equal("Stream large exports in pages of 1,000 · Building · Second try · " + t03.Spend, t03.AutomationName);
+        Assert.StartsWith("Stream large exports in pages of 1,000 · Building · Second try · " + t03.Spend, t03.AutomationName, StringComparison.Ordinal);
         Assert.True(cards[0].IsDelivered);
         Assert.Equal("CSV serializer · Delivered", cards[0].AutomationName);
     }
@@ -93,11 +95,11 @@ public sealed class BoardDisplayTests
     }
 
     [Fact]
-    public void Card_TodoInReady_IsOneLineWithNothingElse()
+    public void Card_TodoInReady_IsFullWithNoTryOrBadge_M3_22d()
     {
         var card = BoardDisplay.Card(Task(DTS.Todo, BoardColumn.Ready, CardBadge.None, attempt: 0, usd: 0.5m), 3);
 
-        Assert.Equal((CardSize.Compact, null, null, null, 3), (card.Size, card.Badge, card.Footer, card.Spend, card.Order));
+        Assert.Equal((CardSize.Full, null, null, "$0.50", 3), (card.Size, card.Badge, card.Footer, card.Spend, card.Order));
     }
 
     [Fact]

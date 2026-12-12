@@ -17,6 +17,12 @@ public interface ITaskExecutor
     /// <summary>The model the tier binds to, recorded per attempt (DLV-071, receipt).</summary>
     string ModelFor(TaskTier tier);
 
+    /// <summary>M3-22d: the effort the tier binds with, recorded per attempt for the tries line; null when none or unknown.</summary>
+    Effort? EffortFor(TaskTier tier) => null;
+
+    /// <summary>M3-22d: the catalog's display name of the tier's model, recorded per attempt; null when unknown.</summary>
+    string? ModelNameFor(TaskTier tier) => null;
+
     Task<ExecutorOutcome> RunAsync(ExecutorRequest request, TaskTier tier, CancellationToken ct);
 }
 
@@ -44,6 +50,10 @@ public interface ITaskIntegrator
 public sealed class SessionExecutor(Func<TaskTier, ExecutorHost> hostFor) : ITaskExecutor
 {
     public string ModelFor(TaskTier tier) => hostFor(tier).Model;
+
+    public Effort? EffortFor(TaskTier tier) => hostFor(tier).Effort;
+
+    public string? ModelNameFor(TaskTier tier) => hostFor(tier).ModelName;
 
     public Task<ExecutorOutcome> RunAsync(ExecutorRequest request, TaskTier tier, CancellationToken ct) =>
         new ExecutorSession(hostFor(tier)).RunAsync(request, ct);

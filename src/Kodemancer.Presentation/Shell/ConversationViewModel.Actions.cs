@@ -55,7 +55,7 @@ public sealed partial class ConversationViewModel
         await CallAsync(new PlanCall(root, specId)).ConfigureAwait(false);
     }
 
-    private bool CanSendAnswers() => AwaitsAnswers && !IsBusy && !NeedsService && Questions.All(q => q.Chosen is not null);
+    private bool CanSendAnswers() => AwaitsAnswers && !IsBusy && !NeedsService && Questions.All(q => q.Answer is not null);
 
     /// <summary>"Send answers": every chosen option with its note; the answered questions then stay visible.</summary>
     [RelayCommand(CanExecute = nameof(CanSendAnswers))]

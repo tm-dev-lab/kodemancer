@@ -134,6 +134,7 @@ public sealed partial class ShellWindow : Window
         Closed += (_, _) => ViewModel.Dispose();
         ShowPage(ViewModel.Page, animate: false);
         UpdatePaneParts();
+        Nav.Loaded += (_, _) => StylePane(); // M3-22d: the template is there now (the menu button's name, the overlay surface)
         Root.Loaded += OnRootLoaded;
     }
 
@@ -288,6 +289,7 @@ public sealed partial class ShellWindow : Window
         var expanded = Nav.IsPaneOpen && Nav.DisplayMode == NavigationViewDisplayMode.Expanded;
         NeedsYouCard.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         NeedsYouRailItem.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+        StylePane(); // M3-22d: the overlay pane's own surface
         WriteReport();
     }
 

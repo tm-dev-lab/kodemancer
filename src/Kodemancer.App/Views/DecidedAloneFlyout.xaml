@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-22d (gap4/DecidedAlone): what Autonomous mode decided alone for one task, in a flyout under the card's "Decided alone · N"
+  link. The title and the task, a close button (Esc closes it too), one row per decision (an icon, the decision in plain
+  words with its command in a small mono tag, one muted line with the reason and the time) and the footer. No primary: nothing
+  here asks for an answer. Each row is named for Narrator in reading order.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.DecidedAloneFlyout"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:shell="using:Kodemancer.Presentation.Shell">
+
+    <StackPanel Spacing="12" MinWidth="300">
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="2">
+                <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:AutonomyText.DecidedAloneTitle}" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="TaskLine" Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button x:Name="CloseButton" Grid.Column="1" Style="{StaticResource KmSubtleButtonStyle}" Width="28" Height="28" Padding="0" VerticalAlignment="Top"
+                    Click="OnClose" AutomationProperties.Name="{x:Bind shell:AutonomyText.CloseDecidedAlone}"
+                    ToolTipService.ToolTip="{x:Bind shell:AutonomyText.CloseDecidedAlone}">
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE711;" />
+            </Button>
+        </Grid>
+        <ItemsControl x:Name="Rows" IsTabStop="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="10" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="shell:DecisionRow">
+                    <Grid ColumnSpacing="10" AutomationProperties.Name="{x:Bind Name}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="26" Height="26" CornerRadius="6" VerticalAlignment="Top" Background="{ThemeResource KmInfoSubtleBrush}">
+                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="{x:Bind local:Ui.DecisionGlyph(Icon)}" Foreground="{ThemeResource KmInfoBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3">
+                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" LineHeight="18" TextWrapping="Wrap" Text="{x:Bind Lead}" />
+                            <Border HorizontalAlignment="Left" Padding="6,1,6,2" CornerRadius="4" Background="{ThemeResource KmSurfaceBrush}"
+                                    BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}" Visibility="{x:Bind local:Ui.Show(HasCommand)}">
+                                <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="11.5" Foreground="{ThemeResource KmTextBrush}"
+                                           TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind local:Ui.Text(Command)}" />
+                            </Border>
+                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Text="{x:Bind Sub}" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Rectangle Height="1" HorizontalAlignment="Stretch" Fill="{ThemeResource KmBorderBrush}" />
+        <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Text="{x:Bind shell:AutonomyText.NothingNeedsYouHere}" />
+    </StackPanel>
+</UserControl>

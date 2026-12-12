@@ -324,6 +324,11 @@ public static class ProjectSnapshotReader
             TaskFile = doc is null ? null : paths.TaskFile(spec.SpecId, task.TaskId),
             ScopeAsked = ScopeGrants.Requested(task),
             ScopeOffer = ScopeGrants.Requested(task).Count > 0 ? ScopeGrants.Offer(task) : null,
+            LastSummary = task.LastResult?.Summary is { Length: > 0 } said ? said.Trim() : null,
+            Decisions = task.DecidedAlone,
+            FailureTail = task.LastFailureTail,
+            LastSetup = task.LastSetup,
+            LogFolder = Path.Combine(paths.Root, "logs", spec.SpecId, task.TaskId),
         };
     }
 }

@@ -140,6 +140,26 @@ public sealed partial class ConversationView : UserControl
             option.IsChosen = true;
     }
 
+    /// <summary>M3-22d: "Other: write your own answer" is picked; its box opens under it and takes the focus.</summary>
+    private void OnOtherChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { DataContext: QuestionViewModel { IsOpen: true } question })
+            question.OwnChosen = true;
+    }
+
+    /// <summary>The own-answer box takes the focus when it opens (it is collapsed until Other is picked).</summary>
+    private void OnOwnBoxLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box)
+        {
+            box.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+            {
+                if (box.Visibility == Visibility.Visible) // after the layout that shows it
+                    DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => box.Focus(FocusState.Programmatic));
+            });
+        }
+    }
+
     private void OnReplyRequested() => ReplyBox.Focus(FocusState.Programmatic);
 
     /// <summary>Enter sends the reply (the box is one line).</summary>

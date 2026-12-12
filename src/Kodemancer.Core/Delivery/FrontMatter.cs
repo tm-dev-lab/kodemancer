@@ -29,6 +29,10 @@ internal sealed record FrontMatterDocument(IReadOnlyList<KeyValuePair<string, Fr
         return value.Scalar is { } s ? s.Trim() : new DeliveryError(DeliveryCodes.WrongType, $"`{key}` must be a single value");
     }
 
+    /// <summary>M3-22d: an optional single value; absent, empty, a YAML null or a list is null (never an error).</summary>
+    public string? OptionalString(string key) =>
+        Find(key) is { Scalar: { } s } && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;
+
     /// <summary>A list of scalars; absent, empty or a YAML null means an empty list.</summary>
     public Result<IReadOnlyList<string>, DeliveryError> List(string key)
     {

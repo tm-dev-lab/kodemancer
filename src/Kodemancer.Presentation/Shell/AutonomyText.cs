@@ -201,6 +201,57 @@ public static class AutonomyText
     /// whether the spend reached the limit or the next call was refused below it.</summary>
     public static string StoppedByLimit(string? limit) => limit is null ? "Stopped by its spending limit" : "Stopped by its " + limit + " spending limit";
 
+    // M3-22d (gap4/DecidedAlone): the flyout the "Decided alone · N" link opens.
+    public const string DecidedAloneTitle = "Decided alone";
+    public const string CloseDecidedAlone = "Close";
+    public const string NothingNeedsYouHere = "Nothing here needs you. Each one is also kept in the task's receipt.";
+    public const string RanTheSetup = "Ran the setup:";
+    public const string SetupFromPlan = "The project's setup from the plan, before the tests";
+    public const string CommandNotAllowed = "A command was not allowed:";
+
+    /// <summary>
+    /// The refused command's line. The engine's reason is prose, not a code, so the cause is not repeated here (gap4 drew "it deletes
+    /// files" for one command); the command itself is on the row.
+    /// </summary>
+    public const string RefusedWentOn = "The app refused it. The AI went on";
+    public const string AnsweredItsQuestion = "Answered the AI's question:";
+    public const string NoOptionFit = "None of its options could be carried out during this run, so it took the path that changes the least";
+    public const string NoOptionsGiven = "It gave no options, so the AI took the path that changes the least";
+    public const string AskedForFiles = "The AI asked to change files beyond the task's plan:";
+    public const string ReviewerJudges = "It went on; the reviewer judges those files";
+    public const string KeptFilesBeyondPlan = "Kept changes beyond the task's plan:";
+    public const string ReviewerApproved = "The reviewer approved them";
+    public const string RewroteTask = "Rewrote the stuck task once";
+    public const string OneMoreTry = "It got one more try";
+    public const string RefusedWeakerTests = "Turned down work that weakened the tests";
+    public const string RedoneNotIntegrated = "The AI redid it; the weaker version never reached your project";
+
+    /// <summary>"Answered the AI's question with the most careful option: keep TypeScript's strict checks on".</summary>
+    public static string MostCarefulAnswer(string answer) => "Answered the AI's question with the most careful option: " + answer;
+
+    /// <summary>"The other option was "turn the strict checks off"", "The other options were "a" and "b""; null with none.</summary>
+    public static string? OtherOptions(IReadOnlyList<string> others) => others.Count switch
+    {
+        0 => null,
+        1 => "The other option was “" + others[0] + "”",
+        _ => "The other options were " + string.Join(", ", others.SkipLast(1).Select(Quote)) + " and " + Quote(others[^1]),
+    };
+
+    private static string Quote(string text) => "“" + text + "”";
+
+    /// <summary>The flyout's line under its title: "Task 1 · Set up the Node.js project with TypeScript".</summary>
+    public static string TaskOf(int number, string title) => "Task " + number.ToString(CultureInfo.InvariantCulture) + " · " + title;
+
+    /// <summary>The link's Narrator name: "Decided alone once: show what was decided".</summary>
+    public static string DecidedAloneOpen(int count) => DecidedAloneName(count) + ": show what was decided";
+
+    /// <summary>The stopped lane's run line (gap4/BoardStopped): "Stopped on its own: task 1 is still stuck after the AI rewrote it".</summary>
+    public static string StoppedOnItsOwnStuck(int task) =>
+        "Stopped on its own: task " + task.ToString(CultureInfo.InvariantCulture) + " is still stuck after the AI rewrote it";
+
+    /// <summary>The same for a feature that stopped without a task named (an older park record).</summary>
+    public const string StoppedOnItsOwn = "Stopped on its own: a task is still stuck after the AI rewrote it";
+
     /// <summary>The header's count: "1 stopped".</summary>
     public static string StoppedCount(int count) => count.ToString(CultureInfo.InvariantCulture) + " stopped";
 }

@@ -38,6 +38,7 @@ public static class PlannerPrompt
         tier: normal
         skills: []
         proof: [project-check export]
+        proof_name: the export check
         setup: [project-fetch-deps]
         setup_inputs: [deps.lock]
         covers: [G1]
@@ -60,7 +61,7 @@ public static class PlannerPrompt
         - Write the whole plan with one write_plan call: the spec, every task, and any proposed skill. A new call replaces the plan.
         - A task is one coherent change: up to five short, checkable acceptance criteria, a scope of path globs it may write, depends_on for order, covers for the global criteria it delivers.
         - tier: simple for mechanical changes, normal for ordinary work, complex for hard rules or architecture.
-        - proof: the commands that show the task's criteria hold, taken from what this repository already uses (its guides, scripts and build files). One command per entry, without shell operators. If the repository has no way to check the work, the first task adds one and later proofs use it.
+        - proof: the commands that show the task's criteria hold, taken from what this repository already uses (its guides, scripts and build files). One command per entry, without shell operators. If the repository has no way to check the work, the first task adds one and later proofs use it. proof_name: a short plain name for that proof, a few words a non-developer reads (the cart test).
         - setup: the commands that install the project's dependencies in a fresh copy, taken from its build files (prefer the locked install when a lock file exists), one command per entry; setup_inputs: the files they read. The app runs them itself before each task's work and proof, and again when those files change; omit both when nothing needs installing.
         - Plan a README task only for a new project or a repository without run instructions: prerequisites, how to run, how to test.
         - Propose a skill only when tasks need knowledge the repository does not document, and list it in those tasks' skills.

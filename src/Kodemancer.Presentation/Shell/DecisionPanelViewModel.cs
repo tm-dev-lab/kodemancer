@@ -47,7 +47,8 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
         {
             case WaitKind.Stuck:
                 Title = NeedsYouText.Stuck(NeedsYouList.Rejected(facts));
-                Body = finding?.Description ?? NeedsYouText.StuckBecause(facts?.BlockCode) ?? string.Empty; // M3-35: the engine's own detail is behind Show details only
+                Stuck = StuckDisplay.For(facts, finding); // M3-22d: a plain reason from codes and facts (gap4/StuckPanel)
+                Body = Stuck.Reason;
                 Primary = Offer(offered, "retry", NeedsYouText.TryAgainWithNote, note: true);
                 Secondary = Offer(offered, "revise_task", NeedsYouText.ChangeTheTask, note: false);
                 // M3-36: no "stronger AI" choice: the app already tried once more, on a stronger model where one is configured.
@@ -118,7 +119,7 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
         // The note box shows at once where the decision is the note itself (a question, weakened checks); the stuck panel opens
         // it with its primary ("Try again with a note", gap1/BlockedRetry).
         NoteOpen = !NoteOnRequest && NoteLabel.Length > 0;
-        Details = DetailLines(item, facts);
+        Details = DetailLines(item, facts, Stuck);
     }
 
     public WaitItem Item { get; }
@@ -363,21 +364,24 @@ public sealed partial class DecisionPanelViewModel : ObservableObject
         _ => new(option.Id, NeedsYouText.GoOn, false),
     };
 
-    private static List<string> DetailLines(WaitItem item, WaitFacts? facts)
+    private static List<string> DetailLines(WaitItem item, WaitFacts? facts, StuckDisplay? stuck)
     {
         var lines = new List<string>();
         if (facts is not null)
         {
             lines.Add(NeedsYouText.TaskLine(facts.TaskTitle));
-            lines.AddRange(facts.Tries.Select(t => NeedsYouText.TryLine(t.Number, TierWord(t.Tier), t.Model)));
+            lines.AddRange(facts.Tries.Select(t => NeedsYouText.TryLine(t.Number, TierWord(t.Tier), t.ModelName ?? t.Model, t.Effort)));
+            if (stuck?.Rewrite is { } rewrite)
+                lines.Add(rewrite);
             lines.AddRange(facts.OpenFindings.Select(f => ShellText.Join([f.Id, f.Severity.ToString().ToUpperInvariant(), f.Location])));
-            if (facts.Detail is { Length: > 0 } detail)
+            // M3-22d: with the failure line on the main path, the block's own detail leaves the view (the log keeps it).
+            if (facts.Detail is { Length: > 0 } detail && stuck?.HasFailure != true)
                 lines.Add(detail);
             // M3-34: a requested file the engine cannot allow, with its code (the body says it in plain words).
             lines.AddRange(facts.ScopeOffer?.Refused.Select(r => ShellText.Join([r.Path, r.Code])) ?? []);
         }
         if (item.Item is { } waiting)
-            lines.Add(waiting.Code);
+            lines.Add(stuck is null ? waiting.Code : NeedsYouText.CodeLine(waiting.Code));
         return lines;
     }
 

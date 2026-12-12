@@ -116,6 +116,8 @@
             </StackPanel>
         </Grid>
 
+        <!-- M3-22d (gap4/SidebarOverlay): the overlay pane's brushes, read from the theme by ShellWindow.Pane (never drawn). -->
+        <Border x:Name="PaneSurfaceSource" Grid.Row="1" Visibility="Collapsed" Background="{ThemeResource KmSurfaceRaisedBrush}" BorderBrush="{ThemeResource KmBorderBrush}" />
         <NavigationView x:Name="Nav" Grid.Row="1"
                         IsBackButtonVisible="Collapsed" IsSettingsVisible="False" IsTitleBarAutoPaddingEnabled="False"
                         PaneDisplayMode="Auto" OpenPaneLength="248" CompactModeThresholdWidth="0" ExpandedModeThresholdWidth="1280"

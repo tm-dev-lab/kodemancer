@@ -233,8 +233,16 @@ public sealed class ModelCatalog
         return new CatalogModel(provider, id, family, context.Value, output.Value, pricing.Value, capabilities)
         {
             Lab = ModelLabs.Normalize(CatalogFields.String(m, "lab")), // unknown or missing: null (fails closed)
+            Name = DisplayName(CatalogFields.String(m, "name")), // M3-22d: display only; a bad one is dropped, never an error
         };
     }
+
+    /// <summary>M3-22d: a display name is kept only as one short line of text (it comes from the network, PRV-070).</summary>
+    internal static string? DisplayName(string? name) =>
+        name?.Trim() is { Length: > 0 and <= 80 } n && !n.Any(char.IsControl) ? n : null;
+
+    /// <summary>M3-22d: the display name of a model id on any provider that names it; null when none does.</summary>
+    public string? NameOf(string id) => Models.FirstOrDefault(m => m.Id == id && m.Name is not null)?.Name;
 
     // PRV-070: keep text models, drop media families by id or by output modalities without text.
     private static bool IsMedia(string id, JsonElement model)

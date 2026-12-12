@@ -137,14 +137,14 @@ public sealed partial class BoardHostViewModel : ObservableObject
     public partial bool ShowLists { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasQueue))]
+    [NotifyPropertyChangedFor(nameof(HasQueue), nameof(ListsSideBySide))]
     public partial IReadOnlyList<QueueRow> Queue { get; private set; } = [];
 
     [ObservableProperty]
     public partial string QueueCaption { get; private set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasIdeas))]
+    [NotifyPropertyChangedFor(nameof(HasIdeas), nameof(ListsSideBySide))]
     public partial IReadOnlyList<IdeaRow> Ideas { get; private set; } = [];
 
     /// <summary>The lane's digest for the harness's report (<see cref="LaneViewModel.Digest"/>); changes on every move.</summary>
@@ -157,6 +157,9 @@ public sealed partial class BoardHostViewModel : ObservableObject
     public void UseSubtitle(string subtitle) => Subtitle = subtitle;
 
     public bool HasIdeas => Ideas.Count > 0;
+
+    /// <summary>M3-22d (gap4/BoardStopped): with both lists empty, In line and Ideas share one row under the lane.</summary>
+    public bool ListsSideBySide => !HasQueue && !HasIdeas;
 
     /// <param name="needsYou">The shell's Needs-you count, so the header says what the badge says (M3-10).</param>
     /// <param name="subtitle">M3-23: the intake panel's header ("ledgerly · new to Kodemancer") in place of the Board's own.</param>
@@ -190,17 +193,20 @@ public sealed partial class BoardHostViewModel : ObservableObject
     {
         var active = laneReadable ? snapshot?.Active : null;
         var paused = snapshot?.Paused == true;
-        Lane.Apply(active is null ? null : Hosted(BoardDisplay.Lane(active, paused), active, paused));
-        IsAutonomous = Lane.HasLane && Lane.Display.Autonomous;
+        // M3-22d (gap4/BoardStopped): with no feature active, a feature that stopped on its own keeps its lane (read-only).
+        var stopped = laneReadable && snapshot is not null ? StoppedLaneDisplay.Pick(active, snapshot.Parked) : null;
+        Lane.Apply(active is not null ? Hosted(BoardDisplay.Lane(active, paused), active, paused)
+            : stopped is not null ? StoppedLaneDisplay.Lane(stopped) : null);
+        IsAutonomous = Lane.HasLane && Lane.Display.Autonomous && !Lane.Display.Stopped;
         // The dialog is about one feature: another feature (or none) on the lane closes it unanswered.
-        if (Consent.IsOpen && (!Lane.HasLane || Lane.Display.SpecId != Consent.SpecId))
+        if (Consent.IsOpen && (!Lane.HasLane || Lane.Display.SpecId != Consent.SpecId || Lane.Display.Stopped))
             Consent.Cancel();
-        ShowNoFeature = laneReadable && snapshot is { Active: null };
+        ShowNoFeature = laneReadable && snapshot is { Active: null } && stopped is null;
         NoFeatureBody = snapshot is null ? string.Empty : BoardDisplay.NoFeatureBody(snapshot.Queue);
         ShowLists = snapshot is not null;
         Queue = snapshot is null ? [] : BoardDisplay.Queue(snapshot.Queue);
-        ApplyAutonomy(snapshot, active);
-        QueueCaption = BoardDisplay.QueueCaption(active, paused, Parked.Count > 0);
+        ApplyAutonomy(snapshot, active, stopped);
+        QueueCaption = stopped is not null ? BoardText.InLineStoppedLane : BoardDisplay.QueueCaption(active, paused, Parked.Count > 0);
         Ideas = snapshot is null ? [] : WithPlanning(BoardDisplay.Ideas(snapshot.Ideas, now));
         Digest = Lane.Digest;
         ApplyFinish(snapshot); // M3-13
@@ -220,7 +226,7 @@ public sealed partial class BoardHostViewModel : ObservableObject
     [RelayCommand]
     private Task ChooseAutonomous()
     {
-        if (IsAutonomous || Consent.IsOpen || !Lane.HasLane || _root is null)
+        if (IsAutonomous || Consent.IsOpen || !Lane.HasLane || Lane.Display.Stopped || _root is null)
             return Task.CompletedTask;
         ModeProblem = null;
         return Consent.OpenAsync(_root, Lane.Display);
@@ -234,7 +240,7 @@ public sealed partial class BoardHostViewModel : ObservableObject
     [RelayCommand]
     private void ChooseGuided()
     {
-        if (!IsAutonomous || !Lane.HasLane || _root is null)
+        if (!IsAutonomous || !Lane.HasLane || Lane.Display.Stopped || _root is null)
             return;
         var withdrawn = AutonomyConsents.ChooseGuided(new DeliveryPaths(_root), Lane.Display.SpecId);
         if (withdrawn is not null)

@@ -51,6 +51,7 @@ public sealed partial class BoardView : UserControl
         LaneHost.Children.Add(_lane);
         // M3-24 UI part B: one raise flyout for the 80% notice (in the lane's Needs-you slot) and the stopped rows.
         var raise = new RaiseLimitFlyout(viewModel.Raise, motion);
+        _lane.Raise = raise; // M3-22d: a lane stopped by its limit raises it in place
         _lane.ShowInSlot(new SpendNoticeView(viewModel, raise, motion));
         // M3-10: the first item of the feature on the lane, answered in place (main/Board, gap1/ApprovalComposite).
         _lane.ShowInSlot(new WaitPanelView(lanePanel, motion, onPage: false));

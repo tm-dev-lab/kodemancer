@@ -20,6 +20,12 @@ public sealed record ExecutorHost
 
     public required string Model { get; init; }
 
+    /// <summary>M3-22d: the effort the tier is bound with (display: the tries line); the loop's own comes from <see cref="Configure"/>.</summary>
+    public Effort? Effort { get; init; }
+
+    /// <summary>M3-22d: the catalog's display name of <see cref="Model"/>; null when the catalog names none.</summary>
+    public string? ModelName { get; init; }
+
     public string Connection { get; init; } = "";
 
     /// <summary>Prices each call for the spend log and the cost cap; required when the task budget has a USD cap.</summary>

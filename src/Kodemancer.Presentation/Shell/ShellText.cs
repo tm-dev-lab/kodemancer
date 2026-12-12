@@ -77,7 +77,7 @@ public static class ShellText
     public const string NewProjectHasNo = " has no ";
     public const string NewProjectRest = " folder yet. Kodemancer creates it when you plan the first feature; until then nothing in this folder changes.";
     public const string NoFeatureYet = "No feature yet";
-    public const string NoFeatureBody = "Describe what you want in Conversation. The AI asks a few questions, then proposes the feature: what Done when means, the tasks in order and the proof of each.";
+    public const string NoFeatureBody = "Describe what you want in Conversation. The AI asks a few questions, then proposes the feature: what Done means, the tasks in order and the proof of each.";
     public const string Queue = "In line";
     public const string QueueOneAtATime = "One feature runs at a time.";
     public const string NothingQueued = "Nothing in line. Approved plans wait here and start by themselves, one at a time.";
@@ -89,6 +89,16 @@ public static class ShellText
     /// <summary>Behind Show details only (M3-35): the state folder is for support, not the main path.</summary>
     public const string OpenStateFolder = "Open the state folder";
     public const string NoActiveFeature = "No active feature";
+
+    /// <summary>M3-22d (gap4/BoardStopped): the title bar chip while a feature that stopped on its own waits and none runs.</summary>
+    public const string StoppedNeedsYou = "Stopped · needs you";
+
+    /// <summary>M3-22d: the same once its wait was answered (it goes on next).</summary>
+    public const string StoppedGoesOnNext = "Stopped · goes on next";
+
+    // M3-22d (gap4/SidebarOverlay): the menu button's names for Narrator in a narrow window.
+    public const string OpenNavigation = "Open navigation";
+    public const string CloseNavigation = "Close navigation";
 
     // The active feature's state word (title bar chip and recent rows; main/Settings, frames 2 and 5).
     public const string Building = "Building";

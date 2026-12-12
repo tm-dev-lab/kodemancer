@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 
 namespace Kodemancer.App.Views;
@@ -17,6 +18,20 @@ public sealed partial class CardView : UserControl
         InitializeComponent();
         Tapped += (_, e) => Activate(e);
         KeyDown += OnKeyDown;
+        DecidedContent.Close = () => DecidedFlyout.Hide();
+    }
+
+    /// <summary>Set by the lane: no open or close animation when motion is off (screenshot runs settle at once).</summary>
+    internal MotionGate? Gate { get; set; }
+
+    /// <summary>M3-22d: the "Decided alone · N" link opens the flyout under it.</summary>
+    private void OnDecidedClick(object sender, RoutedEventArgs e) => FlyoutBase.ShowAttachedFlyout(DecidedLink);
+
+    /// <summary>M3-22d (gap4/DecidedAlone): the flyout shows the card's rows as they are when it opens.</summary>
+    private void OnDecidedOpening(object? sender, object e)
+    {
+        DecidedFlyout.AreOpenCloseAnimationsEnabled = Gate?.Animates ?? true;
+        DecidedContent.Show(ViewModel.Display);
     }
 
     public CardViewModel ViewModel { get; }
@@ -32,13 +47,24 @@ public sealed partial class CardView : UserControl
 
     private void Activate(RoutedEventArgs e)
     {
-        if (!ViewModel.Display.Reviewable)
+        // M3-22d: the "Decided alone" link handles its own click and keys; they never open the review.
+        if (!ViewModel.Display.Reviewable || InsideLink(e.OriginalSource as DependencyObject))
             return;
         Activated?.Invoke(this);
         if (e is TappedRoutedEventArgs tapped)
             tapped.Handled = true;
         else if (e is KeyRoutedEventArgs key)
             key.Handled = true;
+    }
+
+    private bool InsideLink(DependencyObject? source)
+    {
+        for (var node = source; node is not null && !ReferenceEquals(node, this); node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
+        {
+            if (ReferenceEquals(node, DecidedLink))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>Confirm (S10): the check resolves muted to success when the card has just reached Delivered.</summary>

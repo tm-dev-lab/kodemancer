@@ -320,7 +320,14 @@ public sealed record TaskState
     public Setup.SetupResult? LastSetup { get; init; }
 }
 
-public sealed record AttemptRecord(int Number, TaskTier Tier, string? Model, DateTimeOffset StartedAt);
+public sealed record AttemptRecord(int Number, TaskTier Tier, string? Model, DateTimeOffset StartedAt)
+{
+    /// <summary>M3-22d: the reasoning effort the tier was bound with; null when none was set or in files written before it.</summary>
+    public Models.Effort? Effort { get; init; }
+
+    /// <summary>M3-22d: the catalog's display name of <see cref="Model"/> at the attempt's start; null when unknown (the id is shown).</summary>
+    public string? ModelName { get; init; }
+}
 
 /// <summary>A reviewer finding kept by id across rounds.</summary>
 public sealed record Finding(
