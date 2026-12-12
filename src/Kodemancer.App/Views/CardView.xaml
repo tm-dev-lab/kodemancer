@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  M3-06: one task card (frames 2 and 5, slice S8). Compact: one line, with the check when delivered. Full (every other card,
-  M3-22d gap4/BoardReadyCards): the number, the badge, the try or the order and the spend, the title, the proof, and the
+  M3-06: one task card (frames 2 and 5, slice S8). Always the full card (M3-22d gap4/BoardReadyCards; M3-22h: delivered cards
+  too, owner decision, gap5/BoardFinalCheck): the number, the badge, the try or the order and the spend, the title, the proof, and the
   "Decided alone · N" link (M3-24) that opens what was decided. A card of a stopped lane that waits is drawn at 62%. Focusable so Narrator reads it and the
   keyboard can walk the lane (2 px system focus ring). A card with a review (delivered, or tested and approved) opens it in
   Review on click, Enter or Space (M3-12); the others have no action. The coloured border of a badge is an
@@ -17,30 +17,12 @@
     AutomationProperties.Name="{x:Bind ViewModel.Display.AutomationName, Mode=OneWay}">
 
     <Grid Opacity="{x:Bind local:Ui.CardOpacity(ViewModel.Display.Dimmed), Mode=OneWay}">
-        <!-- Compact (Delivered). -->
-        <Border Padding="8,6,8,6" CornerRadius="6" BorderThickness="1" Background="{ThemeResource KmSurfaceBrush}"
-                BorderBrush="{ThemeResource KmBorderBrush}" Visibility="{x:Bind local:Ui.Hide(ViewModel.Display.IsFull), Mode=OneWay}">
-            <Grid ColumnSpacing="6">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12" LineHeight="17" Foreground="{ThemeResource KmTextBrush}"
-                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.Display.Title, Mode=OneWay}" />
-                <Grid Grid.Column="1" VerticalAlignment="Center" Visibility="{x:Bind local:Ui.Show(ViewModel.Display.IsDelivered), Mode=OneWay}">
-                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE73E;" Foreground="{ThemeResource KmTextMutedBrush}" />
-                    <!-- Confirm: this success layer fades in over the muted one when the card reaches Delivered. -->
-                    <FontIcon x:Name="SuccessCheck" Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" />
-                </Grid>
-            </Grid>
-        </Border>
-
         <!--
           Full (M3-22d, gap4/BoardReadyCards): the number in a round pill with the badge, and at the right the try ("First try") or the
           order ("After task 1") with the spend; the whole title wrapped to 3 lines (its tooltip has all of it); "Proof: the cart
           test"; and under a thin rule the "Decided alone · N" link, which opens the flyout of what was decided (Esc or × closes it).
         -->
-        <Grid Visibility="{x:Bind local:Ui.Show(ViewModel.Display.IsFull), Mode=OneWay}">
+        <Grid>
             <Border Padding="10,8,10,8" CornerRadius="6" BorderThickness="1" Background="{ThemeResource KmSurfaceBrush}" BorderBrush="{ThemeResource KmBorderBrush}">
                 <StackPanel Spacing="6">
                     <Grid ColumnSpacing="6">
@@ -50,11 +32,29 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="20" Height="20" CornerRadius="10" VerticalAlignment="Center" Background="{ThemeResource KmSurfaceRaisedBrush}"
-                                Visibility="{x:Bind local:Ui.Show(ViewModel.Display.HasNumber), Mode=OneWay}">
-                            <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="10.5" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Foreground="{ThemeResource KmTextBrush}" Text="{x:Bind ViewModel.Display.Number, Mode=OneWay}" />
-                        </Border>
+                        <!-- The number pill; M3-22h: success-tinted with a small check inside when delivered ("✓ 1"), named "Task 1, delivered". -->
+                        <Grid VerticalAlignment="Center" Visibility="{x:Bind local:Ui.Show(ViewModel.Display.HasNumber), Mode=OneWay}">
+                            <Border MinWidth="20" Height="20" CornerRadius="10" Background="{ThemeResource KmSurfaceRaisedBrush}"
+                                    Visibility="{x:Bind local:Ui.Hide(ViewModel.Display.IsDelivered), Mode=OneWay}">
+                                <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="10.5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource KmTextBrush}" Text="{x:Bind ViewModel.Display.Number, Mode=OneWay}"
+                                           AutomationProperties.Name="{x:Bind ViewModel.Display.NumberName, Mode=OneWay}" />
+                            </Border>
+                            <Border MinWidth="20" Height="20" Padding="5,0,6,0" CornerRadius="10" Background="{ThemeResource KmSuccessSubtleBrush}"
+                                    BorderThickness="1" BorderBrush="{ThemeResource KmSuccessBrush}"
+                                    Visibility="{x:Bind local:Ui.Show(ViewModel.Display.IsDelivered), Mode=OneWay}">
+                                <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                                    <Grid VerticalAlignment="Center">
+                                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="9" Glyph="&#xE73E;" Foreground="{ThemeResource KmTextMutedBrush}" />
+                                        <!-- Confirm: this success layer fades in over the muted one when the card reaches Delivered. -->
+                                        <FontIcon x:Name="SuccessCheck" Style="{StaticResource KmIconStyle}" FontSize="9" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}" />
+                                    </Grid>
+                                    <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="10.5" VerticalAlignment="Center"
+                                               Foreground="{ThemeResource KmSuccessBrush}" Text="{x:Bind ViewModel.Display.Number, Mode=OneWay}"
+                                               AutomationProperties.Name="{x:Bind ViewModel.Display.NumberName, Mode=OneWay}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                         <Grid Grid.Column="1" VerticalAlignment="Center">
                             <Border Padding="6,1,6,1" CornerRadius="4" Background="{ThemeResource KmWarningSubtleBrush}"
                                     Visibility="{x:Bind local:Ui.CardWaiting(ViewModel.Display.Tone), Mode=OneWay}">

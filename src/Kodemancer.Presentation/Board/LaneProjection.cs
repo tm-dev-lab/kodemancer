@@ -59,6 +59,8 @@ internal static class LaneProjection
             // for a plan with no overall goals (the engine skips the check) or a feature that finished without one.
             AtFinalCheck = folder.Spec.GlobalCriteria.Count > 0 && !(state.Status == SpecStatus.Completed && state.Final is null)
                 && folder.Tasks.Tasks.Count > 0 && folder.Tasks.Tasks.All(d => commits.GetValueOrDefault(d.Id) is not null),
+            // M3-22h: the check passed and the hand-off has not run yet ("Adding to your project").
+            FinalPassed = state.Final?.Status == FinalVerificationStatus.Passed && state.Handoff is null,
         };
     }
 

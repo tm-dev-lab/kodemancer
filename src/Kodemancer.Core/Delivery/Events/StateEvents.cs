@@ -1,3 +1,5 @@
+using Kodemancer.Core.Delivery.Runner;
+
 namespace Kodemancer.Core.Delivery.Events;
 
 /// <summary>
@@ -39,8 +41,27 @@ internal static class StateEvents
             events.Add(new NeedsYouRaised(spec, fixAfter, null, Runner.RunnerCodes.FinalFixProposed));
         if (before.Status != after.Status)
             events.Add(new SpecStatusChanged(spec, after.Status));
+        if (Ending(before, after) is { } ending)
+            events.Add(new FeatureEnded(spec, ending));
         return events;
     }
+
+    /// <summary>
+    /// M3-22h: the feature's ending this write made: a new hand-off (delivered, held, or waiting for the person), else a fix
+    /// newly proposed by the final check (the first gap). The same hand-off or fix saved again is no new ending.
+    /// </summary>
+    internal static FeatureEnding? Ending(SpecState before, SpecState after)
+    {
+        if (after.Handoff is { } handoff && !SameHandoff(before.Handoff, handoff))
+            return handoff.IsDelivered ? FeatureEnding.Delivered : handoff.IsHeld ? FeatureEnding.Held : FeatureEnding.WaitsForYou;
+        if (after.Final is { Status: FinalVerificationStatus.FixProposed or FinalVerificationStatus.FixConfirmed, Fix: { } fix }
+            && before.Final?.Fix?.Id != fix.Id)
+            return FeatureEnding.FixStarted;
+        return null;
+    }
+
+    private static bool SameHandoff(HandoffState? before, HandoffState after) =>
+        before is not null && before.Code == after.Code && before.At == after.At;
 
     private sealed record Waiting(NeedsYouKind? Kind, string Code);
 

@@ -189,6 +189,9 @@ public sealed record FinalVerificationState(FinalVerificationStatus Status, stri
 
     /// <summary>M3-13: each global criterion as the reviewer judged it, with its evidence or reason; empty before M3-13 or when no review ran.</summary>
     public IReadOnlyList<FinalCriterion> Criteria { get; init; } = [];
+
+    /// <summary>M3-22h: when the check that gave this verdict started (the Board's "Took 3:41"); null in files written before M3-22h.</summary>
+    public DateTimeOffset? StartedAt { get; init; }
 }
 
 /// <summary>M3-13: how the final verification judged one global criterion (DLV-055: unverified is not met, not blocking).</summary>

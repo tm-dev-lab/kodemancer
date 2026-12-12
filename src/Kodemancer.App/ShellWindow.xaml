@@ -221,12 +221,24 @@
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 
-            <Grid x:Name="PageSlot" />
+            <!-- M3-22h (gap5/DeliveredBanner): a feature's ending above every page, until dismissed or opened. -->
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid x:Name="EndingSlot" />
+                <Grid x:Name="PageSlot" Grid.Row="1" />
+            </Grid>
         </NavigationView>
 
         <!-- M3-10: a new Needs-you item, said at once (assertive); drawn transparent, it takes no room and no clicks. -->
         <TextBlock x:Name="Announcer" Grid.Row="1" Width="1" Height="1" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
                    AutomationProperties.LiveSetting="Assertive" />
+
+        <!-- M3-22h (gap5/DeliveredTransition): "Online shop for robot dog parts is delivered.", said once (polite) before the report opens. -->
+        <TextBlock x:Name="EndingAnnouncer" Grid.Row="1" Width="1" Height="1" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
+                   AutomationProperties.LiveSetting="Polite" />
 
         <!-- Modal layer (S3b). -->
         <Grid x:Name="Overlay" Grid.RowSpan="2" Visibility="Collapsed" Background="{ThemeResource KmScrimBrush}"

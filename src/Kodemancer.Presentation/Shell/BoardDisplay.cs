@@ -3,10 +3,12 @@ using DTS = Kodemancer.Core.Delivery.DeliveryTaskStatus;
 
 namespace Kodemancer.Presentation.Shell;
 
-/// <summary>One line (Delivered) or the full card (Ready and in flight, or with a badge; slice S8, M3-22d gap4/BoardReadyCards).</summary>
+/// <summary>
+/// The card's size. M3-22h (owner, gap5/BoardFinalCheck): every card is the full card, a delivered one included (slice S8's
+/// one-line Delivered card is gone); the type stays so the view and the tests name the size they draw.
+/// </summary>
 public enum CardSize
 {
-    Compact,
     Full,
 }
 
@@ -41,8 +43,6 @@ public sealed record CardDisplay(string Key, int Column, int Order, CardSize Siz
 {
     public bool IsDelivered => Column == (int)BoardColumn.Delivered;
 
-    public bool IsFull => Size == CardSize.Full;
-
     /// <summary>M3-24: the info chip "Decided alone · 2" (gap2/AutonomousConsent inset); null when nothing was decided alone.</summary>
     public string? DecidedAlone { get; init; }
 
@@ -74,6 +74,9 @@ public sealed record CardDisplay(string Key, int Column, int Order, CardSize Siz
     public string? DecidedAloneOpen { get; init; }
 
     public bool HasNumber => Number.Length > 0;
+
+    /// <summary>M3-22h (gap5/BoardFinalCheck): what Narrator reads for the number pill: "Task 1, delivered", or "Task 3".</summary>
+    public string NumberName => HasNumber ? BoardText.TaskNumberName(Number, IsDelivered) : string.Empty;
 
     /// <summary>The "Decided alone · N" link shows (its own row under a thin rule).</summary>
     public bool HasDecisions => Decisions.Count > 0;
@@ -151,6 +154,9 @@ public sealed record LaneDisplay(
     /// <summary>M3-13: every planned task is delivered: the lane links to the final check.</summary>
     public bool AtFinalCheck { get; init; }
 
+    /// <summary>M3-22h: the running line is the final check's: a spinner while it runs, a check once it passed.</summary>
+    public FinalLine FinalLine { get; init; }
+
     /// <summary>
     /// M3-22d (gap4/BoardStopped): the lane of a feature that stopped on its own, kept while no other feature runs: a red-tinted
     /// border, the "Stopped" badge, "Ran on its own" in place of the switch, and read-only cards.
@@ -212,7 +218,9 @@ public static class BoardDisplay
             SpentUsd = lane.Spend.Usd,
             LimitUsd = lane.Spend.CapUsd,
             Raise = AutonomyDisplay.RaiseFor(lane),
-            RunNote = lane.Consent is not null && tone == RunningTone.Working ? AutonomyText.RunsOnItsOwn : null,
+            RunNote = FinalPanelDisplay.LineOf(lane, tone) != FinalLine.None ? BoardText.NothingNeedsYou // M3-22h
+                : lane.Consent is not null && tone == RunningTone.Working ? AutonomyText.RunsOnItsOwn : null,
+            FinalLine = FinalPanelDisplay.LineOf(lane, tone),
             Warn = Warns(lane.Spend.Fraction),
             ModelLines = lane.TokensPerModel.Select(SpendText.ModelLine).ToList(),
             SkippedNote = lane.Spend.SkippedLines > 0 ? SpendText.Skipped(lane.Spend.SkippedLines) : null,
@@ -250,7 +258,7 @@ public static class BoardDisplay
     public static bool Warns(double? fraction) => fraction >= 0.8;
 
     /// <summary>
-    /// The task in flight and any task that waits for you are full; the rest stay one line (slice S8). A NEEDS_YOU or
+    /// Every card is full (M3-22h; slice S8's one-line Delivered card is gone). A NEEDS_YOU or
     /// BLOCKED task keeps its column with a badge (M3-04's table); CHANGES_REQUESTED is an info badge (owner, M3-00a).
     /// M3-24: a task with decisions taken alone is full too, so its "Decided alone · N" chip shows in every column (a
     /// delivered one included: the decisions stay true after delivery); the chip sits beside any badge.
@@ -259,7 +267,8 @@ public static class BoardDisplay
     /// <param name="autonomous">M3-22d: the lane runs on its own, so the app's setup run is one of the "Decided alone" rows.</param>
     /// <remarks>
     /// M3-22d (gap4/BoardReadyCards): a Ready card is full too, with its number, the whole title (up to 3 lines), "After task N" and
-    /// "Proof: …"; only a delivered card without a badge or decisions stays one line.
+    /// "Proof: …". M3-22h (owner, gap5/BoardFinalCheck): a delivered card is full as well, with its try, spend and proof; it never
+    /// says "After task N" (its order no longer matters).
     /// </remarks>
     public static CardDisplay Card(TaskCard card, int order, bool kept = false, bool autonomous = false, TimeZoneInfo? zone = null)
     {
@@ -274,8 +283,6 @@ public static class BoardDisplay
         var rows = DecidedAloneDisplay.Rows(card, autonomous, zone);
         var alone = rows.Count > 0;
         var number = card.Number > 0 ? card.Number.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
-        if (card.Column == BoardColumn.Delivered && badge is null && !alone)
-            return new CardDisplay(card.TaskId, (int)card.Column, order, CardSize.Compact, card.Title, null, CardTone.Plain, null, null) { Number = number };
         var footer = card.Badge == CardBadge.Blocked && card.Rejections > 0 ? BoardText.TurnedDown(card.Rejections)
             : card.Attempt > 0 ? BoardText.Try(card.Attempt)
             : null;
@@ -291,7 +298,7 @@ public static class BoardDisplay
             Decisions = rows,
             DecisionsTask = card.Number > 0 ? AutonomyText.TaskOf(card.Number, card.Title) : card.Title,
             Number = number,
-            After = card.After.Count > 0 ? ConversationText.After(card.After) : null,
+            After = card.After.Count > 0 && card.Column != BoardColumn.Delivered ? ConversationText.After(card.After) : null,
             Proof = BoardText.Proof(card.ProofName, card.FirstProof),
         };
     }
@@ -308,6 +315,11 @@ public static class BoardDisplay
             return (AutonomyText.PausedLine, RunningTone.Paused);
         if (lane.Running is not { } line)
             return (null, RunningTone.None);
+        // M3-22h (gap5/BoardFinalCheck): the final check, not "Working on the feature"; the Board adds the step from the live run.
+        if (lane.FinalCheckRunning)
+            return (BoardText.FinalRunning(null), RunningTone.Working);
+        if (lane.FinalPassed && line.Kind == RunningKind.Running)
+            return (BoardText.GoalsMetLine, RunningTone.Working);
         var task = line.TaskId is { } id ? lane.Cards.FirstOrDefault(c => c.TaskId == id) : null;
         return line.Kind switch
         {

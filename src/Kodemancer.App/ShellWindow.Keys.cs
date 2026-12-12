@@ -81,7 +81,9 @@ public sealed partial class ShellWindow
         {
             () => PauseButton.Visibility == Visibility.Visible && PauseButton.IsEnabled && PauseButton.Focus(FocusState.Keyboard),
             () => (Nav.SelectedItem as Control ?? SettingsItem).Focus(FocusState.Keyboard),
-            () => FocusManager.FindFirstFocusableElement(PageSlot) is UIElement first && first.Focus(FocusState.Keyboard),
+            // M3-22h: the ending banner, when shown, is the page region's first stop (gap5: Tab reaches it first on the page).
+            () => (FocusManager.FindFirstFocusableElement(EndingSlot) ?? FocusManager.FindFirstFocusableElement(PageSlot)) is UIElement first
+                  && first.Focus(FocusState.Keyboard),
         };
         var current = RegionOf(FocusManager.GetFocusedElement(Root.XamlRoot) as DependencyObject);
         if (current < 0)
@@ -103,7 +105,7 @@ public sealed partial class ShellWindow
             return 2;
         for (var node = focused; node is not null; node = VisualTreeHelper.GetParent(node))
         {
-            if (ReferenceEquals(node, PageSlot))
+            if (ReferenceEquals(node, PageSlot) || ReferenceEquals(node, EndingSlot))
                 return 2;
             if (ReferenceEquals(node, TitleBar))
                 return 0;

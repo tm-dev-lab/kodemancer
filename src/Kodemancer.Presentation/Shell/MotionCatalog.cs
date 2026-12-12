@@ -110,6 +110,15 @@ public enum MotionMoment
 
     /// <summary>M3-11: a still-failing check brings its output in with Appear (fade in with a 6 px rise, 180 ms).</summary>
     HostSetupOutputAppears,
+
+    /// <summary>M3-22h (gap5/BoardFinalCheck): the final-check panel appears when the last card reaches Delivered (Appear, 180 ms, 6 px rise).</summary>
+    FinalPanelAppears,
+
+    /// <summary>M3-22h (gap5/DeliveredBanner): the ending banner enters (Appear: fade, 6 px rise, 180 ms decelerate).</summary>
+    EndingBannerEnters,
+
+    /// <summary>M3-22h: the banner leaves with S10's exit (fade out, 120 ms accelerate, no movement).</summary>
+    EndingBannerLeaves,
 }
 
 public enum MotionKind
@@ -173,6 +182,12 @@ public static class MotionCatalog
     /// <summary>Confirm's stagger between a card's parts (S10, "Card reaches Delivered").</summary>
     public static readonly TimeSpan ConfirmStagger = TimeSpan.FromMilliseconds(40);
 
+    /// <summary>
+    /// M3-22h (gap5/DeliveredTransition): the hold between "Feature delivered" and the Final report opening by itself. Reading
+    /// time, not motion: reduced motion keeps it.
+    /// </summary>
+    public static readonly TimeSpan ReportOpenHold = TimeSpan.FromMilliseconds(600);
+
     public static IReadOnlyList<MotionMoment> All { get; } = Enum.GetValues<MotionMoment>();
 
     public static MotionSpec For(MotionMoment moment, bool reduced)
@@ -188,7 +203,7 @@ public static class MotionCatalog
         {
             MotionMoment.PageNavigation or MotionMoment.FirstRunAppear or MotionMoment.EmptyOrErrorState or MotionMoment.DialogEnters
                 or MotionMoment.PlannerMessage or MotionMoment.PlanRowFills or MotionMoment.SettingsAppear or MotionMoment.ReviewAppear
-                or MotionMoment.HostSetupOutputAppears =>
+                or MotionMoment.HostSetupOutputAppears or MotionMoment.FinalPanelAppears or MotionMoment.EndingBannerEnters =>
                 new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx),
             MotionMoment.LoadingToContent => new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx, SkeletonDelay),
             MotionMoment.NavigationSelection => new MotionSpec(MotionKind.Slide, ms180, MotionEasing.Decelerate),
@@ -201,7 +216,7 @@ public static class MotionCatalog
             MotionMoment.CardReachesDelivered or MotionMoment.AnswerResolves or MotionMoment.SettingSaved or MotionMoment.AttemptResolves
                 or MotionMoment.HostSetupStepResolves =>
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
-            MotionMoment.DialogLeaves or MotionMoment.NeedsYouLeaves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Accelerate),
+            MotionMoment.DialogLeaves or MotionMoment.NeedsYouLeaves or MotionMoment.EndingBannerLeaves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Accelerate),
             MotionMoment.NeedsYouAppears or MotionMoment.HostSetupAppears => new MotionSpec(MotionKind.Reveal, ms180, MotionEasing.Decelerate, RisePx),
             MotionMoment.NeedsYouResolves => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
             MotionMoment.NeedsYouCount => new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),

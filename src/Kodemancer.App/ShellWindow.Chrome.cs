@@ -244,7 +244,9 @@ public sealed partial class ShellWindow
             ViewModel.RunWord,
             new Windows.UI.ViewManagement.UISettings().TextScaleFactor,
             new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast,
-            _options.LiveMotion).Write(file);
+            _options.LiveMotion,
+            ViewModel.EndingWord,
+            ViewModel.Endings.NoticesSent).Write(file);
     }
 
     [LibraryImport("user32.dll")]

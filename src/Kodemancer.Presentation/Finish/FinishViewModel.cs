@@ -187,6 +187,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
             SpecId = null;
             _facts = null;
             (FinalCheck, Delivery, Report, State) = (null, null, null, FinishState.Empty);
+            UpdateBoardPanel(); // M3-22h
             return;
         }
         var key = Key(snapshot, target);
@@ -230,6 +231,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         _rerun = next;
         var before = FinalCheck;
         FinalCheck = FinalCheckDisplay.Page(facts, _rerun);
+        UpdateBoardPanel(); // M3-22h
         if (Shown == FinishPageKind.FinalCheck && before is not null && e is ProofEntryFinished && FinalCheck.Rerun.Count == before.Rerun.Count)
         {
             var resolved = FinalCheck.Rerun.Where((r, i) => r.State != before.Rerun[i].State && r.State is RowState.Passed or RowState.Failed).ToList();
@@ -273,6 +275,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         if (!read.TryGetValue(out var facts))
         {
             (_facts, FinalCheck, Delivery, Report, Problem, State) = (null, null, null, null, read.Error, FinishState.Failed);
+            UpdateBoardPanel(); // M3-22h
             return;
         }
         Problem = null;
@@ -287,6 +290,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
             _rerun = RerunProgress.None; // a saved verdict replaces the live marks
         var now = _deps.Time.GetLocalNow();
         FinalCheck = FinalCheckDisplay.Page(facts, _rerun);
+        UpdateBoardPanel(); // M3-22h
         Delivery = DeliveryDisplay.Page(facts, now);
         Report = ReportDisplay.Page(facts, now);
         State = FinishState.Content;
@@ -325,6 +329,7 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         StopSkeleton();
         (Root, SpecId, _facts, _pinned, _key, _rerun) = (null, null, null, null, null, RerunProgress.None);
         (FinalCheck, Delivery, Report, Problem, State, NextInLine) = (null, null, null, null, FinishState.Empty, string.Empty);
+        UpdateBoardPanel(); // M3-22h
         ResetActions();
     }
 
@@ -361,5 +366,6 @@ public sealed partial class FinishViewModel(FinishDeps deps) : ObservableObject,
         _generation++;
         StopSkeleton();
         _savedBarTimer?.Dispose();
+        StopPanelClock(); // M3-22h
     }
 }

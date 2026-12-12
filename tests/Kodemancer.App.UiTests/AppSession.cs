@@ -31,6 +31,9 @@ internal sealed record Launch(string Theme, int Width, int Height)
     /// <summary>M3-16: screenshot mode with its motion kept (<c>--live-motion</c>), for the reduced- and full-motion captures.</summary>
     public bool LiveMotion { get; init; }
 
+    /// <summary>M3-22h: the ending the app raises for the followed feature (<c>delivered</c>, <c>gap@board</c>…); never a real run's.</summary>
+    public string? Ending { get; init; }
+
     public string Size => $"{Width}x{Height}";
 }
 
@@ -139,6 +142,11 @@ internal sealed partial class AppSession : IDisposable
         }
         if (launch.LiveMotion)
             yield return "--live-motion";
+        if (launch.Ending is { } ending)
+        {
+            yield return "--ending";
+            yield return ending;
+        }
         if (launch.Path is { } path)
             yield return path;
     }

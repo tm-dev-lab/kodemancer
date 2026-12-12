@@ -50,8 +50,20 @@ public sealed record LaunchOptions(
     string? SettingsScene = null,
     string? Runs = null,
     string? IntakeScript = null,
-    bool LiveMotion = false)
+    bool LiveMotion = false,
+    string? Ending = null)
 {
+    /// <summary>
+    /// M3-22h scenes: <c>--ending delivered|gap|held|waits</c> raises that ending for the followed feature, as if its run had just
+    /// ended (the state files are the fixture's; no run). Plain: raised the first time the person leaves the Board (the banner on
+    /// another page); with <c>@board</c>: raised once the Board shows the project (the report opens by itself).
+    /// </summary>
+    public static bool IsSceneEnding(string? value)
+    {
+        var parts = value?.Split('@');
+        return parts is { Length: 1 or 2 } && (parts.Length == 1 || parts[1] == "board") && parts[0] is "delivered" or "gap" or "held" or "waits";
+    }
+
     /// <summary>The intake in force: <see cref="IntakeScript"/>, or <c>hold</c> in screenshot mode; null is the real one.</summary>
     public string? IntakeInForce => IntakeScript ?? (Screenshot ? Intake.ScriptedIntake.Hold : null);
 
@@ -132,6 +144,12 @@ public sealed record LaunchOptions(
                         return Bad("expected off, hold, ask or ask-composite");
                     o = o with { Runs = runs };
                     break;
+                case "--ending":
+                    var ending = Next();
+                    if (!IsSceneEnding(ending))
+                        return Bad("expected delivered, gap, held or waits, optionally with @board");
+                    o = o with { Ending = ending };
+                    break;
                 case "--intake":
                     var intake = Next();
                     if (!Intake.ScriptedIntake.IsKnown(intake))
@@ -158,6 +176,7 @@ public sealed record LaunchOptions(
         : o.PlannerScript is not null ? "--planner"
         : o.SettingsScene is not null ? "--settings-scene"
         : o.IntakeScript is not null ? "--intake"
+        : o.Ending is not null ? "--ending"
         : null;
 
     private static (int, int)? ParseSize(string? text)

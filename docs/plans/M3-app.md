@@ -484,7 +484,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
     folder). Tier mechanical.
   - [x] **M3-22f** Narrow windows (owner, 2026-12-11): lower the window minimum below 1024 px, hide the title bar chip below 600 px, check every screen's layout at narrow widths and add a narrow UI scene. No mockup: responsive only (owner, 2026-12-12). Tier complex.
   - [x] **M3-22g** Planner questions follow the project's context and goal (owner, 2026-12-12): no fixed topics; ask what is open, material or costly to reverse, never what the repository settles. Tier normal.
-  - [ ] **M3-22h** Delivery ending (gap5 BoardFinalCheck, DeliveredBanner, DeliveredTransition, DeliveredToasts): the final-check panel on the Board, every Delivered card full, the Final report opening by itself on the Board when idle, the banner elsewhere, one Windows notification when not in front. Tier complex.
+  - [x] **M3-22h** Delivery ending (gap5 BoardFinalCheck, DeliveredBanner, DeliveredTransition, DeliveredToasts): the final-check panel on the Board, every Delivered card full, the Final report opening by itself on the Board when idle, the banner elsewhere, one Windows notification when not in front. Tier complex.
   - [ ] **M3-22i** Try it (gap5 FinalReportTryIt a/b/c, PlanTryIt, PlanTryItNothing): the planner's "How to try it" in the spec, approved with the plan; the final check confirms it against the delivered files and README, correcting or dropping what it cannot find; the report's "Try it" with copyable commands. Tier complex.
   - [ ] **M3-22j** Who is working (gap5 BoardWhoIsWorking, Flyout, Light, Narrow): role, model, effort and current step on live cards, the flyout with skills, try, spend, last steps and the log; effort and skills in the session start events (builder and reviewer); plain step words from tool calls ("Working on the code" otherwise). Tier complex.
   - [x] **M3-22k** Skills per role, kept in the project: the planner proposes builder and reviewer skills for the project's needs, approved with the plan; each role's session gets its own; approved skills live in `.kodemancer/skills/` and later planners see, reuse or propose improvements. Tier complex.
@@ -2372,7 +2372,45 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   app in Autonomous with and without options, parked as "question: ..." in Guided), `QuestionPanelTextTests` (runner-format
   records through the real reader: the question once, no code word; the scope reason; `WaitDetail` per kind).
 
+- 2026-12-12: M3-22h on `worktree-agent-aeb254af2ecee84f2` (review pending; the App code and the scenes are not compiled
+  here and need Windows CI). Per item:
+  - Core: `FinalCheckStarted(spec, at, attempt)` and `FinalCopyReady(spec)` from `FinalVerification` (copy ready = after the
+    setup, before the proofs); `FinalVerificationState.StartedAt` saved with the verdict; `FeatureEnded(spec, ending)` derived
+    in `StateEvents` from the durable state (a new hand-off: delivered, held or waits for you; else a final-check fix newly
+    proposed: fix started). Codes only; the feature's title is joined in Presentation.
+  - Board panel (gap5/BoardFinalCheck, Light, Met): `FinalPanelDisplay` (steps, proofs named as the cards name them, goals,
+    "Running for m:ss" from the start event only, "Took m:ss" from the saved start), `RerunProgress` follows the new events,
+    `FinishViewModel.BoardPanel` (1 s clock while it runs), `BoardHostViewModel.FinalPanel`/`FinalClock` (the panel object is
+    kept while only the clock ticks), the running line "Final check running: <step>" / "Every goal is met · adding it to your
+    project" with "Nothing needs you", the chip "Final check running" / "Adding to your project" and the header tail. Gap, held
+    and not-run tones per NOTES (no frame). App: `FinalCheckPanel` spanning the six columns (`LanePanel.Span`, cards under it),
+    `StepMarkView` (ProgressRing, a still ring with a dot under reduced motion), section "Final check", title and step said once.
+  - Delivered cards: always full (`CardSize.Compact` removed); the number pill success-tinted with a check, "Task 1, delivered".
+  - Endings: `EndingDisplay` (route, banner and notification words, the activation argument) and `EndingsViewModel` (the
+    600 ms hold, idleness checked again when it ends, the banner until dismissed or opened, dismissed per feature and ending in
+    memory, one notification per ending when not in front). App: `EndingBannerView` above every page (status, polite, Tab:
+    action then Dismiss, Esc inside dismisses), `WindowActivityTracker` (activation, minimized, focused text box, open popups,
+    pointer pressed, last key), `SystemNotices` (Windows App SDK `AppNotificationManager`, registered outside screenshot and
+    scene runs only, the click marshalled to the UI thread, failures logged). Scene switch `--ending delivered|gap|held|waits[@board]`.
+  - Tests: Core `FeatureEndedTests`, `DeliveryEventsTests` (new events, the start saved); Presentation `FinalPanelDisplayTests`,
+    `BoardFinalPanelTests`, `EndingsTests`, `ShellEndingsTests` (the panel from the shell's own reads under a run lock, the
+    clock from the event, the report opening after the hold, a notice's argument), `LaunchOptionsTests`, `BoardDisplayTests`.
+    UI scenes (`Scenes.Endings.cs`): the running panel (dark, light), Met, the report opening by itself, the delivered banner
+    (dark, light), the gap and held banners. Full cross-platform suite green.
+  - Review (CHANGES_REQUESTED, F-01 to F-04) fixed on the same branch: no gap or hold banner on the Board (shown on the next
+    page), notification clicks only for the project that sent them, the delivered lane and panel kept through the hold, and a
+    notification for WaitsForYou. Tests: `EndingsTests` (the view model's Board rule, another project's argument, the hold's
+    release order), `ShellEndingsTests` (a read during the hold keeps "Feature delivered").
+
 ## Decision Log
+- 2026-12-12: M3-22h done. Delivery ending, from the gap5 frames: the final-check panel on the Board (steps, proofs, goals,
+  clock, "Trying once more"); Delivered cards always full; `FeatureEnded` endings with the 600 ms hold, the report opening by
+  itself only when the person is idle, otherwise a banner, and a Windows notification when the window is not in front. Review
+  F-01 (no gap/hold banner on the Board), F-02 (a notification only acts for the project that sent it), F-03 (the delivered
+  lane stays through the hold) and F-04 (a waiting ending notifies too, words TO CONFIRM WITH THE OWNER) fixed; CA1001 fixed.
+  Windows CI `ci/M3-22hb` green (one CheckEvaluatorTests temp-file lock on Windows, unrelated, green on rerun). Merged with
+  M3-22f in ShellWindow.Chrome.cs, ShellWindow.xaml, LaneView.xaml(.cs) and AppXamlTests without conflicts; the combined
+  App is checked by `ci/M3-22hc`.
 - 2026-12-12: M3-22f done. Narrow windows down to 480 x 540, layout only, wide layout unchanged: `WrapRow`, `ShrinkRow`,
   `PaneSplit` and `BarRow` (a one-row bar that stacks its parts when they don't fit, or when a filling note would get less than
   its `FillMinWidth`). Review F1 (bars in Auto columns never wrapped) and F2 (a wrapping note squeezed to a sliver) fixed;
@@ -3431,6 +3469,34 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   written before M3-22k that names a skill with no file leaves it out, as before, instead of refusing. (k) Not ported from
   RPL-055: the preserved user-notes section, and a recorded reason for an overwrite (the approval of the plan that shows
   "improved" stands for it); RPL-056 lessons are not part of this task.
+
+- 2026-12-12 (M3-22h): the ending is derived in Core from the durable state (`StateEvents`, like the Board's other events), so
+  a run's last write raises it once; the CLI raises it too (no listener). A hand-off made by Check again (Hosting, outside the
+  hosted run's event seam) raises no ending in the app: no banner or notification for it (TO CONFIRM).
+- 2026-12-12 (M3-22h): "Running for m:ss" counts from the `FinalCheckStarted` event only; after a reopen (no event seen) the
+  panel shows no clock rather than a guess. "Took m:ss" needs the start saved with the verdict (`StartedAt`); a verdict saved
+  before M3-22h has none and shows no time.
+- 2026-12-12 (M3-22h, review): the Met panel ("Adding it to your project") shows only while a run holds the feature; a project
+  reopened between the verdict and the hand-off shows the caption link instead. "every goal is met" (banner, notification)
+  needs a final check that passed; otherwise the plain "added to your project".
+- 2026-12-12 (M3-22h, review F-01): on the Board a gap or a hold is said by the lane's panel, so no banner there; the banner
+  is kept back and shows on the next page the person opens.
+- 2026-12-12 (M3-22h, review F-04, orchestrator; TO CONFIRM WITH THE OWNER): WaitsForYou gets a Windows notification too (one
+  per ending when the window is not in front), with the banner's approved words: title "Feature finished", body "<feature> is
+  finished and waits for you.", button "Open the delivery".
+- 2026-12-12 (M3-22h, review F-02): a notification's click acts only for the project whose run sent it: the view model keeps
+  the arguments it sent for the open project (cleared when another project opens); any other click only brings the window
+  forward. No project key is put in the argument.
+- 2026-12-12 (M3-22h, review F-03): during the 600 ms delivered hold the Board keeps the delivered feature's last lane and
+  panel ("Feature delivered") whatever the reads say, and shows the state again once the report opened, the banner took over
+  or the hold was cancelled (another project, a newer ending).
+- 2026-12-12 (M3-22h, TO CONFIRM): dismissing a banner holds for the app's session (per feature and ending, in memory), not
+  across restarts. The held reason counts goals ("two goals are still not met"); NOTES draws only the one-goal case.
+- 2026-12-12 (M3-22h, TO CONFIRM): a gap keeps the panel over the six columns and the fix card stacks under it in Building
+  (no frame for the stacking). When the report opens by itself, focus goes to its
+  primary ("Back to the board"), as on any page entry; NOTES asks for the title, which is a heading and takes no focus.
+- 2026-12-12 (M3-22h): a notification clicked after the app closed starts it on the Start screen (the notification's page
+  needs the project the closed window had); the app unregisters its notifications when it closes.
 
 ## Surprises
 

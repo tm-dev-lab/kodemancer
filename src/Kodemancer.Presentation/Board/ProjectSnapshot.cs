@@ -92,6 +92,12 @@ public sealed record LaneView(
 
     /// <summary>M3-13: every planned task is delivered (the final-fix task apart): the lane links to the final check.</summary>
     public bool AtFinalCheck { get; init; }
+
+    /// <summary>M3-22h: the final check passed and the work is not handed off yet: it is being added to the project.</summary>
+    public bool FinalPassed { get; init; }
+
+    /// <summary>M3-22h: every task is delivered and the run is on the final check itself (no task in flight).</summary>
+    public bool FinalCheckRunning => AtFinalCheck && !FinalPassed && Running is { Kind: RunningKind.Running, TaskId: null };
 }
 
 /// <summary>One task on the lane.</summary>

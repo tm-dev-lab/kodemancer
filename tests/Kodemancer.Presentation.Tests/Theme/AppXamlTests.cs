@@ -66,6 +66,8 @@ public sealed partial class AppXamlTests
         ["FixView.xaml"] = typeof(Kodemancer.Presentation.Fix.FixViewModel), // M3-33
         ["HostSetupPage.xaml"] = typeof(HostSetupViewModel), // M3-11
         ["SetupCommandRowView.xaml"] = typeof(SetupCommandRow),
+        ["FinalCheckPanel.xaml"] = typeof(BoardHostViewModel), // M3-22h
+        ["EndingBannerView.xaml"] = typeof(EndingsViewModel),
     };
 
     /// <summary>The static classes whose members the XAML binds (<c>shell:ShellText.Board</c>).</summary>

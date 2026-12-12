@@ -14,6 +14,12 @@ public static class ShellText
     public const string AppName = "Kodemancer";
     public const string NoProjectOpen = "No project open";
 
+    // M3-22h (gap5/BoardFinalCheck, DeliveredBanner): the chip while the final check runs and once it passed; the banner's ×.
+    public const string FinalCheckRunning = "Final check running";
+    public const string AddingToProject = "Adding to your project";
+    public const string Dismiss = "Dismiss";
+    public const string DismissTip = "Dismiss (Esc)";
+
     // Navigation (frame 2, S1).
     public const string Conversation = "Conversation";
     public const string Board = "Board";

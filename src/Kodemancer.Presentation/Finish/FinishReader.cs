@@ -65,7 +65,7 @@ public static class FinishReader
             var t = state.Tasks.FirstOrDefault(s => s.TaskId == d.Id) ?? new TaskState { TaskId = d.Id };
             var isFix = fixInFeature && d.Id == fix!.Id;
             return new FinishTask(d.Id, isFix ? FinishText.FixTaskTitle : d.Title, i + 1, t.Status, commits.GetValueOrDefault(d.Id), summary?.ForTask(d.Id).Usd, t.AttemptLog.Count, isFix,
-                d.Proof, t.AttemptLog.Select(a => a.Model).OfType<string>().Distinct(StringComparer.Ordinal).ToList());
+                d.Proof, t.AttemptLog.Select(a => a.Model).OfType<string>().Distinct(StringComparer.Ordinal).ToList()) { ProofName = d.ProofName };
         }).ToList();
         var consent = AutonomyConsents.Covering(paths, specId);
         var retried = state.Tasks.Where(t => t.AttemptLog.Count > 1).ToList();

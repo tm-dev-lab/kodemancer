@@ -69,6 +69,8 @@ public sealed class LaunchOptionsTests
     [InlineData("--settings-scene", "maybe")]
     [InlineData("--runs", "real")]
     [InlineData("--intake", "real")]
+    [InlineData("--ending", "won")]
+    [InlineData("--ending", "delivered@conversation")]
     public void Parse_BadOption_IsInvalidArgument(string option, string value)
     {
         var parsed = LaunchOptions.Parse([option, value]);
@@ -86,12 +88,23 @@ public sealed class LaunchOptionsTests
     [InlineData("--settings-scene", "ok")]
     [InlineData("--intake", "hold")]
     [InlineData("--intake", "none")]
+    [InlineData("--ending", "delivered@board")]
+    [InlineData("--ending", "gap")]
     public void Parse_SceneSwitch_WithoutScreenshotOrDataDir_IsInvalidArgument(string option, string value)
     {
         Assert.Equal(LaunchCodes.InvalidArgument, LaunchOptions.Parse([option, value]).Error.Code);
         Assert.True(LaunchOptions.Parse(["--screenshot", option, value]).IsSuccess);
         Assert.True(LaunchOptions.Parse([option, value, "--data-dir", "scene-data"]).IsSuccess);
     }
+
+    /// <summary>M3-22h scenes: the ending a scene raises, kept as given.</summary>
+    [Theory]
+    [InlineData("delivered")]
+    [InlineData("gap@board")]
+    [InlineData("held")]
+    [InlineData("waits")]
+    public void Parse_Ending_ReadsTheScene(string ending) =>
+        Assert.Equal(ending, LaunchOptions.Parse(["--screenshot", "--ending", ending]).Value.Ending);
 
     [Fact]
     public void Parse_RunsOff_Alone_IsAccepted() => Assert.Equal("off", LaunchOptions.Parse(["--runs", "off"]).Value.RunsInForce);

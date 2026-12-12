@@ -14,6 +14,9 @@ public sealed record FinishTask(string TaskId, string Title, int Number, Deliver
     bool IsFix, IReadOnlyList<string> Proof, IReadOnlyList<string> Models)
 {
     public bool IsDelivered => Commit is not null;
+
+    /// <summary>M3-22h: the planner's short name for the proof (the card's "Proof: the cart test"); null when it wrote none.</summary>
+    public string? ProofName { get; init; }
 }
 
 /// <summary>

@@ -82,6 +82,12 @@ public sealed record ShellServices(
     /// </summary>
     public Intake.IIntake Intake { get; init; } = new Intake.ScriptedIntake(Kodemancer.Presentation.Intake.ScriptedIntake.None);
 
+    /// <summary>M3-22h: the window's activity (in front, focus, popups, keys), for the report that opens by itself; tests: a fake.</summary>
+    public IWindowActivity Window { get; init; } = IdleWindow.Instance;
+
+    /// <summary>M3-22h: Windows notifications (the app's Windows App SDK one; tests and scenes: a fake that touches no OS).</summary>
+    public ISystemNotices Notices { get; init; } = NoSystemNotices.Instance;
+
     /// <summary>The real feed: <see cref="ProjectSnapshotReader"/> and the file system, debounced (M3-04).</summary>
     public static BoardFeed RealFeed(string root, SnapshotOptions options) => BoardFeed.ForProject(root, options);
 }

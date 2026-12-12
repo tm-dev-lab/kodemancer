@@ -29,6 +29,7 @@ public sealed partial class LaneView : UserControl
     {
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
+        StepMarkView.Gate ??= _motion; // M3-22h: the running line's mark reads it
         InitializeComponent();
         ColumnHeaders(HeaderColumns, rule: false);
         ColumnHeaders(NoFeatureColumns, rule: true);
@@ -39,6 +40,7 @@ public sealed partial class LaneView : UserControl
             LanePanel.SetColumn(_slots[i], i);
             Cards.Children.Add(_slots[i]);
         }
+        AddFinalPanel();
         SpendDetailsSlot.Children.Add(new SpendDetailsView(ViewModel.Lane, block: false)); // M3-09: Show details under the figure
         SpendBlockSlot.Children.Add(new SpendDetailsView(ViewModel.Lane, block: true)); // M3-16 review: the opened block, its own row
         SetUpNarrow(); // M3-22f
@@ -49,6 +51,26 @@ public sealed partial class LaneView : UserControl
     }
 
     public BoardHostViewModel ViewModel { get; }
+
+    /// <summary>
+    /// M3-22h (gap5/BoardFinalCheck): the final-check panel over Ideas to Reviewing (Delivered keeps its column); a card in those
+    /// columns (a gap's fix) stacks under it. Its link comes after the cards in the Tab order.
+    /// </summary>
+    private void AddFinalPanel()
+    {
+        var panel = new FinalCheckPanel(ViewModel, _motion) { TabIndex = LanePanel.ColumnCount * 1000 };
+        LanePanel.SetColumn(panel, 0);
+        LanePanel.SetSpan(panel, LanePanel.ColumnCount - 1);
+        panel.Visibility = ViewModel.HasFinalPanel ? Visibility.Visible : Visibility.Collapsed;
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(BoardHostViewModel.HasFinalPanel))
+                return;
+            panel.Visibility = ViewModel.HasFinalPanel ? Visibility.Visible : Visibility.Collapsed;
+            UpdateSlots();
+        };
+        Cards.Children.Add(panel);
+    }
 
     private void OnCardsChanged(object? sender, NotifyCollectionChangedEventArgs e) => Sync();
 
@@ -142,6 +164,8 @@ public sealed partial class LaneView : UserControl
     private void UpdateSlots()
     {
         var used = ViewModel.Lane.Cards.Select(c => c.Display.Column).ToHashSet();
+        if (ViewModel.HasFinalPanel)
+            used.UnionWith(Enumerable.Range(0, LanePanel.ColumnCount - 1)); // M3-22h: the panel covers those columns
         for (var i = 0; i < _slots.Length; i++)
             _slots[i].Visibility = used.Contains(i) ? Visibility.Collapsed : Visibility.Visible;
     }

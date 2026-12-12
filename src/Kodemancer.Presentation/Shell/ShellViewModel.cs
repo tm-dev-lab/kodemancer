@@ -101,6 +101,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         SetUpFinish();
         SetUpFix(); // M3-33
         SetUpHostSetup(); // M3-11
+        SetUpEndings(); // M3-22h
         SyncPlanning();
         Chip = TitleChip.None;
         NeedsYou = NeedsYouSummary.Nothing;
@@ -252,6 +253,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Conversation.Follow(project?.Root, project?.Snapshot, project?.Phase == ProjectPhase.Opening, _skeleton);
         Review.Follow(project?.Root, project?.Snapshot); // M3-12
         Finish.Follow(project?.Root, project?.Snapshot); // M3-13
+        FollowEndings(project); // M3-22h
         FollowHostSetup(); // M3-11
         if (project is null)
         {
@@ -284,6 +286,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Waits.Dispose();
         _review?.Dispose();
         Finish.Dispose();
+        Endings.Dispose(); // M3-22h
         HostSetup?.Dispose(); // M3-11: a check in flight is cancelled
         _intake?.Dispose(); // M3-23: an analysis in flight is stopped
         _profile?.Dispose();

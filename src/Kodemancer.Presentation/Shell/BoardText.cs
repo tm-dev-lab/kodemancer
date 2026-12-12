@@ -9,7 +9,7 @@ namespace Kodemancer.Presentation.Shell;
 /// the owner's plain vocabulary (Decision Log "Simple first frames"; BLUEPRINT principle 10): no spec or task ids, no
 /// model names, tiers or token counts on the main path. One file, so a wording review reads one place.
 /// </summary>
-public static class BoardText
+public static partial class BoardText
 {
     // Lane header (frames 2 and 5).
     public const string ActiveFeature = "Active feature";

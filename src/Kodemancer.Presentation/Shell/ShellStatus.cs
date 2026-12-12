@@ -96,6 +96,9 @@ public sealed record TitleChip(ChipKind Kind, string Text, string? Spend, double
             // No feature number on the main path (Simple first): the frames' chip says only the state.
             var running = lane.Running?.Kind == RunningKind.Running;
             var (kind, word) = snapshot.Paused ? (running ? ChipKind.Pausing : ChipKind.Paused, running ? ShellText.Pausing : ShellText.Paused)
+                // M3-22h (gap5/BoardFinalCheck): a spinner and "Final check running", then a green dot and "Adding to your project".
+                : lane.FinalCheckRunning ? (ChipKind.Spinner, ShellText.FinalCheckRunning)
+                : lane.FinalPassed && running ? (ChipKind.Live, ShellText.AddingToProject)
                 : (lane.Running?.Kind == RunningKind.Blocked ? ChipKind.Error : ChipKind.Live, StateWord(lane));
             return new(kind, word, spend, fraction)
             {
@@ -274,6 +277,10 @@ public static class BoardHeader
         var parts = new List<string> { project.Name };
         if (s.Paused)
             parts.Add(BoardText.HeaderPaused); // M3-24 (gap3/Paused): in place of "1 being built"
+        else if (s.Active is { FinalCheckRunning: true })
+            parts.Add(BoardText.HeaderFinalCheck); // M3-22h: "Robot dog shop · final check running"
+        else if (s.Active is { FinalPassed: true, Running.Kind: RunningKind.Running })
+            parts.Add(BoardText.HeaderAdding);
         else if (s.Active is not null)
             parts.Add("1 being built"); // frame 5 says it of a stuck feature too
         if (s.Parked.Count > 0)

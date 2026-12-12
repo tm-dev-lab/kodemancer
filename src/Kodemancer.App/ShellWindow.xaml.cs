@@ -52,6 +52,7 @@ public sealed partial class ShellWindow : Window
         var settings = (options.SettingsScene ?? (Simulated(options) ? "ok" : null)) is { } answer
             ? Presentation.Settings.SettingsServices.ForScene(answer, dataDir, Environment.GetEnvironmentVariable)
             : RealSettings();
+        var endings = EndingSeams(options, time); // M3-22h
         var services = new ShellServices(
             new DispatcherQueueDispatcher(DispatcherQueue),
             new SystemFolderPicker(() => AppWindow),
@@ -73,6 +74,8 @@ public sealed partial class ShellWindow : Window
                 ? new Presentation.Fix.ScriptedFixPlanner(fixScript, Simulated(options) ? runs : null)
                 : new Presentation.Fix.HostedFixPlanner(HostContext.System(), catalog: settings.Catalog.Prime),
             Settings = settings,
+            Window = endings.Window,
+            Notices = endings.Notices,
             AskForIdentity = true, // M3-38: the delivery waits for the name and email form, never DLV-084's fallback
             // M3-28: the project's run in the app; --runs off (every screenshot run by default) hosts none, --runs hold the held model.
             Runs = runs,
@@ -118,6 +121,7 @@ public sealed partial class ShellWindow : Window
 
         SetUpChrome();
         SetUpKeys();
+        SetUpEndings(); // M3-22h
         ViewModel.PropertyChanged += OnViewModelChanged;
         ViewModel.Start.PropertyChanged += OnStartChanged;
         ViewModel.Board.PropertyChanged += OnBoardChanged;

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-22h (gap5/BoardFinalCheck): the mark of one final-check step, proof or goal: done (check), failed (cross), in progress
+  (the WinUI ProgressRing; under reduced motion a static ring with a dot) or waiting (an empty ring). Drawn only: the row
+  around it carries the words ("Preparing a clean copy, in progress").
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.StepMarkView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    IsTabStop="False"
+    AutomationProperties.AccessibilityView="Raw">
+    <Grid Width="14" Height="14">
+        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE73E;" Foreground="{ThemeResource KmSuccessBrush}"
+                  Visibility="{x:Bind local:Ui.MarkDone(Mark), Mode=OneWay}" />
+        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="11" Glyph="&#xE711;" Foreground="{ThemeResource KmErrorBrush}"
+                  Visibility="{x:Bind local:Ui.MarkFailed(Mark), Mode=OneWay}" />
+        <ProgressRing Width="13" Height="13" MinWidth="13" MinHeight="13" IsActive="{x:Bind local:Ui.Spins(Mark, Still), Mode=OneWay}"
+                      Foreground="{ThemeResource KmBrandBrush}" Visibility="{x:Bind local:Ui.MarkSpinning(Mark, Still), Mode=OneWay}" />
+        <Grid Visibility="{x:Bind local:Ui.MarkStill(Mark, Still), Mode=OneWay}">
+            <Ellipse Width="12" Height="12" StrokeThickness="1.5" Stroke="{ThemeResource KmBrandBrush}" />
+            <Ellipse Width="4" Height="4" Fill="{ThemeResource KmBrandBrush}" />
+        </Grid>
+        <Ellipse Width="11" Height="11" StrokeThickness="1.2" Stroke="{ThemeResource KmTextMutedBrush}"
+                 Visibility="{x:Bind local:Ui.MarkWaiting(Mark), Mode=OneWay}" />
+    </Grid>
+</UserControl>

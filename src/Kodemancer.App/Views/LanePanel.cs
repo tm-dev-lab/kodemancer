@@ -9,7 +9,9 @@ namespace Kodemancer.App.Views;
 /// is stacked in its column (6 px apart, in spec order), so a card that changes column keeps its element and only its
 /// layout offset changes: that is what the Composition implicit offset animation slides. A Grid with Auto rows would
 /// push a short card under a tall neighbour in another column. A slot (the dashed placeholder) shows only in an empty
-/// column. Layout only; which column a card is in comes from the view model.
+/// column. Layout only; which column a card is in comes from the view model. M3-22h: a child with a <see cref="SpanProperty"/>
+/// above 1 (the final-check panel over Ideas to Reviewing) sits at the top of its columns; their cards (a fix in Building)
+/// stack below it, and their slots hide.
 /// </summary>
 public sealed partial class LanePanel : Panel
 {
@@ -25,6 +27,13 @@ public sealed partial class LanePanel : Panel
 
     public static readonly DependencyProperty IsSlotProperty = DependencyProperty.RegisterAttached(
         "IsSlot", typeof(bool), typeof(LanePanel), new PropertyMetadata(false, OnPlacementChanged));
+
+    public static readonly DependencyProperty SpanProperty = DependencyProperty.RegisterAttached(
+        "Span", typeof(int), typeof(LanePanel), new PropertyMetadata(1, OnPlacementChanged));
+
+    public static int GetSpan(UIElement element) => (int)element.GetValue(SpanProperty);
+
+    public static void SetSpan(UIElement element, int value) => element.SetValue(SpanProperty, value);
 
     public static int GetColumn(UIElement element) => (int)element.GetValue(ColumnProperty);
 
@@ -48,8 +57,33 @@ public sealed partial class LanePanel : Panel
 
     private static int ColumnOf(UIElement element) => Math.Clamp(GetColumn(element), 0, ColumnCount - 1);
 
+    private static int SpanOf(UIElement element) => Math.Clamp(GetSpan(element), 1, ColumnCount - ColumnOf(element));
+
     private List<UIElement> CardsInOrder() =>
-        Children.Where(c => !GetIsSlot(c) && c.Visibility == Visibility.Visible).OrderBy(GetOrder).ToList();
+        Children.Where(c => !GetIsSlot(c) && GetSpan(c) <= 1 && c.Visibility == Visibility.Visible).OrderBy(GetOrder).ToList();
+
+    private IEnumerable<UIElement> Spanning() => Children.Where(c => !GetIsSlot(c) && GetSpan(c) > 1 && c.Visibility == Visibility.Visible);
+
+    /// <summary>The spanning children first: each fills the top of its columns, which then count as filled.</summary>
+    private void PlaceSpanning(double column, double[] heights, bool[] filled, bool arrange)
+    {
+        foreach (var wide in Spanning())
+        {
+            var first = ColumnOf(wide);
+            var span = SpanOf(wide);
+            var width = (column * span) + (ColumnGap * (span - 1));
+            if (arrange)
+                wide.Arrange(new Rect(first * (column + ColumnGap), heights.Skip(first).Take(span).Max(), width, wide.DesiredSize.Height));
+            else
+                wide.Measure(new Size(width, double.PositiveInfinity));
+            var bottom = heights.Skip(first).Take(span).Max() + wide.DesiredSize.Height;
+            for (var c = first; c < first + span; c++)
+            {
+                heights[c] = bottom;
+                filled[c] = true;
+            }
+        }
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -57,6 +91,7 @@ public sealed partial class LanePanel : Panel
         var column = ColumnWidth(width);
         var heights = new double[ColumnCount];
         var filled = new bool[ColumnCount];
+        PlaceSpanning(column, heights, filled, arrange: false);
         foreach (var card in CardsInOrder())
         {
             card.Measure(new Size(column, double.PositiveInfinity));
@@ -79,6 +114,7 @@ public sealed partial class LanePanel : Panel
         var column = ColumnWidth(finalSize.Width);
         var top = new double[ColumnCount];
         var filled = new bool[ColumnCount];
+        PlaceSpanning(column, top, filled, arrange: true);
         foreach (var card in CardsInOrder())
         {
             var c = ColumnOf(card);

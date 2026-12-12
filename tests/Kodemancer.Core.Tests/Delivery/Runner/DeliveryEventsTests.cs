@@ -53,6 +53,7 @@ public sealed class DeliveryEventsTests : IDisposable
             "phase T1 IN_PROGRESS EXECUTING", "attempt T1 1", "phase T1 IN_PROGRESS PROVING", "proof T1 0 start", "proof T1 0 passed",
             "phase T1 IN_REVIEW REVIEWING", "review T1 start", "spend T1 reviewer", "phase T1 APPROVED REVIEWING", "verdict T1 approved",
             "phase T1 INTEGRATING INTEGRATING", "phase T1 DONE -", "integrated T1", "spec COMPLETED",
+            "ended waits_for_you", // M3-22h: the run's hand-off waits for the person (no base to deliver to here)
         ], _events.Lines);
         // Each task event was raised once its state was durable: the listener's reload matched it every time.
         Assert.Empty(_events.Mismatches);
@@ -115,8 +116,21 @@ public sealed class DeliveryEventsTests : IDisposable
 
         Assert.Equal(RunnerCodes.FinalPassed, report.Code);
         var integrated = _events.Lines.IndexOf("integrated T1");
-        Assert.Equal(["proof - 0 start", "proof - 0 passed", "review - start", "spend - final_verification", "verdict - passed", "spec COMPLETED"],
-            _events.Lines.Skip(integrated + 1));
+        Assert.Equal(["final start 1", "final copy ready", "proof - 0 start", "proof - 0 passed", "review - start", "spend - final_verification",
+            "verdict - passed", "spec COMPLETED", "ended waits_for_you"], _events.Lines.Skip(integrated + 1));
+    }
+
+    [Fact]
+    public async Task Run_FinalVerification_SavesWhenTheCheckStarted_M3_22h()
+    {
+        var spec = new SpecDocument(RunnerFixture.Spec, "Spec", SpecStatus.InProgress, "", "", "", [new GlobalCriterion("G1", "It works")], []);
+
+        await Run(new RunnerOptions { FinalVerification = true }, spec: spec);
+
+        var final = _fx.State().Final!;
+        Assert.NotNull(final.StartedAt);
+        Assert.True(final.StartedAt <= final.At);
+        Assert.Equal(final.StartedAt, _events.Started.Single());
     }
 
     [Theory]
@@ -144,7 +158,7 @@ public sealed class DeliveryEventsTests : IDisposable
         Assert.Equal((DTS.Done, (TaskPhase?)null), (_fx.TaskState("T1").Status, _fx.TaskState("T1").Phase));
         // The resumed run redraws what it does again: the executor reruns, a resumed review proves the HEAD again.
         Assert.Equal(firstMove, _events.Lines.FirstOrDefault(l => l.StartsWith("phase", StringComparison.Ordinal)));
-        Assert.Equal("spec COMPLETED", _events.Lines[^1]);
+        Assert.Equal(["spec COMPLETED", "ended waits_for_you"], _events.Lines[^2..]);
         Assert.Empty(_events.Mismatches);
     }
 
@@ -158,7 +172,7 @@ public sealed class DeliveryEventsTests : IDisposable
         await Run(null, crash);
 
         // DLV-001: Git has the commit, so the reconcile step's MarkDone is the write that raises these.
-        Assert.Equal(["phase T1 DONE -", "integrated T1", "spec COMPLETED"], _events.Lines);
+        Assert.Equal(["phase T1 DONE -", "integrated T1", "spec COMPLETED", "ended waits_for_you"], _events.Lines);
     }
 
     [Fact]
@@ -196,11 +210,15 @@ public sealed class DeliveryEventsTests : IDisposable
 
         public bool Throw { get; set; }
 
+        public List<DateTimeOffset> Started { get; } = [];
+
         public void Clear() => _lines.Clear();
 
         public void Publish(DeliveryEvent e)
         {
             _lines.Add(Line(e));
+            if (e is FinalCheckStarted started)
+                Started.Add(started.At);
             if (e is TaskPhaseChanged p && fx.TaskState(p.TaskId) is var t && (t.Status != p.Status || t.Phase != p.Phase))
                 Mismatches.Add($"{Line(e)} but the file has {t.Status} {t.Phase}");
             if (Throw)
@@ -220,6 +238,9 @@ public sealed class DeliveryEventsTests : IDisposable
             NeedsYouCleared c => $"cleared {c.TaskId ?? "-"} {c.Kind?.ToString() ?? "-"} {c.Code}",
             SpecStatusChanged s => $"spec {Code(s.Status)}",
             SpendAppended s => $"spend {s.TaskId ?? "-"} {s.Role}",
+            FinalCheckStarted f => $"final start {f.Attempt}",
+            FinalCopyReady => "final copy ready",
+            FeatureEnded f => $"ended {DeliveryEventCodes.Of(f.Ending)}",
             _ => e.GetType().Name,
         };
 

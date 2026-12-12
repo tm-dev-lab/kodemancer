@@ -35,8 +35,8 @@ public sealed class BoardDisplayTests
 
         Assert.Equal(["T01", "T02", "T03", "T04", "T05"], cards.Select(c => c.Key));
         Assert.Equal(["Delivered", "Delivered", "Building", "Ready", "Ready"], cards.Select(c => ShellText.Columns[c.Column]));
-        // M3-22d (gap4/BoardReadyCards): Ready cards are full too; only delivered ones stay one line.
-        Assert.Equal([CardSize.Compact, CardSize.Compact, CardSize.Full, CardSize.Full, CardSize.Full], cards.Select(c => c.Size));
+        // M3-22h (owner, gap5): every card is full, the delivered ones included.
+        Assert.All(cards, c => Assert.Equal(CardSize.Full, c.Size));
         Assert.Equal(["1", "2", "3", "4", "5"], cards.Select(c => c.Number));
         Assert.Equal([0, 1, 2, 3, 4], cards.Select(c => c.Order));
         var t03 = cards[2];
@@ -44,7 +44,8 @@ public sealed class BoardDisplayTests
         Assert.StartsWith("$", t03.Spend, StringComparison.Ordinal);
         Assert.StartsWith("Stream large exports in pages of 1,000 · Building · Second try · " + t03.Spend, t03.AutomationName, StringComparison.Ordinal);
         Assert.True(cards[0].IsDelivered);
-        Assert.Equal("CSV serializer · Delivered", cards[0].AutomationName);
+        Assert.StartsWith("CSV serializer · Delivered · First try · " + cards[0].Spend, cards[0].AutomationName, StringComparison.Ordinal);
+        Assert.Equal(("Task 1, delivered", null), (cards[0].NumberName, cards[0].After));
     }
 
     [Fact]
@@ -115,7 +116,7 @@ public sealed class BoardDisplayTests
     {
         var card = BoardDisplay.Card(Task(DTS.ChangesRequested, BoardColumn.Delivered, CardBadge.None, attempt: 2), 0);
 
-        Assert.Equal((CardSize.Compact, null, true), (card.Size, card.Badge, card.IsDelivered));
+        Assert.Equal((CardSize.Full, null, true), (card.Size, card.Badge, card.IsDelivered));
     }
 
     [Theory]

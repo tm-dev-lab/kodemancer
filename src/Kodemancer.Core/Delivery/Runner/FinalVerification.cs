@@ -124,8 +124,15 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         ? $"the final-fix task {fix.Id} was confirmed {(by == FinalFixConfirmedBy.Mode ? $"automatically by {(final.ConfirmedMode is { } m ? m.ToString() : "the run's")} mode" : "by you")}"
         : null;
 
+    /// <summary>M3-22h: when this try of the check started (the run's clock), saved with the verdict ("Took 3:41").</summary>
+    private DateTimeOffset? _startedAt;
+
+    private int _tries;
+
     private async Task<(FinalVerificationState Verdict, RunReport? Budget)> VerifyAsync()
     {
+        _startedAt = parts.Options.Clock();
+        parts.Events.Publish(new FinalCheckStarted(state.SpecId, _startedAt.Value, ++_tries));
         var spend = SpendLog.Read(parts.Paths.SpendFile(state.SpecId));
         if (!spend.TryGetValue(out var spent))
             return (Unavailable(spend.Error.Code, spend.Error.Detail), null);
@@ -173,6 +180,8 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
             if (ready.Status != Setup.SetupStatus.Passed)
                 return Unavailable(Setup.TaskSetup.Block(ready).Code, Setup.TaskSetup.Block(ready).Detail);
         }
+        // M3-22h: the clean copy counts as ready once it is prepared (its setup ran), so the Board's first step covers both.
+        parts.Events.Publish(new FinalCopyReady(state.SpecId));
         var run = await parts.Proof.RunAsync(proof, worktree, tip, rerunAvailable: true, TaskRun.ProgressTo(parts.Events, state.SpecId, null), ct)
             .ConfigureAwait(false);
         _cancelled = ct.IsCancellationRequested || run is { IsSuccess: false, Error.Code: ProofCodes.Cancelled };
@@ -311,6 +320,6 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         new(status, Redact(detail), unmet.Select(Redact).ToList(), pending.Select(Redact).ToList(), parts.Options.Clock())
         {
             Fix = state.State.Final?.Fix, ConfirmedBy = state.State.Final?.ConfirmedBy, ConfirmedMode = state.State.Final?.ConfirmedMode,
-            Proofs = _proofs, Criteria = _criteria,
+            Proofs = _proofs, Criteria = _criteria, StartedAt = _startedAt,
         };
 }

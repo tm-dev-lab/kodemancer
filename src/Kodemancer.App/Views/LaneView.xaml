@@ -3,7 +3,8 @@
   M3-06: the active feature's lane (frames 2 and 5) and, with no active feature, "No feature is running" (slice S6 in
   plain words). M3-24: the Guided | Autonomous switch is live (Autonomous opens the consent dialog, Guided withdraws the
   consent at once); the Needs-you slot under the columns is reserved for M3-10's approval and stuck panels. The cards live in one LanePanel, filled
-  from code-behind, so a card that changes column keeps its element and slides.
+  from code-behind, so a card that changes column keeps its element and slides. M3-22h: the final-check panel spans the six
+  columns left of Delivered in the same panel (gap5/BoardFinalCheck).
 -->
 <UserControl
     x:Class="Kodemancer.App.Views.LaneView"
@@ -160,7 +161,10 @@
                                 <TextBlock Style="{StaticResource KmCaptionTextStyle}" Text="·" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.Lane.Display.Running), Mode=OneWay}" />
                                 <local:ShrinkRow Spacing="6" Visibility="{x:Bind local:Ui.RunningPlain(ViewModel.Lane.Display.RunningTone), Mode=OneWay}">
                                     <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmSuccessBrush}"
-                                             Visibility="{x:Bind local:Ui.RunningWorking(ViewModel.Lane.Display.RunningTone), Mode=OneWay}" />
+                                             Visibility="{x:Bind local:Ui.RunningWorkingDot(ViewModel.Lane.Display.RunningTone, ViewModel.Lane.Display.FinalLine), Mode=OneWay}" />
+                                    <!-- M3-22h (gap5): the final check's own line: a spinner while it runs, the check once every goal is met. -->
+                                    <local:StepMarkView VerticalAlignment="Center" Mark="{x:Bind local:Ui.FinalLineMark(ViewModel.Lane.Display.FinalLine), Mode=OneWay}"
+                                                        Visibility="{x:Bind local:Ui.FinalLineShown(ViewModel.Lane.Display.FinalLine), Mode=OneWay}" />
                                     <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource KmWarningBrush}"
                                              Visibility="{x:Bind local:Ui.RunningWaiting(ViewModel.Lane.Display.RunningTone), Mode=OneWay}" />
                                     <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmTextBrush}"
@@ -207,9 +211,9 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <!-- M3-13: every task is in; the final check is the feature's next step. -->
+                        <!-- M3-13: every task is in; the final check is the feature's next step. M3-22h: only when no panel carries the link. -->
                         <HyperlinkButton x:Name="SeeFinalCheckButton" Padding="0" Command="{x:Bind ViewModel.GoToFinalCheckCommand}"
-                                         Visibility="{x:Bind local:Ui.Show(ViewModel.Lane.Display.AtFinalCheck), Mode=OneWay}"
+                                         Visibility="{x:Bind local:Ui.Show(ViewModel.ShowFinalCheckLink), Mode=OneWay}"
                                          AutomationProperties.Name="{x:Bind shell:BoardText.SeeFinalCheck}">
                             <TextBlock Style="{StaticResource KmCaptionTextStyle}" Foreground="{ThemeResource KmBrandBrush}" Text="{x:Bind shell:BoardText.SeeFinalCheck}" />
                         </HyperlinkButton>

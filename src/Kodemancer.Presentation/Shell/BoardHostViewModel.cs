@@ -191,17 +191,20 @@ public sealed partial class BoardHostViewModel : ObservableObject
     /// </summary>
     private void ApplyContent(ProjectSnapshot? snapshot, bool laneReadable, DateTimeOffset now)
     {
+        _content = (snapshot, laneReadable, now); // M3-22h: read again when a delivered hold ends
         var active = laneReadable ? snapshot?.Active : null;
         var paused = snapshot?.Paused == true;
         // M3-22d (gap4/BoardStopped): with no feature active, a feature that stopped on its own keeps its lane (read-only).
         var stopped = laneReadable && snapshot is not null ? StoppedLaneDisplay.Pick(active, snapshot.Parked) : null;
-        Lane.Apply(active is not null ? Hosted(BoardDisplay.Lane(active, paused), active, paused)
-            : stopped is not null ? StoppedLaneDisplay.Lane(stopped) : null);
+        _baseLane = active is not null ? Hosted(BoardDisplay.Lane(active, paused), active, paused)
+            : stopped is not null ? StoppedLaneDisplay.Lane(stopped) : null;
+        var holding = HoldDelivered(); // M3-22h (DeliveredTransition): the delivered lane stays until the report or the banner
+        Lane.Apply(WithFinal(_baseLane)); // M3-22h: the final-check panel and its running line
         IsAutonomous = Lane.HasLane && Lane.Display.Autonomous && !Lane.Display.Stopped;
         // The dialog is about one feature: another feature (or none) on the lane closes it unanswered.
         if (Consent.IsOpen && (!Lane.HasLane || Lane.Display.SpecId != Consent.SpecId || Lane.Display.Stopped))
             Consent.Cancel();
-        ShowNoFeature = laneReadable && snapshot is { Active: null } && stopped is null;
+        ShowNoFeature = laneReadable && snapshot is { Active: null } && stopped is null && !holding;
         NoFeatureBody = snapshot is null ? string.Empty : BoardDisplay.NoFeatureBody(snapshot.Queue);
         ShowLists = snapshot is not null;
         Queue = snapshot is null ? [] : BoardDisplay.Queue(snapshot.Queue);

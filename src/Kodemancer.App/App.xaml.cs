@@ -23,7 +23,10 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var parsed = LaunchOptions.Parse(Environment.GetCommandLineArgs().Skip(1).ToArray());
+        // M3-22h: a click on a notification after the app closed starts it with Windows' own activation switch; it starts as if
+        // it had none (the notification's page needs the project the closed window had open).
+        var parsed = LaunchOptions.Parse(Environment.GetCommandLineArgs().Skip(1)
+            .Where(a => !a.StartsWith("----AppNotificationActivated", StringComparison.Ordinal)).ToArray());
         // A bad option starts the app as if it had none; the error is logged for whoever passed it (the harness).
         var options = parsed.IsSuccess ? parsed.Value : LaunchOptions.Default;
         CrashLog.Directory = AppData.Directory(options.DataDir);

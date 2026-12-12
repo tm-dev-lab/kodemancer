@@ -61,7 +61,7 @@ public sealed class LaneViewModelTests
         lane.Apply(first);
         var delivered = first with
         {
-            Cards = first.Cards.Select(c => c.Key == "T03" ? c with { Column = (int)BoardColumn.Delivered, Size = CardSize.Compact } : c).ToList(),
+            Cards = first.Cards.Select(c => c.Key == "T03" ? c with { Column = (int)BoardColumn.Delivered, Size = CardSize.Full } : c).ToList(),
         };
 
         var moves = lane.Apply(delivered);

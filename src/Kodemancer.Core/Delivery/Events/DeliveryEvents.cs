@@ -79,6 +79,40 @@ public sealed record SpendLimitWarning(string SpecId, string? TaskId, decimal Sp
     public const string Code = Autonomy.AutonomyCodes.SpendWarning;
 }
 
+/// <summary>
+/// M3-22h: the final verification starts (again, on M3-36's second try: <paramref name="Attempt"/> 2), at the run's clock time,
+/// so the Board can say "Running for 2:14" and start its steps over.
+/// </summary>
+public sealed record FinalCheckStarted(string SpecId, DateTimeOffset At, int Attempt) : DeliveryEvent(SpecId);
+
+/// <summary>
+/// M3-22h: the final verification's clean copy is ready: the scratch worktree on the integration tip exists and the tasks'
+/// approved setup ran in it, so the proofs start next (the Board's first step resolves).
+/// </summary>
+public sealed record FinalCopyReady(string SpecId) : DeliveryEvent(SpecId);
+
+/// <summary>M3-22h: how a feature's run ended, from its durable state (<see cref="FeatureEnded"/>).</summary>
+public enum FeatureEnding
+{
+    /// <summary>The hand-off put the feature into the person's project (every goal met, or a plan with no goals).</summary>
+    Delivered,
+
+    /// <summary>The final check found a gap the first time; a fix task was proposed and the run fixes it by itself.</summary>
+    FixStarted,
+
+    /// <summary>The hand-off held the feature off the person's branch (a goal still not met, or the check could not run).</summary>
+    Held,
+
+    /// <summary>The work is finished but the hand-off waits for the person (name and email, the same file changed, the branch moved).</summary>
+    WaitsForYou,
+}
+
+/// <summary>
+/// M3-22h: a feature reached an ending (gap5/DeliveredBanner, DeliveredToasts). Raised once per change of the durable state
+/// (a new hand-off, a newly proposed fix), never on the first sight of a state, so opening a finished project raises nothing.
+/// </summary>
+public sealed record FeatureEnded(string SpecId, FeatureEnding Ending) : DeliveryEvent(SpecId);
+
 /// <summary>Stable codes of the event seam.</summary>
 public static class DeliveryEventCodes
 {
