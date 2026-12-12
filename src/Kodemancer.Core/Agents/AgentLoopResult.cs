@@ -69,6 +69,13 @@ public abstract record LoopEvent
     public sealed record ImagesRefused : LoopEvent;
 
     /// <summary>
+    /// M3-22j: a tool call starts (before it runs), so a live view can say what the session is doing now. For
+    /// <c>run_command</c>, <paramref name="Command"/> is the command line, redacted (never shown: the runner only compares it
+    /// with the task's proof lines); null for every other tool. Logs skip it: the <see cref="ToolCalled"/> line follows.
+    /// </summary>
+    public sealed record ToolStarted(string CallId, string Tool, string? Command) : LoopEvent;
+
+    /// <summary>
     /// M3-22b: one tool call and how it ended, for the session log. Every text is already redacted, then bounded
     /// (<see cref="LogTail"/>, LTP-077, DLV-048), so a consumer that prints the event leaks nothing.
     /// </summary>
@@ -88,4 +95,16 @@ public abstract record LoopEvent
         /// <c>approval_denied</c>, <c>dangerous_command</c>...).</summary>
         public string? ReasonCode { get; init; }
     }
+}
+
+/// <summary>M3-22j: loop listeners chained.</summary>
+public static class LoopEvents
+{
+    /// <summary>Both listeners, <paramref name="first"/> first; either may be null.</summary>
+    public static Action<LoopEvent>? Both(Action<LoopEvent>? first, Action<LoopEvent>? second) =>
+        first is null ? second : second is null ? first : e =>
+        {
+            first(e);
+            second(e);
+        };
 }

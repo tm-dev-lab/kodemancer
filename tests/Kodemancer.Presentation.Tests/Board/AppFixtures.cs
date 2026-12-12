@@ -41,6 +41,12 @@ internal static class AppFixtures
     public static FixtureRepo Spend80() =>
         FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-live"), Layer("invoicer-autonomous"), Layer("invoicer-spend-80"));
 
+    /// <summary>M3-22j: the live run with T03 proving (the app runs its proof).</summary>
+    public static FixtureRepo LiveProving() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-live"), Layer("invoicer-live-proving"));
+
+    /// <summary>M3-22j: the live run with T03 in review (the reviewer works on it).</summary>
+    public static FixtureRepo LiveReviewing() => FixtureRepo.Build(Layer("invoicer"), Layer("invoicer-live"), Layer("invoicer-live-reviewing"));
+
     /// <summary>
     /// M3-09: frame 2's running 012 with its spend log ($4.68: claude-opus-4-5, gpt-5 and the unpriced local qwen3-coder at
     /// $0) ending in a line cut by a crash, and the price records that say qwen3-coder has no price.

@@ -275,7 +275,8 @@ public sealed partial class ProjectRuns : IAsyncDisposable
         if (!ReferenceEquals(session, _session))
             return;
         Delivery?.Invoke(e);
-        ReloadWanted?.Invoke();
+        if (e is not (SessionStarted or SessionStep)) // M3-22j: who is working changes no file; no reread per tool call
+            ReloadWanted?.Invoke();
     }
 
     private void See(SessionStatus status)

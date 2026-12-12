@@ -70,9 +70,9 @@ public sealed class RunObserver(TextWriter err, SessionLog log) : IPermissionEve
     public void Loop(LoopEvent e)
     {
         ArgumentNullException.ThrowIfNull(e);
-        if (e is LoopEvent.ToolCalled)
+        if (e is LoopEvent.ToolCalled or LoopEvent.ToolStarted)
         {
-            return; // M3-22b: this observer logs each call itself (ObservedTool's tool_call and tool_result lines)
+            return; // M3-22b: this observer logs each call itself (ObservedTool's tool_call and tool_result lines); M3-22j: a start says nothing new
         }
         log.Write("loop_event", ("event", e.GetType().Name), ("detail", e.ToString()));
         if (e is LoopEvent.NearLimitWarned or LoopEvent.Summarized or LoopEvent.SummaryFailed or LoopEvent.FinalCheckGaps)

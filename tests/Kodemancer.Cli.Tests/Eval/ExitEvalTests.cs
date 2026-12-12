@@ -41,6 +41,15 @@ public sealed class ExitEvalTests(ExitEvalReference reference)
         Assert.NotEqual(0, proofs[0].GetProperty("exit_code").GetInt32());
         Assert.Equal(0, proofs[^1].GetProperty("exit_code").GetInt32());
         Assert.True(types.IndexOf("session_start") < types.IndexOf("command_run"));
+        // M3-22j: both roles' session_start lines carry the effort (null when unset) and the skills the session runs with.
+        var starts = lines.Where(l => l.GetProperty("type").GetString() == "session_start").ToList();
+        Assert.Equal(["executor", "reviewer"], starts.Select(l => l.GetProperty("role").GetString()).Distinct().Order());
+        Assert.All(starts, l =>
+        {
+            Assert.True(l.TryGetProperty("effort", out _), "session_start without effort");
+            Assert.Equal(JsonValueKind.Array, l.GetProperty("skills").ValueKind);
+            Assert.True(l.TryGetProperty("model_name", out _), "session_start without model_name");
+        });
         Assert.Equal("run_end", types[^1]);
         Assert.Equal("completed", lines[^1].GetProperty("end").GetString());
     }

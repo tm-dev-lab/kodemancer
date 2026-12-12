@@ -34,6 +34,9 @@ internal sealed record Launch(string Theme, int Width, int Height)
     /// <summary>M3-22h: the ending the app raises for the followed feature (<c>delivered</c>, <c>gap@board</c>…); never a real run's.</summary>
     public string? Ending { get; init; }
 
+    /// <summary>M3-22j: who the scene says works on the task in flight (<c>builder</c>, <c>reviewer</c>, <c>testing</c>); never a real run's.</summary>
+    public string? Working { get; init; }
+
     public string Size => $"{Width}x{Height}";
 }
 
@@ -146,6 +149,11 @@ internal sealed partial class AppSession : IDisposable
         {
             yield return "--ending";
             yield return ending;
+        }
+        if (launch.Working is { } working)
+        {
+            yield return "--working";
+            yield return working;
         }
         if (launch.Path is { } path)
             yield return path;

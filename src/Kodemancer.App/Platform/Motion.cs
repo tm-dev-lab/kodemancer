@@ -111,6 +111,31 @@ internal static class Motion
     }
 
     /// <summary>
+    /// M3-22j, the live dot's calm breathe: the halo goes from 22% to 8% and back over 2.4 s, ease-in-out, forever, on the
+    /// composition thread. <paramref name="halo"/> is a wrapper at full opacity around the 22% ellipse, so the animation scales it
+    /// from 1 to 8/22 and back. Off (reduced motion, a screenshot, a window not in front): it stops at 1, the halo at 22%.
+    /// </summary>
+    public static void Breathe(UIElement halo, bool on)
+    {
+        ArgumentNullException.ThrowIfNull(halo);
+        var visual = ElementCompositionPreview.GetElementVisual(halo);
+        visual.StopAnimation("Opacity");
+        visual.Opacity = 1;
+        if (!on)
+            return;
+        var compositor = visual.Compositor;
+        var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(0.42f, 0f), new Vector2(0.58f, 1f));
+        var low = (float)(MotionCatalog.LiveDotHaloLow / MotionCatalog.LiveDotHaloHigh);
+        var breathe = compositor.CreateScalarKeyFrameAnimation();
+        breathe.InsertKeyFrame(0f, 1f);
+        breathe.InsertKeyFrame(0.5f, low, easing);
+        breathe.InsertKeyFrame(1f, 1f, easing);
+        breathe.Duration = MotionCatalog.LiveDotBreathe;
+        breathe.IterationBehavior = AnimationIterationBehavior.Forever;
+        visual.StartAnimation("Opacity", breathe);
+    }
+
+    /// <summary>
     /// M3-24, a dialog leaving (S10's exit): opacity to 0 on the moment's curve, then <paramref name="done"/> (the caller
     /// collapses the element); the opacity is set back to 1 so the next appearance starts clean.
     /// </summary>

@@ -37,6 +37,15 @@ public interface ITaskProof
 /// <summary>The review seam; <see cref="ReviewerSession"/> implements it.</summary>
 public interface ITaskReviewer
 {
+    /// <summary>M3-22j: the reviewer's model for a task built on <paramref name="executorTier"/>; null when unknown.</summary>
+    string? ModelFor(Tier executorTier) => null;
+
+    /// <summary>M3-22j: the effort the reviewer's model binds with; null when none or unknown.</summary>
+    Effort? EffortFor(Tier executorTier) => null;
+
+    /// <summary>M3-22j: the catalog's display name of the reviewer's model; null when unknown.</summary>
+    string? ModelNameFor(Tier executorTier) => null;
+
     Task<ReviewSessionResult> RunAsync(ReviewRequest request, CancellationToken ct);
 }
 

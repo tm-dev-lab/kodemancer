@@ -119,6 +119,18 @@ public sealed class SimulatedRunSceneTests : IAsyncLifetime, IDisposable
         }
         Assert.StartsWith("T01:Building,", shell.Board.Digest, StringComparison.Ordinal);
 
+        // M3-22j: the hosted run's own SessionStarted reached the Board: T01's block has a live session (a step and its "for N s"),
+        // with the bound model and the builder's role, not only the state's facts.
+        var t01 = shell.Board.Lane.Cards.Single(c => c.Key == "T01");
+        for (var i = 0; i < 300 && t01.Working?.StepFor is null; i++)
+        {
+            _ui.Drain();
+            await Task.Delay(50);
+        }
+        Assert.NotNull(t01.Working?.StepFor);
+        Assert.Equal(WorkingRole.Builder, t01.Working!.Role);
+        Assert.NotNull(t01.Working.Model);
+
         var closing = shell.Runs.Session.CloseAsync();
         await _ui.DrainUntil(closing, "the held run stopped");
         Assert.False(RunLock.IsLive(new DeliveryPaths(_repo.Root).LockFile("015"), new SystemProcessProbe()));

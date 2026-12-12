@@ -26,6 +26,9 @@ public sealed record ReviewRequest(
 {
     /// <summary>M3-22k: the reviewer's skills for this task (role reviewer only), given in the facts as guidance.</summary>
     public IReadOnlyList<Executor.TaskSkill> Skills { get; init; } = [];
+
+    /// <summary>M3-22j: told of each loop event too (after the options' listener), for the Board's current step; must not throw.</summary>
+    public Action<LoopEvent>? OnLoop { get; init; }
 }
 
 public sealed record ReviewSessionOptions
@@ -157,7 +160,7 @@ public sealed class ReviewerSession(Func<Tier, Result<ResolvedModel, BindingErro
             Budget = request.Budget ?? _options.Budget, // lets Apply refuse a cost cap it cannot price (pricing_unknown)
             SessionId = _options.SessionId,
             CacheKey = _options.SessionId is { } id ? PromptCacheKey.For(request.WorktreePath, id, opening) : null,
-            OnEvent = _options.OnEvent,
+            OnEvent = LoopEvents.Both(_options.OnEvent, request.OnLoop),
         };
         var applied = model.Apply(baseOptions);
         if (!applied.TryGetValue(out var loopOptions))

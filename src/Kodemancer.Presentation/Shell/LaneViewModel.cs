@@ -41,6 +41,39 @@ public sealed partial class CardViewModel(CardDisplay display) : ObservableObjec
 
     [ObservableProperty]
     public partial CardDisplay Display { get; set; } = display;
+
+    /// <summary>
+    /// M3-22j (gap5/BoardWhoIsWorking): who is working on the card now (the live block and its flyout); null when no one is. Kept
+    /// apart from <see cref="Display"/>, so a step or a tick redraws the block only, never the card.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWorking))]
+    public partial WorkingBlock? Working { get; private set; }
+
+    public bool HasWorking => Working is not null;
+
+    /// <summary>M3-22j: the "Building now" flyout is open (the Board's clock ticks once a second only then).</summary>
+    [ObservableProperty]
+    public partial bool WorkingOpen { get; set; }
+
+    /// <summary>M3-22j: "Open the log" found no log folder yet; the flyout says so.</summary>
+    [ObservableProperty]
+    public partial bool LogMissing { get; set; }
+
+    /// <summary>Told when <see cref="WorkingOpen"/> changes (the lane forwards it to the Board).</summary>
+    internal Action? OpenChanged { get; init; }
+
+    /// <summary>Shows <paramref name="block"/> when its words differ from what is drawn (a tick that changed nothing redraws nothing).</summary>
+    public void ShowWorking(WorkingBlock? block)
+    {
+        if (block?.Signature == Working?.Signature)
+            return;
+        Working = block;
+        if (block is null)
+            LogMissing = false;
+    }
+
+    partial void OnWorkingOpenChanged(bool value) => OpenChanged?.Invoke();
 }
 
 /// <summary>
@@ -67,6 +100,9 @@ public sealed partial class LaneViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleSpendDetails() => SpendDetailsOpen = !SpendDetailsOpen;
+
+    /// <summary>M3-22j: a card's "Building now" flyout opened or closed.</summary>
+    public event Action? WorkingOpenChanged;
 
     /// <summary>Raised after <see cref="Apply"/> when cards changed column (the same feature, read again).</summary>
     public event Action<IReadOnlyList<CardMove>>? Moved;
@@ -136,7 +172,7 @@ public sealed partial class LaneViewModel : ObservableObject
             }
             else
             {
-                Cards.Insert(i, new CardViewModel(next));
+                Cards.Insert(i, new CardViewModel(next) { OpenChanged = () => WorkingOpenChanged?.Invoke() });
             }
         }
         Display = lane;

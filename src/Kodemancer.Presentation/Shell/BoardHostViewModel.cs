@@ -44,7 +44,7 @@ public sealed record StateErrorCard(string SpecId, string Title, string Body, st
 /// Open on a row is M3-14's. M3-24 UI part A: the lane's Guided | Autonomous switch is live (<see cref="IsAutonomous"/>,
 /// <see cref="ChooseAutonomousCommand"/>, <see cref="ChooseGuidedCommand"/>) with its consent dialog (<see cref="Consent"/>).
 /// </summary>
-public sealed partial class BoardHostViewModel : ObservableObject
+public sealed partial class BoardHostViewModel : ObservableObject, IDisposable
 {
     /// <summary>M3-38: "Nothing started. …" after the name and email form was cancelled before a run; empty otherwise.</summary>
     [ObservableProperty]
@@ -56,10 +56,16 @@ public sealed partial class BoardHostViewModel : ObservableObject
 
     /// <param name="resume">M3-24: the banner's Resume, the same act as the title bar's (the shell owns the one Pause).</param>
     /// <param name="raise">M3-24: the raise-the-limit flyout (the 80% notice and a stopped feature's row).</param>
+    /// <param name="time">M3-22j: the clock of who is working ("for 6 s", "so far"); the system's by default.</param>
+    /// <param name="dispatcher">M3-22j: where the flyout's once-a-second tick runs; without one the flyout does not tick.</param>
     public BoardHostViewModel(ILauncher launcher, Action newFeature, AutonomyConsentViewModel? consent = null, Action? resume = null,
-        RaiseLimitViewModel? raise = null)
+        RaiseLimitViewModel? raise = null, TimeProvider? time = null, Session.IUiDispatcher? dispatcher = null)
     {
         _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
+        _time = time ?? TimeProvider.System;
+        _dispatcher = dispatcher;
+        _live = new LiveWork(_time);
+        Lane.WorkingOpenChanged += SyncWorkingClock;
         _newFeature = newFeature ?? throw new ArgumentNullException(nameof(newFeature));
         _resume = resume ?? (() => { });
         Raise = raise ?? new RaiseLimitViewModel(TimeProvider.System, RaiseLimitViewModel.Continue);
@@ -200,6 +206,7 @@ public sealed partial class BoardHostViewModel : ObservableObject
             : stopped is not null ? StoppedLaneDisplay.Lane(stopped) : null;
         var holding = HoldDelivered(); // M3-22h (DeliveredTransition): the delivered lane stays until the report or the banner
         Lane.Apply(WithFinal(_baseLane)); // M3-22h: the final-check panel and its running line
+        UseWorkingLane(active); // M3-22j: who is working on the card in flight
         IsAutonomous = Lane.HasLane && Lane.Display.Autonomous && !Lane.Display.Stopped;
         // The dialog is about one feature: another feature (or none) on the lane closes it unanswered.
         if (Consent.IsOpen && (!Lane.HasLane || Lane.Display.SpecId != Consent.SpecId || Lane.Display.Stopped))

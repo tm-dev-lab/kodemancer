@@ -10,7 +10,36 @@ internal sealed class MotionGate(bool screenshot, bool liveMotion = false)
 {
     public bool Screenshot { get; } = screenshot;
 
-    public bool Reduced { get; set; }
+    private bool _reduced;
+    private bool _inFront = true;
+
+    public bool Reduced
+    {
+        get => _reduced;
+        set
+        {
+            if (_reduced == value)
+                return;
+            _reduced = value;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>M3-22j: the window is in front (activated); a calm loop such as the live dot's breathe stops when it is not.</summary>
+    public bool InFront
+    {
+        get => _inFront;
+        set
+        {
+            if (_inFront == value)
+                return;
+            _inFront = value;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Told when <see cref="Reduced"/> or <see cref="InFront"/> changes (views with a running loop re-check it).</summary>
+    public event Action? Changed;
 
     public bool Animates => !Screenshot || liveMotion;
 }

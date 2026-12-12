@@ -486,7 +486,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   - [x] **M3-22g** Planner questions follow the project's context and goal (owner, 2026-12-12): no fixed topics; ask what is open, material or costly to reverse, never what the repository settles. Tier normal.
   - [x] **M3-22h** Delivery ending (gap5 BoardFinalCheck, DeliveredBanner, DeliveredTransition, DeliveredToasts): the final-check panel on the Board, every Delivered card full, the Final report opening by itself on the Board when idle, the banner elsewhere, one Windows notification when not in front. Tier complex.
   - [x] **M3-22i** Try it (gap5 FinalReportTryIt a/b/c, PlanTryIt, PlanTryItNothing): the planner's "How to try it" in the spec, approved with the plan; the final check confirms it against the delivered files and README, correcting or dropping what it cannot find; the report's "Try it" with copyable commands. Tier complex.
-  - [ ] **M3-22j** Who is working (gap5 BoardWhoIsWorking, Flyout, Light, Narrow): role, model, effort and current step on live cards, the flyout with skills, try, spend, last steps and the log; effort and skills in the session start events (builder and reviewer); plain step words from tool calls ("Working on the code" otherwise). Tier complex.
+  - [x] **M3-22j** Who is working (gap5 BoardWhoIsWorking, Flyout, Light, Narrow): role, model, effort and current step on live cards, the flyout with skills, try, spend, last steps and the log; effort and skills in the session start events (builder and reviewer); plain step words from tool calls ("Working on the code" otherwise). Tier complex.
   - [x] **M3-22k** Skills per role, kept in the project: the planner proposes builder and reviewer skills for the project's needs, approved with the plan; each role's session gets its own; approved skills live in `.kodemancer/skills/` and later planners see, reuse or propose improvements. Tier complex.
   - [x] **M3-22l** From the second run: in Autonomous the builder's brief says writes outside the scope go ahead and the reviewer judges them (no question for it); the question panel shows the question as plain text, without a "question:" prefix or a repeated bare line. Tier normal.
 
@@ -2402,6 +2402,32 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     notification for WaitsForYou. Tests: `EndingsTests` (the view model's Board rule, another project's argument, the hold's
     release order), `ShellEndingsTests` (a read during the hold keeps "Feature delivered").
 
+- 2026-12-12: M3-22j on `worktree-agent-a06f6fb63fd121d16` (review pending; the App code and the scenes are not compiled
+  here and need Windows CI). Per item:
+  - Session start events: `SessionStarted(spec, task, role, attempt, at)` with tier, model, display name, effort and skill
+    names, published by the runner for the builder (from the try's record) and the reviewer (`ITaskReviewer.ModelFor`,
+    `ModelNameFor`, `EffortFor`, default null; the composer's reviewer resolves its binding). A per-session event, not
+    `AttemptStarted`, so a resumed session says who it is too. The task log's `session_start` lines carry effort and skills for
+    both roles.
+  - Steps: `LoopEvent.ToolStarted` (before the tool runs; `ToolCalled` comes after it) reaches the runner through the requests'
+    `OnLoop`; Core classifies the call (`SessionSteps.Classify`: read, search, read the changes, change, run the task's proof
+    line N, run a command, hand over, ask for setup, other) and publishes `SessionStep` with codes only. The CLI and the
+    session log ignore `ToolStarted`; the Board does not reload on session events.
+  - Board: `LiveWork` (the sessions from the events, keyed by feature and task; Testing from `ProofEntryStarted`),
+    `WorkingDisplay`/`WorkingBlock` (forms by measured width 200/140/110 px, the Narrator name always whole, the flyout's live
+    box and rows), the words in `BoardText.Working.cs`, `CardViewModel.Working` (only on the running task, with no badge, while
+    the lane works and the run lock is live), the flyout's 1 s clock only while one is open, "Open the log" (the task's log
+    folder, or "No log was written for this task yet."). Without events (a reopen, a CLI run) only the state's facts show.
+  - App: the card's live block (a button, `KmBrandSubtleBrush`, the new `KmLiveBorderBrush` in dark, light and high contrast,
+    the success dot with its 22% halo), the live card border, `WorkingFlyout` ("Building now"), the dot's breathe (2.4 s, off
+    for reduced motion, screenshots and a window not in front: `MotionGate.InFront`), the step cross-fade, the flyout appearing
+    and the block leaving; under 140 px the top row keeps only the spend.
+  - Scenes (`Scenes.Working.cs`): the builder dark and light, the flyout, the reviewer, Testing, 1024 and 480 px; scene switch
+    `--working builder|reviewer|testing` (scene runs only). Existing scenes on the running 012 (`Running(world)`) now show T03's
+    block without words from a run ("Working on the code") and one more tab stop: Scenes.cs, Gap4, Narrow, Keys, Runs,
+    Autonomy, LiveCost; their Tab walks and captures change on Windows CI.
+  - Tests: Core `SessionEventsRunTests`, `ToolStartedTests`; Presentation `WorkingDisplayTests`, `LiveWorkTests`,
+    `BoardWorkingTests`, `LaunchOptionsTests`. Core 3436+14, Hosting 264, Cli 185 and Presentation 1297 green here.
 - 2026-12-12: M3-22i on `worktree-agent-a519c1a6d3e30172f` (review pending; the App code is not compiled here and needs
   Windows CI). Per item:
   - The plan proposes: `write_plan` requires `try_it` (kind `run`, `library` or `none`, a one-line summary, and per kind the
@@ -2430,6 +2456,13 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     compared with the mockups yet (Windows only).
 
 ## Decision Log
+- 2026-12-12: M3-22j done. Who is working: `SessionStarted` (model, effort, skills) for builder and reviewer,
+  `LoopEvent.ToolStarted` and `SessionSteps` codes turned into plain step words; the live card block (role, model, effort,
+  step, a calm live dot that stops under reduced motion, in screenshots and out of front) with width forms down to role and
+  model; the "Building now" flyout (who, know-how, model, try, spend, last steps, Open the log). Review F-01 (Testing claimed
+  the proof ran before `ProofEntryStarted`) fixed; N1, N3 (a session of another try is ignored), N4, N5 done. Windows CI
+  `ci/M3-22j` and `ci/M3-22jb` green. Follow-ups: flyout buttons expose haspopup/expanded (with Decided alone); a same-try
+  CLI resume can still show the last hosted step; split ShellWindow.xaml.cs (421 lines).
 - 2026-12-12 (orchestrator, owner's second run, finding 33, TO CONFIRM WITH THE OWNER): turning Autonomous on during a
   Guided run applies only from the next run today, so a question already parked stays waiting. Proposal, not built: switching
   to Autonomous mid-run applies at the run's next safe point, the Board shows "Autonomous from the next step", and a question
@@ -3558,6 +3591,31 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   Kodemancer ran, all passing." (the frame's "6 groups" is a count the app does not have); Copy's names are generic ("Copy the
   address", not "the shop's address", since the app has no name for the product).
 
+- 2026-12-12 (M3-22j): who is working comes from a per-session start event and a step event before each tool call, both codes
+  only; the Board keeps the steps in memory (none on disk) and never guesses a step without an event.
+- 2026-12-12 (M3-22j, TO CONFIRM WITH THE OWNER): the steps are generic plain words per kind of tool call ("Reading the code",
+  "Changing the code", "Running the checkout test"), not the mockup's task-specific sentences ("Changed the checkout so the
+  stock goes down"): those would need the model's own text or the call's arguments, which the Board never shows.
+- 2026-12-12 (M3-22j, TO CONFIRM WITH THE OWNER): with no step event seen (after a reopen, or a run the command line holds) the
+  block says "Working on the code", and the flyout has no "for N s" and no earlier steps; the reviewer then shows no model.
+  Review F-01: Testing too says "Working on the code" until the proof's first line starts (Proving begins with the setup
+  before the proof, which may reinstall packages); "Running the checkout test" only after its event.
+- 2026-12-12 (M3-22j, TO CONFIRM WITH THE OWNER): the reviewer's skills show as Extra know-how (M3-22k gives reviewers skills;
+  NOTES section 5 assumed none), and skill names show as written in the project.
+- 2026-12-12 (M3-22j, TO CONFIRM WITH THE OWNER): Testing's Who row reads "Kodemancer itself · runs the task's proof on the work,
+  with no AI"; its start time is the app's clock when the first proof line starts (the event carries no time).
+- 2026-12-12 (M3-22j, TO CONFIRM WITH THE OWNER): the Try row's "started" is the try's start (the builder's), also while the
+  reviewer or Testing works on it; an unpriced model's spend shows the recorded $0 with "this model has no price list, so its
+  spend shows as $0" (M3-27), never an estimate.
+- 2026-12-12 (M3-22j, TO CONFIRM WITH THE OWNER): Narrator reads the flyout's rows joined with " · " (as the other panels'
+  rows); the live box is not announced on its own (LiveSetting off).
+
+- 2026-12-12 (M3-22j): the frame shows two live blocks at once (task 4 building, task 3 reviewing); the runner works on one task
+  at a time, so the Board shows one block, on the running task. Not done here: under 110 px (the "role only" form) never
+  happens while the lane keeps its columns at least 120 px wide (M3-22f), and the Board's live sessions are forgotten only when
+  the feature changes or a task is integrated. Review N3: a session of another try than the card's is never shown, so a CLI
+  run that resumes with a new try shows only the state's facts; a CLI run resuming the same try in the same phase would still
+  show the last hosted step.
 ## Surprises
 
 - 2026-12-11 (M3-12 Windows CI, product bug): the random-kill eval (`ExitEvalKillTests`, seed 20261210) left

@@ -118,6 +118,7 @@ public sealed partial class BoardHostViewModel
     /// </summary>
     public void OnDelivery(DeliveryEvent delivery)
     {
+        OnWorking(delivery); // M3-22j
         if (delivery is not SpendLimitWarning warning)
             return;
         _engineWarned[warning.SpecId] = warning.LimitUsd;

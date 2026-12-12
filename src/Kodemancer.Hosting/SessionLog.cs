@@ -270,6 +270,8 @@ public static class SessionLogs
             ToolCall(log, call);
             return;
         }
+        if (e is LoopEvent.ToolStarted)
+            return; // M3-22j: for the live Board only; the tool_call line follows with the redacted summary
         log.Write("loop_event", ("event", e.GetType().Name), ("detail", e.ToString()));
     };
 

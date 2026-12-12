@@ -119,6 +119,15 @@ public enum MotionMoment
 
     /// <summary>M3-22h: the banner leaves with S10's exit (fade out, 120 ms accelerate, no movement).</summary>
     EndingBannerLeaves,
+
+    /// <summary>M3-22j (gap5/BoardWhoIsWorking): a new step: the step line cross-fades, 120 ms linear; no slide, no count-up.</summary>
+    WorkingStepChanges,
+
+    /// <summary>M3-22j: the "Building now" flyout appears (Appear: fade, 6 px rise, 180 ms decelerate).</summary>
+    WorkingFlyoutAppears,
+
+    /// <summary>M3-22j: the session ended: the live block leaves with a 120 ms cross-fade and the card returns to its plain border.</summary>
+    WorkingBlockLeaves,
 }
 
 public enum MotionKind
@@ -188,6 +197,18 @@ public static class MotionCatalog
     /// </summary>
     public static readonly TimeSpan ReportOpenHold = TimeSpan.FromMilliseconds(600);
 
+    /// <summary>
+    /// M3-22j: the live dot's calm breathe: its 22% halo fades to 8% and back over 2.4 s, ease-in-out, forever. Reduced motion,
+    /// a screenshot and a window not in front: no breathe, the dot is still at 22%.
+    /// </summary>
+    public static readonly TimeSpan LiveDotBreathe = TimeSpan.FromMilliseconds(2400);
+
+    public const double LiveDotHaloHigh = 0.22;
+    public const double LiveDotHaloLow = 0.08;
+
+    /// <summary>M3-22j: the live dot breathes only with full motion while the window is in front.</summary>
+    public static bool LiveDotBreathes(bool reduced, bool animates, bool inFront) => !reduced && animates && inFront;
+
     public static IReadOnlyList<MotionMoment> All { get; } = Enum.GetValues<MotionMoment>();
 
     public static MotionSpec For(MotionMoment moment, bool reduced)
@@ -203,11 +224,13 @@ public static class MotionCatalog
         {
             MotionMoment.PageNavigation or MotionMoment.FirstRunAppear or MotionMoment.EmptyOrErrorState or MotionMoment.DialogEnters
                 or MotionMoment.PlannerMessage or MotionMoment.PlanRowFills or MotionMoment.SettingsAppear or MotionMoment.ReviewAppear
-                or MotionMoment.HostSetupOutputAppears or MotionMoment.FinalPanelAppears or MotionMoment.EndingBannerEnters =>
+                or MotionMoment.HostSetupOutputAppears or MotionMoment.FinalPanelAppears or MotionMoment.EndingBannerEnters
+                or MotionMoment.WorkingFlyoutAppears =>
                 new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx),
             MotionMoment.LoadingToContent => new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx, SkeletonDelay),
             MotionMoment.NavigationSelection => new MotionSpec(MotionKind.Slide, ms180, MotionEasing.Decelerate),
-            MotionMoment.TitleBarChip or MotionMoment.ProgressAndSpend or MotionMoment.KeyStateChanges or MotionMoment.DiffViewSwitch =>
+            MotionMoment.TitleBarChip or MotionMoment.ProgressAndSpend or MotionMoment.KeyStateChanges or MotionMoment.DiffViewSwitch
+                or MotionMoment.WorkingStepChanges or MotionMoment.WorkingBlockLeaves =>
                 new MotionSpec(MotionKind.CrossFade, TimeSpan.FromMilliseconds(120), MotionEasing.Linear),
             MotionMoment.CardChangesColumn or MotionMoment.ReviewOpensFromCard => new MotionSpec(MotionKind.Slide, TimeSpan.FromMilliseconds(240), MotionEasing.Decelerate),
             MotionMoment.FinishAppear => new MotionSpec(MotionKind.FadeRise, ms180, MotionEasing.Decelerate, RisePx),

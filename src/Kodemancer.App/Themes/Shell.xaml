@@ -16,12 +16,16 @@
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="KmScrimBrush" Color="#80000000" />
+            <!-- M3-22j (gap5/BoardWhoIsWorking): the border of a card someone works on, and of its live block. -->
+            <SolidColorBrush x:Key="KmLiveBorderBrush" Color="#1E4A50" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="KmScrimBrush" Color="#4D000000" />
+            <SolidColorBrush x:Key="KmLiveBorderBrush" Color="#A9DCE1" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="KmScrimBrush" Color="{ThemeResource SystemColorWindowColor}" Opacity="0.6" />
+            <SolidColorBrush x:Key="KmLiveBorderBrush" Color="{ThemeResource SystemColorHighlightColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

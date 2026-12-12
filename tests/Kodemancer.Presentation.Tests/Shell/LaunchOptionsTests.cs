@@ -71,6 +71,8 @@ public sealed class LaunchOptionsTests
     [InlineData("--intake", "real")]
     [InlineData("--ending", "won")]
     [InlineData("--ending", "delivered@conversation")]
+    [InlineData("--working", "planner")]
+    [InlineData("--working", "")]
     public void Parse_BadOption_IsInvalidArgument(string option, string value)
     {
         var parsed = LaunchOptions.Parse([option, value]);
@@ -90,6 +92,9 @@ public sealed class LaunchOptionsTests
     [InlineData("--intake", "none")]
     [InlineData("--ending", "delivered@board")]
     [InlineData("--ending", "gap")]
+    [InlineData("--working", "builder")]
+    [InlineData("--working", "reviewer")]
+    [InlineData("--working", "testing")]
     public void Parse_SceneSwitch_WithoutScreenshotOrDataDir_IsInvalidArgument(string option, string value)
     {
         Assert.Equal(LaunchCodes.InvalidArgument, LaunchOptions.Parse([option, value]).Error.Code);
@@ -105,6 +110,14 @@ public sealed class LaunchOptionsTests
     [InlineData("waits")]
     public void Parse_Ending_ReadsTheScene(string ending) =>
         Assert.Equal(ending, LaunchOptions.Parse(["--screenshot", "--ending", ending]).Value.Ending);
+
+    /// <summary>M3-22j scenes: who the scene says is working, kept as given.</summary>
+    [Theory]
+    [InlineData("builder")]
+    [InlineData("reviewer")]
+    [InlineData("testing")]
+    public void Parse_Working_ReadsTheScene(string working) =>
+        Assert.Equal(working, LaunchOptions.Parse(["--screenshot", "--working", working]).Value.Working);
 
     [Fact]
     public void Parse_RunsOff_Alone_IsAccepted() => Assert.Equal("off", LaunchOptions.Parse(["--runs", "off"]).Value.RunsInForce);

@@ -19,7 +19,26 @@ public sealed partial class CardView : UserControl
         Tapped += (_, e) => Activate(e);
         KeyDown += OnKeyDown;
         DecidedContent.Close = () => DecidedFlyout.Hide();
+        WorkingContent.Close = () => WorkingFlyoutHost.Hide();
+        WorkingContent.OpenLog = () => OpenLog?.Invoke(ViewModel.Key);
+        ViewModel.PropertyChanged += OnViewModelChanged;
+        SizeChanged += (_, _) => ShowWorking(animate: false);
+        Loaded += (_, _) =>
+        {
+            if (Gate is { } gate)
+                gate.Changed += OnGateChanged;
+            ShowWorking(animate: false);
+        };
+        Unloaded += (_, _) =>
+        {
+            if (Gate is { } gate)
+                gate.Changed -= OnGateChanged;
+            Breathe(false);
+        };
     }
+
+    /// <summary>M3-22j: "Open the log" in the flyout (the lane asks the Board).</summary>
+    internal Action<string>? OpenLog { get; set; }
 
     /// <summary>Set by the lane: no open or close animation when motion is off (screenshot runs settle at once).</summary>
     internal MotionGate? Gate { get; set; }
@@ -47,7 +66,7 @@ public sealed partial class CardView : UserControl
 
     private void Activate(RoutedEventArgs e)
     {
-        // M3-22d: the "Decided alone" link handles its own click and keys; they never open the review.
+        // M3-22d / M3-22j: the "Decided alone" link and the live block handle their own click and keys; they never open the review.
         if (!ViewModel.Display.Reviewable || InsideLink(e.OriginalSource as DependencyObject))
             return;
         Activated?.Invoke(this);
@@ -61,7 +80,7 @@ public sealed partial class CardView : UserControl
     {
         for (var node = source; node is not null && !ReferenceEquals(node, this); node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
         {
-            if (ReferenceEquals(node, DecidedLink))
+            if (ReferenceEquals(node, DecidedLink) || ReferenceEquals(node, WorkingButton))
                 return true;
         }
         return false;

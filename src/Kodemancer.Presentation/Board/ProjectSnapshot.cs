@@ -145,6 +145,16 @@ public sealed record TaskCard(
 
     /// <summary>M3-22d: the last run of those commands in the task's workspace; null before any.</summary>
     public Core.Delivery.Setup.SetupResult? LastSetup { get; init; }
+
+    /// <summary>M3-22j: the last attempt's model display name, effort and start (who is working, without live events).</summary>
+    public string? ModelName { get; init; }
+
+    public Core.Models.Effort? Effort { get; init; }
+
+    public DateTimeOffset? AttemptStartedAt { get; init; }
+
+    /// <summary>M3-22j: the task's log folder (<c>.kodemancer/logs/&lt;spec&gt;/&lt;task&gt;</c>), which may not exist yet.</summary>
+    public string? LogFolder { get; init; }
 }
 
 public enum RunningKind

@@ -90,7 +90,7 @@ public sealed partial class LaneView : UserControl
         {
             if (_cards.ContainsKey(card.Key))
                 continue;
-            var view = new CardView(card) { Gate = _motion };
+            var view = new CardView(card) { Gate = _motion, OpenLog = ViewModel.OpenWorkingLog }; // M3-22j: the flyout's "Open the log"
             view.Activated += OnCardActivated;
             _cards[card.Key] = view;
             card.PropertyChanged += OnCardChanged;
@@ -106,7 +106,8 @@ public sealed partial class LaneView : UserControl
 
     private void OnCardChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is CardViewModel card && _cards.TryGetValue(card.Key, out var view))
+        // M3-22j: only the display places a card (who is working, its flyout and its clock never move it).
+        if (e.PropertyName == nameof(CardViewModel.Display) && sender is CardViewModel card && _cards.TryGetValue(card.Key, out var view))
         {
             Place(view);
             UpdateSlots();

@@ -36,6 +36,9 @@ public static partial class Ui
     /// <summary>Text for a binding whose value may be absent (a card's try, spend or badge).</summary>
     public static string Text(string? value) => value ?? string.Empty;
 
+    /// <summary>M3-22j: how many decisions as digits ("3"), for the compact Decided alone mark (its link keeps the whole name).</summary>
+    public static string DecisionCount(IReadOnlyList<DecisionRow>? rows) => (rows?.Count ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
     public static Visibility CardWaiting(CardTone tone) => Show(tone == CardTone.Waiting);
 
     public static Visibility CardStuck(CardTone tone) => Show(tone == CardTone.Stuck);

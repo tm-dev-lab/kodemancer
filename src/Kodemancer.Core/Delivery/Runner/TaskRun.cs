@@ -110,7 +110,8 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
             Autonomous = Autonomous, // M3-22a: the brief says plainly which commands run
         };
         var request = new ExecutorRequest(parts.Main.WorkingDirectory!, state.SpecId, _worktree!, t.BaseSha!, brief,
-            t.Contested.ToHashSet(StringComparer.Ordinal), _o.TaskBudget, _o.SpecBudget) { SpendAppended = Spent, Autonomous = Autonomous, DecisionTaken = Autonomous ? DecidedNow : null };
+            t.Contested.ToHashSet(StringComparer.Ordinal), _o.TaskBudget, _o.SpecBudget) { SpendAppended = Spent, Autonomous = Autonomous, DecisionTaken = Autonomous ? DecidedNow : null, OnLoop = StepsOf(SessionRole.Builder) };
+        BuilderStarted(t.AttemptLog[^1]); // M3-22j: who is working, for every session of the attempt
         var outcome = await parts.Executor.RunAsync(request, t.AttemptLog[^1].Tier, ct).ConfigureAwait(false);
         if (outcome.SpendError is { } spendError)
             warnings.Add(new DeliveryWarning(spendError.Code, "executor spend not recorded: " + spendError.Detail));
@@ -201,8 +202,12 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         var tier = t.AttemptLog.Count > 0 ? t.AttemptLog[^1].Tier : Doc.Tier;
         var others = all.Where(o => o.Task.Id != Doc.Id).Select(o => new TaskRef(o.Task.Id, o.Task.Title)).ToList();
         var outside = Autonomous ? OutsideScope(t) : [];
-        var request = new ReviewRequest(Doc, others, _worktree!.Path, tip, _evidence, Claims(t, outside), t.Findings, TierPolicy.ModelTier(tier), remaining) { Skills = ReviewerSkills };
+        var request = new ReviewRequest(Doc, others, _worktree!.Path, tip, _evidence, Claims(t, outside), t.Findings, TierPolicy.ModelTier(tier), remaining)
+        {
+            Skills = ReviewerSkills, OnLoop = StepsOf(SessionRole.Reviewer),
+        };
         parts.Events.Publish(new ReviewStarted(state.SpecId, Doc.Id, t.AttemptLog.Count, request.ExecutorTier));
+        ReviewerStarted(request.ExecutorTier, t.AttemptLog.Count); // M3-22j
         var review = await parts.Reviewer.RunAsync(request, ct).ConfigureAwait(false);
         RecordSpend(review);
         var step = Decide(t, review);

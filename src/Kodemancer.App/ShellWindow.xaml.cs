@@ -43,6 +43,7 @@ public sealed partial class ShellWindow : Window
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _motion = new MotionGate(options.Screenshot, options.LiveMotion);
+        Activated += (_, e) => _motion.InFront = e.WindowActivationState != WindowActivationState.Deactivated; // M3-22j
         var dataDir = AppData.Directory(options.DataDir);
         TimeProvider time = options.Now is { } now ? new FixedClock(now) : TimeProvider.System;
         var runs = RunsHost(options, dataDir);

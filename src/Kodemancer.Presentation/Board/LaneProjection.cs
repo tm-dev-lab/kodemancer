@@ -40,6 +40,7 @@ internal static class LaneProjection
                     // M3-22d: the plan's numbering and order, the proof's name, as the plan pane shows them
                     Number = numbers[d.Id],
                     After = d.DependsOn.Select(id => numbers.GetValueOrDefault(id)).Where(n => n > 0).ToList(),
+                    LogFolder = Path.Combine(paths.Root, "logs", specId, d.Id), // M3-22j: the flyout's "Open the log"
                 })
             .ToList();
         var delivered = cards.Count(c => c.Column == BoardColumn.Delivered);
@@ -90,6 +91,9 @@ internal static class LaneProjection
             FirstProof = doc.Proof.Count > 0 ? doc.Proof[0] : null,
             Setup = doc.Setup,
             LastSetup = task.LastSetup,
+            ModelName = last?.ModelName, // M3-22j
+            Effort = last?.Effort,
+            AttemptStartedAt = last?.StartedAt,
         };
     }
 

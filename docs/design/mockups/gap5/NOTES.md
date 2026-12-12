@@ -1,6 +1,6 @@
 # Gap frames, batch 5: how a feature ends (owner decisions, 2026-12-12)
 
-**Status: approved by the owner as drawn (2026-12-12).** The answers to the questions are recorded at the end ("Owner answers"). Section 5 (who is working) was added after that approval and awaits its own.
+**Status: approved by the owner as drawn (2026-12-12).** The answers to the questions are recorded at the end ("Owner answers"). Section 5 (who is working) was added after that approval and was approved on its own (2026-12-12; answers 9 and 10 at the end).
 
 These frames answer the owner's "delivery ending" decisions:
 
@@ -410,3 +410,10 @@ Shipped strings that change:
 ## Questions for the owner (section 5)
 9. **Effort on the card.** The default card shows `Haiku 5.5 · high`. Keep the effort on the card, or only in the flyout? **Recommendation:** keep it; it is one short word and the owner listed it.
 10. **Step words.** The step comes from tool calls mapped to plain words. For a tool with no mapping, show "Working on the code", or hide the step line? **Recommendation:** "Working on the code", so the card never looks stalled.
+
+## Owner answers (section 5, 2026-12-12)
+The card shows role, model, effort and the current step with a calm live dot; the flyout, in the Decided alone style, shows role,
+skills, model, effort, try, elapsed time, last steps, spend and a link to the log; narrow cards show role and model. Spend only
+from recorded figures, never an estimate or an invented price.
+9. Recommendation taken: keep the effort on the card.
+10. Recommendation taken: "Working on the code" for a step with no plain words.

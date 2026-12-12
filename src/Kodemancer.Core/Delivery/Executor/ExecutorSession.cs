@@ -82,6 +82,9 @@ public sealed record ExecutorRequest(
     /// at once (a kill or a Pause never loses it). Called inside the broker's lock, one at a time; must not throw.
     /// </summary>
     public Action<AloneDecision>? DecisionTaken { get; init; }
+
+    /// <summary>M3-22j: told of each loop event too (after the host's own listener), for the Board's current step; must not throw.</summary>
+    public Action<LoopEvent>? OnLoop { get; init; }
 }
 
 public enum ExecutorEnd
@@ -168,8 +171,10 @@ public sealed class ExecutorSession(ExecutorHost host)
         var spending = new SpendingBackend(host.Backend, spendFile, usage => new SpendEntry(host.Clock(), request.SpecId, task.Id, "executor",
             host.Connection, host.Model, usage.PromptTokens, usage.CompletionTokens, host.Pricer?.Invoke(usage).Amount ?? 0m), request.SpendAppended);
         var defaults = new AgentLoopOptions { Role = AgentRole.Developer, Model = host.Model };
-        var options = (host.Configure?.Invoke(defaults) ?? defaults) with
+        var configured = host.Configure?.Invoke(defaults) ?? defaults;
+        var options = configured with
         {
+            OnEvent = LoopEvents.Both(configured.OnEvent, request.OnLoop), // M3-22j
             Role = AgentRole.Developer,
             Model = host.Model,
             SessionId = sessionId,

@@ -201,13 +201,24 @@ internal sealed class LoggedExecutor(Func<TaskTier, ExecutorHost?> hostFor, Task
 
     public string? ModelNameFor(TaskTier tier) => hostFor(tier)?.ModelName;
 
+    /// <summary>M3-22j: the effort as the log writes it (<c>low</c>, <c>medium</c>, <c>high</c>).</summary>
+    internal static string EffortCode(Effort effort) => effort switch
+    {
+        Effort.Low => "low",
+        Effort.Medium => "medium",
+        _ => "high",
+    };
+
     public async Task<ExecutorOutcome> RunAsync(ExecutorRequest request, TaskTier tier, CancellationToken ct)
     {
         if (hostFor(tier) is not { } host)
             return new ExecutorOutcome(ExecutorEnd.Failed, TierUnbound) { Detail = $"no model is bound for the {tier} tier; check the config" };
         var log = logs.For(request.SpecId, request.Brief.Task.Id);
         var onEvent = SessionLogs.LoopEvents(log);
-        log.Write("session_start", ("role", "executor"), ("task", request.Brief.Task.Id), ("model", host.Model), ("tier", tier.ToString()));
+        // M3-22j: the effort and the skills the session runs with, beside the model.
+        log.Write("session_start", ("role", "executor"), ("task", request.Brief.Task.Id), ("model", host.Model), ("tier", tier.ToString()),
+            ("model_name", host.ModelName), ("effort", host.Effort is { } effort ? EffortCode(effort) : null),
+            ("skills", request.Brief.Skills.Select(s => s.Name).ToList()));
         var outcome = await new ExecutorSession(host with
             {
                 Configure = o => (host.Configure?.Invoke(o) ?? o) with { OnEvent = onEvent },
@@ -223,13 +234,24 @@ internal sealed class LoggedExecutor(Func<TaskTier, ExecutorHost?> hostFor, Task
 /// <summary>The reviewer's session lines, in the same task log as the executor's (M3-22b).</summary>
 internal sealed class LoggedReviewer(Func<Tier, Result<ResolvedModel, BindingError>> resolve, TaskLogs logs, string specId) : ITaskReviewer
 {
+    public string? ModelFor(Tier executorTier) => Bound(executorTier)?.Model;
+
+    public Effort? EffortFor(Tier executorTier) => Bound(executorTier)?.Effort;
+
+    public string? ModelNameFor(Tier executorTier) => Bound(executorTier)?.Entry?.Name;
+
     public async Task<ReviewSessionResult> RunAsync(ReviewRequest request, CancellationToken ct)
     {
         var log = logs.For(specId, request.Task.Id);
-        log.Write("session_start", ("role", "reviewer"), ("task", request.Task.Id));
+        var bound = Bound(request.ExecutorTier);
+        // M3-22j: the reviewer's model, effort and skills at its start (the session resolves the same binding).
+        log.Write("session_start", ("role", "reviewer"), ("task", request.Task.Id), ("model", bound?.Model), ("model_name", bound?.Entry?.Name),
+            ("effort", bound?.Effort is { } effort ? LoggedExecutor.EffortCode(effort) : null), ("skills", request.Skills.Select(s => s.Name).ToList()));
         var result = await new ReviewerSession(resolve, new ReviewSessionOptions { OnEvent = SessionLogs.LoopEvents(log) }).RunAsync(request, ct).ConfigureAwait(false);
         log.Write("session_end", ("role", "reviewer"), ("status", result.Status.ToString()), ("model", result.ReviewerModel),
             ("errors", result.Errors.Select(e => e.Code).ToList()));
         return result;
     }
+
+    private ResolvedModel? Bound(Tier executorTier) => resolve(executorTier).TryGetValue(out var m) ? m : null;
 }

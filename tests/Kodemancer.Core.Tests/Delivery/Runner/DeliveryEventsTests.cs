@@ -216,6 +216,8 @@ public sealed class DeliveryEventsTests : IDisposable
 
         public void Publish(DeliveryEvent e)
         {
+            if (e is SessionStarted or SessionStep)
+                return; // M3-22j: who is working changes no state (SessionEventsRunTests)
             _lines.Add(Line(e));
             if (e is FinalCheckStarted started)
                 Started.Add(started.At);

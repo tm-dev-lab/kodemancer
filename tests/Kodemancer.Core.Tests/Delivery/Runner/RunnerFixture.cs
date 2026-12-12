@@ -239,6 +239,15 @@ public sealed class FakeReviewer : ITaskReviewer
 
     public Func<ReviewRequest, ReviewSessionResult>? Default { get; set; }
 
+    /// <summary>M3-22j: the reviewer's binding as the runner reads it before the session (none by default).</summary>
+    public (string? Model, string? Name, Kodemancer.Core.Models.Effort? Effort) Binding { get; set; }
+
+    public string? ModelFor(Kodemancer.Core.Binding.Tier executorTier) => Binding.Model;
+
+    public string? ModelNameFor(Kodemancer.Core.Binding.Tier executorTier) => Binding.Name;
+
+    public Kodemancer.Core.Models.Effort? EffortFor(Kodemancer.Core.Binding.Tier executorTier) => Binding.Effort;
+
     public Task<ReviewSessionResult> RunAsync(ReviewRequest request, CancellationToken ct)
     {
         Calls.Add(request);

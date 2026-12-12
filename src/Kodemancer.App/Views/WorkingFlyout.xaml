@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-22j (gap5/BoardWhoIsWorkingFlyout): who is working on one task, in a flyout under the card's live block, in the Decided alone
+  style. The title ("Building now") and the task, a close button (Esc closes it too), the live box (the step now and for how long,
+  the three steps before it with their times), the rows (Who, Extra know-how, Model, Try, Spent so far) and the footer with
+  "Open the log". It updates in place while open; the live box is never announced on its own (LiveSetting off): Narrator reads it
+  when the user moves to it.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.WorkingFlyout"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:shell="using:Kodemancer.Presentation.Shell">
+
+    <StackPanel Spacing="12" MinWidth="320">
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Viewbox Width="16" Height="16" Margin="0,3,0,0" VerticalAlignment="Top">
+                <Canvas Width="20" Height="20">
+                    <Path Stroke="{ThemeResource KmBrandBrush}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                          Data="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6z" />
+                    <Path Stroke="{ThemeResource KmBrandBrush}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                          Data="M15.5 13.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+                </Canvas>
+            </Viewbox>
+            <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock x:Name="Title" Style="{StaticResource KmSectionTitleStyle}" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="TaskLine" Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button x:Name="CloseButton" Grid.Column="2" Style="{StaticResource KmSubtleButtonStyle}" Width="28" Height="28" Padding="0" VerticalAlignment="Top"
+                    Click="OnClose" AutomationProperties.Name="{x:Bind shell:BoardText.CloseWhoIsWorking}"
+                    ToolTipService.ToolTip="{x:Bind shell:BoardText.CloseWhoIsWorking}">
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE711;" />
+            </Button>
+        </Grid>
+        <Border Padding="12,10,12,10" CornerRadius="6" BorderThickness="1"
+                Background="{ThemeResource KmBrandSubtleBrush}" BorderBrush="{ThemeResource KmLiveBorderBrush}">
+            <StackPanel Spacing="8">
+                <Grid x:Name="StepLine" ColumnSpacing="8" AutomationProperties.LiveSetting="Off">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="8" Height="8" VerticalAlignment="Center">
+                        <Ellipse Width="14" Height="14" Margin="-3" Fill="{ThemeResource KmSuccessBrush}" Opacity="0.22" />
+                        <Ellipse Width="8" Height="8" Fill="{ThemeResource KmSuccessBrush}" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <TextBlock x:Name="StepText" Style="{StaticResource KmTextStyle}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock x:Name="StepFor" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom" Typography.NumeralAlignment="Tabular" />
+                    </StackPanel>
+                </Grid>
+                <ItemsControl x:Name="Earlier" IsTabStop="False" Margin="16,0,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="shell:EarlierStep">
+                            <Grid ColumnSpacing="12" AutomationProperties.Name="{x:Bind Name}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="12" Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind Time}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind Words}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+        <ItemsControl x:Name="Rows" IsTabStop="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="shell:WorkingRow">
+                    <StackPanel AutomationProperties.Name="{x:Bind Name}">
+                        <Rectangle Height="1" HorizontalAlignment="Stretch" Fill="{ThemeResource KmBorderBrush}" />
+                        <Grid Padding="0,8,0,8" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontSize="12.5" Text="{x:Bind Label}" />
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind Value}"
+                                           Visibility="{x:Bind local:Ui.Hide(Mono)}" />
+                                <TextBlock FontFamily="{StaticResource KmMonoFontFamily}" FontSize="13.5" Foreground="{ThemeResource KmTextBrush}"
+                                           Typography.NumeralAlignment="Tabular" Text="{x:Bind Value}" Visibility="{x:Bind local:Ui.Show(Mono)}" />
+                                <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontSize="12.5" TextWrapping="Wrap" Text="{x:Bind local:Ui.Text(Sub)}"
+                                           Visibility="{x:Bind local:Ui.Show(HasSub)}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Rectangle Height="1" HorizontalAlignment="Stretch" Fill="{ThemeResource KmBorderBrush}" />
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="4">
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Text="{x:Bind shell:BoardText.UpdatesAsItWorks}" />
+                <TextBlock x:Name="NoLog" Style="{StaticResource KmCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"
+                           Text="{x:Bind shell:NeedsYouText.NoLogYet}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <HyperlinkButton x:Name="OpenLogLink" Grid.Column="1" Padding="0" MinHeight="0" VerticalAlignment="Top" Click="OnOpenLog"
+                             AutomationProperties.Name="{x:Bind shell:NeedsYouText.OpenTheLog}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE8A5;" />
+                    <TextBlock FontFamily="{StaticResource KmChromeFontFamily}" FontSize="12.5" Text="{x:Bind shell:NeedsYouText.OpenTheLog}" />
+                </StackPanel>
+            </HyperlinkButton>
+        </Grid>
+    </StackPanel>
+</UserControl>

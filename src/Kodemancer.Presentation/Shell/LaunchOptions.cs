@@ -51,8 +51,15 @@ public sealed record LaunchOptions(
     string? Runs = null,
     string? IntakeScript = null,
     bool LiveMotion = false,
-    string? Ending = null)
+    string? Ending = null,
+    string? Working = null)
 {
+    /// <summary>
+    /// M3-22j scenes: <c>--working builder|reviewer|testing</c> tells the Board who works on the task in flight, as a hosted run's
+    /// events would (a fixed model, effort, skill and steps; no run, no model).
+    /// </summary>
+    public static bool IsSceneWorking(string? value) => value is "builder" or "reviewer" or "testing";
+
     /// <summary>
     /// M3-22h scenes: <c>--ending delivered|gap|held|waits</c> raises that ending for the followed feature, as if its run had just
     /// ended (the state files are the fixture's; no run). Plain: raised the first time the person leaves the Board (the banner on
@@ -150,6 +157,12 @@ public sealed record LaunchOptions(
                         return Bad("expected delivered, gap, held or waits, optionally with @board");
                     o = o with { Ending = ending };
                     break;
+                case "--working":
+                    var working = Next();
+                    if (!IsSceneWorking(working))
+                        return Bad("expected builder, reviewer or testing");
+                    o = o with { Working = working };
+                    break;
                 case "--intake":
                     var intake = Next();
                     if (!Intake.ScriptedIntake.IsKnown(intake))
@@ -177,6 +190,7 @@ public sealed record LaunchOptions(
         : o.SettingsScene is not null ? "--settings-scene"
         : o.IntakeScript is not null ? "--intake"
         : o.Ending is not null ? "--ending"
+        : o.Working is not null ? "--working"
         : null;
 
     private static (int, int)? ParseSize(string? text)

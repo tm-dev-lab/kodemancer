@@ -46,6 +46,7 @@ internal sealed class ToolDispatcher(
                 continue;
             }
             ToolOutput output;
+            emit(new LoopEvent.ToolStarted(call.Id, call.Name, call.Name == "run_command" ? CommandArg(call.ArgumentsJson) : null)); // M3-22j
             var started = Stopwatch.GetTimestamp();
             try
             {
@@ -117,6 +118,21 @@ internal sealed class ToolDispatcher(
             results.Add(ChatMessage.ToolResult(calls[i].Id, content, isError));
         }
         return results;
+    }
+
+    /// <summary>M3-22j: the <c>command</c> argument of a <c>run_command</c> call, redacted; null when it is missing or not text.</summary>
+    private static string? CommandArg(string argumentsJson)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("command", out var c)
+                && c.ValueKind == JsonValueKind.String ? LogTail.Redacted(c.GetString()) : null;
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
+        {
+            return null; // bad arguments are reported to the model by the registry (LTP-008)
+        }
     }
 
     /// <summary>String <c>path</c> arguments of a call (LTP-037 touched files).</summary>

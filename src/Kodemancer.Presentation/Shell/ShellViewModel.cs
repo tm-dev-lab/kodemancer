@@ -58,7 +58,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             () => Navigate(ShellPage.Settings)), services);
         Board = new BoardHostViewModel(services.Launcher, OpenNewFeature,
             new AutonomyConsentViewModel(services.Processes, services.Time), () => TogglePauseCommand.Execute(null),
-            new RaiseLimitViewModel(services.Time, services.ContinueWait))
+            new RaiseLimitViewModel(services.Time, services.ContinueWait), services.Time, services.Dispatcher)
         {
             OpenFeature = OpenFeature,
             PlanIdea = PlanIdea,
@@ -254,6 +254,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Review.Follow(project?.Root, project?.Snapshot); // M3-12
         Finish.Follow(project?.Root, project?.Snapshot); // M3-13
         FollowEndings(project); // M3-22h
+        RaiseSceneWorking(project); // M3-22j
         FollowHostSetup(); // M3-11
         if (project is null)
         {
@@ -287,6 +288,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _review?.Dispose();
         Finish.Dispose();
         Endings.Dispose(); // M3-22h
+        Board.Dispose(); // M3-22j: the flyout's clock
         HostSetup?.Dispose(); // M3-11: a check in flight is cancelled
         _intake?.Dispose(); // M3-23: an analysis in flight is stopped
         _profile?.Dispose();
