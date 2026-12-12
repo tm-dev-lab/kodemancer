@@ -66,6 +66,9 @@ public sealed record ApprovalOutcome(bool Approved, ApprovalDecision Applied, bo
     public const string WriteDeniedMessage = "File change denied by user policy. Proceed without this change or use an alternative.";
 
     public static ApprovalOutcome Denied(string reason) => new(false, ApprovalDecision.Deny, false, reason);
+
+    /// <summary>M3-22b: the approver's stable code for a denial (Autonomous mode's own); null means a plain approval denial.</summary>
+    public string? Code { get; init; }
 }
 
 public enum ResolveStatus

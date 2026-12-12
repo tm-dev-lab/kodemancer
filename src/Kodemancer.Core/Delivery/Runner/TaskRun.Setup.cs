@@ -1,3 +1,4 @@
+using Kodemancer.Core.Delivery.Events;
 using Kodemancer.Core.Delivery.Setup;
 using Kodemancer.Core.Git.Worktrees;
 
@@ -30,8 +31,11 @@ internal sealed partial class TaskRun
         var worktree = _worktree!.Path;
         var key = TaskSetup.InputsKey(worktree, Doc.SetupInputs);
         if (key is null || key == _setupKey)
+        {
+            SetupSkipped(key is null ? TaskLogCodes.InputsMissing : TaskLogCodes.InputsUnchanged); // M3-22b
             return (null, null); // nothing to read yet (the task creates the manifest), or already prepared for these inputs
-        var run = await TaskSetup.RunAsync(parts.Proof, Doc.Setup, worktree, Task.BaseSha ?? "setup", _o.Clock(), ct).ConfigureAwait(false);
+        }
+        var run = await TaskSetup.RunAsync(ProofFor(TaskLogCodes.Setup), Doc.Setup, worktree, Task.BaseSha ?? "setup", _o.Clock(), ct).ConfigureAwait(false);
         if (!run.TryGetValue(out var result))
             return run.Error.Code == Proof.ProofCodes.Cancelled
                 ? (Report(RunEnd.Cancelled, RunnerCodes.Cancelled, "cancelled during the setup"), null)

@@ -50,7 +50,7 @@ public sealed partial class DeliveryRunner
             var loaded = store.Load();
             if (!loaded.TryGetValue(out var plan))
                 return loaded.Error;
-            var state = new RunState(_parts.Store, specId, _parts.Events);
+            var state = new RunState(_parts.Store, specId, _parts.Events, _parts.TaskLog);
             if (state.Load() is { } broken)
                 return broken;
             // The state was saved before a kill (only the plan's mark is left), or the round is approved and still being built.

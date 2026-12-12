@@ -34,13 +34,23 @@ public sealed record ToolOutput(string Content, bool IsError)
     /// </summary>
     public bool PermissionDenied { get; init; }
 
-    public static ToolOutput Denied(string message) => Error(message) with { PermissionDenied = true };
+    public static ToolOutput Denied(string message, string? code = null) => Error(message) with { PermissionDenied = true, DenialCode = code };
+
+    /// <summary>M3-22b: the stable code of a denial, for the session log (the model reads only the message).</summary>
+    public string? DenialCode { get; init; }
 
     /// <summary>Set by <c>request_host_setup</c>: the loop ends the run as <see cref="LoopOutcome.HostSetupNeeded"/> (Decision Log Q2).</summary>
     public HostSetupRequest? HostSetup { get; init; }
 
+    /// <summary>M3-22b: set by <c>run_command</c> once the line ran: its exit code, how it ended and how long it took (session logs).</summary>
+    public CommandFacts? Command { get; init; }
+
     public ToolResultPart ToPart(string callId) => new(callId, Content, IsError);
 }
+
+/// <summary>M3-22b: what a command that ran ended with, for the session log (the text the model reads is unchanged).</summary>
+/// <param name="Termination">The <c>CommandTermination</c> name in snake case (<c>exited</c>, <c>timed_out</c>...).</param>
+public sealed record CommandFacts(int? ExitCode, string Termination, long DurationMs);
 
 /// <summary>Per-session state shared by tools: the workspace sandbox and the read ledger (LTP-045).</summary>
 public sealed class ToolContext

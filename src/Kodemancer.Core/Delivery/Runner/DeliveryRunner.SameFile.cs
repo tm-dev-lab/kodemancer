@@ -23,7 +23,7 @@ public sealed partial class DeliveryRunner
             return locked.Error;
         using (runLock)
         {
-            var state = new RunState(_parts.Store, specId, _parts.Events);
+            var state = new RunState(_parts.Store, specId, _parts.Events, _parts.TaskLog);
             if (state.Load() is { } broken)
                 return broken;
             if (state.State.SameFile is not { } q || state.State.Handoff is not { IsSameFile: true })

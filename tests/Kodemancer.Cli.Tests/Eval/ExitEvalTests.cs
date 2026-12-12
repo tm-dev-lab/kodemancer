@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Kodemancer.Core.Delivery;
 using Kodemancer.Core.Delivery.Integration;
 using Kodemancer.Core.Delivery.Runner;
@@ -22,6 +23,26 @@ public sealed class ExitEvalTests(ExitEvalReference reference)
         var state = eval.State();
         Assert.Equal(2, state.Tasks.Single(t => t.TaskId == "T2").TestCycles); // the proof failed once, inside one attempt
         Assert.Equal(2, state.Tasks.Single(t => t.TaskId == "T4").Attempts + 1); // rejected once, then approved
+    }
+
+    [Fact]
+    public void Deliver_Uninterrupted_OneLogPerTaskWithSessionAndRunnerLinesInOrder_M3_22b()
+    {
+        var eval = reference.Eval;
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(eval.Paths.Root, "logs", ExitEval.Spec, "T2"), "*.jsonl"));
+        var lines = File.ReadAllLines(file).Select(l => JsonDocument.Parse(l).RootElement.Clone()).ToList();
+        var types = lines.Select(l => l.GetProperty("type").GetString()).ToList();
+        // The executor's and reviewer's sessions and the runner's lines share the task's file of the run.
+        Assert.Contains("session_start", types);
+        Assert.Contains("tool_call", types);
+        Assert.Contains("attempt_started", types);
+        // T2's proof fails once and then passes, each line with its exit code.
+        var proofs = lines.Where(l => l.GetProperty("type").GetString() == "command_run" && l.GetProperty("kind").GetString() == "proof").ToList();
+        Assert.NotEqual(0, proofs[0].GetProperty("exit_code").GetInt32());
+        Assert.Equal(0, proofs[^1].GetProperty("exit_code").GetInt32());
+        Assert.True(types.IndexOf("session_start") < types.IndexOf("command_run"));
+        Assert.Equal("run_end", types[^1]);
+        Assert.Equal("completed", lines[^1].GetProperty("end").GetString());
     }
 
     public static TheoryData<string> Points => [.. RunnerCrashPoints.All, .. IntegrationCrashPoints.All, .. ReconcileCrashPoints.All, .. WorktreeCrashPoints.All];

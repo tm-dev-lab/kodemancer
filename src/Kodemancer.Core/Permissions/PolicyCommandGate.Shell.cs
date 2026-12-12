@@ -117,7 +117,7 @@ public sealed partial class PolicyCommandGate
     {
         var denied = ToDecision(outcome, null);
         var rest = othersAllowed ? " The other parts of the line are allowed; run them without the denied part." : string.Empty;
-        return CommandGateDecision.Deny($"{denied.Reason} Denied part: {summary}.{rest}");
+        return CommandGateDecision.Deny($"{denied.Reason} Denied part: {summary}.{rest}", denied.Code ?? CommandGateDecision.ApprovalDenied);
     }
 
     private List<ShellFinding> Findings(ShellPlan plan, ShellScope scope, ShellGateRequest request)

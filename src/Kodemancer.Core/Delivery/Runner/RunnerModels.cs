@@ -140,6 +140,9 @@ public sealed record RunnerOptions
     /// <summary>M3-03: the live listener (the app); a no-op by default. A listener that throws never breaks the run.</summary>
     public IDeliveryEvents Events { get; init; } = NoDeliveryEvents.Instance;
 
+    /// <summary>M3-22b: the tasks' session logs (setup and proof lines, questions, answers, blocks); none by default.</summary>
+    public ITaskLog TaskLog { get; init; } = NoTaskLog.Instance;
+
     /// <summary>
     /// M3-24 (3): the planner that rewrites a stuck task once in Autonomous mode; null there parks the stuck task instead. M3-36:
     /// Guided retries a stuck task once without it (the approved task is kept as it is).

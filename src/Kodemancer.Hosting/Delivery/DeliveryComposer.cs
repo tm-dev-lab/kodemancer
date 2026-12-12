@@ -100,6 +100,7 @@ public static class DeliveryComposer
         var integration = new IntegrationService(main, wt, new StateStore(paths), who, (p, w, sha) => proof.RunAsync(p, w, sha, false, CancellationToken.None),
             new IntegrationOptions { CrashPoint = host.CrashPoint });
         var resolve = (Tier t) => Bound(host, binder!.Resolve(t));
+        var logs = new TaskLogs(paths); // M3-22b: one log per task per run, shared by the runner and the task's sessions
         var autonomous = settings.Autonomy == AutonomyMode.Autonomous;
         var executor = new LoggedExecutor(tier => !resolve(TierPolicy.ModelTier(tier)).TryGetValue(out var m) ? null : new ExecutorHost
         {
@@ -114,10 +115,10 @@ public static class DeliveryComposer
             Events = listeners?.Permissions ?? new RecordingEventSink(),
             Identity = who,
             Configure = o => m.Apply(o).TryGetValue(out var applied) ? applied : o,
-        }, paths);
-        var reviewer = new LoggedReviewer(t => Bound(host, binder!.Resolver.ResolveReviewer(t)), paths, settings.SpecId);
+        }, logs);
+        var reviewer = new LoggedReviewer(t => Bound(host, binder!.Resolver.ResolveReviewer(t)), logs, settings.SpecId);
         // M3-24 F-05: the one Pause stops any run, the CLI's too, at its next safe point.
-        var options = Options(settings, host, listeners?.Events) with { Paused = () => ProjectPause.IsPaused(paths) };
+        var options = Options(settings, host, listeners?.Events) with { Paused = () => ProjectPause.IsPaused(paths), TaskLog = logs };
         // M3-24 review F-03/F-05: the consent the run started under, withdrawn, accepted again or unreadable, stops it at the next
         // safe point. M3-15: it must still be the one covering this feature, so a lane switched to Guided under a project consent
         // stops the run too (FollowConsent and the lane read the same covering consent).
@@ -184,10 +185,11 @@ public static class DeliveryComposer
 }
 
 /// <summary>
-/// One JSONL log per executor session, under <c>.kodemancer/logs/&lt;spec&gt;/&lt;task&gt;/</c> (git-ignored). A tier that
-/// stopped binding after the up-front check (a key removed mid-run) ends the session as a coded failure, never an exception.
+/// The executor's session lines go to the task's log of this run (M3-22b: shared with the runner's setup, proof and stop lines,
+/// <see cref="TaskLogs"/>), under <c>.kodemancer/logs/&lt;spec&gt;/&lt;task&gt;/</c> (git-ignored). A tier that stopped binding after
+/// the up-front check (a key removed mid-run) ends the session as a coded failure, never an exception.
 /// </summary>
-internal sealed class LoggedExecutor(Func<TaskTier, ExecutorHost?> hostFor, DeliveryPaths paths) : ITaskExecutor
+internal sealed class LoggedExecutor(Func<TaskTier, ExecutorHost?> hostFor, TaskLogs logs) : ITaskExecutor
 {
     public const string TierUnbound = "tier_unbound";
 
@@ -197,25 +199,31 @@ internal sealed class LoggedExecutor(Func<TaskTier, ExecutorHost?> hostFor, Deli
     {
         if (hostFor(tier) is not { } host)
             return new ExecutorOutcome(ExecutorEnd.Failed, TierUnbound) { Detail = $"no model is bound for the {tier} tier; check the config" };
-        using var log = SessionLogs.For(paths, request.SpecId, request.Brief.Task.Id);
+        var log = logs.For(request.SpecId, request.Brief.Task.Id);
         var onEvent = SessionLogs.LoopEvents(log);
         log.Write("session_start", ("role", "executor"), ("task", request.Brief.Task.Id), ("model", host.Model), ("tier", tier.ToString()));
-        var outcome = await new ExecutorSession(host with { Configure = o => (host.Configure?.Invoke(o) ?? o) with { OnEvent = onEvent } })
+        var outcome = await new ExecutorSession(host with
+            {
+                Configure = o => (host.Configure?.Invoke(o) ?? o) with { OnEvent = onEvent },
+                Events = new LoggedPermissionSink(host.Events, log),
+            })
             .RunAsync(request, ct).ConfigureAwait(false);
-        log.Write("session_end", ("end", outcome.End.ToString()), ("code", outcome.Code));
+        log.Write("session_end", ("role", "executor"), ("end", outcome.End.ToString()), ("code", outcome.Code), ("detail", outcome.Detail is { } detail ? LogTail.Of(detail) : null),
+            ("summary", outcome.Result?.Summary is { } summary ? LogTail.Of(summary) : null), ("question", outcome.Result?.Question?.Text));
         return outcome;
     }
 }
 
-/// <summary>One JSONL log per reviewer session, next to the executor's.</summary>
-internal sealed class LoggedReviewer(Func<Tier, Result<ResolvedModel, BindingError>> resolve, DeliveryPaths paths, string specId) : ITaskReviewer
+/// <summary>The reviewer's session lines, in the same task log as the executor's (M3-22b).</summary>
+internal sealed class LoggedReviewer(Func<Tier, Result<ResolvedModel, BindingError>> resolve, TaskLogs logs, string specId) : ITaskReviewer
 {
     public async Task<ReviewSessionResult> RunAsync(ReviewRequest request, CancellationToken ct)
     {
-        using var log = SessionLogs.For(paths, specId, request.Task.Id);
+        var log = logs.For(specId, request.Task.Id);
         log.Write("session_start", ("role", "reviewer"), ("task", request.Task.Id));
         var result = await new ReviewerSession(resolve, new ReviewSessionOptions { OnEvent = SessionLogs.LoopEvents(log) }).RunAsync(request, ct).ConfigureAwait(false);
-        log.Write("session_end", ("status", result.Status.ToString()), ("model", result.ReviewerModel));
+        log.Write("session_end", ("role", "reviewer"), ("status", result.Status.ToString()), ("model", result.ReviewerModel),
+            ("errors", result.Errors.Select(e => e.Code).ToList()));
         return result;
     }
 }

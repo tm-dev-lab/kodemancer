@@ -67,4 +67,25 @@ public abstract record LoopEvent
 
     /// <summary>LTP-011: the provider refused images; they are gone for the rest of the session.</summary>
     public sealed record ImagesRefused : LoopEvent;
+
+    /// <summary>
+    /// M3-22b: one tool call and how it ended, for the session log. Every text is already redacted, then bounded
+    /// (<see cref="LogTail"/>, LTP-077, DLV-048), so a consumer that prints the event leaks nothing.
+    /// </summary>
+    /// <param name="Arguments">A one-line summary of the arguments.</param>
+    /// <param name="Outcome"><c>ok</c>, <c>denied</c> (the permission layer refused it, LTP-018) or <c>failed</c>.</param>
+    /// <param name="Reason">For a denied or failed call, the first line of what the tool said.</param>
+    /// <param name="Command">For a command that ran: its exit code, how it ended, its duration.</param>
+    /// <param name="OutputTail">For a command: the end of what the model read (exit line, output).</param>
+    public sealed record ToolCalled(string CallId, string Tool, string Arguments, string Outcome, string? Reason, long ElapsedMs,
+        Tools.CommandFacts? Command, string? OutputTail) : LoopEvent
+    {
+        public const string Ok = "ok";
+        public const string Denied = "denied";
+        public const string Failed = "failed";
+
+        /// <summary>For a denied call, the stable code of the denial when the tool gave one (<c>policy_denied</c>,
+        /// <c>approval_denied</c>, <c>dangerous_command</c>...).</summary>
+        public string? ReasonCode { get; init; }
+    }
 }

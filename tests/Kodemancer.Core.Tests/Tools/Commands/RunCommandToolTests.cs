@@ -83,6 +83,7 @@ public sealed class RunCommandToolTests
         var r = await Run(Registry(runner, gate), ws, new { command = "git status" });
         Assert.Equal("error: command not permitted: not on the allowlist", r.Content);
         Assert.True(r.PermissionDenied);
+        Assert.Equal(CommandGateDecision.PolicyDenied, r.DenialCode); // M3-22b: the session log's reason code
         Assert.Equal(0, runner.Calls);
         Assert.Equal(".", gate.Seen!.WorkingDirectory);
         Assert.Equal("git status", gate.Seen.Text);

@@ -176,7 +176,8 @@ public sealed partial class PolicyCommandGate : ICommandGate, IWriteGate
         var message = outcome.Reason is null or ApprovalOutcome.DeniedMessage
             ? ApprovalOutcome.DeniedMessage
             : $"{ApprovalOutcome.DeniedMessage} ({outcome.Reason})";
-        return CommandGateDecision.Deny(why is null ? message : $"{message} The human was asked because {why}.");
+        return CommandGateDecision.Deny(why is null ? message : $"{message} The human was asked because {why}.",
+            outcome.Code ?? CommandGateDecision.ApprovalDenied);
     }
 
     /// <summary>LTP-080..LTP-085: Full auto runs what is not dangerous and announces it.</summary>

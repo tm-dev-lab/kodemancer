@@ -62,6 +62,7 @@ internal sealed partial class TaskRun
             if (checkedRewrite is { } refused)
             {
                 warnings.Add(new DeliveryWarning(refused.Code, $"{input.Task.Id} was not rewritten: {refused.Detail}"));
+                RewriteRefused(refused, request.EnvironmentFacts); // M3-22b
                 return Report(RunEnd.Blocked, block.Code, block.Detail);
             }
             decision = AloneDecision.Of(DecisionKind.TaskRewritten, block.Code, _o.Clock(),

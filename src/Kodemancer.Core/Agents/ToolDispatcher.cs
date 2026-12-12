@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Kodemancer.Core.Agents.Context;
@@ -45,9 +46,11 @@ internal sealed class ToolDispatcher(
                 continue;
             }
             ToolOutput output;
+            var started = Stopwatch.GetTimestamp();
             try
             {
                 output = await registry.ExecuteAsync(call.Name, call.ArgumentsJson, context, ct).ConfigureAwait(false);
+                emit(Called(call, output, Stopwatch.GetElapsedTime(started)));
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -79,6 +82,16 @@ internal sealed class ToolDispatcher(
         }
         var results = Budget(calls, outputs);
         return new DispatchResult(results, stop, cancelled, commands, paths) { HostSetup = hostSetup };
+    }
+
+    /// <summary>M3-22b: the session log's view of one call, redacted before it is cut (<see cref="LogTail"/>).</summary>
+    private static LoopEvent.ToolCalled Called(ToolCallPart call, ToolOutput output, TimeSpan elapsed)
+    {
+        var outcome = output.PermissionDenied ? LoopEvent.ToolCalled.Denied : output.IsError ? LoopEvent.ToolCalled.Failed : LoopEvent.ToolCalled.Ok;
+        var reason = outcome == LoopEvent.ToolCalled.Ok ? null : LogTail.Summary(output.Content.Split('\n', 2)[0]);
+        var tail = call.Name == "run_command" ? LogTail.Of(output.Content) : null;
+        return new LoopEvent.ToolCalled(call.Id, call.Name, LogTail.Summary(call.ArgumentsJson), outcome, reason,
+            (long)elapsed.TotalMilliseconds, output.Command, tail) { ReasonCode = output.DenialCode };
     }
 
     /// <summary>LTP-031/LTP-032: allocate the response budget, cut with head and tail, store the full text when possible.</summary>

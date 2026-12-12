@@ -119,7 +119,7 @@ public sealed class RunCommandTool : ITool
         {
             // LTP-018: a counted denial, except the LTP-058 elevation guidance and structural refusals.
             return decision.IsDenial
-                ? ToolOutput.Denied("command not permitted: " + (decision.Reason ?? "denied"))
+                ? ToolOutput.Denied("command not permitted: " + (decision.Reason ?? "denied"), decision.Code)
                 : ToolOutput.Error("command not run: " + (decision.Reason ?? "refused"));
         }
         if (decision.PlanHash is not { } planHash || !ShellPlanHash.IsWellFormed(planHash))
@@ -165,13 +165,17 @@ public sealed class RunCommandTool : ITool
             }
             return ShellHelperProtocol.RefusalOf(result, nonce) is { } refusal
                 ? ToolOutput.Error($"{ShellHelperProtocol.Code(refusal.Refusal)}: {refusal.Message}")
-                : ToolOutput.Ok(CommandOutputFormatter.Format(result));
+                : ToolOutput.Ok(CommandOutputFormatter.Format(result)) with { Command = Facts(result) };
         }
         finally
         {
             DeleteTemp(tempDir);
         }
     }
+
+    /// <summary>M3-22b: the facts the session log keeps for a line that ran.</summary>
+    private static CommandFacts Facts(CommandResult result) =>
+        new(result.ExitCode, JsonNamingPolicy.SnakeCaseLower.ConvertName(result.Termination.ToString()), (long)result.Duration.TotalMilliseconds);
 
     private static void DeleteTemp(string dir)
     {

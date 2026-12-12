@@ -54,7 +54,7 @@ public sealed partial class DeliveryRunner
             if (!baseTip.TryGetValue(out var tip) || tip is null)
                 return new RunReport(RunEnd.Stopped, baseTip.IsSuccess ? Integration.IntegrationCodes.BaseMissing : baseTip.Error.Code, null,
                     "the integration branch cannot be read; approve the plan first");
-            var state = new RunState(_parts.Store, specId, _parts.Events);
+            var state = new RunState(_parts.Store, specId, _parts.Events, _parts.TaskLog);
             if ((state.Load() ?? state.Prepare(order)) is { } broken)
                 return Stopped(broken, null);
             if (state.State.Tasks.Any(t => t.NeedsYou.Any(n => n.Kind == NeedsYouKind.HostSetup)))
@@ -176,7 +176,7 @@ public sealed partial class DeliveryRunner
                 pending.Add(id);
                 continue;
             }
-            var report = await run.RunAsync().ConfigureAwait(false);
+            var report = await run.RunLoggedAsync().ConfigureAwait(false);
             if (!ReferenceEquals(report, TaskRun.Finished))
                 return report with { Warnings = warnings };
             integrated.Add(id);
@@ -199,7 +199,7 @@ public sealed partial class DeliveryRunner
             return locked.Error;
         using (runLock)
         {
-            var state = new RunState(_parts.Store, specId, _parts.Events);
+            var state = new RunState(_parts.Store, specId, _parts.Events, _parts.TaskLog);
             if (state.Load() is { } broken)
                 return broken;
             if (state.State.Tasks.All(t => t.TaskId != task.Id))
@@ -225,7 +225,7 @@ public sealed partial class DeliveryRunner
             return locked.Error;
         using (runLock)
         {
-            var state = new RunState(_parts.Store, specId, _parts.Events);
+            var state = new RunState(_parts.Store, specId, _parts.Events, _parts.TaskLog);
             if (state.Load() is { } broken)
                 return broken;
             return ApplyFixAnswer(state, optionId, FinalFixConfirmedBy.Human) is { } notApplied ? notApplied : state.State.Final!;
@@ -247,7 +247,7 @@ public sealed partial class DeliveryRunner
             return locked.Error;
         using (runLock)
         {
-            var state = new RunState(_parts.Store, specId, _parts.Events);
+            var state = new RunState(_parts.Store, specId, _parts.Events, _parts.TaskLog);
             if (state.Load() is { } broken)
                 return broken;
             var s = state.State;
@@ -298,13 +298,16 @@ internal sealed record RunnerParts(GitRepository Main, WorktreeLayout Layout, Gi
 {
     /// <summary>M3-24 (8): the run's 80% spending warning, raised once.</summary>
     public SpendWatch Watch { get; } = new();
+
+    /// <summary>M3-22b: the host's task log, guarded (a writer that throws never breaks the run).</summary>
+    public TaskLogGuard TaskLog { get; } = new(Options.TaskLog);
 }
 
 /// <summary>
 /// The spec state as last read or written by this run, with the hash the next save must expect (DLV-005). M3-03: every
 /// durable change it sees (its own writes, a reload, the integration service's writes) raises its events (<see cref="StateEvents"/>).
 /// </summary>
-internal sealed class RunState(StateStore store, string specId, IDeliveryEvents? events = null)
+internal sealed class RunState(StateStore store, string specId, IDeliveryEvents? events = null, TaskLogGuard? log = null)
 {
     public string SpecId => specId;
 
@@ -336,6 +339,8 @@ internal sealed class RunState(StateStore store, string specId, IDeliveryEvents?
         if (events is not null)
             foreach (var e in StateEvents.Diff(_seen, durable))
                 events.Publish(e);
+        if (log is { Enabled: true }) // M3-22b: the task log's lines from the same diff
+            log.Write(TaskLogDiff.Entries(_seen, durable));
         _seen = durable;
     }
 

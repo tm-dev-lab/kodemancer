@@ -469,7 +469,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
     output decoded with the console's code page (no "não" mojibake). (6) Pure-read PowerShell idioms
     (`Select-Object a, b`, `if (Test-Path x) { Get-Content x }`) judged as reads; a denied part names only
     itself. Tier complex.
-  - [ ] **M3-22b** Session logs that explain a stop: tool calls, command and proof lines with exit code and
+  - [x] **M3-22b** Session logs that explain a stop: tool calls, command and proof lines with exit code and
     output tail, the agent's question and the answer taken, setup runs (all redacted). Tier normal.
   - [x] **M3-22c** Plan honesty: no "Planning stopped before the plan was ready" beside an approvable plan;
     scope warnings name the file, merge duplicates, never count generated or ignored folders (`dist/`,
@@ -2265,7 +2265,45 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   (this changes `Thinking_ShowsTheCardAndStopEndsTheCallKeepingEverything`).
   Tests: `ScopeCiteCheckTests`, `PlannerScopeCorrectionTests` (scripted backend), `PlanHonestyTests`.
 
+- 2026-12-11 (M3-22b, not ticked): session logs that explain a stop. One JSONL file per task per delivery run under
+  `.kodemancer/logs/<spec>/<task>/`, shared by the runner and the task's executor and reviewer sessions (`TaskLogs`), so it
+  reads in the order things happened. Session side: every tool call is a `tool_call` line (tool, one-line argument summary,
+  `ok`/`denied`/`failed` with the first line of the reason and, for a denied command, a stable `reason_code`
+  (`policy_denied` for a rule of the policy, `approval_denied` for an approval refused, `dangerous_command` for Autonomous
+  mode's own denial: new `CommandGateDecision.Code`, `ApprovalOutcome.Code`, `ToolOutput.DenialCode`), elapsed ms; for
+  `run_command` also exit code, termination,
+  duration and the output tail), from a new `LoopEvent.ToolCalled` raised by `ToolDispatcher` through the existing
+  `OnEvent` hook; `run_command` now reports `CommandFacts` on its `ToolOutput`. Permission events of the session go to the
+  same file (`LoggedPermissionSink`); `session_end` carries the code, detail, summary and question. Runner side: a new
+  `ITaskLog` seam on `RunnerOptions` (no-op by default, guarded like the event listener) fed two ways: (a) a state diff at
+  the same save that raises the Board events (`TaskLogDiff`, from `RunState.Observe`): `command_denied` with its reason code,
+  `question` with who answered (`app` with `most_careful_option`/`options_out_of_reach`/`no_options`, `none` with
+  `command_needed` or `waiting_for_person`, `person` with the note given through unblock), `task_rewritten` with the
+  environment facts the rewrite saw, `setup_result`, `attempt_started`, `needs_you` and `blocked` with code, class, detail
+  and options, `task_status`; (b) memory-only facts from a new partial `TaskRun.Log.cs`: each setup and proof line that ran
+  (`command_run`: kind, line, exit code, timed out, duration, rerun, output tail) and how the run ended (`run_result`), and
+  `setup_skipped` with `inputs_missing`/`inputs_unchanged`, a refused or failed rewrite (`rewrite_refused` with the facts
+  it was given), and `run_end` (end, code, detail) for every task run, so a stop that changes no state (cancelled, paused,
+  consent withdrawn, a failed save) still has its line. `TaskRun.cs` did not grow (two call sites swapped). Every text
+  is redacted before it is cut (`LogTail`: last 40 lines / 8 KB, one-line summaries of 300 chars) and again by the file
+  writer (LTP-077, DLV-048). `SessionLog` appends and closes per line (a killed run keeps its log, nothing stays open, a
+  removed file is never recreated; a file held by a reader without write sharing is retried, then only that line is
+  dropped, and two dropped in a row stop the log; a stop is reported once, as a trace warning when the caller gave no
+  handler; a redaction that times out withholds the text) and is capped at 8 MiB: one `log_truncated` line, then only the lines that say how the task or session ended,
+  within 256 KiB more. The CLI's `run --sessions` log is unchanged (its observer skips the new
+  event, already logged by `ObservedTool`). Tests: `TaskLogRunTests` (the owner's sequence with the LLM simulation: setup
+  skipped, question answered by the app, the setup run, a command that ran, a denied one, the failing proof, the block, in
+  order, with a key in arguments and in command and proof output never in the log; command_needed; a rewrite made or
+  refused with its environment facts; a person's answer; a writer that throws), `TaskLogsTests` (one file, order,
+  redaction in the file, truncation, small lines after the marker, permission events, a removed file), `LogTailTests` (a
+  key across the cut leaves no fragment), `ExitEvalTests` (the real CLI `deliver` wiring: one file for T2 with the sessions'
+  and the runner's lines). Not covered here: integration and final-check proofs run through the integration service, not
+  the task's logged proof runner, so their failures show only as the `blocked`/`run_end` lines; the final check's setup
+  runs (`FinalVerification`) belong to no task and are not logged either (their failure is the final check's code); a Windows reader holding
+  the file (the retry) needs a `ci/M3-22b` run. No CLI command reads these logs today.
+
 ## Decision Log
+- 2026-12-12: M3-22b done. One JSONL log per task per delivery run (`.kodemancer/logs/<spec>/<task>/`), shared by the runner and the sessions: tool calls with outcome and reason code, command and proof lines with exit code, duration and a bounded output tail, setup runs and skips, the question and who answered, denials, rewrites with environment facts, blocks and run end. Redacted before cutting and again at write (LTP-077, DLV-048); 8 MiB cap with a truncation marker; a stopped log or dropped lines are traced and stop the log after two in a row. Owner to confirm: sizes, no rotation, no cleanup. Windows CI ci/M3-22b and ci/M3-22bb green.
 - 2026-12-11: M3-22c done. No "Planning stopped" beside a ready plan (re-read guard with a read sequence number; the card binds `HasPanel`); scope warnings come from `ScopeCiteCheck`, name the path, merge per path, skip build output (`IgnoredPaths`, stack-neutral, plus the root .gitignore), folders listed file by file and routes; real gaps join the planner's first correction. Windows CI ci/M3-22c, ci/M3-22cb and ci/M3-22cc green.
 - 2026-12-11: M3-22a done. Setup lines (`setup`, `setup_inputs`) come with each task and are approved with the plan; the app runs them before the session and the proof (and in integration, final check and fix tasks, which inherit the feature's setup), commits what they write within .gitignore; CarefulAnswer never picks out-of-reach options and a question after a denial blocks as `command_needed`; the rewrite sees environment facts; output decoded per line (UTF-8, else the OEM code page); pure-read PowerShell idioms allowed. Owner to confirm the TO CONFIRM items. Windows CI ci/M3-22a and ci/M3-22ab green.
 - 2026-12-11: M3-22e done. The zip root holds README.txt and `Open Kodemancer.cmd` (starts `app\Kodemancer.App.exe`); the app stays in `app\`, the CLI moves to `cli\` with its shell helper; evals and docs stay at the root. Package run on pkg/M3-22e green.
@@ -3187,6 +3225,17 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   natives or writers inside; comma lists of anything but bare names, on natives or on path parameters; `Out-String`/
   `Format-*` were already reads. These stay unknown fragments or asks. Setup plan errors reuse the `proof_*` codes and
   sentences ("setup" in the detail) rather than new codes.
+- 2026-12-11 (M3-22b): the runner's facts do not go through `IDeliveryEvents` (its contract is codes only, for the Board)
+  but through a separate `ITaskLog` seam that may carry redacted text. Most entries come from a diff of the durable state
+  at the save (like the Board events), so no file writes are spread through the runner; only what lives in memory (proof
+  and setup lines with their output, a skipped setup) is written from a partial. One file per task per run, shared by the
+  runner and the sessions, instead of one file per session: a person opening the folder reads one story in order. A
+  later process (an unblock, the next run) starts its own file in the same folder.
+- 2026-12-11 (M3-22b, TO CONFIRM): bounds are 40 lines / 8 KB per output tail, 300 chars per argument summary, 8 MiB per
+  file plus 256 KiB kept for the stop lines after the `log_truncated` marker; no rotation and no deletion of old logs (the
+  folder grows by one file per task per run). Denial reason codes are coarse on purpose (`policy_denied`,
+  `approval_denied`, `dangerous_command`); the gate's own reasons stay free text with their rulebook ids, kept beside the
+  code. Finer per-rule codes would need every gate reason coded (a larger change, not done here).
 
 ## Surprises
 

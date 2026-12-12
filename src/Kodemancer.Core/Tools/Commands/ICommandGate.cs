@@ -14,10 +14,20 @@ public sealed record CommandGateDecision(bool Allowed, string? Reason)
 {
     public static CommandGateDecision Allow { get; } = new(true, null);
 
-    public static CommandGateDecision Deny(string reason) => new(false, reason);
+    /// <summary>M3-22b: the session log's reason code of a denial: a rule of the policy refused the command.</summary>
+    public const string PolicyDenied = "policy_denied";
+
+    /// <summary>M3-22b: the command needed an approval and it was refused (the person, or no one to ask).</summary>
+    public const string ApprovalDenied = "approval_denied";
+
+    public static CommandGateDecision Deny(string reason, string code = PolicyDenied) => new(false, reason) { Code = code };
 
     /// <summary>Not run, with guidance, and not a denial for LTP-018 (LTP-058 Kodemancer override: elevation).</summary>
     public static CommandGateDecision Refuse(string reason) => new(false, reason) { IsDenial = false };
+
+    /// <summary>M3-22b: why a denial happened, as a stable code for the session log (<see cref="PolicyDenied"/>, <see cref="ApprovalDenied"/>
+    /// or the approver's own code); null for an allow or a refusal.</summary>
+    public string? Code { get; init; }
 
     /// <summary>A refusal that counts for LTP-018.</summary>
     public bool IsDenial { get; init; } = true;

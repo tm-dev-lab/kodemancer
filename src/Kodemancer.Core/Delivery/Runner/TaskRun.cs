@@ -160,7 +160,7 @@ internal sealed partial class TaskRun(RunnerParts parts, RunState state, RunTask
         if (Task.Phase != TaskPhase.Proving && Save(Task with { Phase = TaskPhase.Proving }) is { } notProving)
             return notProving;
         var t = Task;
-        var run = await parts.Proof.RunAsync(Doc.Proof, _worktree!.Path, sha, !t.RerunUsed, ProofProgress(Doc.Id), ct).ConfigureAwait(false);
+        var run = await ProofFor(TaskLogCodes.Proof).RunAsync(Doc.Proof, _worktree!.Path, sha, !t.RerunUsed, ProofProgress(Doc.Id), ct).ConfigureAwait(false);
         if (!run.TryGetValue(out var evidence))
             return run.Error.Code == ProofCodes.Cancelled
                 ? Report(RunEnd.Cancelled, RunnerCodes.Cancelled, "cancelled during the proof")

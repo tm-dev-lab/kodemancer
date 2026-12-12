@@ -70,7 +70,7 @@ internal sealed class AutonomousApprovalBroker(Func<DateTimeOffset> clock, Actio
             _decisions.Add(decision);
             taken?.Invoke(decision);
         }
-        return Task.FromResult(ApprovalOutcome.Denied(GoAnotherWay));
+        return Task.FromResult(ApprovalOutcome.Denied(GoAnotherWay) with { Code = AutonomyCodes.DangerousCommand });
     }
 
     public ResolveResult Resolve(string projectId, string requestId, ApprovalDecision decision) => new(ResolveStatus.NotPending);
