@@ -538,15 +538,10 @@
                                                   Foreground="{ThemeResource KmTextMutedBrush}" AutomationProperties.AccessibilityView="Raw" />
                                         <StackPanel Grid.Column="1" Spacing="2">
                                             <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" Text="{x:Bind shell:ConversationText.PrepareTheProject}" />
-                                            <Grid ColumnSpacing="6">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmTextBrush}" IsTextSelectionEnabled="True"
-                                                           Text="{x:Bind local:Ui.PaneSetupCommands(ViewModel.Pane), Mode=OneWay}" />
-                                                <TextBlock Grid.Column="1" Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind shell:ConversationText.RunByTheAppAfter}" />
-                                            </Grid>
+                                            <!-- Command, then the caption under it: a long setup command must never squeeze the caption into a one-character column. -->
+                                            <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12" Foreground="{ThemeResource KmTextBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                                                       Text="{x:Bind local:Ui.PaneSetupCommands(ViewModel.Pane), Mode=OneWay}" />
+                                            <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind shell:ConversationText.RunByTheApp}" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="2" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Top" Text="{x:Bind shell:ConversationText.ApprovedWithPlan}" />
                                     </Grid>

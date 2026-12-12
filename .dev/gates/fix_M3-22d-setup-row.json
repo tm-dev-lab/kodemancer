@@ -1,0 +1,9 @@
+{
+  "branch": "fix/M3-22d-setup-row",
+  "reviewed_sha": "d400fec7012d9d21f9e02cde59114b5e821f0fdd",
+  "verdict": "APPROVED",
+  "reviewer": "reviewer-opus",
+  "tests": "pass",
+  "test_summary": "Passed!  - Failed:     0, Passed:    23, Skipped:     0, Total:    23, Duration: 112 ms - Kodemancer.Shell.Tests.dll (net10.0) Passed!  - Failed:     0, Passed:   258, Skipped:     0, Total:   258, Duration: 1 s - Kodemancer.Hosting.Tests.dll (net10.0) Passed!  - Failed:     0, Passed:    84, Skipped:     0, Total:    84, Duration: 2 s - Kodemancer.Testing.Tests.dll (net10.0) Passed!  - Failed:     0, Passed:   321, Skipped:     0, Total:   321, Duration: 1 s - Kodemancer.PowerShell.Tests.dll (net10.0) Passed!  - Failed:     0, Passed:  1162, Skipped:     0, Total:  1162, Duration: 14 s - Kodemancer.Presentation.Tests.dll (net10.0) Passed!  - Failed:     0, Passed:   185, Skipped:     0, Total:   185, Duration: 22 s - Kodemancer.Cli.Tests.dll (net10.0) ",
+  "recorded_at": "2026-12-12T02:17:38Z"
+}
