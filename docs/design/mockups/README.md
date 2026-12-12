@@ -165,3 +165,12 @@ apply:
 ## Gap frames, batch 4 (M3-22d, owner approved 2026-12-11)
 
 Frames in `gap4/` (sources in `gap4/src/`, notes and new strings in `gap4/NOTES.md`): `BoardReadyCards` and `BoardReadyCardsLight`, `DecidedAlone`, `BoardStopped`, `StuckPanel`, `SetupInPlan`, `SidebarOverlay`.
+
+## Gap frames, batch 5: how a feature ends (owner decisions 2026-12-12), approved; who is working, awaiting owner approval
+
+Frames in `gap5/` (sources in `gap5/src/`, notes, strings and data needs in `gap5/NOTES.md`): the final check on the Board with
+full Delivered cards (`BoardFinalCheck`, light, `BoardFinalCheckMet`), the Final report opening by itself (`DeliveredTransition`),
+the ending banners and Windows notifications (`DeliveredBanner`, `DeliveredBannerSettingsLight`, `DeliveredBannerFailed`,
+`DeliveredToasts`), "Try it" in the Final report (`FinalReportTryIt-a-run`, `-b-library`, `-c-nothing`) and "How to try it" in the
+plan (`PlanTryIt`, `PlanTryItNothing`); approved as drawn. Added after: who is working on a live card and its flyout
+(`BoardWhoIsWorking`, `BoardWhoIsWorkingFlyout`, `BoardWhoIsWorkingLight`, `WhoIsWorkingNarrow`), awaiting approval. Rendered at deviceScaleFactor 2; some frames are taller than 900 because the page scrolls.
