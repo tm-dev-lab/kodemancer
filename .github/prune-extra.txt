@@ -6,3 +6,5 @@ ci/M3-26
 ci/M3-26b
 ci/M3-26c
 wip/M3-26
+ci/M3-22d-fix
+ci/M3-22d-fixb
