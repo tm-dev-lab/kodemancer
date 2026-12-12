@@ -18,7 +18,7 @@ namespace Kodemancer.Core.Delivery.Runner;
 /// next run tries it again (M3-36: after one more try in the same run). M3-13: either way the base branch is not moved (<see cref="HeldHandoff"/>).
 /// Spend is logged against the spec. Results, never exceptions.
 /// </summary>
-internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecDocument spec, IReadOnlyList<RunTask> tasks, IReadOnlyList<string> order,
+internal sealed partial class FinalVerification(RunnerParts parts, RunState state, SpecDocument spec, IReadOnlyList<RunTask> tasks, IReadOnlyList<string> order,
     CancellationToken ct)
 {
     public const string ScratchId = "final-verify";
@@ -88,7 +88,7 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         _retried = true;
         Verdict(DeliveryEventCodes.Of(FinalVerificationStatus.Unavailable));
         _reviewed = false;
-        (_proofs, _criteria) = ([], []);
+        (_proofs, _criteria, _tryIt) = ([], [], null);
         _warnings.Add(new DeliveryWarning(RunnerCodes.FinalRetried, "the final check could not run (" + verdict.Detail + "); trying once more"));
         return true;
     }
@@ -169,6 +169,7 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         // M3-22a: the scratch checkout of the tip has no dependencies; every task's approved setup prepares it first.
         var setup = tasks.SelectMany(t => t.Task.Setup).Distinct(StringComparer.Ordinal).ToList();
         var inputs = tasks.SelectMany(t => t.Task.SetupInputs).Distinct(StringComparer.Ordinal).ToList();
+        var setupRan = false;
         if (setup.Count > 0 && Setup.TaskSetup.InputsKey(worktree, inputs) is not null)
         {
             var prepared = await Setup.TaskSetup.RunAsync(parts.Proof, setup, worktree, tip, parts.Options.Clock(), ct).ConfigureAwait(false);
@@ -179,6 +180,7 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
                 return Unavailable(Setup.SetupCodes.Failed, prepared.Error.Detail);
             if (ready.Status != Setup.SetupStatus.Passed)
                 return Unavailable(Setup.TaskSetup.Block(ready).Code, Setup.TaskSetup.Block(ready).Detail);
+            setupRan = true;
         }
         // M3-22h: the clean copy counts as ready once it is prepared (its setup ran), so the Board's first step covers both.
         parts.Events.Publish(new FinalCopyReady(state.SpecId));
@@ -199,6 +201,8 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         }
         if (!evidence.Passed)
             return Unavailable(Integration.IntegrationCodes.BaseTestsNotRun, evidence.Problem?.ToString() ?? $"the proof could not run ({evidence.Status})");
+        // M3-22i: on the same clean copy, after its proofs passed; no AI call. The setup counts only when it ran (and passed) here.
+        ConfirmTryIt(worktree, setupRan ? [.. setup, .. proof] : proof);
 
         var criteria = spec.GlobalCriteria.Select(c => c.Text).ToList();
         var doc = new TaskDocument(ScratchId, "Final verification of spec " + spec.Id, [], ["**"], TaskTier.Complex, [], proof, [], Instruction, criteria, []);
@@ -320,6 +324,6 @@ internal sealed class FinalVerification(RunnerParts parts, RunState state, SpecD
         new(status, Redact(detail), unmet.Select(Redact).ToList(), pending.Select(Redact).ToList(), parts.Options.Clock())
         {
             Fix = state.State.Final?.Fix, ConfirmedBy = state.State.Final?.ConfirmedBy, ConfirmedMode = state.State.Final?.ConfirmedMode,
-            Proofs = _proofs, Criteria = _criteria, StartedAt = _startedAt,
+            Proofs = _proofs, Criteria = _criteria, StartedAt = _startedAt, TryIt = _tryIt,
         };
 }

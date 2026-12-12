@@ -137,6 +137,21 @@ public sealed partial class Scenes
             app.Press("Open the report");
         }, before: "board:no-feature");
 
+    /// <summary>M3-22i (gap5 FinalReportTryIt a, b, c): the report's "Try it": the README's steps, a part to use, nothing to run.</summary>
+    [Theory]
+    [InlineData("dark", "invoicer-try-it", "run")]
+    [InlineData("light", "invoicer-try-it", "run")]
+    [InlineData("dark", "invoicer-try-it-library", "library")]
+    [InlineData("dark", "invoicer-try-it-none", "none")]
+    public void Finish_ReportTryIt(string theme, string layer, string kind) =>
+        Run("report", "try-it-" + kind, new Launch(theme, 1440, 900), "report:content",
+            world => Finish(world, theme, layer == "invoicer-try-it" ? new[] { "invoicer-final-met", layer } : new[] { "invoicer-final-met", "invoicer-try-it", layer }), app =>
+            {
+                OpenDelivery(app);
+                app.WaitFor("delivery:delivered");
+                app.Press("Open the report");
+            }, before: "board:no-feature");
+
     /// <summary>M3-27's follow-up: a model with no price spent on the feature; the lane says so, never a silent $0.</summary>
     [Theory]
     [InlineData("dark")]

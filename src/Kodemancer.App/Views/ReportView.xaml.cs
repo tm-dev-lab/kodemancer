@@ -21,6 +21,8 @@ public sealed partial class ReportView : UserControl
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _motion = motion ?? throw new ArgumentNullException(nameof(motion));
         InitializeComponent();
+        CopyLineView.Gate ??= motion; // M3-22i: Copy's label cross-fades
+        TryItHost.Child = new TryItCardView(viewModel); // M3-22i
         ViewModel.PropertyChanged += OnViewModelChanged;
     }
 

@@ -89,6 +89,9 @@ internal static class AppFixtures
     /// <summary>M3-13: every goal met, the hand-off not done yet (the feature is still in progress).</summary>
     public static FixtureRepo FinalPassed() => Final("invoicer-final-passed");
 
+    /// <summary>M3-22i: FinalMet with the try-it the final check confirmed (gap5 FinalReportTryIt a) and the README it came from.</summary>
+    public static FixtureRepo TryIt() => Final("invoicer-final-met", "invoicer-try-it");
+
     public static FixtureRepo FinalFallback() => Final("invoicer-final-met", "invoicer-final-fallback");
 
     /// <summary>M3-38 (gap3/GitName): finished and checked, the hand-off waiting for the person's name and email.</summary>

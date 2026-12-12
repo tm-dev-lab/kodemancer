@@ -18,6 +18,7 @@ public sealed partial class ShellViewModel
             root => Caps.RunCapUsd(root), _services.CheckHandoff)
         {
             SaveIdentity = root => IdentityFormViewModel.Hosted(_services.Processes, () => root), // M3-38: only on Save
+            Opener = _services.FileOpener, // M3-22i: "Try it"'s Open README.md
         })
         {
             OpenBoard = () => Navigate(ShellPage.Board),

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Kodemancer.Core.Delivery.Skills;
+using Kodemancer.Core.Delivery.TryIt;
 using Kodemancer.Core.Models;
 using Kodemancer.Core.Tools;
 using Kodemancer.Core.Tools.Files;
@@ -21,7 +22,8 @@ public sealed record PlanDraft(SpecDocument Spec, TaskSet Tasks, IReadOnlyList<K
 /// <c>skills/&lt;name&gt;/SKILL.md</c> from validated ids. M3-22k: a skill has a role (builder or reviewer) and a one-line
 /// description; the app writes its front matter, and for a proposal that improves a project skill (<c>.kodemancer/skills/</c>)
 /// the hash of the project file read now (<c>replaces</c>), so approval never replaces a change made after it. The planner
-/// never writes the project folder: approval does. Everything is parsed (M2-04) before the first byte; any problem
+/// never writes the project folder: approval does. M3-22i: <c>try_it</c> (how the person tries the finished work) is required;
+/// the app appends it to <c>spec.md</c> as the "How to try it" section, so it is approved with the plan. Everything is parsed (M2-04) before the first byte; any problem
 /// refuses the whole call with coded errors. A link that redirects a target outside its expected place is refused.
 /// </summary>
 public sealed class WritePlanTool(string specId) : ITool
@@ -30,7 +32,7 @@ public sealed class WritePlanTool(string specId) : ITool
     public const int MaxFileBytes = 64 * 1024;
     public const string SkillFile = SkillDocument.FileName;
 
-    private static readonly HashSet<string> Fields = ["spec", "tasks", "skills"];
+    private static readonly HashSet<string> Fields = ["spec", "tasks", "skills", "try_it"];
 
     public string Name => ToolName;
 
@@ -41,11 +43,24 @@ public sealed class WritePlanTool(string specId) : ITool
 
     public ToolDefinition Definition { get; } = new(
         ToolName,
-        "Write the whole plan: spec.md, every task file and any proposed skill (new, or an improvement of a project skill under "
-        + "its name). Each call replaces the previous plan; nothing is written when any file is invalid, and the errors are listed.",
+        "Write the whole plan: spec.md, every task file, how to try the finished work, and any proposed skill (new, or an improvement "
+        + "of a project skill under its name). Each call replaces the previous plan; nothing is written when any part is invalid, and the errors are listed.",
         ToolArgs.Schema("""
-        {"type":"object","additionalProperties":false,"required":["spec","tasks"],"properties":{
+        {"type":"object","additionalProperties":false,"required":["spec","tasks","try_it"],"properties":{
           "spec":{"type":"string","description":"The full spec.md."},
+          "try_it":{"type":"object","additionalProperties":false,"required":["kind","summary"],"description":"How the person tries the finished work, in plain words, with only commands the project has or the plan adds. The final check drops any it cannot find in the project.","properties":{
+            "kind":{"type":"string","enum":["run","library","none"],"description":"run: something to start; library: a part to use in code; none: an internal change with nothing to run."},
+            "summary":{"type":"string","description":"One short line for the plan, with commands in backticks."},
+            "steps":{"type":"array","maxItems":6,"items":{"type":"object","additionalProperties":false,"required":["label","command"],"properties":{
+              "label":{"type":"string","description":"A plain step title (Start the app)."},"command":{"type":"string"},"note":{"type":"string"}}},"description":"run: the steps in order, one command each."},
+            "look_at":{"type":"object","additionalProperties":false,"required":["text"],"properties":{"text":{"type":"string"},"address":{"type":"string"}},"description":"run: what to look at, and the address to open."},
+            "request":{"type":"object","additionalProperties":false,"required":["text","command"],"properties":{"text":{"type":"string"},"command":{"type":"string"}},"description":"run: an example request the project's docs show."},
+            "source":{"type":"object","additionalProperties":false,"required":["file"],"properties":{"file":{"type":"string"},"section":{"type":"string"}},"description":"run: the project guide the steps come from (a Markdown or text file such as README.md, never the plan itself), and its section."},
+            "where":{"type":"object","additionalProperties":false,"required":["path","symbol","text"],"properties":{"path":{"type":"string"},"symbol":{"type":"string"},"text":{"type":"string"}},"description":"library: the file, the name to call, and one sentence."},
+            "usage":{"type":"string","description":"library: one line of code that uses it."},
+            "area":{"type":"string","description":"none: the part of the code that changed (the order code)."},
+            "why_nothing":{"type":"string","description":"none: one sentence on why there is nothing to run."},
+            "proof_command":{"type":"string","description":"library and none: the command that runs its tests."}}},
           "tasks":{"type":"array","items":{"type":"string"},"description":"The full text of each task file."},
           "skills":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["name","role","description","content"],"properties":{
             "name":{"type":"string"},
@@ -95,6 +110,7 @@ public sealed class WritePlanTool(string specId) : ITool
         var folder = SpecFolder(specId);
         var files = new List<KeyValuePair<string, string>>();
         var specText = args.TryGetProperty("spec", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString()! : null;
+        specText = WithTryIt(args, specText, errors);
         var spec = specText is null ? Result.Fail<SpecDocument, DeliveryError>(new(PlannerCodes.PlanInvalid, "`spec` must be a string")) : SpecDocument.Parse(specText);
         if (!spec.IsSuccess)
             Bad(spec.Error.Code, "spec.md: " + spec.Error.Detail);
@@ -170,6 +186,33 @@ public sealed class WritePlanTool(string specId) : ITool
             files[at] = new(files[at].Key, (skill with { Replaces = now.Hash }).Render());
         }
         return draft with { Files = files };
+    }
+
+    /// <summary>
+    /// M3-22i: <c>try_it</c> is required and checked (<see cref="TryItFields"/>); the app appends it to the spec as its section,
+    /// so the planner never writes that section itself. Null when there is no spec text to append to.
+    /// </summary>
+    private static string? WithTryIt(JsonElement args, string? specText, List<DeliveryError> errors)
+    {
+        if (!args.TryGetProperty("try_it", out var field) || field.ValueKind == JsonValueKind.Null)
+        {
+            errors.Add(new(TryItCodes.Missing, "`try_it` is missing: say how the person tries the finished work (run, library or none)"));
+            return specText;
+        }
+        var parsed = TryItFields.Parse(field);
+        if (!parsed.TryGetValue(out var tryIt))
+        {
+            errors.AddRange(parsed.Error);
+            return specText;
+        }
+        if (specText is null)
+            return null;
+        if (MarkdownSections.Split(FrontMatter.Parse(specText).TryGetValue(out var doc) ? doc.Body : specText).ContainsKey(TryItPlan.SectionTitle))
+        {
+            errors.Add(new(TryItCodes.Invalid, $"spec.md: leave out `## {TryItPlan.SectionTitle}`; the app writes it from `try_it`"));
+            return specText;
+        }
+        return specText.TrimEnd() + "\n\n" + tryIt.RenderSection();
     }
 
     private static List<string> Strings(JsonElement args, string key, Action<string, string> bad)

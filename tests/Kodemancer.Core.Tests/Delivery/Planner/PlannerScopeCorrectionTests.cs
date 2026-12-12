@@ -41,7 +41,7 @@ public sealed class PlannerScopeCorrectionTests : IDisposable
         var tasks = Directory.GetFiles(Path.Combine(dir, "tasks"), "*.md").Order(StringComparer.Ordinal).Select(File.ReadAllText).ToList();
         if (t06 is not null)
             tasks[^1] = t06;
-        return new { spec, tasks };
+        return new { spec, tasks, try_it = WritePlanToolTests.TryIt };
     }
 
     private static string OwnerTask06() =>

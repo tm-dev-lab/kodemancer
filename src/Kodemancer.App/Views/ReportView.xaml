@@ -4,6 +4,7 @@
   goals, money, time), what you asked for with its evidence, how it went in four human events, worth knowing, and the quiet
   "Let the next feature run on its own?" card (a link, never primary). Back to the board is the primary; Save as a file is
   quiet. Each task, its tests, commits and the AI models behind Show details. Every fact is saved, so a reopen draws the same.
+  M3-22i: "Try it" under the headline card (TryItCardView), only when the final check confirmed something to try.
 -->
 <UserControl
     x:Class="Kodemancer.App.Views.ReportView"
@@ -141,6 +142,8 @@
                                 </ItemsRepeater>
                             </StackPanel>
                         </Border>
+                        <!-- M3-22i (gap5 FinalReportTryIt): "Try it", right under the headline (TryItCardView, set in code). -->
+                        <Border x:Name="TryItHost" Visibility="{x:Bind local:Ui.Show(ViewModel.HasTryIt), Mode=OneWay}" />
                         <Border Style="{StaticResource KmCardStyle}" Padding="18,14,18,10">
                             <StackPanel Spacing="6">
                                 <local:ShrinkRow Spacing="10">

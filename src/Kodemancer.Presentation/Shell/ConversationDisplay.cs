@@ -57,6 +57,11 @@ public sealed record PlanPane(
 
     public string SetupName => ConversationText.PrepareName(Setup);
 
+    /// <summary>M3-22i (gap5 PlanTryIt): the planner's "How to try it"; null for a plan written before M3-22i.</summary>
+    public PlanTryIt? TryIt { get; init; }
+
+    public bool HasTryIt => TryIt is not null;
+
     /// <summary>"Worth knowing before you approve", or "Worth knowing" once the plan is approved (gap4/SetupInPlan).</summary>
     public string WarningsTitle { get; init; } = ConversationText.WorthKnowing;
 
@@ -93,6 +98,7 @@ public static class ConversationDisplay
         {
             Setup = string.Join(", ", plan.Tasks.SelectMany(t => t.Setup).Distinct(StringComparer.Ordinal)),
             WarningsTitle = snapshot.Approved ? ConversationText.WorthKnowingApproved : ConversationText.WorthKnowing,
+            TryIt = PlanTryIt.Of(plan.Spec.TryIt),
         };
     }
 

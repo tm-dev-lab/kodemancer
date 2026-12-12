@@ -192,6 +192,13 @@ public sealed record FinalVerificationState(FinalVerificationStatus Status, stri
 
     /// <summary>M3-22h: when the check that gave this verdict started (the Board's "Took 3:41"); null in files written before M3-22h.</summary>
     public DateTimeOffset? StartedAt { get; init; }
+
+    /// <summary>
+    /// M3-22i: the planner's "How to try it" as the check confirmed it on the finished work (steps it could not find dropped or
+    /// replaced, redacted), so the report draws the same on every reopen; null when the plan had none, nothing was left, the
+    /// proofs did not pass, or the file was written before M3-22i.
+    /// </summary>
+    public TryIt.TryItPlan? TryIt { get; init; }
 }
 
 /// <summary>M3-13: how the final verification judged one global criterion (DLV-055: unverified is not met, not blocking).</summary>

@@ -1,3 +1,4 @@
+using Kodemancer.Core.Delivery.TryIt;
 using Kodemancer.Core.Models;
 
 namespace Kodemancer.Core.Delivery;
@@ -33,6 +34,12 @@ public sealed record SpecDocument(
     public const string ApproachSection = "Approach";
     public const string AssumptionsSection = "Assumptions";
     public const string CriteriaSection = "Global Acceptance Criteria";
+
+    /// <summary>
+    /// M3-22i: the planner's "How to try it", approved with the plan (the app writes the section from <c>write_plan</c>'s
+    /// <c>try_it</c>). Optional here: specs written before M3-22i have none; a malformed one is a warning, never a refusal.
+    /// </summary>
+    public TryItPlan? TryIt { get; init; }
 
     private static readonly HashSet<string> Known = ["id", "title", "status"];
 
@@ -84,6 +91,16 @@ public sealed record SpecDocument(
         var criteria = MarkdownSections.NumberedItems(sections[CriteriaSection], globalRefs: true)
             .Select(i => new GlobalCriterion("G" + i.Number, i.Text))
             .ToList();
+        var warnings = doc.UnknownFields(Known).ToList();
+        TryItPlan? tryIt = null;
+        if (sections.TryGetValue(TryItPlan.SectionTitle, out var tryText))
+        {
+            var read = TryItPlan.FromSection(tryText);
+            if (read.TryGetValue(out var plan))
+                tryIt = plan;
+            else
+                warnings.Add(new DeliveryWarning(read.Error.Code, read.Error.Detail));
+        }
         return new SpecDocument(
             id.Value,
             title.Value,
@@ -92,6 +109,6 @@ public sealed record SpecDocument(
             sections[ApproachSection],
             sections[AssumptionsSection],
             criteria,
-            doc.UnknownFields(Known));
+            warnings) { TryIt = tryIt };
     }
 }

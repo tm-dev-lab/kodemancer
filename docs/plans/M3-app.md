@@ -485,7 +485,7 @@ the orchestrator as mockups for owner approval. Order is dispatch order. "Win CI
   - [x] **M3-22f** Narrow windows (owner, 2026-12-11): lower the window minimum below 1024 px, hide the title bar chip below 600 px, check every screen's layout at narrow widths and add a narrow UI scene. No mockup: responsive only (owner, 2026-12-12). Tier complex.
   - [x] **M3-22g** Planner questions follow the project's context and goal (owner, 2026-12-12): no fixed topics; ask what is open, material or costly to reverse, never what the repository settles. Tier normal.
   - [x] **M3-22h** Delivery ending (gap5 BoardFinalCheck, DeliveredBanner, DeliveredTransition, DeliveredToasts): the final-check panel on the Board, every Delivered card full, the Final report opening by itself on the Board when idle, the banner elsewhere, one Windows notification when not in front. Tier complex.
-  - [ ] **M3-22i** Try it (gap5 FinalReportTryIt a/b/c, PlanTryIt, PlanTryItNothing): the planner's "How to try it" in the spec, approved with the plan; the final check confirms it against the delivered files and README, correcting or dropping what it cannot find; the report's "Try it" with copyable commands. Tier complex.
+  - [x] **M3-22i** Try it (gap5 FinalReportTryIt a/b/c, PlanTryIt, PlanTryItNothing): the planner's "How to try it" in the spec, approved with the plan; the final check confirms it against the delivered files and README, correcting or dropping what it cannot find; the report's "Try it" with copyable commands. Tier complex.
   - [ ] **M3-22j** Who is working (gap5 BoardWhoIsWorking, Flyout, Light, Narrow): role, model, effort and current step on live cards, the flyout with skills, try, spend, last steps and the log; effort and skills in the session start events (builder and reviewer); plain step words from tool calls ("Working on the code" otherwise). Tier complex.
   - [x] **M3-22k** Skills per role, kept in the project: the planner proposes builder and reviewer skills for the project's needs, approved with the plan; each role's session gets its own; approved skills live in `.kodemancer/skills/` and later planners see, reuse or propose improvements. Tier complex.
   - [x] **M3-22l** From the second run: in Autonomous the builder's brief says writes outside the scope go ahead and the reviewer judges them (no question for it); the question panel shows the question as plain text, without a "question:" prefix or a repeated bare line. Tier normal.
@@ -2402,7 +2402,41 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
     notification for WaitsForYou. Tests: `EndingsTests` (the view model's Board rule, another project's argument, the hold's
     release order), `ShellEndingsTests` (a read during the hold keeps "Feature delivered").
 
+- 2026-12-12: M3-22i on `worktree-agent-a519c1a6d3e30172f` (review pending; the App code is not compiled here and needs
+  Windows CI). Per item:
+  - The plan proposes: `write_plan` requires `try_it` (kind `run`, `library` or `none`, a one-line summary, and per kind the
+    steps with exact commands, what to look at, an example request and the README section it came from; or where the part is,
+    a line that uses it and its tests; or the area and why there is nothing to run). `TryItFields` checks it (closed fields
+    per kind, one-line texts, sizes, relative paths); the app writes it into spec.md as "## How to try it" (summary plus a
+    fenced JSON block), so it is approved and hashed with the plan. `SpecDocument.TryIt` reads it back (optional: old specs
+    stay valid; a broken section is a warning). One planner prompt line asks for it, never guessing a command.
+  - The final check confirms (`TryItCheck`, after the proofs pass, on the scratch copy of the finished work): a command stays
+    only if the check ran it and it passed, or a guide shows it as code (the named source file, the root Markdown files); a
+    step it cannot find is replaced by the single unused command with the same action (program and subcommand or script) in the named section, else dropped; an
+    address or an example request needs the guides; the library's file must hold the symbol, and its usage line name it. The
+    result is redacted and saved as `FinalVerificationState.TryIt`; each change is a `try_it_corrected` warning.
+  - The plan pane shows "How to try it" (gap5 PlanTryIt, PlanTryItNothing): `PlanTryIt` (code in mono, "Nothing to run:" in
+    strong), `PlanTryItView`, staggered with the plan's rows.
+  - The report shows "Try it" (gap5 FinalReportTryIt a, b, c) right under the headline: `TryItDisplay.Section` (only a passed
+    final check, the work on the branch, something confirmed), `TryItCard` (Copy per line, "Copied" for 2 s on that line only,
+    a held clipboard said with its code, "Open README.md"/"Open cost.ts" the M3-12 way inside the project, "Open the project
+    folder"), `TryItCardView`/`CopyLineView` (cross-fade of Copy/Copied, steps with their place in the list, a polite live
+    region). The saved Markdown report has the same section.
+  - Tests: Core `TryItFieldsTests`, `TryItCheckTests`, `FinalVerificationTryItTests`, the planner tests updated for the new
+    required field; Presentation `TryItDisplayTests`, `TryItCardTests`, `FinishTryItTests` (the saved try-it read from the
+    state file to the card; a reload with the same section keeps the card and its "Copied"), AppXamlTests for the two new
+    views. Fixture layers `invoicer-try-it` (with a README), `-library`, `-none`; UI scenes `Finish_ReportTryIt` (run dark and
+    light, library, none). Not done: scenes for the plan pane's PlanTryIt and PlanTryItNothing, and no screenshot has been
+    compared with the mockups yet (Windows only).
+
 ## Decision Log
+- 2026-12-12: M3-22i done. Try it: `write_plan` takes a required `try_it` (run, library or none), written into spec.md as
+  "How to try it" and approved with the plan; the final check keeps a command only if it ran and passed there or a project
+  guide (root Markdown or the named `.md`/`.txt` source, never `.kodemancer/`) shows it as code, corrects a step only to the
+  same action, otherwise drops it; the report shows "Try it" with per-line Copy. Review F-01 (planner confirming its own
+  commands through the spec), F-02 (unrelated correction), F-03 (setup counted when it never ran) and F-04 (Portuguese text)
+  fixed. Windows CI `ci/M3-22i` and `ci/M3-22ib` green (one ShellRunsTests identity-pause timeout on Ubuntu, green on rerun:
+  a follow-up flake). Follow-up from review: show the matched command without a planner-written trailing `# comment`.
 - 2026-12-12: M3-22h done. Delivery ending, from the gap5 frames: the final-check panel on the Board (steps, proofs, goals,
   clock, "Trying once more"); Delivered cards always full; `FeatureEnded` endings with the 600 ms hold, the report opening by
   itself only when the person is idle, otherwise a banner, and a Windows notification when the window is not in front. Review
@@ -3497,6 +3531,28 @@ None open. Q1-Q6 were answered on 2026-12-10 (see Decision Log).
   primary ("Back to the board"), as on any page entry; NOTES asks for the title, which is a heading and takes no focus.
 - 2026-12-12 (M3-22h): a notification clicked after the app closed starts it on the Start screen (the notification's page
   needs the project the closed window had); the app unregisters its notifications when it closes.
+- 2026-12-12 (M3-22i, TO CONFIRM WITH THE OWNER): the final check's confirmation is stack-agnostic (BLUEPRINT 8 and 9): a
+  command counts only if the check ran it and it passed, or a guide shows it as code (the source file the planner named and
+  the root Markdown files, read as text). No manifest, script table or Makefile is parsed, so a real command that only a
+  manifest declares is dropped rather than trusted.
+- 2026-12-12 (M3-22i, TO CONFIRM WITH THE OWNER): "corrects or drops": a step is corrected only when the named section has
+  exactly one code line with the same action that no other step uses (the program and its first word, `run` folded in front
+  of a script: `npm start` and `npm run start` match, `npm start` and `npm install` do not; review F-02); otherwise it is
+  dropped. A run left without any step shows no "Try it"; a library needs its file and symbol or its proof.
+- 2026-12-12 (M3-22i, review F-01): only the project's own files confirm: `source.file` must be a guide (`.md`, `.markdown`,
+  `.txt`) outside `.kodemancer/`, and `where.path` must be outside `.kodemancer/` (coded `try_it_app_folder`,
+  `try_it_not_a_guide`), so the plan's own spec, tasks and skills never confirm the planner's commands. The check skips that
+  folder too. Guides also count indented code blocks; a doc's prompt (`$ `, `PS C:\app> `) and a trailing ` # comment` are
+  not part of a command. Setup commands count as ran only when the final check's setup actually ran (review F-03).
+- 2026-12-12 (M3-22i, TO CONFIRM WITH THE OWNER): the report shows "Try it" only for a passed final check whose work is on the
+  branch, and only what the check confirmed; never the planner's unconfirmed text (no section for older plans either).
+- 2026-12-12 (M3-22i): `try_it` is required by `write_plan` only; a spec without the section still parses, so plans approved
+  before M3-22i keep working. A spec that writes its own "How to try it" is refused (the app writes it from `try_it`).
+- 2026-12-12 (M3-22i, TO CONFIRM WITH THE OWNER): the address of "What to look at" is kept only if a guide's text contains it
+  (an address is not something the check can run).
+- 2026-12-12 (M3-22i, TO CONFIRM WITH THE OWNER): words: a step whose command the final check ran says "The same tests
+  Kodemancer ran, all passing." (the frame's "6 groups" is a count the app does not have); Copy's names are generic ("Copy the
+  address", not "the shop's address", since the app has no name for the product).
 
 ## Surprises
 

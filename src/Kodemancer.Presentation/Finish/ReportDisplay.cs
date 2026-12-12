@@ -43,6 +43,9 @@ public sealed record ReportPage(
 
     /// <summary>M3-35 review F2: the models with no price, one sentence each, behind Show details and in the saved file.</summary>
     public IReadOnlyList<string> UnpricedDetails { get; init; } = [];
+
+    /// <summary>M3-22i (gap5 FinalReportTryIt): "Try it", under the headline; null when nothing confirmed can be tried.</summary>
+    public TryItSection? TryIt { get; init; }
 }
 
 /// <summary>M3-13: the final report from the facts, and the same report as a Markdown file ("Save as a file").</summary>
@@ -76,6 +79,7 @@ public static class ReportDisplay
             Events(facts, onMain, branch), Worth(facts, goals, branch), !facts.Autonomous, TaskRows(facts), RelativePath(facts.SpecId))
         {
             UnpricedDetails = DeliveryDisplay.UnpricedDetailsOf(facts),
+            TryIt = TryItDisplay.Section(facts),
         };
     }
 
@@ -136,7 +140,9 @@ public static class ReportDisplay
         md.AppendLine(page.Lede).AppendLine();
         foreach (var tile in page.Tiles)
             md.Append("- ").Append(tile.Value).Append(' ').AppendLine(tile.Caption);
-        md.AppendLine().Append("## ").AppendLine(FinishText.WhatYouAskedFor).AppendLine();
+        md.AppendLine();
+        md.Append(TryItDisplay.Markdown(page.TryIt)); // M3-22i: right under the headline, as on the page
+        md.Append("## ").AppendLine(FinishText.WhatYouAskedFor).AppendLine();
         foreach (var goal in page.Goals)
         {
             md.Append("- ").Append(goal.Tone == GoalTone.Met ? "[x] " : "[ ] ").AppendLine(goal.Text); // F-01: never [x] unless judged met

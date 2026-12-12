@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-22i (gap5 FinalReportTryIt): one command of "Try it" on the raised surface, in mono and selectable (it can also be copied by
+  hand), with its own Copy. Copy's label cross-fades to "Copied" for 2 s; its Narrator name says what it copies ("Copy the command
+  to start the shop"). Nothing is ever run from here.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.CopyLineView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    IsTabStop="False">
+    <Grid Padding="12,8,8,8" CornerRadius="6" ColumnSpacing="10" Background="{ThemeResource KmSurfaceRaisedBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Style="{StaticResource KmMonoTextStyle}" FontSize="12.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" VerticalAlignment="Center"
+                   Text="{x:Bind local:Ui.CopyLineText(Line), Mode=OneWay}" />
+        <Button Grid.Column="1" Style="{StaticResource KmSubtleButtonStyle}" Padding="8,4,8,4" MinHeight="0" VerticalAlignment="Center" Click="OnCopyClick"
+                AutomationProperties.Name="{x:Bind local:Ui.CopyLineName(Line), Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <FontIcon x:Name="CopyIcon" Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="{x:Bind local:SetupUi.CopyGlyph(Copied), Mode=OneWay}" />
+                <TextBlock x:Name="CopyLabel" FontSize="12.5" Text="{x:Bind local:Ui.CopyWord(Copied), Mode=OneWay}" />
+            </StackPanel>
+        </Button>
+    </Grid>
+</UserControl>

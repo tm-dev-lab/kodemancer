@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-22i (gap5 FinalReportTryIt a, b, c): the report's "Try it", right under the headline card. A play icon, the level 2 heading
+  "Try it" and a muted caption that says where it came from. (a) something to run: the numbered steps (an ordered list: number,
+  the planner's step title at 170 px, the command with Copy, the note under it), "What to look at" and "An example request" side
+  by side, and "From README.md › section" with "Open README.md". (b) a part to use in code: Where it is, How to use it, Run its
+  tests, and "From the delivered files" with "Open cost.ts". (c) nothing to run: the proof seal, the title and why, then the proof
+  command. Every variant ends with the never-runs line and "Open the project folder". Commands are copyable only: no Run button.
+  The section enters with the page; no motion of its own. Tab order: each Copy in reading order, the file link, the folder link.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.TryItCardView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:finish="using:Kodemancer.Presentation.Finish"
+    IsTabStop="False">
+    <UserControl.Resources>
+        <DataTemplate x:Key="StepTemplate" x:DataType="finish:TryItStepCopy">
+            <Grid ColumnSpacing="12" Padding="0,4,0,4" AutomationProperties.Name="{x:Bind Name}"
+                  AutomationProperties.PositionInSet="{x:Bind Number}" AutomationProperties.SizeOfSet="{x:Bind Count}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="170" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource KmStepNumberStyle}" Margin="0,7,0,0" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw">
+                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="11.5" FontWeight="SemiBold" Foreground="{ThemeResource KmBrandBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Text="{x:Bind NumberText}" />
+                </Border>
+                <TextBlock Grid.Column="1" Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0"
+                           VerticalAlignment="Top" Text="{x:Bind Label}" />
+                <StackPanel Grid.Column="2" Spacing="6">
+                    <local:CopyLineView Line="{x:Bind Line}" />
+                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind Note}" Visibility="{x:Bind local:Ui.Show(HasNote)}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Border Style="{StaticResource KmCardStyle}" Padding="18,14,18,14" Visibility="{x:Bind local:Ui.Show(ViewModel.HasTryIt), Mode=OneWay}">
+        <StackPanel Spacing="12">
+            <local:ShrinkRow Spacing="10">
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE768;" Foreground="{ThemeResource KmBrandBrush}" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock Style="{StaticResource KmSectionTitleStyle}" FontSize="15" Text="{x:Bind finish:FinishText.TryItHeading}" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock TextWrapping="Wrap" local:ShrinkRow.Shrinks="True" Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Bottom"
+                           Text="{x:Bind local:Ui.TryItCaption(ViewModel.TryIt), Mode=OneWay}" />
+            </local:ShrinkRow>
+
+            <!-- (c) Nothing to run: the proof seal, the title, and why. -->
+            <Grid ColumnSpacing="12" Visibility="{x:Bind local:Ui.TryItNothing(ViewModel.TryIt), Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="16" Glyph="&#xEA18;" Foreground="{ThemeResource KmSuccessBrush}" VerticalAlignment="Top" Margin="0,2,0,0"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Style="{StaticResource KmTextStyle}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                               Text="{x:Bind local:Ui.TryItNothingTitle(ViewModel.TryIt), Mode=OneWay}" />
+                    <TextBlock x:Name="NothingBody" Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+
+            <!-- (a) The steps, an ordered list. -->
+            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind local:Ui.TryItSteps(ViewModel.TryIt), Mode=OneWay}" ItemTemplate="{StaticResource StepTemplate}"
+                          Visibility="{x:Bind local:Ui.TryItHasSteps(ViewModel.TryIt), Mode=OneWay}" AutomationProperties.Name="{x:Bind finish:FinishText.TryItHeading}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="4" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+
+            <!-- (a) What to look at, and an example request (only when the project's guide has one), side by side. -->
+            <Grid ColumnSpacing="12" Visibility="{x:Bind local:Ui.TryItHasBoxes(ViewModel.TryIt), Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Padding="14,12,14,12" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
+                        Visibility="{x:Bind local:Ui.ShowIf(ViewModel.TryIt.LookAt), Mode=OneWay}">
+                    <StackPanel Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE774;" Foreground="{ThemeResource KmTextMutedBrush}" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind finish:FinishText.WhatToLookAt}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.TryIt.LookAt.Text, Mode=OneWay}" />
+                        <local:CopyLineView Line="{x:Bind ViewModel.TryIt.LookAt.Line, Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.TryIt.LookAt.Line), Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Padding="14,12,14,12" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource KmBorderBrush}"
+                        Visibility="{x:Bind local:Ui.ShowIf(ViewModel.TryIt.Request), Mode=OneWay}">
+                    <StackPanel Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE943;" Foreground="{ThemeResource KmTextMutedBrush}" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource KmTextMutedBrush}" Text="{x:Bind finish:FinishText.AnExampleRequest}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" Text="{x:Bind ViewModel.TryIt.Request.Text, Mode=OneWay}" />
+                        <local:CopyLineView Line="{x:Bind ViewModel.TryIt.Request.Line, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- (b) Where it is: the path and the planner's sentence, the symbol in mono. -->
+            <StackPanel Spacing="6" Visibility="{x:Bind local:Ui.TryItHasWhere(ViewModel.TryIt), Mode=OneWay}">
+                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" Text="{x:Bind finish:FinishText.WhereItIs}" AutomationProperties.HeadingLevel="Level3" />
+                <TextBlock x:Name="WhereText" Style="{StaticResource KmTextStyle}" FontSize="13.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+            </StackPanel>
+
+            <!-- (b) How to use it. -->
+            <StackPanel Spacing="6" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.TryIt.Usage), Mode=OneWay}">
+                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" Text="{x:Bind finish:FinishText.HowToUseIt}" AutomationProperties.HeadingLevel="Level3" />
+                <local:CopyLineView Line="{x:Bind ViewModel.TryIt.Usage.Line, Mode=OneWay}" />
+            </StackPanel>
+
+            <!-- (b) Run its tests; (c) The proof, if you want to see it pass. -->
+            <StackPanel Spacing="6" Margin="{x:Bind local:Ui.TryItProofIndent(ViewModel.TryIt), Mode=OneWay}" Visibility="{x:Bind local:Ui.ShowIf(ViewModel.TryIt.Proof), Mode=OneWay}">
+                <TextBlock Style="{StaticResource KmTextStyle}" FontSize="13.5" FontWeight="SemiBold" Text="{x:Bind ViewModel.TryIt.Proof.Title, Mode=OneWay}" AutomationProperties.HeadingLevel="Level3" />
+                <local:CopyLineView Line="{x:Bind ViewModel.TryIt.Proof.Line, Mode=OneWay}" />
+            </StackPanel>
+
+            <!-- Where it came from, with the link that opens the file (never runs it). -->
+            <local:WrapRow Spacing="10" Visibility="{x:Bind local:Ui.TryItHasSource(ViewModel.TryIt), Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE8F1;" Foreground="{ThemeResource KmTextMutedBrush}" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind ViewModel.TryIt.Section.SourceLine, Mode=OneWay}" />
+                </StackPanel>
+                <HyperlinkButton Padding="0" Command="{x:Bind ViewModel.TryIt.OpenSourceCommand, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.TryIt.Section.OpenLabel, Mode=OneWay}"
+                                 Visibility="{x:Bind local:Ui.TryItCanOpen(ViewModel.TryIt), Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE8A7;" />
+                        <TextBlock Text="{x:Bind ViewModel.TryIt.Section.OpenLabel, Mode=OneWay}" />
+                    </StackPanel>
+                </HyperlinkButton>
+            </local:WrapRow>
+
+            <!-- Every variant: Kodemancer never runs these, and the project folder. -->
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="13" Glyph="&#xE946;" Foreground="{ThemeResource KmTextMutedBrush}" VerticalAlignment="Top" Margin="0,2,0,0"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock Grid.Column="1" Style="{StaticResource KmMutedTextStyle}" FontSize="13" TextWrapping="Wrap" Text="{x:Bind finish:FinishText.NeverRunsHere}" />
+                <HyperlinkButton Grid.Column="2" Padding="0" VerticalAlignment="Center" Command="{x:Bind ViewModel.TryIt.OpenFolderCommand, Mode=OneWay}"
+                                 AutomationProperties.Name="{x:Bind finish:FinishText.OpenProjectFolder}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Style="{StaticResource KmIconStyle}" FontSize="12" Glyph="&#xE8B7;" />
+                        <TextBlock Text="{x:Bind finish:FinishText.OpenProjectFolder}" />
+                    </StackPanel>
+                </HyperlinkButton>
+            </Grid>
+
+            <!-- Copied, or why not: said once (polite). -->
+            <StackPanel Spacing="2" Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.TryIt.Outcome), Mode=OneWay}">
+                <TextBlock x:Name="OutcomeText" Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           Text="{x:Bind ViewModel.TryIt.Outcome, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource KmCodeTextStyle}" IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="{x:Bind ViewModel.TryIt.OutcomeCode, Mode=OneWay}"
+                           Visibility="{x:Bind local:Ui.ShowIfText(ViewModel.TryIt.OutcomeCode), Mode=OneWay}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

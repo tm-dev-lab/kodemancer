@@ -610,6 +610,9 @@
                                 </Button>
                             </StackPanel>
 
+                            <!-- M3-22i (gap5 PlanTryIt): "How to try it", approved with the plan (PlanTryItView, set in code). -->
+                            <Border x:Name="TryItHost" Visibility="{x:Bind local:Ui.PaneTryIt(ViewModel.Pane), Mode=OneWay}" />
+
                             <!-- PlannerStates D's warnings: the plan can be approved; these are worth reading first. -->
                             <StackPanel Spacing="6" Visibility="{x:Bind local:Ui.PaneWarnings(ViewModel.Pane), Mode=OneWay}">
                                 <TextBlock Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind local:Ui.PaneWarningsTitle(ViewModel.Pane), Mode=OneWay}" AutomationProperties.HeadingLevel="Level3" />

@@ -29,6 +29,7 @@ public sealed partial class ConversationView : UserControl
         InitializeComponent();
         _consent = new AutonomyConsentDialog(viewModel.Consent);
         DialogHost.Content = _consent;
+        TryItHost.Child = new PlanTryItView(viewModel); // M3-22i
         Loaded += (_, _) => Subscribe(true);
         Unloaded += (_, _) => Subscribe(false);
     }
@@ -100,6 +101,8 @@ public sealed partial class ConversationView : UserControl
                 if (TasksList.ContainerFromIndex(i) is UIElement row)
                     Motion.Staggered(row, MotionMoment.PlanRowFills, i, _motion.Reduced);
             }
+            if (ViewModel.Pane?.HasTryIt == true) // M3-22i: "How to try it" Appears 40 ms after the last task row
+                Motion.Staggered(TryItHost, MotionMoment.PlanRowFills, count, _motion.Reduced);
         });
     }
 

@@ -103,8 +103,11 @@ internal sealed partial class AppEvalScript(string specId, Func<bool> installed)
         string Text(string file) => ProofLine().Replace(File.ReadAllText(Path.Combine(source, file)).ReplaceLineEndings("\n"), "  - \"git --version\"");
         var spec = Text("spec.md").Replace("id: EXIT5", $"id: \"{specId}\"", StringComparison.Ordinal)
             .Replace("title: Exit eval, five tasks", "title: Five notes", StringComparison.Ordinal);
-        return new { spec, tasks = Enumerable.Range(1, 5).Select(i => Text($"tasks/T{i}.md")).ToArray() };
+        return new { spec, tasks = Enumerable.Range(1, 5).Select(i => Text($"tasks/T{i}.md")).ToArray(), try_it = TryIt };
     }
+
+    /// <summary>M3-22i: the plan's "How to try it" (nothing to run: five notes files).</summary>
+    public static readonly object TryIt = new { kind = "none", summary = "Nothing to run: five notes files.", area = "the notes", why_nothing = "The notes are files to read." };
 
     private static ScriptedTurn Call(string tool, object args) =>
         ScriptedTurn.FromToolCalls([new FakeToolCall(null, tool, JsonSerializer.Serialize(args))]);

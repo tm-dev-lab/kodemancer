@@ -40,6 +40,9 @@ public sealed record FinishDeps(IUiDispatcher Dispatcher, TimeProvider Time, ICl
         return done.IsSuccess ? done.Value : new PresentationError(done.Error.Code, done.Error.Message);
     }
 
+    /// <summary>M3-22i: opens a project file from "Try it" ("Open README.md") the M3-12 way; tests: a fake, nothing opens.</summary>
+    public Review.IFileOpener Opener { get; init; } = Review.NoFileOpener.Instance;
+
     /// <summary>M3-38: the name and email form's write for a project (Hosting, through the process runner; tests: a fake).</summary>
     public Func<string, IdentitySave> SaveIdentity { get; init; } =
         root => IdentityFormViewModel.Hosted(new Hosting.Processes.SystemProcessRunner(), () => root);

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M3-22i (gap5 PlanTryIt, PlanTryItNothing): the plan's "How to try it", after Show details and before the tiles, on the raised
+  surface like "Prepare the project", with "approved with the plan" on the right. The planner's one line (its commands in mono;
+  "Nothing to run:" in semibold when there is nothing to run), then the line under it. It stays, read-only, once the plan is
+  approved. Level 3 heading; Narrator reads the sentence, then "approved with the plan". It Appears with the plan rows.
+-->
+<UserControl
+    x:Class="Kodemancer.App.Views.PlanTryItView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Kodemancer.App.Views"
+    xmlns:shell="using:Kodemancer.Presentation.Shell"
+    IsTabStop="False">
+    <Border Padding="14,12,14,12" CornerRadius="6" Background="{ThemeResource KmSurfaceRaisedBrush}"
+            Visibility="{x:Bind local:Ui.PaneTryIt(ViewModel.Pane), Mode=OneWay}">
+        <StackPanel Spacing="8">
+            <local:ShrinkRow Spacing="10">
+                <TextBlock local:ShrinkRow.Shrinks="True" Style="{StaticResource KmSectionTitleStyle}" Text="{x:Bind shell:ConversationText.HowToTryIt}"
+                           AutomationProperties.HeadingLevel="Level3" />
+                <TextBlock Style="{StaticResource KmCaptionTextStyle}" VerticalAlignment="Top" Text="{x:Bind shell:ConversationText.ApprovedWithPlan}"
+                           AutomationProperties.AccessibilityView="Raw" />
+            </local:ShrinkRow>
+            <Grid ColumnSpacing="12" AutomationProperties.Name="{x:Bind local:Ui.PaneTryItName(ViewModel.Pane), Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Style="{StaticResource KmIconStyle}" FontSize="14" Glyph="&#xE768;" Foreground="{ThemeResource KmBrandBrush}" VerticalAlignment="Top" Margin="0,3,0,0"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock x:Name="SummaryText" Style="{StaticResource KmTextStyle}" FontSize="14" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    <TextBlock Style="{StaticResource KmCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind local:Ui.PaneTryItCaption(ViewModel.Pane), Mode=OneWay}" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

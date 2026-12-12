@@ -57,6 +57,12 @@ public static class ConversationText
     /// <summary>What Narrator reads for the setup row: "Prepare the project: npm ci, run by the app before each task's tests, approved with the plan".</summary>
     public static string PrepareName(string commands) => PrepareTheProject + ": " + commands + ", " + RunByTheApp + ", " + ApprovedWithPlan;
 
+    // M3-22i (gap5 PlanTryIt, PlanTryItNothing): the planner's "How to try it", approved with the plan.
+    public const string HowToTryIt = "How to try it";
+    public const string NothingToRunLead = "Nothing to run:";
+    public const string TryItConfirmsSteps = "The final check confirms it on the finished work; the final report shows the exact steps.";
+    public const string TryItConfirms = "The final check confirms it on the finished work.";
+
     public const string FilesLabel = "Files it may change";
     public const string KnowHowLabel = "Extra know-how";
     public const string OpenTaskFiles = "Open task files";

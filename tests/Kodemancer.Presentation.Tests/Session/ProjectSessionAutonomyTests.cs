@@ -393,6 +393,7 @@ public sealed class ProjectSessionAutonomyTests : IDisposable
             {
                 spec = PlannerPrompt.ExampleSpec.ReplaceLineEndings("\n").Replace("id: report-export", "id: 030", StringComparison.Ordinal),
                 tasks = new[] { PlannerPrompt.ExampleTask.ReplaceLineEndings("\n") },
+                try_it = Eval.AppEvalScript.TryIt,
             });
         };
 

@@ -24,7 +24,7 @@ public sealed class SkillPlanTests : IDisposable
     private DeliveryPaths Paths => new(_ws.Root);
 
     private static object Plan(string spec, string[] tasks, params object[] skills) =>
-        new { spec = WritePlanToolTests.Spec(spec), tasks, skills };
+        new { spec = WritePlanToolTests.Spec(spec), tasks, skills, try_it = WritePlanToolTests.TryIt };
 
     private static string Task(string skills) => WritePlanToolTests.Task(skills: skills);
 

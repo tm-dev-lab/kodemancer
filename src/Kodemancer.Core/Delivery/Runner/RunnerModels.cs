@@ -261,6 +261,9 @@ public static class RunnerCodes
     public const string FinalRetried = "final_verification_retried";
     public const string FinalFixProposed = "final_fix_proposed";
 
+    /// <summary>M3-22i: the final check dropped or replaced a step of "How to try it" it could not find in the project (a warning).</summary>
+    public const string TryItCorrected = "try_it_corrected";
+
     /// <summary>M3-36: the person's branch moved on, so it was brought into the feature's branch and the work is checked again (a warning).</summary>
     public const string BaseBroughtIn = "base_brought_in";
 
